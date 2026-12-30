@@ -7618,6 +7618,11 @@ function makePilot(options) {
           // Holding priority: with your own spell on the stack, cast a spell that copies it.
           if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent) return null;
           const st = spellThreat(g, top.obj);
+          // (a312 game 23: Reverberate cast on our own Taunt from the Rampart, "Goad all creatures you don't control. Until your next turn,
+          // those creatures can't block": the copy goaded the same nineteen creatures again): a spell that only sets a state on all of
+          // a kind (goad, a restriction, a keyword, tapped) does nothing more a second time
+          const IDEM = new Set(['goad', 'restriction', 'grant_keyword', 'tap']), effT = spellEffects(top.obj.def);
+          if (effT.length && effT.every(e => e && IDEM.has(e.op) && !e.condition && e.target && e.target.object && e.target.object.all && !e.target.n_targets)) return null;
           if (st >= 4) for (const o of g.you.hand) {
             if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
             const info = handCast(g, o);

@@ -982,5 +982,16 @@ row('Triton Tactics', () => {
   check('the Bears (blocked by the Giant) fit, the Elves not; no gap', a === true && b === false && H.skips().length === 0, [a, b, H.skips()]);
 });
 
+console.log('A copy spell is not cast on our own spell that only goads and restricts all of their creatures (a312 game 23: Reverberate on Taunt from the Rampart, the same creatures goaded twice)');
+row('Taunt from the Rampart, Reverberate', () => {
+  const H = table(['Taunt from the Rampart', 'Reverberate', 'Mountain x20', 'Plains x10'], ['Serra Angel', 'Hill Giant', 'Plains x8'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  puts(H, 'me', 'Mountain', 4); H.put('op:Serra Angel'); H.put('op:Hill Giant'); H.put('op2:Grizzly Bears'); const rv = H.put('me:Reverberate', 'hand');
+  H.t.active = g; g.phase = 'main1';
+  H.cast('me:Taunt from the Rampart', { pool: ['R', 'W', 'C', 'C', 'C'] });
+  const log = H.log(/./, 20);
+  check('Taunt resolves once; Reverberate kept', log.some(s => /goads 3 creatures/.test(s)) && !log.some(s => /cast Reverberate/.test(s)) && rv.zone === 'hand', log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
