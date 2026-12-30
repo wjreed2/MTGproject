@@ -9185,6 +9185,14 @@ class Game {
       if (!this.isHuman && this._xCapAsk && !(this.lifeFrozen && this.lifeFrozen())) {
         const self = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).some(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && ((e.op === 'damage' && e.target.who === 'each_player' && !e.target.object) || (e.op === 'lose_life' && e.target.who === 'you')));
         if (self) { x = Math.min(x, this.you.life - 1); if (x < xLo) return null; } }
+      // a326 game 25 (Black Sun's Zenith cast for X=12 into 1/1 and 2/2 tokens, Oblivion Stone left in hand): X -1/-1 counters on each
+      // creature, or X damage to each creature and no player, on the AI's own cast: no more X than kills the toughest opponent's creature
+      if (!this.isHuman && this._xCapAsk && !d.isPermanent && this.table) {
+        const sw = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature') && !e.target.object.controller
+          && ((e.op === 'put_counter' && e.counter_kind === '-1/-1') || (e.op === 'damage' && e.target.who !== 'each_player')));
+        const theirs = sw ? this.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this).isCreature(o) && !(sw.op === 'damage' && (o.home || this).hasKw(o, 'indestructible'))) : [];
+        if (theirs.length) { const need = Math.max(...theirs.map(o => { const h = o.home || this; return Math.max(1, h.chars(o).toughness - (sw.op === 'damage' ? (o.damage || 0) : 0)); }));
+          x = Math.max(xLo, Math.min(x, need)); } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }

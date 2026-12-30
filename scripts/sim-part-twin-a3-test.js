@@ -1018,5 +1018,16 @@ row('The Great Aurora', () => {
   check('a commander there: in the command zone; drew 2 (Hill Giant, Forest)', !!cmd && cmd.zone === 'command' && g.you.hand.length + lands === 2, [cmd && cmd.zone, g.you.hand.length, lands, H.log(/draws|shuffles/, 6)]);
 });
 
+console.log('"Put X -1/-1 counters on each creature" on the AI\'s own cast: no more X than kills the toughest opponent\'s creature (a326 game 25: Black Sun\'s Zenith X=12 into 1/1 and 2/2 tokens, Oblivion Stone left in hand)');
+row("Black Sun's Zenith", () => {
+  const { log } = turn(["Black Sun's Zenith", 'Oblivion Stone', 'Swamp x20'], ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves x3', 'Plains x8'], (H, g) => {
+    const o = H.G('op'); o.you.hand.slice().forEach(x => o.move(x, 'library'));
+    puts(H, 'me', 'Swamp', 11); H.put('op:Hill Giant'); puts(H, 'op', 'Llanowar Elves', 3);
+    H.put("me:Black Sun's Zenith", 'hand'); H.put('me:Oblivion Stone', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('X=3 (Hill Giant), Oblivion Stone cast too', log.some(s => /cast Black Sun's Zenith \(X=3\)/.test(s)) && log.some(s => /cast Oblivion Stone/.test(s)), log.filter(s => /cast/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
