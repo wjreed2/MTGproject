@@ -1408,5 +1408,16 @@ row('Dathon and Picard at El-Adrel', () => {
   H.cast('me:Dathon and Picard at El-Adrel', { modes: [1] });
   check('the second mode: the opponent sacrifices Phyrexian Arena, no gap', !H.bf('op').includes('Phyrexian Arena') && H.skips().length === 0, [H.bf('op'), H.skips()]);
 });
+console.log('Omnipresence casts a spell from hand for nothing while its mana value is at most our creature count (a337 game 5: "static condition" gap)');
+row('Omnipresence', () => {
+  const CR = ['Savannah Lions', 'Hill Giant', 'Doomed Traveler', 'Fleecemane Lion', 'Charming Prince', 'Guide of Souls'];
+  for (const n of [5, 6]) {
+    const H = table(['Grizzly Bears', 'Omnipresence', 'Craw Wurm', 'Plains x8'].concat(CR)); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Omnipresence'); for (const c of CR.slice(0, n)) H.put('me:' + c); const w = H.put('me:Craw Wurm', 'hand');
+    const info = g.castable(w, 'hand');
+    check(`${n} creatures, no land: Craw Wurm (mana value 6) ${n === 6 ? 'castable' : 'not castable'}, no gap`, !!info === (n === 6) && H.skips().length === 0, [!!info, H.skips()]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
