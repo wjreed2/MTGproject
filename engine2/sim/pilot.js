@@ -6350,7 +6350,7 @@ function makePilot(options) {
       return out;
     },
     /** Hinder: "on your choice of the top or bottom of its owner's library" — an opponent's card to the bottom, ours on top. */
-    tuckOnTop(g, obj, owner) { return owner === g; },
+    tuckOnTop(g, obj, owner, o) { return owner === g && !(o && o.hurt && (g.you.life <= o.hurt + 6 || (obj.isToken))); },   // (Clash of Elements: the top costs o.hurt damage)
     /** "Tap or untap target permanent" (Twiddle, Derevi): tap another player's untapped permanent, untap one of our own tapped ones. */
     chooseTapOrUntap(g, o, ctx) { const mine = !g.isForeign(o); return mine ? (o.tapped ? 'untap' : 'tap') : (o.tapped ? 'untap' : 'tap'); },
     chooseStackSpell(g, items) {

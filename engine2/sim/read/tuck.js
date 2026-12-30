@@ -546,11 +546,19 @@ function qualifierUnread(f, words) {
 // c5 (Void Stalker): "Put this creature and target creature on top of their owners' libraries, then those players shuffle their
 // libraries": both go into their owners' libraries shuffled (the top, then a shuffle, is the same); the shuffle sentence restates it
 const VOID_STALKER = /^\{[^}]+\}(?:\{[^}]+\})*, \{t\}: put this creature and target creature on top of their owners'? libraries, then those players shuffle their libraries\.?$/;
+const CLASH = /^choose target nonland permanent\. its owner may put it on the top of their library\. if they do, ~ deals (\d+) damage to them\. if they didn't put the card on top of their library, they put it on the bottom\.?$/;
 function read(e, a, def, cl) {
   const vs = a && VOID_STALKER.test(lc(a.text || '').trim());
   if (vs && /^then those players shuffle their libraries\.?$/.test(lc(e && e.text).trim())) { const r = { key: 'by:tuck', own: lc(e.text), words: lc(e.text), form: 'by', by: 'tuck' }; e.rd = r; return r; }
   if (/^put this creature into its owner'?s graveyard instead of onto the battlefield\.?$/.test(lc(e && e.text).trim()) && def && require('./replacement').gyExileEnter(def)) { const r = { key: 'by:gy_exile_enter', own: lc(e.text), words: lc(e.text), form: 'by', by: 'replacement' }; e.rd = r; return r; }   // e3 (Frankenstein's Monster): Game#move
   const rd = read0(e, a, def, cl);
+  // a340 game 13 (Clash of Elements): "Choose target nonland permanent. Its owner may put it on the top of their library. If they do,
+  // ~ deals 2 damage to them. If they didn't put the card on top of their library, they put it on the bottom.": the owner's choice of
+  // the top (hurt) or the bottom; the two branches after it are this tuck's (effects.js skipNext 2)
+  if (rd && rd.form === 'permanent' && /^its owner may put it on the top of their library$/.test(rd.own)) {
+    const m = CLASH.exec(lc(a && a.text).replace(lc(def && def.name || '~'), '~').trim());
+    if (m) { rd.pos = 'choice'; rd.may = false; rd.topHurt = +m[1]; rd.skipN = 2; }
+  }
   if (vs && rd && rd.form === 'permanent' && (rd.pos === 'top' || rd.pos === 'shuffle')) { rd.pos = 'shuffle'; rd.andSrc = true; }
   return rd;
 }

@@ -5660,12 +5660,14 @@ const OPS = {
     const did = removal(g, e, ctx, (o, h) => {
       const card = o.stolen ? o.stolen.card : o, owner = o.stolen ? o.stolen.from : (h || g);
       let pos = rd.pos;
-      if (pos === 'choice' || pos === 'choice_nth') { const top = owner.pilot.tuckOnTop ? owner.pilot.tuckOnTop(owner, card, owner) : true; pos = top ? (pos === 'choice_nth' ? 'nth' : 'top') : 'bottom'; owner.note(`    ${owner.name} puts ${card.def.name} ${pos === 'bottom' ? 'on the bottom' : pos === 'nth' ? rd.nth + (rd.nth === 2 ? 'nd' : 'rd') + ' from the top' : 'on top'}`); }
+      if (pos === 'choice' || pos === 'choice_nth') { const top = owner.pilot.tuckOnTop ? owner.pilot.tuckOnTop(owner, card, owner, rd.topHurt ? { hurt: rd.topHurt } : null) : true; pos = top ? (pos === 'choice_nth' ? 'nth' : 'top') : 'bottom'; owner.note(`    ${owner.name} puts ${card.def.name} ${pos === 'bottom' ? 'on the bottom' : pos === 'nth' ? rd.nth + (rd.nth === 2 ? 'nd' : 'rd') + ' from the top' : 'on top'}`); }
       const nth = rd.nth === 'x' ? Math.max(0, F.quantity(g, rd.nthPaid ? { kind: 'x' } : e.n, ctx, 0) || 0) + 1 : rd.nth;   // (T326 nthPaid: the spell's X, Unexpectedly Absent)   // (Underdark Rift: just beneath the top X)
       (h || g).move(o, 'library', pos === 'bottom' ? { bottom: true } : pos === 'nth' ? { fromTop: nth - 1 } : {});
       if (card.zone === 'library') { if (!moved.has(owner)) moved.set(owner, []); moved.get(owner).push({ card, pos }); }
       ctx.thatOwner = owner;
+      if (rd.topHurt && pos === 'top') { if (owner === g) g.damageYou(rd.topHurt, ctx.src, { damage: true, src: ctx.src }); else { const p = g.livingOpps().find(x => x.game === owner); if (p) g.damageOpp(p, rd.topHurt, { damage: true, src: ctx.src }); } }   // (Clash of Elements: "if they do, ~ deals 2 damage to them")
     });
+    if (rd.skipN) ctx.skipNext = rd.skipN;   // (its two branches: done here)
     // c5 (Void Stalker, read/tuck.js andSrc): "this creature and target creature": the source goes too, into its owner's library
     if (rd.andSrc && did && ctx.src && ctx.src.zone === 'battlefield' && !ctx.src.stolen) { const s0 = ctx.src, h0 = s0.home || g; h0.move(s0, 'library'); if (s0.zone === 'library') { if (!moved.has(h0)) moved.set(h0, []); moved.get(h0).push({ card: s0, pos: rd.pos }); } }
     for (const [owner, list] of moved) {
@@ -25521,7 +25523,7 @@ function runList0(g, list, ctx) {
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; ctx.laterNext = true; run(g, [now].concat(rest), ctx); });
       ctx.prevDid = true; any = true; break;
     }
-    if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
+    if (ctx.skipNext) { ctx.skipNext = typeof ctx.skipNext === 'number' && ctx.skipNext > 1 ? ctx.skipNext - 1 : false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null; ctx.prevEff = list[list.indexOf(e) - 1] || null;
     // "Target player …": the player chosen as it went on the stack (chosenPlayer); gone from the game, it is not affected.
     let pinOpp = null;

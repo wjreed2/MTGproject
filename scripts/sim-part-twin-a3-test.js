@@ -1141,5 +1141,17 @@ row('Captain Kirk, Boldly Going', () => {
   check('a basic land to hand', isl() === h0 + 1 && !H.log(/finds nothing/, 10).length, H.log(/search|finds/, 10));
 });
 
+console.log('Clash of Elements: the owner chooses the top (2 damage) or the bottom; no gaps (a340 game 13: two gaps, the card always on top)');
+row('Clash of Elements', () => {
+  for (const life of [40, 6]) {
+    const H = mk({ me: ['Hill Giant', 'Clash of Elements', 'Island x10', 'Mountain x10'], op: ['Plains x8', 'Serra Angel'], op2: ['Plains x8'] }, { ai: true, cards }); const og = H.G('op'); og.you.life = life;
+    const sa = H.put('op:Serra Angel'); H.put('me:Clash of Elements', 'hand'); for (let i = 0; i < 3; i++) { H.put('me:Island'); H.put('me:Mountain'); }
+    H.cast('me:Clash of Elements', { aim: sa }); H.settle();
+    const at = og.you.library.indexOf(sa), n = og.you.library.length;
+    if (life === 40) check('at 40 life: on top, 2 damage; no gap', at === 0 && og.you.life === 38 && !H.skips().length, [at, og.you.life, H.skips()]);
+    else check('at 6 life: on the bottom, no damage; no gap', at === n - 1 && og.you.life === 6 && !H.skips().length, [at, n, og.you.life, H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
