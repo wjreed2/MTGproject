@@ -6376,6 +6376,10 @@ const OPS = {
             if (x.n && x.n.kind === 'fixed') { if ((+x.n.value || 0) > h.you.library.length) cheap = []; }
             else if (/^that creature'?s (?:power|toughness)$/i.test(fx)) { const st = /power$/i.test(fx) ? 'power' : 'toughness'; cheap = cheap.filter(o => Math.max(0, h.chars(o)[st] || 0) <= h.you.library.length); }
           }
+          // a331 g38 (Sephiroth, Fabled SOLDIER at 2 life: "you may sacrifice another creature. If you do, draw a card", into an opponent's
+          // Sephiroth emblem drain and Orcish Bowmasters): a sacrifice whose death and draw tolls take all our life is not made
+          if (h === g && cheap.length && h.pilot.sacTollNow) { let d = 0; for (const x of (whole && whole.effects) || []) if (x && x !== e && x.op === 'draw' && x.condition && /^if you do\b/i.test(String(x.condition.text || '').trim()) && (!x.target || !x.target.who || x.target.who === 'you')) d += x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 1;
+            const t = h.pilot.sacTollNow(h, cheap.every(o => h.isCreature(o)) ? k : 0, d); if (t > 0 && t >= h.you.life) cheap = []; }
           if (cheap.length < k) continue; plans.push([h, h.pilot.chooseSacrifice(h, cheap, k, ctx.src)]); continue; }
       }
       // T326 (Tariff, read/sacrifice_forced.js payOwnCost): the chosen creature stays if its controller pays its mana cost (the AI pays when it can)

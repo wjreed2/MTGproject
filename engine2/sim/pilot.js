@@ -3047,12 +3047,15 @@ function makePilot(options) {
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'draw' || t.once_each_turn || (h === g ? t.controller_scope !== 'any' : (t.controller_scope !== 'opponent' && t.controller_scope !== 'any'))) continue;
           // (mix98, Kederekt Parasite: "Whenever an opponent draws a card, if you control a red permanent, you may have this creature
           // deal 1 damage to that player"): a condition counts while it holds for its controller
-          if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o }) === true; } catch (_) { ok = false; } if (!ok) continue; }
+          // (a331 g38, Orcish Bowmasters: "whenever an opponent draws a card except the first one they draw in each of their draw steps"):
+          // the draws weighed here are ones outside our draw step
+          if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o, evt: { drawStep: false } }) === true; } catch (_) { ok = false; } if (!ok) continue; }
           // mix181 g12 (Acrobatic Maneuver's draw at 1 life under an opponent's Curse of Fool's Wisdom, "Whenever enchanted player draws a
           // card, they lose 2 life and you gain 2 life"): a curse on us takes its fixed loss for each of our draws (its drain too)
           const onUs = !!o.enchantsPlayer && (o.enchantsPlayer.game || o.enchantsPlayer) === g, ench = e => onUs && e.target && ((e.target.object && e.target.object.text) === 'enchanted player' || e.target.who === 'enchanted_player');
           if (onUs && (t.subject || {}).text === 'enchanted player') { for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && ench(e)) n += (+e.n.value || 0) + (e.op === 'damage' ? dmgAmp(h, e, o, g) : 0); continue; }
-          for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && (e.rd ? (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that') : /\b(?:to that player|that player loses)\b/i.test(String(e.text || '')))) n += (+e.n.value || 0) + dmgAmp(h, e, o, g); } } }
+          // (a331 g38, Orcish Bowmasters: "… deals 1 damage to any target"): an opponent's ping at any target may be aimed at us
+          for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && ((e.rd ? (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that') : /\b(?:to that player|that player loses)\b/i.test(String(e.text || ''))) || (h !== g && e.op === 'damage' && e.target && e.target.who === 'any' && !e.target.object))) n += (+e.n.value || 0) + dmgAmp(h, e, o, g); } } }
     return n;
   };
   // mix198 g33 (Alexander, Ship's Fool's "Each player … draws a card" at 13 life with Illusionist's Bracers, beside its own Black Widow,
@@ -7154,6 +7157,9 @@ function makePilot(options) {
     castSuspended(g, obj) { return !castGate(g, obj); },
     /** a306 seed-66306 g13: what one creature of ours dying costs us now (Game#sourcesFor: no sacrifice of a creature for mana while it costs life) */
     deathTollNow(g) { return deathToll(g, null); },
+    /** a331 g38 (Sephiroth, Fabled SOLDIER's "you may sacrifice another creature. If you do, draw a card" at 2 life under an opponent's
+     *  Sephiroth emblem and Orcish Bowmasters): what an optional sacrifice of k creatures and its "if you do" draws cost us now */
+    sacTollNow(g, k, draws) { if (!g.table || lossMoot(g)) return 0; let t = 0; try { t = k * deathToll(g, null) + (draws > 0 ? draws * drawToll(g) : 0); } catch (_) { t = 0; } return t; },
     /** tw (Circular Logic by madness, aimed at its own Archmage's Charm): a madness counterspell only with an opponent's spell on the
      *  stack; any other madness card as before (Game#discard madness) */
     madnessOk(g, obj) { return !(counterEffect(obj.def) && !(g.table && g.table.stack.some(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack'))); },

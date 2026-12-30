@@ -1355,5 +1355,17 @@ row('Guardian Project', () => {
     check(`${life} life: ${cast ? 'cast' : 'held'}`, cast === (life === 6) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Zealot|draw|life/.test(s)).slice(0, 8)]);
   }
 });
+console.log('An optional "you may sacrifice … If you do, draw" is not taken when the death and draw tolls take our life, an opponent\'s any-target draw ping counted (a331 game 38: Sephiroth, Fabled SOLDIER at 2 life under a Sephiroth emblem and Orcish Bowmasters)');
+row('Sephiroth, Fabled SOLDIER', () => {
+  const SE = 'Sephiroth, Fabled SOLDIER // Sephiroth, One-Winged Angel';
+  for (const life of [2, 3]) {
+    const { g, log } = turn([SE, 'Grizzly Bears', 'Swamp x20', 'Hill Giant x10'], ['Blood Artist', 'Orcish Bowmasters', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.put('me:Hill Giant'); g.bf.find(o => o.def.name === 'Hill Giant').isToken = true; H.put('me:' + SE, 'hand');
+      H.put('op:Blood Artist'); H.put('op:Orcish Bowmasters'); g.you.life = life;
+    });
+    const sac = log.some(s => /sacrifice Hill Giant/.test(s));
+    check(`${life} life: ${sac ? 'sacrificed' : 'kept'}`, log.some(s => /cast Sephiroth/.test(s)) && sac === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Sephiroth|sacrifice|Bowmasters|Artist/.test(s)).slice(0, 8)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
