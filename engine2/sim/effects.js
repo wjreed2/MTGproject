@@ -12496,6 +12496,9 @@ const OPS = {
       case 'permit': case 'permit_one': {
         if (ctx.announcing) return false;
         let pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
+        // "For each of those cards, its owner may play it" after two exiles (Suspend Aggression: the target, then the library's top card):
+        // every card the steps before exiled (read/play_from_zone.js eachThose)
+        if (rd.eachThose) pool = [...new Set(pool.concat((ctx.exiled || []).filter(o => o && o.zone === 'exile')))];
         // "Choose an exiled card an opponent owns with a void counter on it" (Dauthi Voidwalker; read/play_from_zone.js chooseExiled):
         // one card from the opponents' exile, chosen as it resolves
         if (rd.chooseExiled && rd.chooseExiled.src) {   // e2 (Quintorius; read/play_from_zone.js): a card this source exiled, the AI's most wanted spell
@@ -24864,7 +24867,7 @@ function turnWhen(g, e, ctx, rd) {
   else if (rd.those) { bound = []; if (ctx.picked) for (const [k, xs] of ctx.picked) if (k !== e) for (const o of [].concat(xs || [])) if (o && o.def && o.zone === 'battlefield' && !bound.includes(o)) bound.push(o);
     if (!bound.length) { g.note('    none of those creatures: no delayed trigger'); return false; } }
   const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: rd.until || 'eot', bound,
-    trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: /\byou\b/i.test(rd.head) ? 'you' : 'any' }, effects: [eff], text } } }, null);   // ("whenever a creature attacks / dies": anyone's)
+    trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: rd.subject || { or_self: true }, controller_scope: /\byou\b/i.test(rd.head) ? 'you' : 'any' }, effects: [eff], text } } }, null);   // ("whenever a creature attacks / dies": anyone's)
   if (rd.powerSrc && em && em.obj) { if (!ctx.src || !ctx.src.def) return skip(g, ctx, "when you next cast …: no creature for its power"); em.obj.powerSrc = ctx.src; em.obj.powerSrcMoves = ctx.src.moves || 0; }   // T326 (Loki Laufeyson: read/trigger_cast_spell.js mvVsPower)
   // (T326 The Clone Saga: "with the chosen name" in its head is the name its source chose: filter.js reads src.chosenName)
   if (ctx.src && ctx.src.chosenName && em && em.obj) em.obj.chosenName = ctx.src.chosenName;

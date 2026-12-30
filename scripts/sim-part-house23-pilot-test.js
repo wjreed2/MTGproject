@@ -4321,6 +4321,82 @@ row('a count of the creatures target player controls that makes us tokens counts
   const r = turn(['Will of the Mardu', 'Grizzly Bears', 'Plains x20'], ['Plains x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('me:Grizzly Bears'); H.put('me:Will of the Mardu', 'hand'); });
   check('one Warrior is made and the Grizzly Bears take no damage', r.g.bf.filter(o => nm(o) === 'Warrior').length === 1 && !did(r.log, /damage to Grizzly Bears/) && r.g.bf.some(o => nm(o) === 'Grizzly Bears'), r.log);
 });
+console.log('The land drop sees a land of ours its land type turns on (mix306 g10: Caves of Koilos over a Swamp beside Tainted Field)');
+row('Tainted Field + Swamp', () => {
+  const { log } = turn(['MacCready, Lamplight Mayor', 'Tainted Field', 'Caves of Koilos', 'Swamp x5', 'Plains x5'], ['Island x8'], (H, g) => {
+    H.put('me:Tainted Field'); for (const n of ['Caves of Koilos', 'Swamp', 'MacCready, Lamplight Mayor']) g.move(g.you.library.find(o => o.def.name === n), 'hand'); });
+  check('Swamp played, MacCready ({W}{B}) cast', did(log, /play Swamp/) && did(log, /cast MacCready, Lamplight Mayor/), log);
+});
+
+console.log('A count of our permanents in an entering card\'s own draw counts the card too (Regal Force: 7 with six Elves out)');
+row('Regal Force under Last March of the Ents with ten cards left', () => {
+  const H = mk({ me: ['Last March of the Ents', 'Regal Force', 'Llanowar Elves x6', 'Forest x60'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  for (let i = 0; i < 6; i++) H.put('me:Llanowar Elves'); H.put('me:Regal Force', 'hand'); H.settle();
+  g.you.library.slice(10).forEach(o => g.move(o, 'exile'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.cast('me:Last March of the Ents', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), put = did(log, /put Regal Force onto the battlefield/);
+  check('Regal Force (7 draws of 9 left) kept in hand', !put, [g.you.library.length, log.filter(x => /Last March|Regal|draws/.test(x)).slice(0, 6)]);
+});
+
+row('a counter on each of our creatures that an opponent\'s Vorinclex halves to none is not paid for: Abandoned Air Temple (28 Dec open item)', () => {
+  for (const vx of [true, false]) {
+    const r = turn(['Abandoned Air Temple', 'Grizzly Bears', 'Hill Giant', 'Plains x20'], ['Vorinclex, Monstrous Raider', 'Plains x8'], (H, g) => { lands(H, 6, 'Plains'); H.put('me:Abandoned Air Temple'); H.put('me:Grizzly Bears'); H.put('me:Hill Giant'); if (vx) H.put('op:Vorinclex, Monstrous Raider'); });
+    const act = did(r.log, /activate Abandoned Air Temple/);
+    check(vx ? 'under Vorinclex: not activated' : 'no Vorinclex: activated', vx ? !act : act, r.log);
+  }
+});
+row('a mode that is only a branch whose condition is false now is not chosen: Venser, Corpse Puppet with The Hollow Sentinel in play (mix372 g17)', () => {
+  const F = require('../engine2/sim/filter'), C = require('../engine2/sim/cards'), real = makePilot();
+  const H = mk({ me: ['Venser, Corpse Puppet', 'Swamp x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const v = H.put('me:Venser, Corpse Puppet'), m = v.def.triggers[0].a.effects[0];
+  const pick = () => real.chooseModes(g, Object.assign({}, m, { modes: Object.assign({}, m.modes, { legal: [0, 1], min: 1, max: 1 }) }), { src: v });
+  const before = pick();
+  g.createToken(C.tokenDef({ name: 'The Hollow Sentinel', types: 'Legendary Artifact Creature — Phyrexian Golem', pt: '3/3' })); H.settle();
+  check('no Sentinel: mode 1 (make it); with it: mode 2', JSON.stringify(before) === '[0]' && JSON.stringify(pick()) === '[1]', [before, pick()]);
+});
+console.log('Cards put in from hand count the draws an emblem of ours sets off as they enter (mix326 g21: Rite of Harmony\'s emblem)');
+row('Last March of the Ents under a Rite of Harmony emblem with six cards left', () => {
+  const H = mk({ me: ['Last March of the Ents', 'Rite of Harmony', 'Llanowar Elves x6', 'Forest x60'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.cast('me:Rite of Harmony', { pool: ['G', 'W', 'C'] }); H.settle();
+  for (let i = 0; i < 6; i++) H.put('me:Llanowar Elves', 'hand');
+  g.you.library.slice(6).forEach(o => g.move(o, 'exile'));
+  H.cast('me:Last March of the Ents', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  check('some Elves put in, cards left in the library', g.bf.some(o => o.def.name === 'Llanowar Elves') && g.you.library.length >= 3, [g.you.library.length, g.bf.filter(o => o.def.name === 'Llanowar Elves').length]);
+});
+
+console.log('A blink of ours is not aimed at a permanent whose return draws past the library (mix364 g11: Displacer Kitten, Eidolon of Blossoms)');
+row('Wall of Omens blinked with one card left / with ten', () => {
+  for (const lib of [1, 10]) {
+    const H = mk({ me: ['Wall of Omens', 'Grizzly Bears', 'Cloudshift', 'Plains x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const w = H.put('me:Wall of Omens'), b = H.put('me:Grizzly Bears'), cs = H.put('me:Cloudshift', 'hand'); H.settle();
+    g.you.library.slice(lib).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const picks = g.pilot.chooseOwnTargets(g, [w, b], 1, { op: 'exile', optional: true, src: cs }) || [];
+    check(`library ${lib}: ${lib === 1 ? 'Wall of Omens not picked' : 'Wall of Omens picked'}`, lib === 1 ? !picks.includes(w) : picks.includes(w), picks.map(o => o.def.name));
+  }
+});
+
+row('a cast of a suspend card from hand for its suspend cost is not activated with none, and such a card is not suspended while it can be: The Face of Boe (mix339 g23)', () => {
+  for (const card of [true, false]) {
+    const r = turn(['The Face of Boe', 'Arc Blade', 'Grizzly Bears', 'Mountain x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); const b = H.put('me:The Face of Boe'); b.sick = false; if (card) H.put('me:Arc Blade', 'hand'); });
+    const act = did(r.log, /activate The Face of Boe/), sus = did(r.log, /suspend Arc Blade/);
+    check(card ? 'Arc Blade: cast through The Face of Boe, not suspended' : 'no suspend card: not activated', card ? act && !sus : !act, r.log);
+  }
+});
+console.log('A land that sacrifices two lands as it enters is played with two others out and no other land (mix404 g24: Lotus Field)');
+row('Lotus Field with one / two Islands', () => {
+  for (const n of [1, 2]) {
+    const { log } = turn(['Lotus Field', 'Island x10', 'Hill Giant x10'], ['Plains x8'], (H, g) => { lands(H, n, 'Island'); g.move(g.you.library.find(o => o.def.name === 'Lotus Field'), 'hand'); for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+    check(`${n} Island${n > 1 ? 's' : ''}: Lotus Field ${n === 2 ? 'played' : 'kept'}`, n === 2 ? did(log, /play Lotus Field/) : !did(log, /play Lotus Field/), log);
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

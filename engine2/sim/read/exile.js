@@ -191,6 +191,12 @@ function read(e, a, def, cl) {
     if (nx && nx.op === 'reanimate' && /^then cloak them\.?$/i.test(String(nx.text || '').trim())) try { Object.defineProperty(nx, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); Object.defineProperty(nx, 'rd', { value: { key: 'by:exile', form: 'by', by: 'exile' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
     return rd;
   }
+  // (mix-hold, Suspend Aggression / Become Anonymous: "Exile target nonland permanent and the top card of your library.", filed as two
+  // effects with the sentence each, both read as the library's top card, the target never exiled): the targeted one exiles its
+  // target, the one from the library the top card(s)
+  { const tl = /^exile (target [a-z ,'-]+?) and the top ((?:card|(?:a|one|two|three|four|five|\d+) cards?)) of your library$/.exec(words);
+    if (tl) { const lib = e.zone_from === 'library' || !(e.target && e.target.n_targets);
+      classify(e, rd, lib ? 'exile the top ' + tl[2] + ' of your library' : 'exile ' + tl[1], at, def, a); if (rd.form) return rd; rd.form = null; } }
   classify(e, rd, words, at, def, a);
   /* c5c34c (Scalpelexis): "that player exiles the top four cards of their library. If two or more of those cards have the same name, repeat
      this process.": the repeat is this exile's (effects.js exile rd.repeatDupName); the branch after it is its words (rdBy) */

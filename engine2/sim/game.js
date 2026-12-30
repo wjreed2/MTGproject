@@ -9838,7 +9838,11 @@ class Game {
         // T116: protection from the spell's / source's quality stops it, its controller's own too (702.16b); one whose quality is not known: opponents'
         const TB = require('./table'), pq = obj && obj.def ? TB.protTexts(h, o).length > 0 : false;
         if (pq && TB.protectedFrom(h, o, obj)) return false;
-        if (h.hasKw(o, 'shroud') || (h !== this && ((h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))) || (h.hasKw(o, 'protection') && !pq)))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } };
+        if (h.hasKw(o, 'shroud') || (h !== this && ((h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))) || (h.hasKw(o, 'protection') && !pq)))) return false;
+        // (u mix401 g12, mix372 g13: Drown in the Loch's "Destroy target creature with mana value less than or equal to the number of
+        // cards in its controller's graveyard" cast with no creature that low: read/destroy.js rd.mvMax, the words the data dropped)
+        if (e.op === 'destroy' && e.rd && e.rd.mvMax === 'controller_gy' && (o.def.mv || 0) > ((h.you && h.you.graveyard) || []).length) return false;
+        try { return F.matches(this, any, o, obj); } catch (_) { return false; } };
       const ok = o2 && o2.count ? pool.filter(fitT).length >= targetsNeeded(e, o2.words) : pool.some(fitT);
       if (!ok) return false;
     }

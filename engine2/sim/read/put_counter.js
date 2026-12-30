@@ -353,6 +353,9 @@ function read(e, a, def, where, ptext, prev) {
   // data gave the counter its own target, so a second, different pick was made. "Each of them" / "those creatures" are the
   // previous effect's targets (608.2b: only those still legal), no target of its own.
   if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && prev.target.n_targets && e.target && e.target.n_targets && /\bon (?:each of )?(?:them|those (?:creatures|permanents))$/.test(t)) rd.onPrev = true;
+  // u mix331 g17 (Fear of Sleep Paralysis: "tap up to one target creature and put a stun counter on it", the counter filed with a target
+  // of its own: one creature tapped, the commander beside it given the counter): "it" is the one target the tap before it chose
+  if (prev && /^(?:tap|untap)$/.test(prev.op) && prev.target && prev.target.n_targets === 1 && e.target && e.target.n_targets === 1 && /^(?:and )?put an? [a-z+\/0-9-]+ counter on it\.?$/.test(t) && a && (String(a.text || '').toLowerCase().match(/\btarget\b/g) || []).length === 1) rd.onPrev = true;
   // house playtest A59 (Scroll of Isildur chapter II, Homesickness, Seasoned Cryomancer): the same sentence stored with no target of
   // its own, its object worded "each of them": the previous effect's targets too (it put its counters on nothing)
   if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && (prev.target.n_targets || prev.target.up_to) && e.target && !e.target.n_targets && obj && /^(?:each of )?(?:them|those (?:creatures|permanents))$/i.test(String(obj.text || '').trim())) rd.onPrev = true;
