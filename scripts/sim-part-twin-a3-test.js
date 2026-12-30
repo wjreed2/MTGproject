@@ -938,5 +938,16 @@ row('Hidetsugu Consumes All // Vessel of the All-Consuming', () => {
   check('four of theirs, none of ours: cast', b.some(s => /cast Hidetsugu Consumes All/.test(s)), b);
 });
 
+console.log("Hullbreaker Horror's \"return target spell you don't control\" is not aimed at the spell our own counterspell already takes (a318 game 42: Pact of Negation fizzled, Hour of Revelation back in its caster's hand)");
+row('Hullbreaker Horror, Pact of Negation', () => {
+  const H = table(['Hullbreaker Horror', 'Pact of Negation', 'Island x20'], ['Hour of Revelation', 'Serra Angel', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  puts(H, 'me', 'Island', 6); H.put('me:Hullbreaker Horror'); H.put('me:Pact of Negation', 'hand'); H.put('op:Serra Angel');
+  H.t.active = H.G('op'); H.G('op').phase = 'main1';
+  H.cast('op:Hour of Revelation', { pool: ['W', 'W', 'W', 'C', 'C', 'C'] });
+  const log = H.log(/./, 20);
+  check('Pact cast and Hour of Revelation countered; the Horror bounces Serra Angel', log.some(s => /cast Pact of Negation/.test(s)) && !log.some(s => /Pact of Negation fizzles/.test(s)) && !H.bf('op').includes('Serra Angel'), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
