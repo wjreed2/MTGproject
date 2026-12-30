@@ -1123,5 +1123,15 @@ row('Maestros Ascendancy, Omni-Changeling, Village Rites', () => {
   }
 });
 
+console.log('Niv-Mizzet, Ghost Counsel with Sheoldred, the Apocalypse: the AI stops paying before its library runs out (a338 game 11: 37 payments drew 77 cards, decked)');
+row('Niv-Mizzet, Ghost Counsel, Sheoldred, the Apocalypse', () => {
+  const H = table(['Hill Giant', 'Niv-Mizzet, Ghost Counsel', 'Sheoldred, the Apocalypse', 'Island x40']); const g = H.G('me');
+  H.put('me:Niv-Mizzet, Ghost Counsel'); H.put('me:Sheoldred, the Apocalypse');
+  while (g.you.library.length > 30) g.move(g.you.library[0], 'exile');
+  g.gainLife(2); H.settle();
+  const paid = H.log(/pays 2 life/, 999).length;
+  check('pays some, keeps ten cards; nobody decked', paid > 0 && g.you.library.length >= 10, [paid, g.you.library.length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -23618,7 +23618,8 @@ function mayPay(g, ctx, list) {
       if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'life amount: that much life'); return out; }
       const can = n > 0 && g.you.life >= n && !g.lifeFrozen();
       const draws = (list || []).filter(e => e && e.op === 'draw' && (!e.target || e.target.who === 'you')).reduce((k, e) => k + (e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : /^that many\b/i.test(String((e.n && e.n.formula) || '')) ? n : 1), 0);
-      const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10 && draws <= g.you.library.length);
+      const deck = !g.isHuman && g.you.library.length - draws < 10;   // (a338 game 11: with Sheoldred, the Apocalypse the loop drew the whole library; the AI keeps ten cards)
+      const yes = can && !deck && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10 && draws <= g.you.library.length);
       if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} life`); return out; }
       g.loseLife(n, { pay: true }); g.note(`    pays ${n} life`); out.paid = true; return out; } }
   const m = MAY_PAY.exec(ctx.abilityText);
