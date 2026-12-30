@@ -188,6 +188,11 @@ function interpretText(text) {
   // c5c34c (Endemic Plague): "that share a creature type with the sacrificed creature": the creature sacrificed to cast it (Game#cast
   // src.sacrificedFor, its last known types)
   eat(/\bthat share a creature type with the sacrificed creature\b/g, (g, o, src) => { const sc = src && [].concat(src.sacrificedFor || [])[0]; if (!sc || !sc.def) return false; const ss = new Set((sc.def.subLc || []).map(x => String(x).toLowerCase())); if (sc.def.changeling) return (subsOf(o.home || g, o) || []).length > 0; return (subsOf(o.home || g, o) || []).some(x => ss.has(String(x).toLowerCase())); });
+  // (a317 game 68, Secret Tunnel: "Two target creatures you control that share a creature type can't be blocked this turn"): a
+  // pair the targets make (effects.js shareGrp keeps the chosen ones that do); each one a creature that shares a creature type
+  // with another creature its controller controls
+  eat(/\bthat share a creature type\b(?! with)/g, (g, o) => { const h = o.home || g, os = subsOf(h, o); if (!os.length) return false;
+    return h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && h.isCreature(x) && (() => { const xs = subsOf(h, x); return !!xs.length && (!!o.def.changeling || !!x.def.changeling || xs.some(t => os.includes(t))); })()); });
   eat(/\bexcept those that share a creature type with a creature that convoked this spell\b/g, (g, o, src) => { const cv = (src && src.convokedWith) || [], os = subsOf(o.home || g, o); return !cv.some(c => { const cs = subsOf(c.home || g, c); return !!os.length && !!cs.length && (!!o.def.changeling || !!c.def.changeling || os.some(t => cs.includes(t))); }); });   // 702.73a
   eat(/\b(?:that|which) crewed (?:it|this vehicle) this turn\b/g, (g, o, src) => !!(src && src.crewersTurn && src.crewersKey === (src.home || g).turnKey && src.crewersTurn.includes(o)));   // T226 (Game#crew)
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));

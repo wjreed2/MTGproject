@@ -1193,5 +1193,16 @@ row('Damnable Pact', () => {
   const c = log.find(s => /cast Damnable Pact/.test(s)), x = c ? +((/X=(\d+)/.exec(c) || [])[1] || 0) : 0;
   check('11 life: cast for X of 8 or less, alive at the end of the turn', !!c && x >= 1 && x <= 8 && !g.eliminated && g.you.life >= 1, [c, g.you.life]);
 });
+console.log('"Two target creatures you control that share a creature type" is read: a pair with a type in common (a317 game 68: Secret Tunnel, filter gap 25 times)');
+row('Secret Tunnel', () => {
+  for (const giants of [1, 2]) {
+    const H = table(['Secret Tunnel', 'Llanowar Elves x2', 'Hill Giant x2', 'Swamp x8']); const g = H.G('me');
+    H.put('me:Secret Tunnel'); puts(H, 'me', 'Swamp', 5); const cs = [H.put('me:Hill Giant'), H.put('me:Llanowar Elves'), H.put('me:Llanowar Elves')];
+    if (giants === 2) cs.push(H.put('me:Hill Giant')); cs.forEach(o => { o.sick = false; });
+    const ok = H.activate('me:Secret Tunnel');
+    const ub = g.bf.filter(o => g.isCreature(o) && g.hasKw(o, 'unblockable')).map(o => o.def.name);
+    check(`two Elves, ${giants} Hill Giant${giants > 1 ? 's' : ''}: two that share a type can't be blocked`, !!ok && ub.length === 2 && ub[0] === ub[1], [ok, ub, H.skips()]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

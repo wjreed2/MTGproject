@@ -710,9 +710,22 @@ function diffCtl(g, e, ctx, p) {
   for (const x of p) { if (!x || x.kind || !x.def) { out.push(x); continue; } const h = x.home || g; if (seen.has(h)) { g.note(`    ${x.def.name} is not chosen: another target is controlled by the same player`); continue; } seen.add(h); out.push(x); }
   return out;
 }
+// (a317 game 68, Secret Tunnel: "Two target creatures you control that share a creature type"): the targets chosen are the most of
+// them that have one creature type in common (a changeling has every one, 702.73a); the others are dropped
+const SHARE_TY = /\btargets? [a-z ,/]*?\bthat share a creature type\b(?! with)/i;
+function shareGrp(g, e, ctx, p) {
+  if (!p || p.length < 2 || !SHARE_TY.test(String((e && e.text) || '') || ctxText(ctx))) return p;
+  const objs = p.filter(x => x && !x.kind && x.def); if (objs.length < 2) return p;
+  const subs = x => F.subsOf(x.home || g, x).map(t => String(t).toLowerCase()), chg = x => !!x.def.changeling;
+  let best = [objs[0]];
+  for (const t of new Set(objs.flatMap(subs))) { const grp = objs.filter(x => chg(x) || subs(x).includes(t)); if (grp.length > best.length) best = grp; }
+  if (best.length === objs.length) return p;
+  for (const x of objs) if (!best.includes(x)) g.note(`    ${x.def.name} is not chosen: it shares no creature type with the other target${best.length > 1 ? 's' : ''}`);
+  return p.filter(x => !objs.includes(x) || best.includes(x));
+}
 const otherTarget = e => !!(e && e.target && e.target.object && e.target.object.other && (/\b(?:one )?other target\b|\banother target\b/i.test(String((e.rd && e.rd.words) || e.text || '')) || !!(e.op === 'prevent_damage' && e.rd && e.rd.from && e.rd.from.other)));   // (T326 Falling Timber: read/prevent_damage.js from.other)
 function chosen(g, e, ctx, compute0) {
-  const compute = () => diffCtl(g, e, ctx, compute0());
+  const compute = () => shareGrp(g, e, ctx, diffCtl(g, e, ctx, compute0()));
   if (ctx.announcing) {
     let p = null, p0 = null;
     // T162: under the flagbearer rule, chosen first with every permanent but the Flagbearers hidden (as hexproof and shroud: no
