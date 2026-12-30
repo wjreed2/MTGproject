@@ -3264,5 +3264,32 @@ row('Witherbloom Charm: mode 1 is not taken with only lands; taken, sacrificing 
   }
 });
 
+// u (mix389 g12: Tifa's Limit Break, tiered, cast with no creature on the battlefield, "Target creature gets +2/+2" going to the
+// graveyard): a target the data filed with no object takes the kind of its one "target <kind>" in the words (cards.js noObjectTarget),
+// so no creature is no legal target (601.2c)
+row("Tifa's Limit Break: not cast with no creature; cast on our Grizzly Bears", () => {
+  for (const bear of [false, true]) {
+    const { log } = turn(["Tifa's Limit Break", 'Grizzly Bears', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 3); if (bear) H.put('me:Grizzly Bears'); g.move(g.you.library.find(o => o.def.name === "Tifa's Limit Break"), 'hand'); });
+    const cast = did(log, /cast Tifa's Limit Break/);
+    check(bear ? 'a creature: cast at it' : 'no creature: not cast', bear ? cast && did(log, /targeting Grizzly Bears/) : !cast, log.filter(s => /Tifa|target/.test(s)));
+  }
+});
+
+// u (mix401 g11: Miss Highwater's "Whenever ~ deals combat damage to a player who doesn't have a contract counter, they may discard
+// their hand. If they do, they draw seven cards and get a contract counter" never fired): the damaged player read by the counters they
+// have (read/trigger_damage.js), and "get a contract counter" is that player's (read/put_counter.js PLAYER_KINDS, rd.players 'that')
+row('Miss Highwater: the hit player wheels and gets a contract counter, once', () => {
+  const H = table(['Miss Highwater', 'Swamp x20']); const g = H.G('me'), d = H.G('op');
+  const m = H.put('me:Miss Highwater'); m.sick = false; m.summoningSick = false;
+  for (let i = 0; i < 3; i++) d.move(d.you.library[0], 'hand');
+  H.turn('me', { attack: [['me:Miss Highwater', 'op']] });
+  const pc = () => ((d.you.pcounters || {}).contract || 0);
+  check('first hit: 7 cards, 1 contract counter, none on Miss Highwater', d.you.hand.length === 7 && pc() === 1 && !((m.counters || {}).contract), [d.you.hand.length, pc(), m.counters]);
+  d.move(d.you.hand[0], 'graveyard');
+  H.turn('me', { attack: [['me:Miss Highwater', 'op']] });
+  check('second hit (10 damage dealt in all): no trigger (6 cards, still 1 counter)', d.you.life === 30 && d.you.hand.length === 6 && pc() === 1, [d.you.life, d.you.hand.length, pc()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

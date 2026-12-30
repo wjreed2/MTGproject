@@ -2244,7 +2244,12 @@ function makePilot(options) {
   const deadOnArrival = (g, obj) => {
     const d = obj.def;
     if (!d.isCreature || !(d.baseToughness > 0) || /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) return false;
-    try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); return !!c && c.toughness <= 0; } catch (_) { return false; }
+    let dead = false; try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); dead = !!c && c.toughness <= 0; } catch (_) { return false; }
+    // mix401 g16 (Solemn Simulacrum held with 18 mana under Night of Souls' Betrayal and Ascendant Evincar, 0/0): a creature whose own
+    // enters or dies trigger does something other than make tokens (a land, a card) still does it while dying on arrival (its
+    // tokens, Farmer Cotton's Halflings, would die the same way)
+    return dead && !(d.triggers || []).some(r => { const t = r.a && r.a.trigger; return t && (t.event === 'etb' || t.event === 'dies') && t.subject && t.subject.or_self && !(t.subject.types || []).length && !t.condition
+      && (r.a.effects || []).some(e => e && e.op && e.op !== 'create_token'); });
   };
   // house27 (Tip the Scales, "Sacrifice a creature. When you do, all creatures get -X/-X …", cast with no creature of ours): a spell that
   // opens with a sacrifice of ours and whose other steps all hang on it ("when you do", "the sacrificed creature") does nothing
@@ -5293,7 +5298,9 @@ function makePilot(options) {
       // house81 game 76 (Ertai Resurrected's "Destroy another target creature or planeswalker. Its controller draws a card." chosen,
       // of "choose up to one", with no creature or planeswalker of an opponent's left): a mode that opens with removal of one target
       // permanent any player controls, when no opponent's permanent fits it, would take one of ours
-      const deadRemoval = o => { const x = [].concat(o)[0]; if (M.against || !x || !REMOVAL_OPS.has(x.op) || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || (x.zone_from && x.zone_from !== 'battlefield') || !g.foreignBf) return false;
+      // (mix384 g1, Will of the Mardu with both modes free: "deals damage to target creature" taken onto our own creature with no
+      // opponent's creature left: damage to one target permanent counts as removal here)
+      const deadRemoval = o => { const x = [].concat(o)[0]; if (M.against || !x || !(REMOVAL_OPS.has(x.op) || (x.op === 'damage' && x.target && x.target.object && (x.target.object.types || []).length)) || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || (x.zone_from && x.zone_from !== 'battlefield') || !g.foreignBf) return false;
         const f = Object.assign({}, x.target.object, { controller: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && F.matches(p.home || g, f, p, ctx && ctx.src) && effects.legalTarget(g, p, { src: ctx && ctx.src }); } catch (_) { return true; } }); };
       // tw a210 game 16 (Jeska's Will: "Add {R} for each card in target opponent's hand" chosen over "Exile the top three cards of your
       // library. You may play them this turn", with only Stroke of Genius, a blue spell, in hand: seven red mana spent on nothing): a mode

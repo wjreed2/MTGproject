@@ -4305,6 +4305,22 @@ row('a pump mode until end of turn is not chosen with no creature of ours that c
   const r = turn(['Federation Probe', 'Island x20'], ['Plains x8'], (H, g) => { lands(H, 1, 'Island'); H.put('me:Federation Probe', 'hand'); });
   check('Federation Probe surveils instead of pumping itself, summoning sick', did(r.log, /cast Federation Probe/) && !did(r.log, /choosing mode 1 of 2/), r.log);
 });
+console.log('A creature dying on arrival whose own enters / dies trigger still does something is cast (mix401 g16)');
+row('Solemn Simulacrum under Elesh Norn', () => {
+  const { log } = turn(['Solemn Simulacrum', 'Grizzly Bears', 'Forest x10'], ['Elesh Norn, Grand Cenobite', 'Plains x8'], (H, g) => { lands(H, 7, 'Forest'); H.put('op:Elesh Norn, Grand Cenobite'); H.put('me:Grizzly Bears', 'hand'); H.put('me:Solemn Simulacrum', 'hand'); });
+  check('Solemn Simulacrum (0/0, a land and a card) cast, Grizzly Bears kept', did(log, /cast Solemn Simulacrum/) && !did(log, /cast Grizzly Bears/), log);
+});
+
+console.log('A draw for each opponent who drew a card this way counts the opponents the draw before it reaches (mix401 g2)');
+row('Cut a Deal', () => {
+  const { log } = turn(['Cut a Deal', 'Plains x10'], ['Island x8'], (H, g) => { lands(H, 5, 'Plains'); H.put('me:Cut a Deal', 'hand'); });
+  check('Cut a Deal cast, two cards drawn', did(log, /cast Cut a Deal/) && did(log, /me draws 2/), log);
+});
+
+row('a count of the creatures target player controls that makes us tokens counts us when we have the most, and a free damage mode is left with only our creature to hit: Will of the Mardu after a wipe (mix384)', () => {
+  const r = turn(['Will of the Mardu', 'Grizzly Bears', 'Plains x20'], ['Plains x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('me:Grizzly Bears'); H.put('me:Will of the Mardu', 'hand'); });
+  check('one Warrior is made and the Grizzly Bears take no damage', r.g.bf.filter(o => nm(o) === 'Warrior').length === 1 && !did(r.log, /damage to Grizzly Bears/) && r.g.bf.some(o => nm(o) === 'Grizzly Bears'), r.log);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

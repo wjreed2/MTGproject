@@ -2171,7 +2171,13 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
     if (r.count === 'oppMaxDrawn') return Math.max(0, ...g.livingOpps().map(p => (p.game && p.game.you.drawnThisTurn) || 0));   // trip3 (Thought Sponge)
-    if (r.count === 'drewWho') return ctx && ctx.drewWhoWay ? new Set(ctx.drewWhoWay.filter(h => !r.opp || h !== g)).size : 0;   // T299 (Cut a Deal)
+    if (r.count === 'drewWho') {   // T299 (Cut a Deal)
+      if (ctx && ctx.drewWhoWay) return new Set(ctx.drewWhoWay.filter(h => !r.opp || h !== g)).size;
+      // (mix401 g2, Cut a Deal held at 0 cards in hand for turns: "each opponent draws a card, then you draw a card for each opponent who
+      // drew a card this way" weighed before the draw, the count 0): announced, the players living who would draw (opponents, or all)
+      if (ctx && ctx.announcing && g.table) { const hs = g.table.games.filter(h => !h.eliminated); return r.opp ? hs.filter(h => h !== g).length : hs.length; }
+      return 0;
+    }
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
     if (r.count === 'gyWayKind') { const rec = (ctx && (ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')))) || []; const k = r.kind; const T = ['land', 'creature', 'artifact', 'enchantment', 'permanent'];   // t326 (Volcanic Eruption)
       return rec.filter(o => o && o.def && o.zone === 'graveyard' && (k === 'permanent' ? true : T.includes(k) ? o.def.types.has(k) : (o.def.subLc || []).includes(k))).length; }

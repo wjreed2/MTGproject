@@ -82,6 +82,19 @@ const KEYWORDS_SPELLED = new Map([
   ['transfigure', 'activated'],   // T326 (Fleshwrither): 702.71a, the data's "Transfigure {cost}" record (sacrifice it; search for the same mana value)
 ]);
 /** Does the card data spell keyword `k` out as an ability of its own (KEYWORDS_SPELLED)? */
+// The kind of a lone "target <kind>" in an effect's words, for a target the data filed without an object (cards.js load walk):
+// "Target creature gets +2/+2" -> { types: ['creature'] }; "target creature or planeswalker you control" -> both, yours. Null for
+// two targets, "any target", players, spells and cards in zones (those carry their own reading).
+const NOOBJ_KINDS = new Set(['creature', 'permanent', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle']);
+function noObjectTarget(text) {
+  const t = String(text || '').toLowerCase();
+  if ((t.match(/\btarget\b/g) || []).length !== 1 || /\bany target\b|\btarget (?:player|opponent|spell|card)\b|\bor player\b/.test(t)) return null;
+  const m = /\btarget ([a-z]+)(?:(?:,| or| and\/or) ([a-z]+))?(?:'s)?(?: (you control|an opponent controls|you don't control))?\b/.exec(t);
+  if (!m || !NOOBJ_KINDS.has(m[1]) || (m[2] && !NOOBJ_KINDS.has(m[2])) || /^ (?:card|spell)s?\b/.test(t.slice(m.index + m[0].length))) return null;
+  const ob = { types: [m[1]].concat(m[2] ? [m[2]] : []) };
+  if (m[3] === 'you control') ob.controller = 'you'; else if (m[3]) ob.controller = 'opp';
+  return ob;
+}
 function keywordSpelled(def, k) {
   const kind = KEYWORDS_SPELLED.get(k), re = new RegExp('^\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
   const faces = [def].concat(def.backDef || [], def.frontDef || []);
@@ -1698,6 +1711,9 @@ function castOptions(def, entry) {
     // the data's object (sub Hero, other) has no "all" and no words; the words say each. Finneas, Ace Archer's "on each other creature
     // you control that's a token or a Rabbit" the same)
     if (f && !f.all && !e.target.n_targets && e.op === 'put_counter' && /\bcounters? on each (?!of\b)/i.test(String(e.text || '')) && !/\btarget\b|\bthis way\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
+    // (u mix389 g12: Tifa's Limit Break, "Target creature gets +2/+2", cast with no creature on the battlefield: the data's target has
+    // no object, so any target, a player too, looked legal (601.2c). One "target <kind>" in the words, not "any target": that kind)
+    if (e.target && e.target.n_targets && !e.target.object && (e.target.who === 'any' || !e.target.who)) { const ob = noObjectTarget(e.text); if (ob) e.target = Object.assign({}, e.target, { object: ob }); }
     walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o);
   } })((r.a && r.a.effects) || []);
   // "Choose one. If you control a commander as you cast this spell, you may choose both instead." (Jeska's Will): the data

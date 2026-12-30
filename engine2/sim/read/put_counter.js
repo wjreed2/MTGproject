@@ -49,7 +49,7 @@
 // parse(def) is called from cards.js; read(e, a, def) is also called lazily by the handler for effects built at run time.
 
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20 };
-const PLAYER_KINDS = new Set(['energy', 'experience', 'poison', 'rad', 'ticket']);
+const PLAYER_KINDS = new Set(['energy', 'experience', 'poison', 'rad', 'ticket', 'contract']);   // (contract: Miss Highwater, mix401 g11)
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
 const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
@@ -629,6 +629,9 @@ function read(e, a, def, where, ptext, prev) {
       : who === 'controller' || who === 'owner' ? 'that' : 'you';
     if (kind === 'poison' && rd.players === 'you' && who !== 'you' && /\bopponent\b/.test(t)) rd.players = 'each_opponent';
     if (/^(?:defending player|that player|its controller) gets?\b/.test(t)) rd.players = 'that';
+    // (u mix401 g11, Miss Highwater: "… they may discard their hand. If they do, they draw seven cards and get a contract counter":
+    // the data's words keep no subject, "they" being the player the trigger is about)
+    if ((who === 'any' || !who) && /^(?:they )?get (?:a|an|one|two|three|\d+) [a-z]+ counters?$/.test(t) && a && a.kind === 'triggered') rd.players = 'that';
     // T19: "Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison
     // counter" (Norn's Decree): the player is the damage source's controller (damage-events.js evt.sourceCtl), never you.
     // "until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell" (Nuka-Nuke
