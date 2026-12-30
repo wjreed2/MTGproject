@@ -5421,13 +5421,13 @@ const OPS = {
         let permsN = 0;
         if (rd.perms) {   // T326 (Sway of the Stars): "and all permanents they own" (on any battlefield; tokens cease to exist)
           const ownerOf = (o, x) => (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || x;
-          for (const x of (g.table ? g.table.games : [g])) for (const o of x.bf.slice()) if (ownerOf(o, x) === h && o.zone === 'battlefield') { if (!o.isToken) permsN++; x.move(o, 'library'); }
+          for (const x of (g.table ? g.table.games : [g])) for (const o of x.bf.slice()) if (ownerOf(o, x) === h && o.zone === 'battlefield') { const card = !o.isToken; x.move(o, 'library'); if (card && o.zone === 'library') permsN++; }   // (a326 game 64: a commander put into the command zone instead is not shuffled in, nor counted)
           if (rd.permsCount) { h.note(`    ${h.name} shuffles ${permsN} permanent card${permsN === 1 ? '' : 's'} into the library`); ctx.handPermsDone = true; }
         }   // "… their hand and graveyard into their library"
         if (rd.pos === 'shuffle') { for (const o of picks) h.move(o, 'library'); h.shuffle(h.you.library); }
         else place(h, picks, rd.pos, rd.order || 'any');
         if (picks.length) h.note(`    ${h.name} puts ${picks.length} card${picks.length > 1 ? 's' : ''} from hand into the library${rd.pos === 'shuffle' ? ' and shuffles' : rd.pos === 'top' ? ' (top)' : ' (bottom)'}`);
-        ctx.amountBy.set(seat, picks.length + (rd.permsCount ? permsN : 0)); any = any || picks.length > 0 || permsN > 0;   // (T326 The Great Aurora: "that many" counts the permanent cards too; tokens are no cards)
+        ctx.amountBy.set(seat, (rd.permsCount ? picks.filter(o => o.zone === 'library').length : picks.length) + (rd.permsCount ? permsN : 0)); any = any || picks.length > 0 || permsN > 0;   // (T326 The Great Aurora: "that many" counts the permanent cards too; tokens are no cards)
       }
       ctx.amount = (rd.who === 'target' || rd.who === 'that') && seats.length === 1 ? (ctx.amountBy.get(seats[0]) || 0) : (ctx.amountBy.get(g) || 0);   // (T326, Head Games: "that many" is the target's count)
       return any;

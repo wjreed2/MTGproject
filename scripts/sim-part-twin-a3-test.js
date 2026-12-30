@@ -1008,5 +1008,15 @@ row("Hermit Druid, Yawgmoth's Will", () => {
   check('without it: activated', b.log.some(s => /activate Hermit Druid/.test(s)), b.log);
 });
 
+console.log('The Great Aurora\'s "draws that many" does not count a commander put into the command zone instead (a326 game 64: Yuriko drew 21 from a library of 20 and lost)');
+row('The Great Aurora', () => {
+  const H = table(['The Great Aurora', 'Hill Giant', 'Forest', 'Island x30'], ['Grizzly Bears', 'Plains x30']); const g = H.G('me');
+  const cmd = g.you.command[0]; g.you.hand.slice().forEach(x => g.move(x, 'library'));
+  H.put('me:Hill Giant'); H.put('me:Forest'); if (cmd) { g.move(cmd, 'battlefield'); cmd.sick = false; }
+  H.cast('me:The Great Aurora', { pool: ['G', 'G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const lands = g.bf.filter(x => x.def.isLand).length;
+  check('a commander there: in the command zone; drew 2 (Hill Giant, Forest)', !!cmd && cmd.zone === 'command' && g.you.hand.length + lands === 2, [cmd && cmd.zone, g.you.hand.length, lands, H.log(/draws|shuffles/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
