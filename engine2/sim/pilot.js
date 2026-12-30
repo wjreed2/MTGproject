@@ -2802,6 +2802,10 @@ function makePilot(options) {
       // Irulan Corrino, "Whenever an opponent draws their second card each turn, they lose 2 life"): the monarch's end-step draw (724.2)
       if (!g.you.monarch) { const mon = es => (es || []).some(e => e && e.op === 'become_monarch' && !e.condition && (!e.target || e.target.who === 'you'));
         if (obj.def.isPermanent ? (obj.def.triggers || []).some(rec => { const t = rec.a && rec.a.trigger; return !!t && t.event === 'etb' && !t.condition && (t.subject || {}).or_self && mon(rec.a.effects); }) : mon(spellEffects(obj.def))) draws += 1; }
+      // (a343 g19, Sphinx of the Second Sun cast in the first main phase at 3 life, "At the beginning of each of your postcombat main phases,
+      // there is an additional beginning phase after this phase", under an opponent's Nekusar, the Mindrazer and Spiteful Visions): that
+      // beginning phase's draw step draws this turn
+      if (obj.def.isPermanent && g.table.active === g && g.phase === 'main1' && (obj.def.triggers || []).some(rec => (rec.a.effects || []).some(e => e && e.op === 'extra_turn' && /\badditional beginning phase\b/i.test(String(e.text || ''))) && /^at the beginning of each of your postcombat main phases?\b/i.test(String(rec.a.text || '').trim()))) draws += 1;
       // (mix73, Guardian Project cast at 1 life as the turn's second spell beside its own Rammas Echor, "Whenever you cast your second
       // spell each turn, draw a card", under an opponent's Underworld Dreams): a trigger whose condition only restates an nth counts too
       for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent') continue;

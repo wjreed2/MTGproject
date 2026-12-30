@@ -1430,5 +1430,16 @@ row('Dread Return', () => {
     check(`${life} life: ${cast ? 'flashed back' : 'held'}`, cast === (life === 20) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Dread Return|Massacre/.test(s)).slice(0, 6)]);
   }
 });
+console.log('Sphinx of the Second Sun cast before combat counts its extra beginning phase\'s draw at the draw tolls (a343 game 19: cast in the first main phase at 3 life under Nekusar, the Mindrazer and Spiteful Visions)');
+row('Sphinx of the Second Sun', () => {
+  for (const life of [4, 6]) {
+    const { g, log } = turn(['Grizzly Bears', 'Sphinx of the Second Sun', 'Island x8', 'Hill Giant', 'Craw Wurm', 'Savannah Lions', 'Doomed Traveler', 'Fleecemane Lion'], ['Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 6); puts(H, 'me', 'Plains', 2); H.put('me:Sphinx of the Second Sun', 'hand'); H.put('op:Sheoldred, the Apocalypse'); g.you.life = life;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const extra = log.some(s => /additional beginning phase after this phase/.test(s));
+    check(`${life} life: Sphinx cast, ${extra ? 'with' : 'without'} the extra beginning phase`, log.some(s => /cast Sphinx of the Second Sun/.test(s)) && extra === (life === 6) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Sphinx|beginning|Sheoldred/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
