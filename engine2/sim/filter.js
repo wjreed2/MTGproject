@@ -401,6 +401,9 @@ function interpretText(text) {
   eat(/\bin (?:their|that player'?s) hand\b/g, (g, o) => o.zone === 'hand');   // e3 (Inquisition): the hand counted is that player's (quantity's count-of branch picks the player)
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
+  // a336 (Secret Tunnel: "Two target creatures you control that share a creature type"): each target one that shares a creature type
+  // with another creature its controller has (the pair itself is not compared: each is read alone)
+  eat(/^that share a creature type$/g, (g, o) => sharesType(o.home || g, o, false));
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   // T326 (Mistform Warchief: "Creature spells you cast that share a creature type with this creature cost {1} less"): the object
   // and the source (src: the permanent whose static it is) have a creature type in common, the source's as it is now (its

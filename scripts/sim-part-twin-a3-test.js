@@ -1082,5 +1082,22 @@ row('Sifa Grent', () => {
   check('no gap', !H.skips().some(x => /Sifa Grent/.test(x)), H.skips());
 });
 
+console.log('"Two target creatures you control that share a creature type" read without a gap (a336: Secret Tunnel)');
+row('Secret Tunnel', () => {
+  const F = require('../engine2/sim/filter');
+  const H = table(['Secret Tunnel', 'Llanowar Elves x2', 'Hill Giant', 'Forest x8']); const g = H.G('me');
+  const st = H.put('me:Secret Tunnel'), e1 = H.put('me:Llanowar Elves'), e2 = H.put('me:Llanowar Elves'), hg = H.put('me:Hill Giant');
+  const f = st.def.activated.flatMap(a => a.a.effects).find(e => e.op === 'restriction').target.object;
+  const a = F.matches(g, f, e1, st), b = F.matches(g, f, hg, st);
+  check('an Elf with another Elf fits, the lone Giant not; no gap', a === true && b === false && !H.skips().length, [a, b, H.skips()]);
+});
+
+console.log('"This creature enters prepared." with its reminder filed as a static copy: no gap; it enters prepared (a336: Quill-Blade Laureate)');
+row('Quill-Blade Laureate // Twofold Intent', () => {
+  const H = table(['Quill-Blade Laureate // Twofold Intent', 'Island x8']);
+  const q = H.put('me:Quill-Blade Laureate'); H.settle();
+  check('no gap; prepared', !H.skips().length && !!q.prepared, [H.skips(), q.prepared]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
