@@ -4239,7 +4239,10 @@ function makePilot(options) {
         // (a321 game 31, Shepherd of Rot at 2 life with four Zombies out: "{T}: Each player loses 1 life for each Zombie on the
         // battlefield"): an unconditional loss of ours (each player's or our own, fixed or a count read now) as large as our life
         if (!lossMoot(g)) { let own = 0;
-          for (const e of effs) { if (!e || e.condition || !e.n || !e.target || !((e.op === 'lose_life' && (e.target.who === 'each_player' || e.target.who === 'you')) || (e.op === 'damage' && e.target.who === 'each_player' && !e.target.object))) continue;
+          // (a329 game 37, Xantcha, Sleeper Agent activated by its own controller at 1 life: "{3}: Xantcha's controller loses 2 life and you
+          // draw a card"): "its controller" is us when the source is ours
+          const ctlUs = (obj.home || g) === g && !(g.isForeign && g.isForeign(obj));
+          for (const e of effs) { if (!e || e.condition || !e.n || !e.target || !((e.op === 'lose_life' && (e.target.who === 'each_player' || e.target.who === 'you' || (ctlUs && e.target.who === 'controller'))) || (e.op === 'damage' && e.target.who === 'each_player' && !e.target.object))) continue;
             let q = 0; if (e.n.kind === 'fixed') q = +e.n.value || 0; else if (e.n.kind === 'count') { try { q = F.quantity(g, e.n, { src: obj, phantom: true }, 0); } catch (_) { q = 0; } }
             own += Number.isFinite(q) ? Math.max(0, q) : 0; }
           if (own > 0 && own >= g.you.life) continue; }

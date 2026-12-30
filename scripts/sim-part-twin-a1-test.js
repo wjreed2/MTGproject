@@ -1335,5 +1335,15 @@ row('Guide of Souls', () => {
   const a = F.matches(g, { types: ['creature'], text: 'the same target attacking creature' }, hg, gs), b = F.matches(g, { types: ['creature'], text: 'same target creature' }, hg, gs);
   check('both read, no gap', a && b && !H.skips().some(s => /same target/.test(s)), [a, b, H.skips()]);
 });
+console.log('"Its controller loses N life" on our own permanent is our loss (a329 game 37: Xantcha, Sleeper Agent, given to us, activated at 1 life)');
+row('Xantcha, Sleeper Agent', () => {
+  for (const life of [2, 20]) {
+    const { H, g, log } = turn(['Swamp x20', 'Hill Giant x10'], ['Xantcha, Sleeper Agent', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.G('op').pilot.chooseNamedOpp = (gg, ops) => ops.find(p => p.game === g); H.put('op:Xantcha, Sleeper Agent'); g.you.life = life;
+    });
+    const act = log.some(s => /activate Xantcha/.test(s));
+    check(`ours, ${life} life: ${life === 2 ? 'not activated' : 'activated'}`, H.bf('me').some(n => /Xantcha/.test(n)) && act === (life === 20) && !g.eliminated, [g.you.life, log.filter(s => /Xantcha/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
