@@ -993,5 +993,20 @@ row('Taunt from the Rampart, Reverberate', () => {
   check('Taunt resolves once; Reverberate kept', log.some(s => /goads 3 creatures/.test(s)) && !log.some(s => /cast Reverberate/.test(s)) && rv.zone === 'hand', log);
 });
 
+console.log('An ability that mills our own library is not activated while our own Yawgmoth\'s Will exiles what would go to our graveyard (a326 game 83: Hermit Druid exiled 87 cards, decked)');
+row("Hermit Druid, Yawgmoth's Will", () => {
+  const go = will => { const H = table(['Hermit Druid', 'Protean Hulk', "Thassa's Oracle", 'Hill Giant x60', 'Forest x2', 'Swamp x3'], ['Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const hd = H.put('me:Hermit Druid'); for (let i = 0; i < 3; i++) H.put('me:Swamp'); for (let i = 0; i < 2; i++) H.put('me:Forest');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { hd.sick = false; if (will) { g.gyTurnKey = H.t.turnId(); g.gyTurnBy = hd; } real.mainPhase(g); } });
+    return { log: H.log(/./, 99999).slice(n0), g }; };
+  const a = go(true), b = go(false);
+  check('under Yawgmoth\'s Will: Hermit Druid not activated', !a.log.some(s => /activate Hermit Druid/.test(s)) && a.g.you.library.length > 0, a.log);
+  check('without it: activated', b.log.some(s => /activate Hermit Druid/.test(s)), b.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

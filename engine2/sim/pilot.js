@@ -4177,6 +4177,9 @@ function makePilot(options) {
             if (!kill) continue;
           }
         }
+        // a326 game 83 (Hermit Druid activated the turn our own Yawgmoth's Will exiled what would go to our graveyard: no basic land left,
+        // 87 cards exiled, decked out the next draw): an ability that mills our own library is left while those cards would be exiled instead
+        if (effs.some(e => e && e.op === 'mill' && e.target && e.target.who === 'you' && (e.zone_to || 'graveyard') === 'graveyard') && g.you.library.length && g.gyExiled && g.gyExiled(g.you.library[0])) continue;
         // a306 game 83 (Stuffy Doll, "{T}: This creature deals 1 damage to itself", tapped after Jace, its chosen player, had lost): damage to
         // itself is worth only what its "whenever this is dealt damage, it deals that much damage to the chosen player" does, so none
         // once that player has left the game
