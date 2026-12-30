@@ -1401,5 +1401,12 @@ row('Queen Marchesa', () => {
     check(`${life} life: ${cast ? 'cast' : 'held'}`, cast === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|monarch|Irulan/.test(s))]);
   }
 });
+console.log('A mode\'s name with a comma before its dash is not read as part of its sacrifice (a337 game 12: Dathon and Picard at El-Adrel, "Shaka, When the Walls Fell — Each opponent sacrifices …")');
+row('Dathon and Picard at El-Adrel', () => {
+  const H = mk({ me: ['Dathon and Picard at El-Adrel', 'Plains x8'], op: ['Phyrexian Arena', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  for (let i = 0; i < 3; i++) H.put('me:Plains'); H.put('me:Dathon and Picard at El-Adrel', 'hand'); H.put('op:Phyrexian Arena');
+  H.cast('me:Dathon and Picard at El-Adrel', { modes: [1] });
+  check('the second mode: the opponent sacrifices Phyrexian Arena, no gap', !H.bf('op').includes('Phyrexian Arena') && H.skips().length === 0, [H.bf('op'), H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

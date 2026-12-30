@@ -94,7 +94,9 @@ function clausesOf(at) {
     // an activation cost ("Sacrifice a creature: …") is not this part's; take only what follows the colon
     if (/^[^"]*?:\s/.test(s) && !/^[a-z' ]+ — /.test(s)) s = s.replace(/^[^"]*?:\s+/, '');
     if (!/\bsacrific/.test(s)) continue;
-    s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[a-z' ]+ — /, '').trim();
+    // a mode's or ability's name before its dash; (a337 g12, Dathon and Picard at El-Adrel: "• Shaka, When the Walls Fell — Each opponent
+    // sacrifices …"): a name with a comma in it too
+    s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[a-z' ]+ — /, '').replace(/^([a-z'][a-z', -]*?) — /, (m, x) => /\bsacrific/.test(x) ? m : '').trim();
     out.push(s);
   }
   return out;
