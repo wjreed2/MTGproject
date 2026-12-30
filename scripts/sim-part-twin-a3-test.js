@@ -926,5 +926,17 @@ row('Flare of Fortitude', () => {
   }
 });
 
+console.log('A Saga whose chapter I sweeps is not cast when the sweep costs us more than them (a310 game 61: Hidetsugu Consumes All destroyed fifteen of its caster\'s tokens, none of the opponents\')');
+row('Hidetsugu Consumes All // Vessel of the All-Consuming', () => {
+  const go = ours => { const { log } = turn(['Hidetsugu Consumes All // Vessel of the All-Consuming', 'Ornithopter x4', 'Mountain x10', 'Swamp x10'], ['Ornithopter x4', 'Hill Giant', 'Plains x8'], (H, g) => {
+      for (let i = 0; i < 3; i++) { H.put('me:Mountain'); H.put('me:Swamp'); } H.put('op:Hill Giant');
+      puts(H, ours ? 'me' : 'op', 'Ornithopter', 4); H.put('me:Hidetsugu Consumes All // Vessel of the All-Consuming', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }); return log; };
+  const a = go(true), b = go(false);
+  check('four Ornithopters of ours, none of theirs: not cast', !a.some(s => /cast Hidetsugu Consumes All/.test(s)), a);
+  check('four of theirs, none of ours: cast', b.some(s => /cast Hidetsugu Consumes All/.test(s)), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

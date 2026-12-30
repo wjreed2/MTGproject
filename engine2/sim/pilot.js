@@ -936,7 +936,10 @@ function makePilot(options) {
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
   function sweepToll(g, d, only) {
     // A spell's own effects, or (Massacre Wurm) what a permanent does as it enters; `only`: one mode's effects (modalTolls).
-    const effs = only ? only : d.isPermanent ? d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []) : spellEffects(d);
+    // (a310 game 61: a Saga's chapter I, Hidetsugu Consumes All's "Destroy each nonland permanent with mana value 1 or less", is what it
+    // does as it enters too)
+    const ch1 = r => r.a.trigger.event === 'saga_chapter' && /^lore_counter=1$/.test(String((r.a.trigger.condition || {}).metric || ''));
+    const effs = only ? only : d.isPermanent ? d.triggers.filter(r => r.a.trigger && ((r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length) || ch1(r))).flatMap(r => r.a.effects || []) : spellEffects(d);
     const shrink = x => ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t < 0 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))));
     const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t)) || (x.op === 'destroy' && x.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t)))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1')));
     if (!e) return null;
@@ -1832,6 +1835,9 @@ function makePilot(options) {
       // A creature that sweeps as it enters (Massacre Wurm): right now when it would take a real bite out of the table.
       const toll = sweepToll(g, d);
       if (toll && toll.theirs >= 2 * toll.mine + 9) return 97;
+      // a310 game 61 (Hidetsugu Consumes All cast by the Tom Bombadil deck: chapter I destroyed fifteen tokens of its own, none of
+      // theirs): a permanent whose enters-sweep costs us clearly more than the opponents is not cast
+      if (toll && toll.mine > toll.theirs + 3) return -1;
     }
     // tw a28 game 113 (Insult // Injury cast on turn 3 with no creature: "if a source you control would deal damage this turn, it
     // deals double that damage instead" with nothing to deal any): a spell that doubles our damage this turn is cast in our first
