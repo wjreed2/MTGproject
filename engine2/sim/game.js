@@ -1007,6 +1007,7 @@ class Game {
         if (e.op === 'cant_lose') { if (e.rd && e.rd.unread) this.skip(d.name, "can't lose the game not read: " + String(e.rd.unread).slice(0, 80)); continue; }   // read/cant_lose.js: Table#cantLose / #cantWin; Worship's floor: prevent.js
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
+        if (e.op === 'copy_spell' && d.prepDef && d.entersPrepared && /^this creature enters prepared\.?$/i.test(String(rec.a.text || '').trim()) && /^while it'?s prepared, you may cast a copy of its spell\b/i.test(String(e.text || '').trim())) continue;   // (a336 Quill-Blade Laureate: the reminder of "enters prepared", Game#move prepares it)
         if (e.op === 'choose' && e.rdBy === 'space_sculptor') continue;   // c5 (Space Beleren): Game#assignSectors
         if (e.op === 'choose' && ['deck_rule', 'draft'].includes((RCHOOSE.read(e, rec.a, d) || {}).by)) continue;   // (e3 Leovold's Operative: draft rules)   // t326 (Jace, Multiverse Architect: "… can be your commander", read/choose.js)
         if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;
@@ -9202,6 +9203,14 @@ class Game {
           if (this.pilot && this.pilot.spellXCap) { const drawsUs = se.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && !e.condition && (!e.target || e.target.who === 'you' || (tpUs && e.target.who === 'target_player')));
             try { const k = +this.pilot.spellXCap(this, obj, x, drawsUs); if (Number.isFinite(k)) x = Math.min(x, k); } catch (_) { /* keep x */ } }
           if (x < xLo) return null; } }
+      // a326 game 25 (Black Sun's Zenith cast for X=12 into 1/1 and 2/2 tokens, Oblivion Stone left in hand): X -1/-1 counters on each
+      // creature, or X damage to each creature and no player, on the AI's own cast: no more X than kills the toughest opponent's creature
+      if (!this.isHuman && this._xCapAsk && !d.isPermanent && this.table) {
+        const sw = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature') && !e.target.object.controller
+          && ((e.op === 'put_counter' && e.counter_kind === '-1/-1') || (e.op === 'damage' && e.target.who !== 'each_player')));
+        const theirs = sw ? this.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this).isCreature(o) && !(sw.op === 'damage' && (o.home || this).hasKw(o, 'indestructible'))) : [];
+        if (theirs.length) { const need = Math.max(...theirs.map(o => { const h = o.home || this; return Math.max(1, h.chars(o).toughness - (sw.op === 'damage' ? (o.damage || 0) : 0)); }));
+          x = Math.max(xLo, Math.min(x, need)); } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
@@ -9877,7 +9886,7 @@ class Game {
     for (const p of parts) {
       if (p.k === 'life') life += p.n;
       else if (p.k === 'discard') discard += p.n;
-      else if (p.k === 'sac') { if (this.gyExtraSacCands(p, obj).length < p.n) return false; }
+      else if (p.k === 'sac') { const own = given ? (obj.def.additional || []).filter(x => x && x.kind === 'sacrifice').reduce((a, x) => a + (+x.n || 1), 0) : 0; if (this.gyExtraSacCands(p, obj).length < p.n + own) return false; }   // (a spell's own "sacrifice a creature" takes one too: Village Rites under Maestros Ascendancy)
       else if (p.k === 'gy_exile') { exile += p.n; if (this.gyCostCands({ types: p.types }, obj).length < p.n) return false; }
       else if (p.k === 'counters') { if (!this.counterPay(obj, p.rc)) return false; }
       else if (p.k === 'forage') { if (!require('./kwaction').can(this, { act: 'forage', not: obj }, obj)) return false; }   // e2 (Osteomancer Adept): not the spell's own card

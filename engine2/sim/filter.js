@@ -46,13 +46,17 @@ const textCache = new Map();
 function interpretText(text) {
   const key = lc(text).trim();
   if (textCache.has(key)) return textCache.get(key);
-  let rest = key;
+  let rest = key; const rest0 = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // twin (Padishah Emperor Shaddam IV: "target creature with the greatest power among creatures your opponents control"): the
   // greatest (or tied for it) among the creatures of the source's controller's opponents
   eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
     return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
+  // a310 game 85 (Gix's Command: "Each opponent sacrifices a creature with the greatest power among creatures they control", a gap):
+  // the creature's own controller's greatest (or tied for it): each player's sacrifice among their own creatures
+  eat(/^(?:with )?the greatest (power|toughness) among creatures (?:they control|that player controls)$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false;
+    const k = /toughness/.test(rest0) ? 'toughness' : 'power', v = h.chars(o)[k]; return h.bf.filter(y => (y.home || h) === h && h.isCreature(y)).every(y => h.chars(y)[k] <= v); });
   // b56 (The Muckslinger Gang: "Creature spells you control and creature cards you own in any zone other than the battlefield or the
   // stack get +3/+3"): never a permanent (the battlefield's are its other line's)
   eat(/^creature spells you control and creature cards you own in any zone other than the battlefield or the stack$/g, (g, o) => o.zone !== 'battlefield');
@@ -265,8 +269,9 @@ function interpretText(text) {
     // "with no counters on it / them" (Heartless Act, Damning Verdict): no counter of any kind (122)
     eat(/\bwith no counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0));
     // "with total power and toughness 5 or less" (Cut Down): its power plus its toughness, now
-    { const tm = /\bwith total power and toughness (\d+) or (less|greater)\b/.exec(rest);
-      if (tm) { const n = +tm[1], less = tm[2] === 'less'; eat(/\bwith total power and toughness \d+ or (?:less|greater)\b/g, (g, o) => { const ch = (o.home || g).chars(o), t = ch.power + ch.toughness; return less ? t <= n : t >= n; }); } }
+    // (a316: Meek Attack's "a creature card with total power and toughness 5 or less", read without its "with", a gap)
+    { const tm = /(?:\bwith |^)total power and toughness (\d+) or (less|greater)\b/.exec(rest);
+      if (tm) { const n = +tm[1], less = tm[2] === 'less'; eat(/(?:\bwith |^)total power and toughness \d+ or (?:less|greater)\b/g, (g, o) => { const ch = (o.home || g).chars(o), t = ch.power + ch.toughness; return less ? t <= n : t >= n; }); } }
     // "permanents attached to creatures", "Auras attached to a land" (End Hostilities, Pyramids, Savaen Elves): attached to a
     // permanent of that type (301.5, 303.4)
     { const am = /\battached to (?:an? )?(creature|land|artifact|permanent)s?\b/.exec(rest);
@@ -401,6 +406,9 @@ function interpretText(text) {
   eat(/\bin (?:their|that player'?s) hand\b/g, (g, o) => o.zone === 'hand');   // e3 (Inquisition): the hand counted is that player's (quantity's count-of branch picks the player)
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
+  // a336 (Secret Tunnel: "Two target creatures you control that share a creature type"): each target one that shares a creature type
+  // with another creature its controller has (the pair itself is not compared: each is read alone)
+  eat(/^that share a creature type$/g, (g, o) => sharesType(o.home || g, o, false));
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   // T326 (Mistform Warchief: "Creature spells you cast that share a creature type with this creature cost {1} less"): the object
   // and the source (src: the permanent whose static it is) have a creature type in common, the source's as it is now (its
@@ -993,6 +1001,11 @@ function interpretText(text) {
   eat(/^each creature returned this way$/g, (g, o) => { const T = g.table || g, rc = T.runCtx; return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^each of the created [a-z' -]+ tokens$/g, (g, o) => { const T = g.table || g, rc = T.runCtx; return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^each of them$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; if (ev && Array.isArray(ev.records) && ev.records.length) return ev.records.some(r => r.src === o); return !!(rc && rc.last && rc.last.includes(o)); });
+  // tw a318 (Triton Tactics' "tap each creature that was blocked by one of those creatures this turn", read by an Isochron Scepter's
+  // castable check, a gap at each seat): the attackers the running spell's targets blocked this turn (table.js blockedThisTurn; the
+  // tap itself is effects.js tap 'blocked_by_those')
+  eat(/^each creature that was blocked by one of those creatures this turn$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, tid = g.table ? g.table.turnId() : g.turnKey;
+    const those = (rc && rc.aimed) || []; return those.some(b => b && b.blockedThisTurn && b.blockedThisTurn.turn === tid && (b.blockedThisTurn.atts || []).includes(o)); });
   eat(/^those creatures targeted by the spell$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; return !!(ev && ev.obj && (ev.targets || []).includes(o)); });
   eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
@@ -1636,7 +1649,7 @@ function quantity(g, n, ctx, dflt) {
   // {C}": nothing before it in the ability; "that much" is the counters its cost removed (Game#activate ctx.removedCounters)
   else if (rda.what === 'carry' && !rda.step && ctx && ctx.activated && ctx.amount == null && ctx.removedCounters != null && /^remove one or more [^:]*\bcounters\b[^:]*:[^.]*\bthat much\b/i.test(String(ctx.abilityText || ''))) v = ctx.removedCounters;   // (T263: with a wrapper too, "an additional {B} for each …" plus 1)
   else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
-  else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : ctx && ctx.src && ctx.src.zone === 'battlefield' ? 0 : null;   // "half X", "twice X": X as paid (a permanent not cast: 0, 107.3m)
+  else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : ctx && ctx.src && (ctx.src.zone === 'battlefield' || ctx.src.isToken) ? 0 : null;   // "half X", "twice X": X as paid (a permanent not cast: 0, 107.3m; a312 game 32: a token copy of The Master of Keys gone by the legend rule too)
   else v = quantity0(g, rda.base ?Object.assign({}, n, { kind: 'variable', formula: rda.base }) : n, ctx, rda.base ? null : dflt);   // the wrapped words alone
   if (v == null && rda.what === 'carry') v = carried(ctx, g);
   // c5c34c (Arcee, Acrobatic Coupe): "Whenever you cast a spell that targets one or more creatures or Vehicles you control, put that many
@@ -1986,7 +1999,10 @@ function ownAmount(g, r, ctx) {
     else if (r.of === 'died' || thatEvt) o = ctx && ctx.evt && ctx.evt.obj;
     else if (r.of === 'exiledWay') { const L = ctx && (ctx.exiledWay || ctx.exiled); if (!L || !L.length) return 0; o = L[L.length - 1]; }
     else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0]));
-      if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
+      if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } }
+      // (a403: Joven and Chandler, "whenever an artifact is put into a graveyard from the battlefield, put … equal to that artifact's mana
+      // value"): with nothing the ability took or targeted, the trigger's own object
+      if (!o && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def) o = ctx.evt.obj; }
     if (!o || !o.def) return null;
     if (r.stat === 'mv') return mvNow(o);
     if (o.zone === 'battlefield') { const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat]); }
