@@ -1379,5 +1379,16 @@ row('Codie, Ravenous Codex', () => {
   const r = turn(['Codie, Ravenous Codex', 'Savannah Lions', 'Plains x20'], ['Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Savannah Lions', 'hand'); H.put('me:Codie, Ravenous Codex'); H.put('op:Sheoldred, the Apocalypse'); g.you.life = 9; });
   check('Savannah Lions cast beside our Codie under an opponent\'s Sheoldred: no gap', r.log.some(s => /cast Savannah Lions/.test(s)) && r.H.skips().length === 0, [r.H.skips(), r.log.filter(s => /cast/.test(s))]);
 });
+console.log('An opponent\'s cast trigger\'s fixed ping at a target opponent counts as a toll of our cast, its "second spell each turn" judged by the cast (a333 game 9: Archfiend of Ifnir cast at 2 life as the second spell into Hearthborn Battler)');
+row('Hearthborn Battler', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Grizzly Bears', 'Savannah Lions x2', 'Plains x20', 'Hill Giant x10'], ['Hearthborn Battler', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 4); H.put('me:Savannah Lions', 'hand'); H.put('me:Savannah Lions', 'hand'); H.put('op:Hearthborn Battler'); g.you.life = life;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const n = log.filter(s => /cast Savannah Lions/.test(s)).length;
+    check(`${life} life: ${n} Savannah Lions cast`, n === (life === 2 ? 1 : 2) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|Battler/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

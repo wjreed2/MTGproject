@@ -2691,7 +2691,10 @@ function makePilot(options) {
             return null; };
           const val = e => e.n.kind === 'fixed' ? +e.n.value || 0 : mvN(e) != null ? mvN(e) : spellsN(e) || 0;
           const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && (((e.n.kind === 'fixed' || spellsN(e) !== null) && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'))
-            || (h !== g && mvN(e) !== null && ((e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that')) || /\bto that player\b/i.test(String(e.text || '')) || (e.op === 'damage' && e.target && e.target.who === 'any' && !(e.target.object && (e.target.object.types || []).length))))));
+            || (h !== g && mvN(e) !== null && ((e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that')) || /\bto that player\b/i.test(String(e.text || '')) || (e.op === 'damage' && e.target && e.target.who === 'any' && !(e.target.object && (e.target.object.types || []).length))))
+            // (a333 g9, Archfiend of Ifnir cast at 2 life as the turn's second spell into an opponent's Hearthborn Battler, "Whenever a player
+            // casts their second spell each turn, this creature deals 2 damage to target opponent"): a fixed ping its controller may aim at us
+            || (h !== g && e.n.kind === 'fixed' && (e.op === 'damage' || e.op === 'lose_life') && e.target && (e.target.who === 'target_opponent' || (e.op === 'damage' && e.target.who === 'any')) && !(e.target.object && (e.target.object.types || []).length))));
           // (house41, Welcoming Vampire cast with the last card in hand at 2 life into Painful Quandary: "that player loses 5 life unless
           // they discard a card"): the loss, when this cast leaves no card in hand to discard
           // (house53, Ghostly Prison cast at 2 life as the player an opponent's Maddening Hex enchants, "roll a d6. This Aura deals damage to
@@ -2745,7 +2748,10 @@ function makePilot(options) {
           const amp = h.bf.some(x => !x.phasedOut && (x.def.triggers || []).some(q => q.a && q.a.trigger && q.a.trigger.event === 'lifegain' && q.a.trigger.controller_scope === 'you' && (q.a.effects || []).some(y => y && y.op === 'lose_life' && y.target && /opponent/.test(String(y.target.who || '')) && y.n && /\bthat much\b/.test(String(y.n.formula || '')))));
           let ok = true;
           // (mix59, Scytheclaw Raptor "if it's not their turn": "their" is the caster's, judged from our seat)
-          try { ok = castSubOk(h, r, o, obj, g) && (!t.condition || F.condition(/\btheir\b/i.test(String(t.condition.text || '')) ? g : h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
+          // (a333 g9, Hearthborn Battler: the data's condition "a player casts their second spell each turn" restates the trigger's head,
+          // which castSubOk judges with this cast's place among the caster's spells)
+          const headCond = t.condition && /^(?:a player|an opponent|you) casts? (?:their|your) (?:first|second|third|fourth|fifth) spell each turn$/i.test(String(t.condition.text || '').trim());
+          try { ok = castSubOk(h, r, o, obj, g) && (!t.condition || headCond || F.condition(/\btheir\b/i.test(String(t.condition.text || '')) ? g : h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
           // (mix147: the data's metric "mana_spent<mana_value": true of a cast spending nothing with a mana value above 0, false of one paid in full)
           if (t.condition && String(t.condition.metric || '').replace(/\s+/g, '') === 'mana_spent<mana_value') { let sj = true; try { sj = castSubOk(h, r, o, obj, g); } catch (_) { sj = true; } ok = sj && freeCastNow && (+obj.def.mv || 0) > 0; }
           // (mix190 g41, Valgavoth cast free off its own Knowledge Pool at 7 life beside its own Roiling Vortex, "if no mana was spent to
