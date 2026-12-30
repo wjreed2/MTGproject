@@ -8169,7 +8169,10 @@ function makePilot(options) {
                 && !(e.rd && e.rd.may) && !/\bmay\b/i.test(String(e.text || ''))) { k += amt(e); continue; }
               // (mix211 g18, The Ur-Sphinx attacking with five cards left beside its own Raffine, Scheming Seer, "Whenever you attack, target
               // attacking creature connives X, where X is the number of attacking creatures"): a draw counted on the attackers is one each
-              if (e && e.op === 'draw' && !e.condition && !optional(r, e) && e.n && e.n.kind === 'count' && e.n.of && /^attacking creatures$/i.test(String(e.n.of.text || '').trim()) && (!e.target || e.target.who === 'you')) { k += cards ? 1 : per; continue; }
+              // (a309 game 77, The Ur-Dragon: "Whenever one or more Dragons you control attack, draw that many cards", nineteen Dragons sent
+              // beside Dragonhawk's exile with 34 cards left: decked mid-combat) "that many" is one card for each attacker that fits
+              // (the ability's later "then you may put a permanent card …" is not this step's "may")
+              if (e && e.op === 'draw' && !e.condition && !/\bmay\b/i.test(String(e.text || '')) && e.n && e.n.kind === 'count' && e.n.of && /^(?:attacking creatures|that attacked)$/i.test(String(e.n.of.text || '').trim()) && (!e.target || e.target.who === 'you')) { k += cards ? 1 : per; continue; }
               if (!e || e.condition || optional(r, e) || !e.n) continue;
               if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * amt(e);
               else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you') && e.n.kind === 'fixed') k += +e.n.value || 0; }

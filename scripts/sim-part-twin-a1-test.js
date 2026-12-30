@@ -1087,5 +1087,17 @@ row("Niv-Mizzet, Visionary", () => {
     check(`${lib} cards left after the draw, two opponents (6 cards): ${lib < 6 ? 'held' : 'cast'}`, cast === lib >= 6 && !g.lost, log.filter(s => /Approach|draws|empty/.test(s)));
   }
 });
+console.log('"Whenever one or more Dragons you control attack, draw that many cards" counts one card for each Dragon sent against the library (a309 game 77: The Ur-Dragon sent nineteen Dragons with fewer cards left, decked mid-combat)');
+row('The Ur-Dragon', () => {
+  for (const lib of [3, 10]) {
+    const { H, g, log } = turn(['The Ur-Dragon', 'Shivan Dragon x3', 'Mountain x8'], ['Plains x8'], (H, g) => {
+      H.put('me:The Ur-Dragon'); puts(H, 'me', 'Shivan Dragon', 3);
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const a = log.find(s => /attack with/.test(s)) || '', n = a ? a.replace(/^.*attack with /, '').split(', ').reduce((k, x) => k + (/^(\d+)×/.test(x) ? +/^(\d+)×/.exec(x)[1] : 1), 0) : 0;
+    if (lib === 3) check('3 cards left: fewer than three Dragons attack, the player still in', !!a && n < 3 && !g.lost, [a, log.filter(s => /draws|empty/.test(s))]);
+    else check('10 cards left: all four attack', n === 4, a);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
