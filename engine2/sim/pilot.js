@@ -2539,6 +2539,11 @@ function makePilot(options) {
       // (a323 game 23, Notion Rain at 2 life: "Surveil 2, then draw two cards. Notion Rain deals 2 damage to you."): damage to us the same
       const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && (x.op === 'lose_life' || (x.op === 'damage' && x.target && x.target.who === 'you' && !x.target.object)) && !x.condition && (!x.target || x.target.who === 'you') && x.n).reduce((n, x) => n + amt(x), 0);
       if (fixed > 0 && fixed >= g.you.life && !lossMoot(g)) return true; }
+    // (a325 game 27, Ad Nauseam at 4 life: "Reveal the top card of your library and put that card into your hand. You lose life equal to
+    // its mana value. You may repeat this process …", Past in Flames revealed, out at 0): the first card is taken whatever it is; held
+    // when one card in five or more of our library would take our life
+    if (/\breveal the top card of your library and put that card into your hand\. you lose life equal to its mana value\b/i.test(String(d.text || '')) && !lossMoot(g)) {
+      const lib = g.you.library.filter(c => c && c.def); if (lib.length && lib.filter(c => (+c.def.mv || 0) >= g.you.life).length * 5 >= lib.length) return true; }
     // (mix60, Flame Rift at 2 life: "deals 4 damage to each player"): a fixed damage to each player as large as our life, unless every
     // opponent dies of it too
     // (a306 seed-66306 g39, Rupture at 1 life: "Sacrifice a creature. Rupture deals damage equal to that creature's power to each creature

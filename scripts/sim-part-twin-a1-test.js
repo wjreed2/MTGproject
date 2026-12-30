@@ -1308,5 +1308,15 @@ row('Notion Thief', () => {
   try { go.draw(1); } catch (e) { err = String(e.message || e).slice(0, 80); }
   check('the opponent draws one: our Thief takes it, theirs takes it back, the opponent draws it', !err && go.you.hand.length === o0 + 1 && g.you.hand.length === h0, [err, go.you.hand.length - o0, g.you.hand.length - h0]);
 });
+console.log('Ad Nauseam\'s first card is taken whatever it is: held when a fifth or more of the library would take our life (a325 game 27: cast at 4 life, Past in Flames revealed, out at 0)');
+row('Ad Nauseam', () => {
+  for (const life of [4, 30]) {
+    const { g, log } = turn(['Ad Nauseam', 'Swamp x20', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 5); H.put('me:Ad Nauseam', 'hand'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Ad Nauseam/.test(s));
+    check(`${life} life, half the library Hill Giants: ${life === 4 ? 'held' : 'cast'}`, cast === (life === 30) && !g.eliminated, [g.you.life, log.filter(s => /cast|reveal/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
