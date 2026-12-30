@@ -903,5 +903,14 @@ row('Captain America, First Avenger', () => {
   check('Hill Giant (3) and Grizzly Bears both die; nothing fizzles', !H.bf('op').some(x => /Hill Giant|Grizzly Bears/.test(x)) && !H.log(/fizzles/, 9).length, [H.bf('op'), H.log(/./, 12)]);
 });
 
+console.log('"Put a creature card with total power and toughness 5 or less from your hand onto the battlefield" reads the total (a316: Meek Attack, a gap)');
+row('Meek Attack', () => {
+  const H = table(['Meek Attack', 'Raging Goblin', 'Hill Giant', 'Mountain x20'], ['Plains x8']); const g = H.G('me');
+  const ma = H.put('me:Meek Attack'); H.put('me:Raging Goblin', 'hand'); H.put('me:Hill Giant', 'hand'); puts(H, 'me', 'Mountain', 2);
+  H.t.active = g; g.phase = 'main1';
+  const rec = ma.def.activated[0], info = g.activatable(ma, rec); if (info) g.activate(ma, rec, info); H.settle();
+  check('Raging Goblin (2) put in, Hill Giant (6) not; no gap', H.bf('me').some(x => /^Raging Goblin/.test(x)) && !H.bf('me').some(x => /^Hill Giant/.test(x)) && H.skips().length === 0, [H.bf('me'), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

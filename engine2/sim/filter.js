@@ -264,8 +264,9 @@ function interpretText(text) {
     // "with no counters on it / them" (Heartless Act, Damning Verdict): no counter of any kind (122)
     eat(/\bwith no counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0));
     // "with total power and toughness 5 or less" (Cut Down): its power plus its toughness, now
-    { const tm = /\bwith total power and toughness (\d+) or (less|greater)\b/.exec(rest);
-      if (tm) { const n = +tm[1], less = tm[2] === 'less'; eat(/\bwith total power and toughness \d+ or (?:less|greater)\b/g, (g, o) => { const ch = (o.home || g).chars(o), t = ch.power + ch.toughness; return less ? t <= n : t >= n; }); } }
+    // (a316: Meek Attack's "a creature card with total power and toughness 5 or less", read without its "with", a gap)
+    { const tm = /(?:\bwith |^)total power and toughness (\d+) or (less|greater)\b/.exec(rest);
+      if (tm) { const n = +tm[1], less = tm[2] === 'less'; eat(/(?:\bwith |^)total power and toughness \d+ or (?:less|greater)\b/g, (g, o) => { const ch = (o.home || g).chars(o), t = ch.power + ch.toughness; return less ? t <= n : t >= n; }); } }
     // "permanents attached to creatures", "Auras attached to a land" (End Hostilities, Pyramids, Savaen Elves): attached to a
     // permanent of that type (301.5, 303.4)
     { const am = /\battached to (?:an? )?(creature|land|artifact|permanent)s?\b/.exec(rest);
