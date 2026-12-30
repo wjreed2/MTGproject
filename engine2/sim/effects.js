@@ -973,6 +973,13 @@ function selfOnlyGood(it) {
 }
 /** e2 (Deadly Cover-Up): the card the step before exiled (ctx.exiled, else the exiled one of ctx.last). */
 const exiledNowOf = ctx => (ctx.exiled || []).slice(-1)[0] || (ctx.last || []).filter(o => o && o.def && o.zone === 'exile').slice(-1)[0] || null;
+// a310 game 3 (Zethi, Arcane Blademaster's Fierce Guardianship copy at its own Tithe copy): a copy cast paying its costs (707.12) is
+// cast by the AI only when the pilot scores it worth casting now (a counterspell with only our own spell to aim at is not); a person
+// was asked the may already
+function paidCopyWanted(g, cp) {
+  if (g.isHuman || g.pilot.mayCast) return true;
+  return g.pilot.priority(g, cp) > 0;
+}
 function thatCopyWorth(h, it) {
   if (!it || !it.obj || !h.table) return null;
   const effs = (it.obj.def.statics || []).flatMap(r => r.a.effects || []);
@@ -12969,6 +12976,7 @@ const OPS = {
           const cp = g.newObj(require('./cards').copyFace(c.def), 'exile'); cp.isCopy = false; cp.castCopy = true; cp.copyOf = c;
           const ci = g.castable(cp, 'hand');
           if (!ci) { g._remove(cp); cp.zone = 'gone'; g.note(`    can't cast a copy of ${c.def.name} now`); continue; }
+          if (!paidCopyWanted(g, cp)) { g._remove(cp); cp.zone = 'gone'; g.note(`    the copy of ${c.def.name} is not cast`); continue; }
           g.note(`    casts a copy of ${c.def.name}`); g.cast(cp, ci); any = true; }
         return any;
       }
@@ -13003,6 +13011,7 @@ const OPS = {
           const cp = g.newObj(require('./cards').copyFace(c.def), 'exile'); cp.isCopy = false; cp.castCopy = true; cp.copyOf = c;
           const ci = g.castable(cp, 'hand');
           if (!ci) { g._remove(cp); cp.zone = 'gone'; g.note(`    can't cast a copy of ${c.def.name} now`); continue; }
+          if (!paidCopyWanted(g, cp)) { g._remove(cp); cp.zone = 'gone'; g.note(`    the copy of ${c.def.name} is not cast`); continue; }
           g.note(`    casts a copy of ${c.def.name}`); g.cast(cp, ci); any = true; }
         if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }
       if (rd.all) { let any = false; for (const c of ex) { if (cg.over) break; done.add(c); any = cg.castCopyOf(c, ctx.src.def.name, { must: !!rd.must }) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
@@ -27185,7 +27194,10 @@ function estimate(g, list, ctx) {
     // one of mana value 1 or less that makes no mana: OPS.sacrifice_forced, the AI's may) with none such sacrifices nothing, and its
     // "if you do" gives nothing
     if (e.op === 'sacrifice_forced' && !sacNone && e.rd && e.rd.may && e.rd.who === 'you' && !e.rd.any && !(ctx && ctx.activated) && e.target && e.target.object && !e.target.object.all && g.bf && g.pilot && !g.pilot.chooseMay) {
-      let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== (ctx && ctx.src) && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length)) && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
+      // (a310 game 76, Gorbag of Minas Morgul: "you may sacrifice it", it the Goblin or Orc that dealt the damage, a filter gap): a
+      // sacrifice of the event's object weighs that one alone
+      const evtIt = e.rd.form === 'that' && e.rd.of === 'evt' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? ctx.evt.obj : null;
+      let some = true; try { some = (evtIt ? [evtIt] : g.bf).some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== (ctx && ctx.src) && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length)) && (evtIt || F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src))); } catch (_) { some = true; }
       if (!some) { sacNone = true; continue; }
     }
     if (sacNone && e.op === 'branch' && e.condition && (() => { try { return require('./read/branch').isDid(e.condition, ['you']); } catch (_) { return false; } })()) continue;
@@ -27193,7 +27205,8 @@ function estimate(g, list, ctx) {
     // chosen with no creature of ours): a sacrifice of one of ours with none of ours there sacrifices nothing, and the amount read off
     // the creature it sacrificed (read/amount 'stat' of 'that' / 'sacrificed' / 'it') is none
     if (e.op === 'sacrifice_forced' && !sacNone && e.target && e.target.who === 'you' && !e.target.n_targets && e.target.object && !e.target.object.all && !(e.rd && e.rd.any) && (e.target.object.types || []).length && g.bf) {
-      let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
+      const evtIt = e.rd && e.rd.form === 'that' && e.rd.of === 'evt' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? ctx.evt.obj : null;   // (the event's object alone, as above)
+      let some = true; try { some = evtIt ? evtIt.zone === 'battlefield' && (evtIt.home || g) === g : g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
       if (!some) { sacNone = true; continue; }
     }
     if (sacNone && e.op === 'damage' && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r.what === 'stat' && ['that', 'sacrificed', 'it'].includes(String(r.of || '')); } catch (_) { return false; } })()) continue;
@@ -27383,7 +27396,10 @@ function estimate(g, list, ctx) {
         // one target creature of ours is worth something only to one that is summoning sick without it
         const f = e.target && e.target.object;
         if (/^haste$/i.test(e.keyword || '') && e.target && e.target.n_targets && f && !f.all && f.controller !== 'opp' && (f.types || []).length === 1 && f.types[0] === 'creature' && g.bf && g.table && !(ctx && ctx.evt)) {
-          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && o.sick && !g.hasKw(o, 'haste') && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          // (a310 game 100, Footfall Crater's granted "{T}: Target creature gains trample and haste", haste's target read as "same target
+          // creature", a filter gap): the earlier effect's target, any creature here
+          const same = /^(?:the )?same target\b/i.test(String(f.text || '')) ? { text: null } : {};
+          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && o.sick && !g.hasKw(o, 'haste') && F.matches(g, Object.assign({}, f, { controller: null }, same), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
         if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break; }

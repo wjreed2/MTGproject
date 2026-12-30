@@ -798,5 +798,59 @@ row('Ghostway', () => {
   check('no creature of ours: not cast', !log.some(s => /cast Ghostway/.test(s)), log);
 });
 
+console.log('A copy of a counterspell cast with only our own spell to aim at is not cast (a310 game 3: Zethi\'s Fierce Guardianship copy countered its own Tithe copy)');
+row('Zethi, Arcane Blademaster', () => {
+  const H = table(['Zethi, Arcane Blademaster', 'Fierce Guardianship', 'Tithe', 'Plains x10', 'Island x10'], ['Plains x9']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Island', 4); puts(H, 'me', 'Plains', 2); puts(H, 'op', 'Plains', 9); const z = H.put('me:Zethi, Arcane Blademaster'); z.sick = false;
+  for (const n of ['Tithe', 'Fierce Guardianship']) { const c = H.put('me:' + n, 'exile'); c.counters = { kick: 1 }; }
+  H.turn('me', { attack: [['me:Zethi, Arcane Blademaster', 'op']] });
+  check('the Tithe copy resolves (two Plains found): not countered by our own copy', !H.log(/Tithe is countered/, 9).length && !H.log(/copy of Fierce Guardianship$/, 9).length, H.log(/Tithe|Guardianship/, 20));
+});
+
+console.log('"{B}: This creature gets +1/+1 until end of turn" (no target) is not activated on a creature of ours that can\'t attack (a310 game 48: Nirkana Revenant pumped sixteen times the turn it was cast)');
+row('Nirkana Revenant', () => {
+  const go = sick => { const { log } = turn(['Nirkana Revenant', 'Hill Giant', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 9); H.put('me:Hill Giant'); H.put('me:Nirkana Revenant', sick ? 'hand' : 'battlefield');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }); return log; };
+  const a = go(true), b = go(false);
+  check('cast this turn (summoning sick), a Hill Giant beside it: not pumped', !a.some(s => /activate Nirkana Revenant/.test(s)), a);
+  check('able to attack: pumped', b.some(s => /activate Nirkana Revenant/.test(s)), b);
+});
+
+console.log('"Each opponent sacrifices a creature with the greatest power among creatures they control": each its own biggest (a310 game 85: Gix\'s Command, a gap)');
+row("Gix's Command", () => {
+  for (const modes of [[2, 3], null]) {
+    const H = table(["Gix's Command", 'Swamp x20'], ['Hill Giant', 'Llanowar Elves', 'Plains x8'], ['Grizzly Bears', 'Llanowar Elves', 'Plains x8']);
+    H.put('op:Hill Giant'); H.put('op:Llanowar Elves'); H.put('op2:Grizzly Bears'); H.put('op2:Llanowar Elves');
+    H.cast("me:Gix's Command", Object.assign({ pool: ['B', 'B', 'C', 'C', 'C'] }, modes ? { modes } : {}));   // (null: the AI's modes, weighed by the edict's hits)
+    if (modes) check('the edict: Hill Giant and Grizzly Bears sacrificed, the Elves stay', !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Llanowar Elves') && !H.bf('op2').includes('Grizzly Bears') && H.bf('op2').includes('Llanowar Elves'), [H.bf('op'), H.bf('op2')]);
+    check((modes ? 'chosen modes' : "the AI's modes") + ': no gap', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('"Whenever a Goblin or Orc you control deals combat damage to a player, you may sacrifice it": the AI weighs that one creature (a310 game 76: Gorbag of Minas Morgul, a gap each hit)');
+row('Gorbag of Minas Morgul', () => {
+  const H = table(['Gorbag of Minas Morgul', 'Raging Goblin', 'Mountain x20'], ['Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const gb = H.put('me:Gorbag of Minas Morgul'), rg = H.put('me:Raging Goblin'); gb.sick = false; rg.sick = false;
+  H.turn('me', { attack: [['me:Gorbag of Minas Morgul', 'op'], ['me:Raging Goblin', 'op']] });
+  check('both hit: no gap', H.G('op').you.life === 37 && H.skips().length === 0, [H.life(), H.skips()]);
+  check('Gorbag itself is not sacrificed', H.bf('me').some(x => /^Gorbag/.test(x)), H.bf('me'));
+});
+
+console.log('"{T}: Target creature gains trample and haste until end of turn" (haste\'s target "same target creature") is weighed without a gap (a310 game 100: Footfall Crater on an Island)');
+row('Footfall Crater', () => {
+  const go = sick => { const H = table(['Footfall Crater', 'Hill Giant', 'Mountain x20'], ['Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const isl = H.put('me:Mountain'); const fc = H.put('me:Footfall Crater'); g.attach ? g.attach(fc, isl) : (fc.attachedTo = isl); const hg = H.put('me:Hill Giant');
+    for (const o of g.bf) o.sick = false; if (sick) hg.sick = true;
+    H.t.active = g; g.phase = 'main1'; const n0 = H.log(/./, 99999).length; real.mainPhase(g); return { log: H.log(/./, 99999).slice(n0), gaps: H.skips() }; };
+  const a = go(false), b = go(true);
+  check('no gap', !a.gaps.length && !b.gaps.length, [a.gaps, b.gaps]);
+  check('Hill Giant able to attack: the land is not tapped for it', !a.log.some(s => /gains trample/.test(s)), a.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -35,6 +35,12 @@ const COPIES_BACK = /\bits controller creates (?:a|an|two|three|\d+) tokens? tha
 const copiesBack = d => !!d && COPIES_BACK.test(String(d.text || ''));
 /** Our creature for such a spell: not a token or a legend (the copies would die to the legend rule), with an enters or dies
  *  trigger worth having twice; null when there is none. `cands` null: any of ours. */
+/** Whether an ability's effect text (after its cost) is about the source itself: "This creature …", "~ …", its name or first name. */
+function selfSubject(text, obj) {
+  const t = String(text || '').replace(/^[^:"]*:\s*/, '').trim(), nm = String((obj && obj.def && obj.def.name) || '').split(' // ')[0];
+  if (/^(?:this (?:creature|permanent|artifact|land)|~)(?=\s|$)/i.test(t)) return true;
+  return !!nm && [nm, nm.split(',')[0]].some(n => n && t.toLowerCase().startsWith(n.toLowerCase() + ' '));
+}
 function copyBackPick(g, cands) {
   const worth = o => (o.def.triggers || []).reduce((s, r) => s + (r.a && r.a.trigger && /^(?:etb|dies)$/.test(r.a.trigger.event || '') ? Math.max(0, effects.estimate(g, r.a.effects || [], {})) : 0), 0);
   const own = (cands || g.bf).filter(o => o.zone === 'battlefield' && !g.isForeign(o) && g.isCreature(o) && !o.isToken && !o.def.isLegendary && !g.hasKw(o, 'shroud') && !g.hasKw(o, 'indestructible') && worth(o) > 0);
@@ -4059,7 +4065,9 @@ function makePilot(options) {
         // (u mix328 g24: Azula, Ruthless Firebender, back from the graveyard that turn, summoning sick, pumped "Until end of turn, Azula
         // gets +1/+1 … and gains menace" with the mana, then not attacking): a pump or keyword only on the creature itself, before our
         // combat, is worth nothing on one that can't attack (unless it is haste it gains)
-        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
+        // (a310 game 48: Nirkana Revenant's "{B}: This creature gets +1/+1 until end of turn", read with no target at all, pumped sixteen
+        // times the turn it was cast): a pump with no target whose text names the source itself ("This creature", its name) too
+        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))
           && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || ''))) && !canAttack(g, obj)) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;

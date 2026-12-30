@@ -46,13 +46,17 @@ const textCache = new Map();
 function interpretText(text) {
   const key = lc(text).trim();
   if (textCache.has(key)) return textCache.get(key);
-  let rest = key;
+  let rest = key; const rest0 = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // twin (Padishah Emperor Shaddam IV: "target creature with the greatest power among creatures your opponents control"): the
   // greatest (or tied for it) among the creatures of the source's controller's opponents
   eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
     return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
+  // a310 game 85 (Gix's Command: "Each opponent sacrifices a creature with the greatest power among creatures they control", a gap):
+  // the creature's own controller's greatest (or tied for it): each player's sacrifice among their own creatures
+  eat(/^(?:with )?the greatest (power|toughness) among creatures (?:they control|that player controls)$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false;
+    const k = /toughness/.test(rest0) ? 'toughness' : 'power', v = h.chars(o)[k]; return h.bf.filter(y => (y.home || h) === h && h.isCreature(y)).every(y => h.chars(y)[k] <= v); });
   // b56 (The Muckslinger Gang: "Creature spells you control and creature cards you own in any zone other than the battlefield or the
   // stack get +3/+3"): never a permanent (the battlefield's are its other line's)
   eat(/^creature spells you control and creature cards you own in any zone other than the battlefield or the stack$/g, (g, o) => o.zone !== 'battlefield');
