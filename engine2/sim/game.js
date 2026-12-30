@@ -9758,6 +9758,16 @@ class Game {
         if (!(this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(x => x !== obj && x.zone === 'battlefield' && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return false;
         continue;
       }
+      // (a339 g7, Drown in the Loch's "Destroy target creature with mana value less than or equal to the number of cards in its
+      // controller's graveyard" cast with every opponent's graveyard empty: read/destroy.js mvMax, which the data's filter dropped):
+      // a creature within its controller's graveyard count
+      if (e.op === 'destroy' && e.target && e.target.n_targets && e.target.object && !e.target.up_to && !e.condition) {
+        let xr = null; try { xr = require('./read/destroy').read(e, null, obj && obj.def); } catch (_) { xr = null; }
+        if (xr && xr.mvMax === 'controller_gy') {
+          const F0 = require('./filter'), gs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+          if (!gs.some(h => h.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && (x.def.mv || 0) <= h.you.graveyard.length && F0.matches(this, Object.assign({}, e.target.object, { controller: e.target.object.controller || null }), x, obj) && effects.legalTarget(this, x, { src: obj })))) return false;
+        }
+      }
       // tw a76 game 9 (Mages' Contest cast in its own main phase with nothing on the stack: "You and target spell's controller bid
       // life", read/lose_life.js bid_life): its target is a spell on the stack other than itself (601.2c)
       if (e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())) {

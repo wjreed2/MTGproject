@@ -1441,5 +1441,16 @@ row('Sphinx of the Second Sun', () => {
     check(`${life} life: Sphinx cast, ${extra ? 'with' : 'without'} the extra beginning phase`, log.some(s => /cast Sphinx of the Second Sun/.test(s)) && extra === (life === 6) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Sphinx|beginning|Sheoldred/.test(s))]);
   }
 });
+console.log('A destroy whose target\'s mana value is capped by its controller\'s graveyard has a legal target only within that cap (a339 game 7: Drown in the Loch cast with no fitting creature, its destroy mode fizzled)');
+row('Drown in the Loch', () => {
+  for (const theirs of [0, 2]) {
+    const { H, log } = turn(['Grizzly Bears', 'Drown in the Loch', 'Island x8', 'Hill Giant', 'Craw Wurm', 'Doomed Traveler'], ['Savannah Lions', 'Plains x8', 'Fleecemane Lion', 'Guide of Souls'], (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Swamp'); H.put('me:Drown in the Loch', 'hand'); H.put('op:Fleecemane Lion'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Craw Wurm', 'graveyard');
+      for (const c of ['Savannah Lions', 'Guide of Souls'].slice(0, theirs)) H.put('op:' + c, 'graveyard');
+    });
+    const cast = log.some(s => /cast Drown in the Loch/.test(s));
+    check(`opponent's graveyard ${theirs}: ${theirs ? 'cast, Fleecemane Lion destroyed' : 'held'}`, cast === (theirs === 2) && H.bf('op').includes('Fleecemane Lion') === !theirs, [H.bf('op'), log.filter(s => /Drown|target|destroy/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
