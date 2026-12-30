@@ -1630,7 +1630,7 @@ function quantity(g, n, ctx, dflt) {
   // {C}": nothing before it in the ability; "that much" is the counters its cost removed (Game#activate ctx.removedCounters)
   else if (rda.what === 'carry' && !rda.step && ctx && ctx.activated && ctx.amount == null && ctx.removedCounters != null && /^remove one or more [^:]*\bcounters\b[^:]*:[^.]*\bthat much\b/i.test(String(ctx.abilityText || ''))) v = ctx.removedCounters;   // (T263: with a wrapper too, "an additional {B} for each …" plus 1)
   else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
-  else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : ctx && ctx.src && ctx.src.zone === 'battlefield' ? 0 : null;   // "half X", "twice X": X as paid (a permanent not cast: 0, 107.3m)
+  else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : ctx && ctx.src && (ctx.src.zone === 'battlefield' || ctx.src.isToken) ? 0 : null;   // "half X", "twice X": X as paid (a permanent not cast: 0, 107.3m; a312 game 32: a token copy of The Master of Keys gone by the legend rule too)
   else v = quantity0(g, rda.base ?Object.assign({}, n, { kind: 'variable', formula: rda.base }) : n, ctx, rda.base ? null : dflt);   // the wrapped words alone
   if (v == null && rda.what === 'carry') v = carried(ctx, g);
   // c5c34c (Arcee, Acrobatic Coupe): "Whenever you cast a spell that targets one or more creatures or Vehicles you control, put that many

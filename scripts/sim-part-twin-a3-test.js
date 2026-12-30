@@ -885,5 +885,13 @@ row('Prosperous Partnership', () => {
   check('the three Hill Giants attack; no Treasure made before', atk >= 0 && /3× Hill Giant|Hill Giant, Hill Giant, Hill Giant/.test(log[atk]) && (act < 0 || act > atk), log);
 });
 
+console.log('"Put X +1/+1 counters on it and mill twice X cards" on entering without being cast: X is 0 (a312 game 32: a token copy of The Master of Keys, a gap)');
+row('The Master of Keys', () => {
+  const H = table(['The Master of Keys', 'Cackling Counterpart', 'Island x20'], ['Plains x8']); const g = H.G('me');
+  const mk = H.put('me:The Master of Keys');
+  H.cast('me:Cackling Counterpart', { pool: ['U', 'U', 'C', 'C'], aim: mk });
+  check('the token copy (not cast): nothing milled, no gap', g.you.graveyard.every(o => o.def.name === 'Cackling Counterpart') && H.skips().length === 0, [g.you.graveyard.map(o => o.def.name), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
