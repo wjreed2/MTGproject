@@ -188,6 +188,11 @@ function interpretText(text) {
   // c5c34c (Endemic Plague): "that share a creature type with the sacrificed creature": the creature sacrificed to cast it (Game#cast
   // src.sacrificedFor, its last known types)
   eat(/\bthat share a creature type with the sacrificed creature\b/g, (g, o, src) => { const sc = src && [].concat(src.sacrificedFor || [])[0]; if (!sc || !sc.def) return false; const ss = new Set((sc.def.subLc || []).map(x => String(x).toLowerCase())); if (sc.def.changeling) return (subsOf(o.home || g, o) || []).length > 0; return (subsOf(o.home || g, o) || []).some(x => ss.has(String(x).toLowerCase())); });
+  // (a317 game 68, Secret Tunnel: "Two target creatures you control that share a creature type can't be blocked this turn"): a
+  // pair the targets make (effects.js shareGrp keeps the chosen ones that do); each one a creature that shares a creature type
+  // with another creature its controller controls
+  eat(/\bthat share a creature type\b(?! with)/g, (g, o) => { const h = o.home || g, os = subsOf(h, o); if (!os.length) return false;
+    return h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && h.isCreature(x) && (() => { const xs = subsOf(h, x); return !!xs.length && (!!o.def.changeling || !!x.def.changeling || xs.some(t => os.includes(t))); })()); });
   eat(/\bexcept those that share a creature type with a creature that convoked this spell\b/g, (g, o, src) => { const cv = (src && src.convokedWith) || [], os = subsOf(o.home || g, o); return !cv.some(c => { const cs = subsOf(c.home || g, c); return !!os.length && !!cs.length && (!!o.def.changeling || !!c.def.changeling || os.some(t => cs.includes(t))); }); });   // 702.73a
   eat(/\b(?:that|which) crewed (?:it|this vehicle) this turn\b/g, (g, o, src) => !!(src && src.crewersTurn && src.crewersKey === (src.home || g).turnKey && src.crewersTurn.includes(o)));   // T226 (Game#crew)
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));
@@ -457,6 +462,9 @@ function interpretText(text) {
   // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
   eat(/(?:-1\/-1|\+1\/\+1|\b[a-z]+) counters? (?:is |are )?(?:placed|put) on (?:a|an|one or more) creatures?\b/g, (g, o) => o.zone !== 'battlefield' || (o.home || g).isCreature(o));
   // Tribute to the World Tree: "put two +1/+1 counters on the creature that entered" — the trigger's own creature
+  // (a329 games 60 and 64, Guide of Souls: "the same target attacking creature"): the one the step before chose (effects.js picks it
+  // as such); asked of any one object (the AI's weighing), it is one that step could have chosen
+  eat(/\b(?:the )?same target (?:attacking )?(?:creatures?|permanents?)\b/g, () => true);
   eat(/\bthe (?:creature|permanent|artifact|land) that entered\b/g, (g, o, src, ref) => !ref || o === ref);
   eat(/\bexcept for tokens you control\b/g, (g, o) => !(o.isToken && !(g.isForeign ? g.isForeign(o) : o.oppOwned)));   // Ajani Unrelenting −3
   eat(/\bone or more tokens you control\b/g, (g, o) => !!o.isToken && !(g.isForeign ? g.isForeign(o) : o.oppOwned));   // Caretaker's Talent (the trigger batches "one or more")                       // the cards the destroy just before sent there (effects fromGraveyard: ctx.wentToGy)
@@ -521,6 +529,8 @@ function interpretText(text) {
   eat(/\b(?:an? )?(?:creature )?(?:with )?(?:the )?(?:least|lowest) toughness among creatures you control(?: \(chosen, not targeted\))?/g, (g, o) => { const t = g.chars(o).toughness; return g.bf.every(x => !g.isCreature(x) || g.chars(x).toughness >= t); });
   // "Whenever you cast a kicked spell": it was cast with its kicker paid (Game#cast records the times on obj.kicked).
   eat(/\bkicked\b/g, (g, o) => (o.kicked || 0) > 0);
+  // (a333 g14, Codie, Ravenous Codex: "Whenever you cast a prepared spell, copy it"): the copy a prepared creature casts (Game#castPrepared)
+  eat(/\bprepared\b(?= spells?\b)/g, (g, o) => !!o.preparedOn);
   eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
   // trip3 (Dual Nature: "When this enchantment leaves the battlefield, exile all tokens created with this enchantment"): the tokens
   // this source made during its stint on the battlefield (the one just ended, once it has left: effects.js src_tokens)
@@ -2527,6 +2537,14 @@ function quantity0(g, n, ctx, dflt) {
       const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
       if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
       return h.bf.filter(o => matches(h, Object.assign({}, of, { controller: null }), o, ctx && ctx.src)).length;
+    }
+    // (a319 game 68, Tibalt, the Fiend-Blooded: "−4: Tibalt deals damage equal to the number of cards in target player's hand to that
+    // player", the count filed with no target of its own): the hand of the one player the ability targets; before one is chosen (the
+    // AI's weighing), the fullest opponent's hand
+    if (!(n.target && ctx && ctx.tpPick && ctx.tpPick.has(n)) && of.zone === 'hand' && /^target (?:player|opponent)'s hand$/i.test(String(of.text || '').trim()) && Object.keys(of).every(k => k === 'zone' || k === 'text')) {
+      const ps = ctx && ctx.tpPick ? [...new Set([...ctx.tpPick.values()].filter(Boolean))] : [];
+      if (ps.length === 1) { const p = ps[0], h = p.self ? g : p.opp && !p.opp.dead && p.opp.game; return h ? h.you.hand.length : 0; }
+      if (!ps.length) return Math.max(0, ...(g.livingOpps ? g.livingOpps() : []).map(p => (p.game && p.game.you.hand.length) || 0));
     }
     if (n.target && /^target_(opponent|player)$/.test(n.target.who || '') && of.zone === 'hand' && ctx && ctx.tpPick && ctx.tpPick.has(n)) {
       const p = ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);

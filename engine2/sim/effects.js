@@ -710,9 +710,22 @@ function diffCtl(g, e, ctx, p) {
   for (const x of p) { if (!x || x.kind || !x.def) { out.push(x); continue; } const h = x.home || g; if (seen.has(h)) { g.note(`    ${x.def.name} is not chosen: another target is controlled by the same player`); continue; } seen.add(h); out.push(x); }
   return out;
 }
+// (a317 game 68, Secret Tunnel: "Two target creatures you control that share a creature type"): the targets chosen are the most of
+// them that have one creature type in common (a changeling has every one, 702.73a); the others are dropped
+const SHARE_TY = /\btargets? [a-z ,/]*?\bthat share a creature type\b(?! with)/i;
+function shareGrp(g, e, ctx, p) {
+  if (!p || p.length < 2 || !SHARE_TY.test(String((e && e.text) || '') || ctxText(ctx))) return p;
+  const objs = p.filter(x => x && !x.kind && x.def); if (objs.length < 2) return p;
+  const subs = x => F.subsOf(x.home || g, x).map(t => String(t).toLowerCase()), chg = x => !!x.def.changeling;
+  let best = [objs[0]];
+  for (const t of new Set(objs.flatMap(subs))) { const grp = objs.filter(x => chg(x) || subs(x).includes(t)); if (grp.length > best.length) best = grp; }
+  if (best.length === objs.length) return p;
+  for (const x of objs) if (!best.includes(x)) g.note(`    ${x.def.name} is not chosen: it shares no creature type with the other target${best.length > 1 ? 's' : ''}`);
+  return p.filter(x => !objs.includes(x) || best.includes(x));
+}
 const otherTarget = e => !!(e && e.target && e.target.object && e.target.object.other && (/\b(?:one )?other target\b|\banother target\b/i.test(String((e.rd && e.rd.words) || e.text || '')) || !!(e.op === 'prevent_damage' && e.rd && e.rd.from && e.rd.from.other)));   // (T326 Falling Timber: read/prevent_damage.js from.other)
 function chosen(g, e, ctx, compute0) {
-  const compute = () => diffCtl(g, e, ctx, compute0());
+  const compute = () => shareGrp(g, e, ctx, diffCtl(g, e, ctx, compute0()));
   if (ctx.announcing) {
     let p = null, p0 = null;
     // T162: under the flagbearer rule, chosen first with every permanent but the Flagbearers hidden (as hexproof and shroud: no
@@ -6370,6 +6383,10 @@ const OPS = {
             if (x.n && x.n.kind === 'fixed') { if ((+x.n.value || 0) > h.you.library.length) cheap = []; }
             else if (/^that creature'?s (?:power|toughness)$/i.test(fx)) { const st = /power$/i.test(fx) ? 'power' : 'toughness'; cheap = cheap.filter(o => Math.max(0, h.chars(o)[st] || 0) <= h.you.library.length); }
           }
+          // a331 g38 (Sephiroth, Fabled SOLDIER at 2 life: "you may sacrifice another creature. If you do, draw a card", into an opponent's
+          // Sephiroth emblem drain and Orcish Bowmasters): a sacrifice whose death and draw tolls take all our life is not made
+          if (h === g && cheap.length && h.pilot.sacTollNow) { let d = 0; for (const x of (whole && whole.effects) || []) if (x && x !== e && x.op === 'draw' && x.condition && /^if you do\b/i.test(String(x.condition.text || '').trim()) && (!x.target || !x.target.who || x.target.who === 'you')) d += x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 1;
+            const t = h.pilot.sacTollNow(h, cheap.every(o => h.isCreature(o)) ? k : 0, d); if (t > 0 && t >= h.you.life) cheap = []; }
           if (cheap.length < k) continue; plans.push([h, h.pilot.chooseSacrifice(h, cheap, k, ctx.src)]); continue; }
       }
       // T326 (Tariff, read/sacrifice_forced.js payOwnCost): the chosen creature stays if its controller pays its mana cost (the AI pays when it can)
@@ -27194,7 +27211,9 @@ function estimate(g, list, ctx) {
     // with only lands, the AI then sacrificing none): a "may" sacrifice of one of ours the AI makes only of a spare permanent (a token, or
     // one of mana value 1 or less that makes no mana: OPS.sacrifice_forced, the AI's may) with none such sacrifices nothing, and its
     // "if you do" gives nothing
-    if (e.op === 'sacrifice_forced' && !sacNone && e.rd && e.rd.may && e.rd.who === 'you' && !e.rd.any && !(ctx && ctx.activated) && e.target && e.target.object && !e.target.object.all && g.bf && g.pilot && !g.pilot.chooseMay) {
+    // (a317 game 5, Gorbag of Minas Morgul: "Whenever a Goblin or Orc you control deals combat damage to a player, you may sacrifice
+    // it": 'that', the trigger's own creature, no choice among ours; its filter words name no spare one)
+    if (e.op === 'sacrifice_forced' && !sacNone && e.rd && e.rd.may && e.rd.who === 'you' && !e.rd.any && !(e.rd.form === 'that' && e.rd.of === 'evt') && !(ctx && ctx.activated) && e.target && e.target.object && !e.target.object.all && g.bf && g.pilot && !g.pilot.chooseMay) {
       let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== (ctx && ctx.src) && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length)) && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
       if (!some) { sacNone = true; continue; }
     }
@@ -27202,7 +27221,7 @@ function estimate(g, list, ctx) {
     // (u mix326 g2: Grab the Reins' "Sacrifice a creature. Grab the Reins deals damage equal to that creature's power to any target."
     // chosen with no creature of ours): a sacrifice of one of ours with none of ours there sacrifices nothing, and the amount read off
     // the creature it sacrificed (read/amount 'stat' of 'that' / 'sacrificed' / 'it') is none
-    if (e.op === 'sacrifice_forced' && !sacNone && e.target && e.target.who === 'you' && !e.target.n_targets && e.target.object && !e.target.object.all && !(e.rd && e.rd.any) && (e.target.object.types || []).length && g.bf) {
+    if (e.op === 'sacrifice_forced' && !sacNone && e.target && e.target.who === 'you' && !e.target.n_targets && e.target.object && !e.target.object.all && !(e.rd && e.rd.any) && !(e.rd && e.rd.form === 'that' && e.rd.of === 'evt') && (e.target.object.types || []).length && g.bf) {
       let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
       if (!some) { sacNone = true; continue; }
     }
@@ -27447,6 +27466,12 @@ function estimate(g, list, ctx) {
           const f = e.target && e.target.object;
           if ((!f || !(f.controller === 'you')) && !g.opps.some(q => !q.dead && !q.game.shielded && q.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && q.game.isCreature(o) && !hexBars(g, o) && !q.game.hasKw(o, 'shroud')))) break;
         }
+        // (a317 game 12, Contagion cast for its alternative cost on turn 2: "Distribute two -2/-1 counters among one or two target
+        // creatures" with no opponent's creature anywhere, only ours): aimed shrinking counters with none of theirs to aim at are nothing
+        if (e.op === 'put_counter' && g.table && g.opps && !(e.target && e.target.object && e.target.object.all) && /^-\d/.test(String(e.counter_kind || (e.rd && e.rd.kind) || '')) && e.target && e.target.n_targets) {
+          const f = e.target.object;
+          if (f && f.controller !== 'you' && (f.types || []).length && f.types.every(t => t === 'creature') && !g.opps.some(q => !q.dead && !q.game.shielded && q.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && q.game.isCreature(o) && !hexBars(g, o) && !q.game.hasKw(o, 'shroud')))) break;
+        }
         // (mix26 Contractual Safeguard's addendum, "a creature you control" with no target: the same)
         // twin a6 (Protection Magic, turn 2: "Put a shield counter on each of up to three target creatures" with no creature anywhere of
         // ours): an aimed counter or pump for our own creatures with none of ours is worth nothing
@@ -27554,7 +27579,13 @@ function estimate(g, list, ctx) {
         if (e.op !== 'attach' && e.n && e.n.kind !== 'fixed' && (e.n.kind !== 'x' || e.n.formula) && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
         v += 0.25; break; }
       case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;
-      case 'branch': case 'repeat_for_each': v += estimate(g, e.sub, ctx); break;
+      case 'branch': case 'repeat_for_each': {
+        // (a319 game 28, Blessed Reversal cast in its own main phase: "You gain 3 life for each creature attacking you" with none
+        // attacking): a repeat for each of a count, first in the list (nothing before it changes the count), that counts none now is nothing
+        if (e.op === 'repeat_for_each' && list && list[0] === e && e.n && e.n.kind === 'count' && g.you && rfeOf(e, ctx).form === 'count') {
+          let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; }
+          if (q === 0) break; }
+        v += estimate(g, e.sub, ctx); break; }
       default: break;
     }
   }
