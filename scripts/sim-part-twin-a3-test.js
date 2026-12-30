@@ -971,5 +971,16 @@ row('Walking Ballista', () => {
   check('opponent on 5: shot at the player', b.H.G('op').you.life <= 0 || b.H.G('op').eliminated, b.log);
 });
 
+console.log('"Tap each creature that was blocked by one of those creatures this turn" read by the filter without a gap (a318: Triton Tactics under Isochron Scepter, a gap at every seat)');
+row('Triton Tactics', () => {
+  const F = require('../engine2/sim/filter');
+  const H = table(['Triton Tactics', 'Hill Giant', 'Island x8'], ['Grizzly Bears', 'Llanowar Elves', 'Plains x8']); const g = H.G('me');
+  const tt = H.put('me:Triton Tactics', 'hand'), hg = H.put('me:Hill Giant'), gb = H.put('op:Grizzly Bears'), le = H.put('op:Llanowar Elves');
+  const f = tt.def.statics.flatMap(r => r.a.effects).find(e => e.op === 'tap').target.object;
+  hg.blockedThisTurn = { turn: H.t.turnId(), atts: [gb] };
+  const T = H.t, was = T.runCtx; T.runCtx = { aimed: [hg] }; let a, b; try { a = F.matches(H.G('op'), f, gb, tt); b = F.matches(H.G('op'), f, le, tt); } finally { T.runCtx = was; }
+  check('the Bears (blocked by the Giant) fit, the Elves not; no gap', a === true && b === false && H.skips().length === 0, [a, b, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

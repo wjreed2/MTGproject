@@ -988,6 +988,11 @@ function interpretText(text) {
   eat(/^each creature returned this way$/g, (g, o) => { const T = g.table || g, rc = T.runCtx; return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^each of the created [a-z' -]+ tokens$/g, (g, o) => { const T = g.table || g, rc = T.runCtx; return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^each of them$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; if (ev && Array.isArray(ev.records) && ev.records.length) return ev.records.some(r => r.src === o); return !!(rc && rc.last && rc.last.includes(o)); });
+  // tw a318 (Triton Tactics' "tap each creature that was blocked by one of those creatures this turn", read by an Isochron Scepter's
+  // castable check, a gap at each seat): the attackers the running spell's targets blocked this turn (table.js blockedThisTurn; the
+  // tap itself is effects.js tap 'blocked_by_those')
+  eat(/^each creature that was blocked by one of those creatures this turn$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, tid = g.table ? g.table.turnId() : g.turnKey;
+    const those = (rc && rc.aimed) || []; return those.some(b => b && b.blockedThisTurn && b.blockedThisTurn.turn === tid && (b.blockedThisTurn.atts || []).includes(o)); });
   eat(/^those creatures targeted by the spell$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; return !!(ev && ev.obj && (ev.targets || []).includes(o)); });
   eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
