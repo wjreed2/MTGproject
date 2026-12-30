@@ -1185,5 +1185,13 @@ row('Sign in Blood', () => {
     check(`${life} life: ${life === 4 ? 'held' : 'cast, alive at 2'}`, cast === (life === 6) && !g.eliminated && g.you.life === life - (cast ? 4 : 0), [g.you.life, log.filter(s => /cast|life/.test(s))]);
   }
 });
+console.log('A target player\'s X loss beside its X draw keeps our life above the graveyard toll it pays after (a313 game 96: Damnable Pact X=9 at 11 life into Bloodchief Ascension, out at 0)');
+row('Damnable Pact', () => {
+  const { g, log } = turn(['Damnable Pact', 'Swamp x40'], ['Bloodchief Ascension', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 11); H.put('me:Damnable Pact', 'hand'); const a = H.put('op:Bloodchief Ascension'); a.counters = { quest: 5 }; g.you.life = 11;
+  });
+  const c = log.find(s => /cast Damnable Pact/.test(s)), x = c ? +((/X=(\d+)/.exec(c) || [])[1] || 0) : 0;
+  check('11 life: cast for X of 8 or less, alive at the end of the turn', !!c && x >= 1 && x <= 8 && !g.eliminated && g.you.life >= 1, [c, g.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -9183,8 +9183,16 @@ class Game {
       // mix200 g48 (Earthquake X=11 at 4 life: "deals X damage to each creature without flying and each player"): X damage to each
       // player, or X life we lose, on the AI's own cast: no more X than leaves it alive
       if (!this.isHuman && this._xCapAsk && !(this.lifeFrozen && this.lifeFrozen())) {
-        const self = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).some(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && ((e.op === 'damage' && e.target.who === 'each_player' && !e.target.object) || (e.op === 'lose_life' && e.target.who === 'you')));
-        if (self) { x = Math.min(x, this.you.life - 1); if (x < xLo) return null; } }
+        // (a313 game 96, Damnable Pact X=9 at 11 life into an opponent's Bloodchief Ascension: "Target player draws X cards and loses X
+        // life", aimed at us for the draws, then the card's trip to our graveyard took the last 2): a target player's X loss beside a
+        // target player's X draw that doesn't deck an opponent is ours, and the graveyard toll the spell pays after is kept too
+        const se = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []);
+        const tpUs = se.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && e.target && e.target.who === 'target_player') && !(this.table && this.livingOpps().some(p => p.game && !p.game.playerHexproof(this) && p.game.you.library.length < x));
+        const self = se.some(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && ((e.op === 'damage' && e.target.who === 'each_player' && !e.target.object) || (e.op === 'lose_life' && (e.target.who === 'you' || (tpUs && e.target.who === 'target_player')))));
+        if (self) { x = Math.min(x, this.you.life - 1);
+          if (this.pilot && this.pilot.spellXCap) { const drawsUs = se.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && !e.condition && (!e.target || e.target.who === 'you' || (tpUs && e.target.who === 'target_player')));
+            try { const k = +this.pilot.spellXCap(this, obj, x, drawsUs); if (Number.isFinite(k)) x = Math.min(x, k); } catch (_) { /* keep x */ } }
+          if (x < xLo) return null; } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }

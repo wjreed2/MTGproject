@@ -7406,6 +7406,14 @@ function makePilot(options) {
     chooseDiscardX(g, obj, max, dflt) { return dflt; },
     /** T135: X of a spell's X additional cost ("discard X cards", "sacrifice X lands"): verb discard | exile_gy | return | sacrifice. */
     chooseSpellCostX(g, obj, verb, max, dflt) { return dflt; },
+    /** Game#castable's X cap on a spell's own X loss: no more X than leaves us alive after the life other players' graveyard triggers
+     *  take as the spell goes to our graveyard, and (`draws`: it draws us X) the cleanup discard of the X cards drawn (cleanupLoss). */
+    spellXCap(g, obj, x, draws) {
+      if (!obj || !obj.def || obj.def.isPermanent) return x;
+      const toll = gyToll(g), held = obj.zone === 'hand' ? 1 : 0;
+      while (x > 0 && x + toll + (draws ? cleanupLoss(g, x - held) : 0) >= g.you.life) x--;
+      return x;
+    },
     chooseRevealX(g, obj, max, dflt) { return dflt; },   // T54: "Reveal X <colour> cards from your hand": all of them
     chooseDiscardMvX(g, obj, mvs, dflt) { return dflt; },
     // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
