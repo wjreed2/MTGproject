@@ -4939,7 +4939,11 @@ function makePilot(options) {
       { const un = g.unlockOptions()[0]; if (un) { g.unlock(un); continue; } }
       if (ex('sac') && sacEngine(g)) continue;
       { // a prepared creature's spell
-        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(g.preparedCost(o)));
+        // (a315 game 68, Eiganjo Dynastorian's Replenish, "Return all enchantment cards from your graveyard to the battlefield", cast for 4
+        // twice a turn with no enchantment card there): the copy is cast only when its spell does something now (deadNow, graveyardReady)
+        const prepLive = o => { const es = spellEffects(o.def.prepDef).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction'); if (!es.length) return true;
+          try { return !deadNow(g, es, { src: o }) && effects.graveyardReady(g, es, { src: o }) !== false; } catch (_) { return true; } };
+        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(g.preparedCost(o)) && prepLive(o));
         // (mix213 g22, Braingeyser cast off a prepared Dirgur Focusmage for X=11 with five cards left): our own cast, its X capped as
         // handCast's is (Game#castable _xCapAsk)
         if (pc) { const was = g._xCapAsk; g._xCapAsk = true; let ok = false; try { ok = g.castPrepared(pc); } finally { g._xCapAsk = was; } if (ok) continue; }

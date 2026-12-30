@@ -1163,5 +1163,17 @@ row('Pact of the Serpent', () => {
     check(`twelve Elves, ${lib} cards left: ${lib < 12 ? 'held' : 'cast'}`, cast === lib >= 12 && !g.lost, log.filter(s => /cast|draws|empty/.test(s)));
   }
 });
+console.log('A prepared creature\'s spell is cast only when it does something now (a315 game 68: Eiganjo Dynastorian\'s Replenish cast for 4 twice a turn with no enchantment card in the graveyard)');
+row('Eiganjo Dynastorian // Replenish', () => {
+  for (const ench of [false, true]) {
+    const { H, log } = turn(['Eiganjo Dynastorian // Replenish', 'Phyrexian Arena', 'Plains x12', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 6); const e = H.put('me:Eiganjo Dynastorian // Replenish'); e.prepared = true; if (ench) H.put('me:Phyrexian Arena', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Replenish/.test(s));
+    if (!ench) check('no enchantment card in the graveyard: Replenish not cast', !cast, log.filter(s => /cast|Replenish/.test(s)));
+    else check('Phyrexian Arena in the graveyard: Replenish cast, the Arena returns', cast && H.bf('me').includes('Phyrexian Arena'), [log.filter(s => /cast|Replenish/.test(s)), H.bf('me')]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
