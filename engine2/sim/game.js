@@ -2310,7 +2310,7 @@ class Game {
       const chg = k.changelingIfCreature && obj.def.types.has('creature') && !obj.def.changeling;   // e2 (Moritte): changeling if it's a creature
       if (k.name || k.legendary || k.setTypes || k.snow || chg) { const d0 = obj.def, key = '_ex' + [k.name, k.legendary, (k.setTypes || []).join('_'), k.snow, chg].join('|'); obj.def = d0[key] || (d0[key] = (() => {
         const nd = Object.create(d0);
-        if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; if (d0.name && d0.name !== nd.name) nd.copyName = d0.name; }   // (tw a17: Sakashima as Eluge: the copied "Whenever Eluge attacks" names the copied card, read/trigger_*.js names)
+        if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; if (d0.name && d0.name !== nd.name) nd.copyName = d0.copyName || d0.name; }   // (tw a17: Sakashima as Eluge: the copied "Whenever Eluge attacks" names the copied card, read/trigger_*.js names)
         if (k.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d0.supertypes || []), 'legendary']); }
         if (k.snow) { nd.supertypes = new Set([...(nd.supertypes || d0.supertypes || []), 'snow']); nd.isSnow = true; }
         if (chg) nd.changeling = true;
@@ -7904,6 +7904,13 @@ class Game {
     if (this._reserve) all = all.filter(s => !this._reserve.has(s.obj));     // kept for a cost of the spell (bargain's sacrifice)
     // A46: a card in hand (graveyard) is not exiled for mana to pay for itself (Simian Spirit Guide): once cast it has left that zone (601.2a)
     if (spendOn && spendOn.def) { const self = spendOn.abilityOf || spendOn; all = all.filter(s => !(s.handCard && (s.obj === spendOn || s.obj === self))); }
+    // (a306 seed-66306 g13, Sliver Overlord at 10 life: Sliver Queen's {2} paid by Basal Sliver's "Sacrifice this permanent: Add {B}{B}" on
+    // the token it had just made, five times, each death draining 2 through an opponent's Blood Artist and Sephiroth emblem): an AI
+    // seat does not sacrifice a creature for mana while each of our creatures dying costs us life (pilot deathTollNow)
+    if (!this.isHuman && this.pilot && this.pilot.deathTollNow && all.some(s => s.oneShot && s.obj && s.obj.zone === 'battlefield' && this.isCreature(s.obj))) {
+      let t = 0; try { t = this.pilot.deathTollNow(this); } catch (_) { t = 0; }
+      if (t > 0) all = all.filter(s => !(s.oneShot && s.obj && s.obj.zone === 'battlefield' && this.isCreature(s.obj)));
+    }
     if (spendOn && spendOn.abilityOf) all = all.filter(s => !s.fodder || s.fodder().some(o => o !== spendOn.abilityOf));   // tw a35 game 150: a sacrifice for mana whose only fodder is the permanent whose ability it pays for (Krark-Clan Ironworks, Argent Dais)
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.creatureManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isCreature(s.obj));   // e2 (Myr Superion): only creatures' mana
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.basicManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isBasicLandObj(s.obj));   // c5 (Imperiosaur): only basic lands' mana
@@ -8736,9 +8743,16 @@ class Game {
           if (sc.length && !this.targetsAvailable(sc, obj)) return null; }
         // tw a76 game 9 (Mages' Contest): "You and target spell's controller bid life" needs a spell on the stack to target (601.2c)
         { const bid = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())); if (bid.length && !this.targetsAvailable(bid, obj)) return null; }
+        // r12 game 17 (Bolt Bend, "Change the target of target spell or ability with a single target", cast at Bogardan Hellkite's
+        // trigger aimed at two creatures: nothing changed): a spell that changes the target of a spell or ability needs one on the
+        // stack with a target (with a single target when the words say so) (601.2c)
+        { const rt = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).find(e => e && e.op === 'choose' && !e.condition && e.rd && e.rd.form === 'retarget' && !e.rd.hold && e.target && e.target.n_targets && !e.target.up_to);
+          if (rt && /^change the target of target (?:spell or ability|spell|activated or triggered ability)\b/i.test(String(rt.text || '').trim())) { const T = this.table, k = String(rt.rd.kind || '');
+            const ok = it => it && it.obj !== obj && (it.kind === 'spell' ? /\bspell\b/.test(k) : /\bability\b/.test(k)) && (rt.rd.single ? effects.targetCount(it) === 1 : effects.targetCount(it) >= 1);
+            if (!T || !T.stack.some(ok)) return null; } }
         // b70 (Too Evil to Stay Dead, "Choose target creature card in your graveyard …", cast on turn three with an empty graveyard):
         // a required target card in a graveyard, the spell's first step: none there, no cast (601.2c)
-        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy') && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^exile target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
+        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy') && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^(?:exile|choose) target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
           const allRe = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).flatMap(e => [e].concat((e && e.sub) || [])).filter(e => e && e.op === 'reanimate');
           // (Too Evil's teamwork: another reading of the target, "instead choose target creature card": the first one's mana value limit is not binding)
           const t0 = gyT[0] && (allRe.length === 1 ? gyT[0] : Object.assign({}, gyT[0], { target: Object.assign({}, gyT[0].target, { object: Object.assign({}, gyT[0].target.object, { mv_cmp: null }) }) }));
@@ -9160,7 +9174,9 @@ class Game {
         // this way that weren't put onto the battlefield into your graveyard."; Zenith Festival: "Exile the top X cards of your library"):
         // the top X of its own library, none put back, keeps ten cards there too
         { const tx = String(d.text || '');
-          if (/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
+          // (a308 game 50, Kamahl's Druidic Vow X=86 into a library of 47: "Look at the top X cards of your library. … Put the rest into
+          // your graveyard"): a look whose rest goes to the graveyard, the same
+          if ((/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) || (/\blook at the top x cards of your library\b/i.test(tx) && /\bthe rest into your graveyard\b/i.test(tx))) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
           // (a213 game 2, The Master of Keys: "put X +1/+1 counters on it and mill twice X cards": two cards milled for each X)
           else if (/\bmill twice x cards\b/i.test(tx)) { x = Math.min(x, Math.floor((this.you.library.length - 10) / 2)); if (x < xLo) return null; } }
         // ("draw half X cards. Round down each time.": the data's "half X", the rounding in the ability's words; unsaid: up, the safer cap)
@@ -9304,7 +9320,10 @@ class Game {
       payKw.delve = true;
       // the AI exiles noncreature cards first (a creature card may come back); never the spell itself (702.66a)
       const gy = this.you.graveyard.filter(o => o !== obj);
-      delve = Math.min(cost.generic, gy.length); cost.generic -= delve;
+      // (a306 game 6, Dig Through Time escaped through Underworld Breach: the escape's three cards are exiled first, then delve ran
+      // out of cards): the cards an escape takes are not there to delve
+      const escN = mode === 'escape' ? (escapeExile(obj.def) != null ? escapeExile(obj.def) : ((this.escapeGrant(obj) || {}).n || 0)) : 0;
+      delve = Math.max(0, Math.min(cost.generic, gy.length - escN)); cost.generic -= delve;
       delvePicks = gy.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, delve);
     }
     // Improvise: tap artifacts that are not making mana to pay for generic mana.
@@ -9685,7 +9704,7 @@ class Game {
         const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' || (o3 && o3.foeOnly) ? this.foreignBf() : this.bf.concat(this.foreignBf());   // (o3.foeOnly: removal the AI aims only at opponents')
         k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
           if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
-          if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
+          if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.nonlegendary && (h.chars(o).supertypes || o.def.supertypes || new Set()).has('legendary')) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
           if (o3 && o3.targetIf && obj && obj.targetIf && obj.targetIf.perm && !obj.targetIf.fits(o)) return false;   // (a target its tax keeps out of reach, not paid: castable)
           try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;
       }
@@ -9782,7 +9801,11 @@ class Game {
         if (!this.table || !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && it.g === this && (it.obj.def.mv || 0) + (it.obj.castX || 0) === this._runX)) return false;
         continue;
       }
-      if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
+      // r12 game 71 (Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your graveyard to the
+      // battlefield tapped" chosen with none there, the data's target filed with no count): a "return target … card … from your
+      // graveyard" is one target all the same
+      const nT = e.target && (e.target.n_targets || (f && f.zone === 'graveyard' && e.op === 'reanimate' && /^return target\b[^.]*\bcard\b[^.]*\bfrom your graveyard\b/i.test(String(e.text || '')) ? 1 : 0));
+      if (!f || !nT || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;
@@ -10262,7 +10285,7 @@ class Game {
       }
     }
     if (info.mode === 'escape') {   // exile N other cards from the graveyard; the permanent "escaped" (Uro)
-      const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj);
+      const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj && !(info.delve && info.delvePicks && info.delvePicks.includes(o)));
       const picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n);
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       if (escapeTypes(d)) for (const o of escapeTypesPick(cands, escapeTypes(d)) || []) if (!picks.includes(o)) picks.push(o);   // e2 (Nethergoyf): cards with N card types among them
@@ -10315,7 +10338,7 @@ class Game {
         const dflt = this.addlCheapest(ok, obj);
         ac = ok.length > 1 && this.pilot.chooseAdditionalCost ? this.pilot.chooseAdditionalCost(this, obj, ok, dflt) || dflt : dflt;
         if (!ac) continue;
-        this.note(`    ${d.name}: pays ${String(ac.kind).replace(/_/g, ' ')} as its additional cost`);
+        this.note(`    ${d.name}: pays ${ac.kind === 'pay_life' && ac.n ? ac.n + ' life' : String(ac.kind).replace(/_/g, ' ')} as its additional cost`);   // (tw a301: "pays pay life")
       }
       const ard = RC.additional(ac, d);
       if (ard.kind === 'sac_any' && ard.exileHand && ard.fromGy) { const ps = (obj.sacAny || []).filter(o => o.zone === 'graveyard' && this.you.graveyard.includes(o)); for (const o of ps) { this.move(o, 'exile'); if (o.zone === 'exile') o.exiledWith = obj; } if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); continue; }   // e2 (Gorex: linked to the spell, 607.2a)
@@ -11453,6 +11476,31 @@ class Game {
       try {
       if (te && this.table && !(te.target.who === 'you' ? this.bf : this.bf.concat(this.foreignBf())).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
       } finally { this._xOpen = xo0; } }
+    // z302 game 66 (Orthion, Hero of Lavabrink alone: "{1}{R}, {T}: Create a token that's a copy of another target creature you control",
+    // activated, "nothing to copy"): a target creature of ours (another one, if it says so), with none, is no activation (601.2c). Only
+    // the creature and "another" are asked: any further words of the target are left to the resolution
+    { const ty = e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.who === 'you' && e.target.object && e.target.object.controller === 'you'
+        && !e.target.object.all && !e.target.object.zone && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && /\btarget (?:nonlegendary )?creature you control\b/i.test(String(e.text || ''));
+      const ye = (a.effects || []).find(ty);
+      // (f301 game 12, Kiki-Jiki, Mirror Breaker's "… a copy of target nonlegendary creature you control" with only legendary ones: "nothing to copy")
+      const nonLeg = ye && /^nonlegendary$/i.test(String(ye.target.object.text || '').trim());
+      if (ye && this.table && !this.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && !this.isForeign(o) && (!ye.target.object.other || o !== obj) && !(nonLeg && o.def.isLegendary) && effects.legalTarget(this, o, { src: obj }))) return null; }
+    // b301 game 56 (Mishra's Foundry's "{1}, {T}: Target attacking Assembly-Worker gets +2/+2 until end of turn", activated in main 1):
+    // a target that must be attacking, with no attacking creature of that kind, is no activation (601.2c)
+    // (d301 game 21, Mishra's Factory's "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn" activated with none, aimed at
+    // a Badgermole Cub): likewise a target creature of a subtype, with none on the battlefield
+    { const subCr = e => { const sb = (e.target.object.sub || []).length === 1 ? String(e.target.object.sub[0]) : null; return !!sb && new RegExp('\\btarget (?:attacking )?' + sb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' creature\\b', 'i').test(String(e.text || a.text || '')); };
+      const ae = (a.effects || []).find(e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.zone
+        && (e.target.object.sub || []).length && !(e.target.object.types || []).length && (/^attacking$/i.test(String(e.target.object.text || '').trim()) || (!e.target.object.text && subCr(e))));
+      if (ae && this.table) {
+        const att = /^attacking$/i.test(String(ae.target.object.text || '').trim()), f = Object.assign({}, ae.target.object, { text: null, controller: null });
+        if (!this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && (!att || o.attacking) && (o.home || this).isCreature(o) && F.matches(o.home || this, f, o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;
+      } }
+    // e302 games 6 and 10 (Forge of Heroes: "{T}: Choose target commander that entered this turn …" tapped with none): no such commander,
+    // no activation (601.2c)
+    // (e302 game 1, Romana II's "{1}, {T}: Create a tapped token that's a copy of target token that entered this turn", "nothing to copy")
+    { const ce = (a.effects || []).find(e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.object && /^(?:target )?(?:commander|token) that entered (?:the battlefield )?this turn$/i.test(String(e.target.object.text || '').trim()));
+      if (ce && !this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(o.home || this, Object.assign({}, ce.target.object, { controller: null }), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
     if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) && !this.targetsAvailable(a.effects, obj)) return null;
     if (this.actTimingWhy(obj, rec, rd)) return null;
@@ -11562,7 +11610,7 @@ class Game {
         // (u mix313 g2: Magda, Brazen Outlaw's "Sacrifice five Treasures: Search your library …" activated twenty times beside Quark,
         // Humble Proprietor's "You can't sacrifice Treasure tokens", each search made with no Treasure sacrificed): a permanent we
         // can't sacrifice pays no sacrifice cost (118.3)
-        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj) && !this.cantSacYours(o));
+        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj) && !this.cantSacYours(o) && !this.sacProtected(o));
         if (cands.length < p.n) return null;
         // FIX5: several pieces ("a Swamp and a Forest", "this creature and another green creature"): each its own group, paid
         // with different permanents (118.3): a way to pay them all must exist now
@@ -11894,7 +11942,7 @@ class Game {
         // Dragonfire Blade: the target is chosen as it is activated, so the cost is that creature's. Here: the most colourful one
         // (the person picks at a live table: driver activateIntent, with equipBase).
         const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
-        const hosts = this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)) && effects.legalTarget(this, o, { src: obj }));
+        const hosts = this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)) && this.equipHostOk(rd, a, obj, o));
         if (!hosts.length) return null;
         const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
         X({ equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
@@ -11939,7 +11987,7 @@ class Game {
     if ((rd.equip || (obj.def && obj.def.isEquipment && this.equipTargetCuts().some(c => c.anyEquip))) && (a.effects || []).some(e => e.op === 'attach') && this.equipTargetCuts().length) {   // (e2 Bladegraft Aspirant: any ability of an Equipment that attaches it)
       const base = (extra && extra.equipBase) || cloneCost(cost);
       const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
-      const hosts = (extra && extra.equipHosts) || this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)) && effects.legalTarget(this, o, { src: obj }));   // (a211 g20: Strong Back's cut picked Dogmeat, shrouded by Lightning Greaves, as the host; the equip fizzled every turn)
+      const hosts = (extra && extra.equipHosts) || this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)) && this.equipHostOk(rd, a, obj, o));
       if (!hosts.length) return null;
       const mv = h => { const k = this.equipHostCost(base, rd, h, obj); return k.generic + k.pips.length; };
       const best = hosts.slice().sort((p, q) => mv(p) - mv(q))[0];
@@ -12433,6 +12481,7 @@ class Game {
     try {
     this._ability(obj, obj.def.name, rd.costEcho ? a.effects.filter(e => !rd.costEcho.includes(e)) : a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, actUnits: ((info.plan && info.plan.spentUnits) || []).map(x => String(x.u || '')), removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
+      abilityFrom: (rec.granted && rec.from) || undefined,   // (an inherited ability, Necrotic Ooze: the card it comes from, whose name its words use; read/gain_control.js of)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costToGy: costToGy || undefined, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
     } finally { if (avoidNow) delete obj.abTargetAvoid; if (onlyNow) delete obj.abTargetOnly; }
@@ -13306,6 +13355,17 @@ class Game {
     }
     return avoid.length ? { n, fits: x => avoid.some(f => f(x)) } : null;
   }
+  /**
+   * z302 game 35 (Helitrooper's "Equip abilities you activate that target this creature cost {2} less" out: Wrecking Ball Arm's "Equip
+   * legendary creature {3}" aimed at a legendary creature in Lightning Greaves, Skullclamp's equip at Helitrooper in them, each
+   * "fizzles (no legal target)"): a host the equip chosen as it is activated may target, of the kind its words name (702.6a).
+   */
+  equipHostOk(rd, a, eq, o) {
+    if (!effects.legalTarget(this, o, { src: eq })) return false;
+    if (!(rd && rd.equip)) return true;
+    const q = RKW.equipQualOf(eq.def, a && a.text);
+    return !q || RKW.equipHost(this, q, o);
+  }
   equipHostCost(base, rd, h, eq) {   // (eq: the Equipment, for its own cut: Ghostfire Blade)
     const k = cloneCost(base);
     const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.colorCount(h) : 0)
@@ -13451,7 +13511,7 @@ class Game {
     let sacCands = null, retOwn = null;
     let sacNs = null;
     // FIX5: "Sacrifice a Swamp and a Forest" (Jarad): read/activated.js sac_n groups, each paid with a different permanent
-    if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !this.cantSacYours(o)) })); if (!sacGroupsPlan(sacNs)) return null; }
+    if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !this.cantSacYours(o) && !this.sacProtected(o)) })); if (!sacGroupsPlan(sacNs)) return null; }
     else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj && !this.cantSacYours(o)); if (!sacCands.length) return null; }
     { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
     // T15: "{1}{W}, Blight 2: Return this card from your graveyard to your hand" (Evershrike's Gift): a creature of yours pays

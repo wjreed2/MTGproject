@@ -864,6 +864,9 @@ function onResolution(e, at, ot, a) {
       if (/^you have no maximum hand size for the rest of the game$/.test(w)) return { form: 'nomax', until: 'game' };
       if (/^you have no maximum hand size until your next turn$/.test(w)) return { form: 'nomax', until: 'next_turn' }; }
   }
+  // a306 g75 (Teferi's Reproach): "Choose target opponent. Until that player's next turn, they gain protection from everything and
+  // their life total can't change. …": the life lock on the targeted opponent (effects.js life_lock tp: Game#lifeFrozen through that player's turnSeq)
+  if (/^their life total can'?t change\b/i.test(t) && who === 'target_opponent' && e.duration === 'until_your_next_turn' && /^choose target opponent\. until that player'?s next turn, they gain protection from everything and their life total can'?t change\. all nonland permanents they control phase out\.?/i.test(String(at || '').trim())) return { form: 'life_lock', tp: true };
   if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : e.duration === 'eot' ? { form: 'life_lock', until: 'eot' } : { form: 'life_lock', unread: t };   // T32: "Until end of turn, …" (Flare of Fortitude)
   // T162: the flagbearer rule (Standard Bearer, Coalition Honor Guard, Coalition Flag): "While an opponent is choosing targets as
   // part of casting a spell they control or activating an ability they control, that player must choose at least one Flagbearer

@@ -120,6 +120,7 @@ function readWords(e, s, def, a) {
     if (am) return Object.assign(rd, { what: 'all', whose: 'each', kinds: am[1].match(/[a-z]+s\b/g).filter(w => w !== 'and').map(w => w.replace(/s$/, '')) }); }
   if (/^each creature target player controls$/.test(subj) || /^each creature target player controls\b/.test(s)) return Object.assign(rd, { what: 'all', whose: 'target_player' });
   if (/^each creature target opponent controls$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'target_opponent' });
+  if (/^all nonland permanents target opponent controls$/.test(subj) || (/^all nonland permanents they control$/.test(subj) && /^choose target opponent\. until that player'?s next turn, they gain protection from everything and their life total can'?t change\. all nonland permanents they control phase out\.?/i.test(String((a && a.text) || '').trim()))) return Object.assign(rd, { what: 'all', whose: 'target_opponent', nonland: true });
   if (/^(?:equipped|enchanted) creature$/.test(subj)) return Object.assign(rd, { what: 'attached' });
   if (/^this creature and that creature$/.test(subj)) return Object.assign(rd, { what: 'pair' });
   if (/^it and up to one target creature you control$/.test(subj)) return Object.assign(rd, { what: 'self_and', n: 1, upTo: true });
@@ -160,6 +161,7 @@ function read(e, a, def) {
   if (!s) {
     if (f && f.or_self && !f.types && !f.sub) s = 'this permanent phases out';
     else if (f && f.all && e.target.who === 'you') s = 'all permanents you control phase out';
+    else if (f && f.all && e.target.who === 'target_opponent' && /^nonland permanents they control$/i.test(String(f.text || '').trim())) s = 'all nonland permanents target opponent controls phase out';   // a306 g75 (Teferi's Reproach; the data's fields: the target opponent's)
     else if (e.target && e.target.n_targets) s = 'target permanent phases out';
   }
   const key = 'phase_out|' + s + '|' + ((def && def.name) || '');

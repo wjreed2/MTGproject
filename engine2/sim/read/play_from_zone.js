@@ -611,6 +611,9 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'hand' && to === 'battlefield') {
     const upTo = /\bup to (two|three|four|five|seven|\d+)\b/.exec(w);
     rd.form = 'put'; rd.pool = 'hand'; rd.anyNum = /\bany number of\b/.test(w); rd.k = upTo ? (num(upTo[1]) || ({ seven: 7 })[upTo[1]]) : 1; rd.upTo = !!upTo;
+    // v302 game 4 (Yuna's Decision: "you may put a creature card and/or a land card from your hand onto the battlefield", only the land
+    // put): up to one card of each kind (rd.slots, as Eivor's from among them)
+    { const so = /^(?:you may )?put an? ([a-z]+) card and\/or an? ([a-z]+) card from your hand onto the battlefield( tapped)?$/.exec(w); if (so && so[1] !== so[2]) { rd.slots = [so[1], so[2]]; rd.k = 2; rd.upTo = true; } }
     // T326: "put that card onto the battlefield instead of putting it into your hand" (Celestial Reunion): the card the search before
     // it put into the hand (ctx.last), not one chosen from the hand (effects.js play_from_zone thatCard)
     if (/^put that card onto the battlefield instead of putting it into your hand$/.test(w)) rd.thatCard = true;
@@ -1042,8 +1045,10 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'exile' || from === 'library' && /\b(?:that card|it|them|those cards)\b/.test(w) && !rd.free) {
     // "Copy it. You may cast the copy [without paying its mana cost]" (Flawless Forgery, Mizzix's Mastery, Isochron Scepter):
     // the card is cast and stays in exile afterwards (rd.copyAfter)
-    if (/\bcast (?:the|that) cop(?:y|ies)\b|\bany number of the copies\b|\bcast the copies\b/.test(w)) {
+    if (/\bcast (?:the|that) cop(?:y|ies)\b|\bany number of the copies\b|\bcast the copies\b|\bfrom among the copies\b/.test(w)) {
       rd.form = 'cast_now'; rd.pool = 'last'; rd.copyAfter = true; rd.max = /\bany number of\b|\bthe copies\b/.test(w) ? Infinity : 1;
+      // a306 g49 (Uldaros Theorix): "you may cast any number of spells with total mana value 6 or less from among the copies": the sum capped
+      { const tm = /\bwith total mana value (\d+) or less from among the copies\b/.exec(w); if (tm) rd.totalMv = +tm[1]; }
       // c5c34c (Wizard's Spellbook): a die table's rows are each their own: only this row's words say whether the copy is free, paid
       // another way ("by paying {1} rather than paying its mana cost": altPay), or cast from among every card exiled with it
       if (/(?:^|\n|\. )\d+(?:[—–-]\d+)? \| /.test(at)) {

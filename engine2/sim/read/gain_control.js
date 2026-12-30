@@ -534,7 +534,11 @@ function read(e, a, def, clause) {
       if (r0 && !r0.unread && r0.form === 'target') { const r = Object.assign({}, r0, { borg: true, key: 'assim|' + am[1] }); Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } } }
   // (T326: "<Name> of <Place>" calls itself by its first name: "Starke" for Starke of Rath)
   const first = (/^([a-z'-]{4,}) of [a-z]/.exec(short) || [])[1];
-  const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~'); return t; };
+  // (r2 replay of a308 game 61: Necrotic Ooze with Yes Man's "{T}: Target opponent gains control of Yes Man …": the inherited words
+  // name the card they come from, def.copyName, Game#activatedRecs rec.from)
+  const cn = lc(def && def.copyName), cshort = cn.split(/,| \/\/ /)[0].trim();
+  const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~');
+    if (cn) t = t.split(cn).join('~'); if (cshort && cshort.length > 3) t = t.split(cshort).join('~'); return t; };
   s = sub(s);
   // c5c34c (Opportunistic Dragon): "For as long as this creature remains on the battlefield, gain control of that permanent, it loses all
   // abilities, and it can't attack or block.": the control part (the rest is read/change_type.js OPP_TAKE's, scope 'it')
@@ -642,7 +646,9 @@ function of(e, ctx) {
   if (!a && !e.text && ctx && ctx.spell && ctx.src && ctx.src.def) for (const rec of ctx.src.def.statics || []) { const effs = require('./clauses').listOf((rec.a && rec.a.effects) || [], []);   // (a branch's own effect too: Secret of Bloodbending)
     orig = effs.includes(e) ? e : effs.find(x => x && x.op === 'gain_control' && !x.text && JSON.stringify(x) === JSON.stringify(e)) || null; if (orig) { a = rec.a; break; } }
   if (a && orig) { const c = assign(a, 'gain_control', VERB).get(orig); if (c) return read(e, a, ctx.src.def, c.clause || c.own) || { unread: '(no reading)' }; }
-  return read(e, a, ctx && ctx.src && ctx.src.def, null) || { unread: '(no reading)' };
+  let d = ctx && ctx.src && ctx.src.def;
+  if (d && ctx.abilityFrom && lc(ctx.abilityFrom) !== lc(d.name)) d = Object.assign(Object.create(d), { copyName: ctx.abilityFrom });   // (an inherited ability: the card it comes from, Game#activate)
+  return read(e, a, d, null) || { unread: '(no reading)' };
 }
 
 /**

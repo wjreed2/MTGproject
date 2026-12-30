@@ -375,9 +375,6 @@
     "Bottomless Pool // Locker Room": [
      "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, draw a card."
     ],
-    "Derelict Attic // Widow's Walk": [
-     "the deck check never saw this work: Whenever a creature you control attacks alone, it gets +1/+0 and gains deathtouch until end of turn."
-    ],
     "Fear of Sleep Paralysis": [
      "the deck check never saw this work: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it."
     ],
@@ -393,12 +390,6 @@
     "Glassworks // Shattered Yard": [
      "the deck check never saw this work: At the beginning of your end step, this Room deals 1 damage to each opponent."
     ],
-    "Grand Entryway // Elegant Rotunda": [
-     "the deck check never saw this work: When you unlock this door, put a +1/+1 counter on each of up to two target creatures."
-    ],
-    "Greenhouse // Rickety Gazebo": [
-     "the deck check never saw this work: When you unlock this door, mill four cards, then return up to two permanent cards from among them to your hand."
-    ],
     "Keys to the House": [
      "the deck check never saw this work: {3}, {T}, Sacrifice this artifact: Lock or unlock a door of target Room you control."
     ],
@@ -408,26 +399,14 @@
     "Moldering Gym // Weight Room": [
      "the deck check never saw this work: When you unlock this door, manifest dread, then put three +1/+1 counters on that creature."
     ],
-    "Painter's Studio // Defaced Gallery": [
-     "the deck check never saw this work: Whenever you attack, attacking creatures you control get +1/+0 until end of turn."
-    ],
     "Roaring Furnace // Steaming Sauna": [
      "the deck check never saw this work: At the beginning of your end step, draw a card."
     ],
     "Secret Arcade // Dusty Parlor": [
      "the deck check never saw this work: Whenever you cast an enchantment spell, put a number of +1/+1 counters equal to that spell's mana value on up to one target creature."
     ],
-    "Smoky Lounge // Misty Salon": [
-     "the deck check never saw this work: When you unlock this door, create an X/X blue Spirit creature token with flying, where X is the number of unlocked doors among Rooms you control."
-    ],
-    "Surgical Suite // Hospital Room": [
-     "the deck check never saw this work: Whenever you attack, put a +1/+1 counter on target attacking creature."
-    ],
     "Ticket Booth // Tunnel of Hate": [
      "the deck check never saw this work: Whenever you attack, target attacking creature gains double strike until end of turn."
-    ],
-    "Underwater Tunnel // Slimy Aquarium": [
-     "the deck check never saw this work: When you unlock this door, manifest dread, then put a +1/+1 counter on that creature."
     ],
     "Unholy Annex // Ritual Chamber": [
      "the deck check never saw this work: At the beginning of your end step, draw a card.",

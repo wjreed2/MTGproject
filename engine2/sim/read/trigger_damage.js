@@ -56,6 +56,8 @@ function selector(phrase, def, role) {
   if (/^one of the chosen players$/.test(p)) return pl((g, src, x) => (src.chosenPlayers || []).includes(x));
   // T23 (Cartographer's Hawk): "a player who controls more lands than you"
   if (/^(?:a player|an opponent) who controls more lands than you$/.test(p)) { const lands = h => (h && h.bf ? h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand).length : 0); return pl((g, src, x) => x !== g && lands(x.game || x) > lands(g)); }
+  // a306 g36 (Miss Highwater): "a player who doesn't have a contract counter" (effects.js contract_wheel: Game#contracts)
+  if (/^a player who doesn'?t have a contract counter$/.test(p)) return pl((g, src, x) => x !== g && !(((x && x.game) || x).contracts || []).length && !((((x && x.game) || x).you || {}).pcounters || {}).contract);
   // u mix401 g11 (Miss Highwater: "Whenever ~ deals combat damage to a player who doesn't have a contract counter"): a player by
   // the counters they have (Game#givePlayerCounter: poison on you.poison, others on you.pcounters); unread, the trigger never fired
   { const cm = /^(a player|an opponent) who (doesn't have|has|has no) (?:an? )?([a-z]+) counters?(?: on (?:them|that player))?$/.exec(p);

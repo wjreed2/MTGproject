@@ -522,5 +522,548 @@ row('Sliver Queen', () => {
   check('6 cards left: some tokens made, the library not emptied', n >= 1 && g.you.library.length >= 2 && !g.eliminated, [n, g.you.library.length, log.slice(0, 6)]);
 });
 
+console.log('"You may discard a card or sacrifice a land. If you do, draw two cards" cast with an empty hand gives up a land (a304 game 3: Highway Robbery declined with five lands out, for nothing)');
+row('Highway Robbery', () => {
+  const { H, g, log } = turn(['Highway Robbery', 'Mountain x20', 'Craw Wurm x8'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 5); H.put('me:Highway Robbery', 'hand');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const cast = log.some(s => /cast Highway Robbery/.test(s));
+  check('cast with an empty hand: a Mountain sacrificed, two cards drawn', cast && H.bf('me').filter(n => /Mountain/.test(n)).length === 4 && g.you.hand.length >= 2, [log, H.z('me', 'hand')]);
+});
+
+console.log('A spell with "one or two target creatures" is not cast when the only creature has shroud (a304 game 40: Run for Your Life cast twice, its one creature under Lightning Greaves, with no target)');
+row('Run for Your Life', () => {
+  const { H, g, log } = turn(['Run for Your Life', 'Lightning Greaves', 'Hill Giant', 'Volcanic Island x20', 'Craw Wurm x8'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Volcanic Island', 4); H.put('me:Run for Your Life', 'hand'); H.put('me:Lightning Greaves').attachedTo = H.put('me:Hill Giant'); H.put('op:Craw Wurm');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('only a shrouded creature of ours (an opponent\'s Craw Wurm the one legal target): not cast', !log.some(s => /cast Run for Your Life/.test(s)), log);
+});
+
+console.log('"{T}: This creature deals 1 damage to itself" with "it deals that much damage to the chosen player" is not activated once that player has left the game (a306 game 83: Stuffy Doll tapped three times after Jace, its chosen player, lost)');
+row('Stuffy Doll', () => {
+  for (const gone of [false, true]) {
+    const { log } = turn(['Stuffy Doll', 'Plains x20', 'Craw Wurm x8'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 3); const d = H.put('me:Stuffy Doll'); H.settle();
+      const cp = d.chosenPlayer, cg = cp && (cp.game || cp); if (!cg || cg === g) throw new Error('no opponent chosen: ' + (cg && cg.name));
+      if (gone) cg.eliminated = true;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Stuffy Doll/.test(s));
+    check(gone ? 'the chosen player has left: not activated' : 'the chosen player in the game: activated', act === !gone, log);
+  }
+});
+
+console.log('A copy of a copy keeps the first card\'s name for its words (a307 game 54: Gogo as Irma as Kefka, "Whenever Kefka enters or attacks" unread on both)');
+row('Gogo, Mysterious Mime', () => {
+  const H = table(['Gogo, Mysterious Mime', 'Irma, Part-Time Mutant', 'Kefka, Court Mage // Kefka, Ruler of Ruin', 'Island x20']); const g = H.G('me');
+  g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  H.put('me:Kefka, Court Mage // Kefka, Ruler of Ruin'); H.put('me:Irma, Part-Time Mutant'); H.settle();
+  H.turn('me', {});
+  g.move(g.bf.find(o => /^Kefka/.test(o.def.name)), 'exile'); H.put('me:Gogo, Mysterious Mime');
+  H.turn('op', {}); H.turn('op2', {});
+  const n0 = H.log(/./, 99999).length; H.turn('me', {}); const log = H.log(/./, 99999).slice(n0);
+  check('Gogo and Irma, both Kefka by a copy of a copy, attack: their "Whenever Kefka attacks" triggers', log.filter(s => /(Gogo|Irma).* triggers \(attack\)/.test(s)).length === 2 && !H.skips().some(s => /not read/.test(s)), [log.filter(s => /^\[1\]/.test(s)).slice(0, 12), H.skips()]);
+});
+
+console.log('"Target opponent gains control of target creature" aimed at an opponent\'s creature gives it to another opponent (a307 game 4: Wrong Turn at Esika\'s Weaver of Harmony, handed back to Esika)');
+row('Wrong Turn', () => {
+  const { H, log } = turn(['Wrong Turn', 'Island x20', 'Craw Wurm x8'], ['Craw Wurm', 'Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 4); H.put('me:Wrong Turn', 'hand'); H.put('op:Craw Wurm'); H.put('op:Hill Giant');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const cast = log.some(s => /cast Wrong Turn/.test(s));
+  check('cast: Craw Wurm (its best) taken from op and given to op2', !cast || (H.bf('op2').includes('Craw Wurm') && !H.bf('op').includes('Craw Wurm')), [log, H.bf('op'), H.bf('op2')]);
+  check('cast at all', cast, log);
+});
+
+console.log('A spell whose one target is "target token you control" is not cast with no token (a307 game 43: For the Common Good cast for X=1, "nothing to copy")');
+row('For the Common Good', () => {
+  for (const tok of [false, true]) {
+    const H = table(['For the Common Good', 'Hill Giant', 'Forest x20']); const g = H.G('me');
+    puts(H, 'me', 'Forest', 4); const sp = H.put('me:For the Common Good', 'hand');
+    if (tok) { const o = H.put('me:Hill Giant'); o.isToken = true; }
+    check(tok ? 'a token of ours: castable' : 'no token: not castable', !!g.castable(sp, 'hand') === tok);
+  }
+});
+
+console.log('"Target opponent discards two cards" goes to an opponent holding cards, not the default one with an empty hand (a308 game 53: Heartless Pillage at Ezio\'s empty hand)');
+row('Heartless Pillage', () => {
+  const { H } = turn(['Heartless Pillage', 'Swamp x20', 'Craw Wurm x5'], ['Hill Giant x5', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 3); H.put('me:Heartless Pillage', 'hand');
+    for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); if (s === 'op2') h.you.library.filter(o => o.def.name === 'Hill Giant').slice(0, 3).forEach(o => h.move(o, 'hand')); }
+    H.G('op').you.life = 20; H.G('op2').you.life = 30;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }, ['Hill Giant x5', 'Plains x8']);
+  check('op (least life) has no cards: op2 discards two', H.G('op2').you.hand.length === 1, [H.G('op').you.hand.length, H.G('op2').you.hand.length]);
+});
+
+console.log('"Choose three. You may choose the same mode more than once": a mode that puts a land card from hand or graveyard onto the battlefield is not chosen more times than there are such cards (a308 game 87: Riveteers Confluence, modes 3, 3 and 3 with no land card)');
+row('Riveteers Confluence', () => {
+  for (const gyLand of [false, true]) {
+    const { log } = turn(['Riveteers Confluence', 'Swamp x5', 'Mountain x5', 'Forest x5', 'Craw Wurm x5'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      for (const l of ['Swamp', 'Swamp', 'Mountain', 'Forest', 'Forest']) H.put('me:' + l); H.put('me:Riveteers Confluence', 'hand'); H.put('op:Hill Giant');
+      if (gyLand) H.put('me:Forest', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const m = log.find(s => /choosing modes/.test(s)) || '', threes = (m.replace(/ of \d+$/, '').match(/\b3\b/g) || []).length;
+    check(gyLand ? 'one land card in the graveyard: the land mode once' : 'no land card: the land mode not chosen', !!m && threes === (gyLand ? 1 : 0), log);
+  }
+});
+
+console.log('"{B}: Return all cards exiled with Asmodeus to their owner\'s hand and you lose that much life" is not activated with nothing exiled with it (a308 game 47: Asmodeus the Archfiend beside K\'rrik, twelve activations paid in life, 22 to 2)');
+row('Asmodeus the Archfiend', () => {
+  const { g, log } = turn(["Asmodeus the Archfiend", "K'rrik, Son of Yawgmoth", 'Swamp x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 6); H.put('me:Asmodeus the Archfiend', 'hand'); H.put("me:K'rrik, Son of Yawgmoth"); g.you.life = 22;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('cast after the draw, nothing exiled with it: the return not activated', log.some(s => /cast Asmodeus/.test(s)) && !log.some(s => /activate Asmodeus the Archfiend: \{B\}: Return/.test(s)), [g.you.life, log.slice(0, 8)]);
+});
+
+console.log('"Untap all creatures you control that attacked this turn … an additional combat phase" waits for a creature of ours to have attacked (a308 game 80: Overpowering Attack cast before combat, its extra combat first and the attackers tapped for the turn\'s own)');
+row('Overpowering Attack', () => {
+  const { log } = turn(['Overpowering Attack', 'Hill Giant', 'Mountain x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 5); H.put('me:Overpowering Attack', 'hand'); H.put('me:Hill Giant');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const ci = log.findIndex(s => /cast Overpowering Attack/.test(s)), ai = log.findIndex(s => /attack with Hill Giant/.test(s));
+  check('cast after Hill Giant attacked (not before combat), and Hill Giant attacks twice', ci > ai && ai >= 0 && log.filter(s => /attack with Hill Giant/.test(s)).length === 2, log);
+});
+
+console.log('"Untap target creature. Until end of turn, it gains reach, hexproof, and …" is help: not cast at an opponent\'s creature (replay of a307 game 5: Legolas\'s Quick Reflexes on Rocco\'s Ragost; a308 game 46: on Lathril\'s Elvish Archdruid beside two creatures of its own)');
+row("Legolas's Quick Reflexes", () => {
+  for (const mine of [false, true]) {
+    const { H, log } = turn(["Legolas's Quick Reflexes", 'Grizzly Bears', 'Forest x20', 'Craw Wurm x5'], ['Llanowar Elves', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 3); H.put("me:Legolas's Quick Reflexes", 'hand'); H.put('op:Llanowar Elves').tapped = true; if (mine) H.put('me:Grizzly Bears');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Plains x8']);
+    const ci = log.findIndex(s => /cast Legolas/.test(s));
+    if (mine) check('a creature of ours: aimed at Grizzly Bears, not the opponent\'s tapped Llanowar Elves', ci < 0 || /targeting Grizzly Bears/.test(log[ci + 1] || ''), log);
+    else check('no creature of ours: not cast', ci < 0, log);
+  }
+});
+
+console.log('A choose-one spell whose damage mode has no opponent\'s creature to hit and whose "discard up to two, then draw that many" has nothing to give up is not cast (replay of a307 game 75: Cathartic Pyre on turn 2, nothing discarded, nothing drawn)');
+row('Cathartic Pyre', () => {
+  for (const foe of [false, true]) {
+    const { log } = turn(['Cathartic Pyre', 'Grizzly Bears', 'Mountain x20', 'Craw Wurm x5'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Cathartic Pyre', 'hand'); H.put('me:Grizzly Bears'); if (foe) H.put('op:Hill Giant');
+      for (const o of g.you.library.filter(o => o.def.name === 'Mountain').slice(0, 2)) g.move(o, 'hand');
+      for (const o of g.you.library.filter(o => o.def.name === 'Craw Wurm').slice(0, 2)) g.move(o, 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const ci = log.findIndex(s => /cast Cathartic Pyre/.test(s));
+    if (foe) check('an opponent\'s Hill Giant: cast at it', ci >= 0 && log.some(s => /3 damage to op's Hill Giant/.test(s)), log);
+    else check('nothing to hit, nothing to loot away: not cast (Grizzly Bears alive)', ci < 0, log);
+  }
+});
+
+console.log('"Each player chooses a creature they control. Destroy the rest." is not cast when no opponent has a second creature to lose (replay of a307 game 11: Divine Reckoning with each opponent holding one creature, nothing destroyed)');
+row('Divine Reckoning', () => {
+  for (const two of [false, true]) {
+    const { H, log } = turn(['Divine Reckoning', 'Plains x20', 'Craw Wurm x5'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 4); H.put('me:Divine Reckoning', 'hand'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); if (two) { H.put('op:Hill Giant'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); }
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Craw Wurm x2', 'Plains x8']);
+    const cast = log.some(s => /cast Divine Reckoning/.test(s));
+    check(two ? 'opponents with three and two creatures: cast' : 'each opponent with one creature: not cast', cast === two, log);
+  }
+});
+
+console.log('"Choose five. You may choose the same mode more than once": "Exile target player\'s graveyard" no more times than opponents with a card in theirs (replay of a308 game 84: Unite the Coalition, that mode five times)');
+row('Unite the Coalition', () => {
+  const H = table(['Unite the Coalition', 'Plains x8'], ['Hill Giant x3', 'Plains x8']); const g = H.G('me');
+  H.put('op:Hill Giant', 'graveyard'); H.put('op2:Plains', 'graveyard');
+  const sp = H.put('me:Unite the Coalition', 'hand'), e = sp.def.statics.flatMap(r => r.a.effects || []).find(x => x.op === 'modal');
+  // (as effects.js hands it over, read/modal.js repeat; the graveyard mode first and the phase-out mode second, both worth nothing
+  // here, as every mode was in that game: the required five filled from the first)
+  const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { options: [e.modes.options[2], e.modes.options[0]], min: 5, max: 5, choose: 5, repeat: true }) });
+  const real = makePilot(); const picks = real.chooseModes(g, sub, { src: sp });
+  const gy = picks.filter(i => i === 0).length;
+  check('two opponents with cards in their graveyards: the graveyard mode at most twice of five', picks.length === 5 && gy <= 2, picks);
+});
+
+console.log('An inherited activated ability\'s words name the card it comes from (replay of a308 game 61: Necrotic Ooze with Yes Man\'s "{T}: Target opponent gains control of Yes Man. When they do, you draw two cards", unread three times)');
+row('Necrotic Ooze', () => {
+  const H = table(['Necrotic Ooze', 'Yes Man, Personal Securitron', 'Swamp x20', 'Craw Wurm x5']); const g = H.G('me');
+  puts(H, 'me', 'Swamp', 3); const oo = H.put('me:Necrotic Ooze'); H.put('me:Yes Man, Personal Securitron', 'graveyard'); H.settle();
+  const rec = g.grantedAbilities(oo).find(r => r.from && /Yes Man/.test(r.from)), info = rec && g.activatable(oo, rec);
+  const h0 = g.you.hand.length; if (info) { g.activate(oo, rec, info); H.settle(); }
+  check('activated: an opponent gains control of the Ooze, we draw two, no gap', !!info && !H.bf('me').some(n => /Necrotic Ooze/.test(n)) && H.bf('op').concat(H.bf('op2')).some(n => /Necrotic Ooze/.test(n)) && g.you.hand.length - h0 === 2 && !H.skips().length, [H.bf('op'), H.bf('op2'), g.you.hand.length - h0, H.skips()]);
+});
+
+console.log('"At the beginning of your next upkeep, pay {2}{B}. If you don\'t, you lose the game" is not cast when a tapped source that doesn\'t untap is counted toward it (a308 game 59: Slaughter Pact with a Swamp, an Arcane Signet and a tapped Mana Vault: the game lost)');
+row('Slaughter Pact', () => {
+  const { handCast } = require('../engine2/sim/pilot');
+  for (const vault of [true, false]) {
+    const H = table(['Slaughter Pact', 'Mana Vault', 'Arcane Signet', 'Swamp x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+    H.put('me:Swamp'); H.put('me:Arcane Signet'); if (vault) H.put('me:Mana Vault').tapped = true; else H.put('me:Swamp');
+    const sp = H.put('me:Slaughter Pact', 'hand'); H.put('op:Hill Giant');
+    const ok = !!handCast(g, sp);
+    check(vault ? 'Swamp, Signet and a tapped Mana Vault: not castable for the AI' : 'two Swamps and a Signet: castable', ok === !vault, ok);
+  }
+});
+
+console.log('A blink does not take a creature whose own enters-trigger would draw us out of library, its copies by Preston, the Vanisher counted (r2 game 9: Eerie Interlude took Tishana, Voice of Thunder with 20 cards left; Tishana and its Preston copy drew 14 and the game was lost)');
+row('Tishana, Voice of Thunder', () => {
+  for (const small of [true, false]) {
+    const H = table(['Tishana, Voice of Thunder', 'Preston, the Vanisher', 'Eerie Interlude', 'Grizzly Bears', 'Craw Wurm', 'Hill Giant', 'Llanowar Elves', 'Island x60']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'library'));
+    g.you.library.filter(o => o.def.isLand).slice(0, 8).forEach(o => g.move(o, 'hand'));   // (Tishana's toughness is our hand size)
+    const ti = H.put('me:Tishana, Voice of Thunder'); H.put('me:Preston, the Vanisher'); for (const n of ['Grizzly Bears', 'Craw Wurm', 'Hill Giant', 'Llanowar Elves']) H.put('me:' + n);
+    const sp = H.put('me:Eerie Interlude', 'hand');
+    if (small) g.you.library.slice(14).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); const picks = real.chooseOwnTargets(g, g.bf.filter(o => g.isCreature(o)), 99, { op: 'exile', src: sp, optional: true });
+    check(small ? 'fourteen cards left: Tishana not blinked' : 'a full library: Tishana blinked', picks.includes(ti) === !small, [g.you.library.length, picks.map(o => o.def.name)]);
+  }
+});
+
+console.log('"You may sacrifice it. If you do, draw cards equal to its power" is declined when the library holds fewer (a308 game 3: Foot Chopper on a 6-power Laelia with 3 cards left: drew from an empty library)');
+row('Foot Chopper', () => {
+  for (const small of [true, false]) {
+    const H = table(['Foot Chopper', 'Craw Wurm', 'Swamp x40']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'library'));
+    const w = H.put('me:Craw Wurm'); const fc = H.put('me:Foot Chopper'); fc.attachedTo = w;
+    if (small) g.you.library.slice(3).forEach(o => g.move(o, 'exile'));
+    H.turn('me', { attack: [['me:Craw Wurm', 'op']] });
+    const lost = g.eliminated || !!g.you.lost, gone = !H.bf('me').some(n => /Craw Wurm/.test(n));
+    check(small ? 'three cards left: Craw Wurm kept, the game not lost' : 'a full library: sacrificed for six cards', small ? (!gone && !lost) : gone, [g.you.library.length, H.bf('me'), lost, H.log(/Foot Chopper|draws|declines|empty/, 12)]);
+  }
+});
+
+console.log('"Look at the top X cards of your library. … Put the rest into your graveyard": the AI\'s X leaves ten cards in its library (a308 game 50: Kamahl\'s Druidic Vow X=86 into a library of 47, then drew from an empty one)');
+row("Kamahl's Druidic Vow", () => {
+  const { handCast } = require('../engine2/sim/pilot');
+  const H = table(["Kamahl's Druidic Vow", 'Preston, the Vanisher', 'Forest x60']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Forest', 12); H.put('me:Preston, the Vanisher'); g.you.library.slice(15).forEach(o => g.move(o, 'exile'));
+  const sp = H.put("me:Kamahl's Druidic Vow", 'hand'), r = handCast(g, sp);
+  check('fifteen cards left and thirteen mana: X at most 5', !!r && r.x <= 5, r && r.x);
+});
+
+console.log('A persist creature is not fed to a sacrifice outlet when its enters-removal has no opponent\'s permanent left and must take ours (a308 game 87: Ashnod\'s Altar sacrificed Woodfall Primus 32 times; with the opponents out of noncreature permanents it destroyed our Forests, Sol Ring and The Great Henge, then drew its library out)');
+row('Woodfall Primus', () => {
+  for (const foe of [true, false]) {
+    const { H, log } = turn(['Woodfall Primus', "Ashnod's Altar", 'Forest x20', 'Craw Wurm x5'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 3); H.put("me:Ashnod's Altar"); H.put('me:Woodfall Primus'); if (foe) H.put('op:Plains');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const sacs = log.filter(s => /activate Ashnod's Altar, sacrificing Woodfall Primus/.test(s)).length, ownHit = log.some(s => /destroy (?:Forest|Ashnod's Altar)$/.test(s));
+    if (foe) check('an opponent\'s Plains to destroy: fed once at least, the Plains destroyed', sacs >= 1 && log.some(s => /destroy op's Plains|destroy .*'s Plains/.test(s)), log);
+    else check('nothing of an opponent\'s to destroy: our Forests and Altar not destroyed', !ownHit, log);
+  }
+  // (the same loop beside The Great Henge, "Whenever a nontoken creature you control enters, put a +1/+1 counter on it and draw a card": the counter undoes persist's, so it loops; 4 cards left)
+  const { H, g, log } = turn(['Woodfall Primus', "Ashnod's Altar", 'The Great Henge', 'Forest x20', 'Craw Wurm x5'], ['Plains x12'], (H, g) => {
+    puts(H, 'me', 'Forest', 3); H.put("me:Ashnod's Altar"); H.put('me:The Great Henge'); H.put('me:Woodfall Primus'); puts(H, 'op', 'Plains', 8);
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.library.slice(4).forEach(o => g.move(o, 'exile'));
+  });
+  check('four cards left and a draw on each return: stops before an empty library', !g.eliminated && g.you.library.length > 0, [g.you.library.length, log.filter(s => /Altar|draws|empty/.test(s)).length]);
+});
+
+console.log('"Draw cards equal to the number of cards in your hand" is not cast when the hand outnumbers the library (r3 game 32: Live Long and Prosper beside The Archimandrite and Rhox Faithmender, a life-gain payoff cast first, with 24 other cards in hand and 14 in the library: drew from an empty one)');
+row('Live Long and Prosper', () => {
+  // (in that game the spell's priority came from a life-gain payoff path that skips the library checks, so the cast gate every
+  // main-phase cast passes through is what holds it: pilot freeCastGate, true = held)
+  for (const small of [true, false]) {
+    const H = table(['Live Long and Prosper', 'The Archimandrite', 'Rhox Faithmender', 'Plains x60', 'Craw Wurm x5']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Plains', 4); puts(H, 'me', 'Island', 4); H.put('me:The Archimandrite'); H.put('me:Rhox Faithmender'); const sp = H.put('me:Live Long and Prosper', 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand).slice(0, 20)) g.move(o, 'hand');
+    if (small) g.you.library.slice(14).forEach(o => g.move(o, 'exile'));
+    const held = !!makePilot().freeCastGate(g, sp);
+    check(small ? 'twenty other cards in hand, fourteen in the library: held' : 'a full library: not held', held === small, [g.you.hand.length, g.you.library.length, held]);
+  }
+});
+
+console.log('"Whenever you draw a card, you may pay {1}. If you do, … create a Tentacle token" is not paid when our token trigger\'s draw would near an empty library (r5 game 88: Nadir Kraken beside Marneus Calgar, "Whenever one or more tokens you control enter, draw a card": paid draw after draw until the library ran out)');
+row('Nadir Kraken', () => {
+  for (const small of [true, false]) {
+    const H = table(['Nadir Kraken', 'Marneus Calgar', 'Island x60']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 6); H.put('me:Nadir Kraken'); H.put('me:Marneus Calgar');
+    if (small) g.you.library.slice(3).forEach(o => g.move(o, 'exile'));
+    g.draw(1); H.settle();
+    const tents = H.bf('me').filter(n => /Tentacle/.test(n)).length;
+    check(small ? 'three cards left: not paid, the game not lost' : 'a full library: paid (Tentacles made)', small ? (!g.eliminated && tents === 0) : tents > 0, [g.you.library.length, tents, !!g.eliminated]);
+  }
+});
+
+console.log('A sacrifice outlet whose only effect is "Surveil 1", with no death payoff, is not looped on a creature that keeps coming back (r5 game 23: Umbral Collar Zealot fed Lesser Masticore under Mikaeus, the Unhallowed 400 times a turn, 1,600 activations)');
+row('Umbral Collar Zealot', () => {
+  const { log } = turn(['Umbral Collar Zealot', 'Mikaeus, the Unhallowed', 'Lesser Masticore', 'Swamp x20', 'Craw Wurm x5'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 3); H.put('me:Umbral Collar Zealot'); H.put('me:Mikaeus, the Unhallowed'); H.put('me:Lesser Masticore');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const n = log.filter(s => /activate Umbral Collar Zealot/.test(s)).length;
+  check('at most one surveil activation in the turn', n <= 1, n);
+});
+
+console.log('A draw spell is held when an opponent\'s "Whenever an opponent casts a spell, that player mills two cards" would leave too few cards for its draw (r6 game 28: Illusion of Choice cast with three cards left under Memory Erosion: the mill went first, the draw found an empty library)');
+row('Memory Erosion', () => {
+  for (const small of [true, false]) {
+    const H = table(['Divination', 'Island x60'], ['Memory Erosion', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 3); H.put('op:Memory Erosion'); const sp = H.put('me:Divination', 'hand');
+    if (small) g.you.library.slice(3).forEach(o => g.move(o, 'exile'));
+    const held = !!makePilot().freeCastGate(g, sp);
+    check(small ? 'three cards left: held' : 'a full library: not held', held === small, [g.you.library.length, held]);
+  }
+});
+
+console.log('"Target opponent exiles cards from the top of their library until they exile a land card" goes to an opponent with cards in their library (r4 game 34: Umbris, Fear Manifest aimed at an opponent with an empty library twenty times while another held 35 cards)');
+row('Umbris, Fear Manifest', () => {
+  for (const empty of ['op', 'op2']) {
+    const H = table(['Umbris, Fear Manifest', 'Island x60'], ['Hill Giant x3', 'Plains x30'], ['Hill Giant x3', 'Plains x30']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const E = H.G(empty); E.you.library.slice().forEach(o => E.move(o, 'graveyard'));
+    const other = H.G(empty === 'op' ? 'op2' : 'op'), x0 = other.you.exile.length;
+    H.put('me:Umbris, Fear Manifest'); H.settle();
+    check(`${empty}'s library empty: the other opponent exiles`, other.you.exile.length > x0, [empty, other.you.exile.length - x0, H.skips()]);
+  }
+});
+
+console.log('"Put target creature on the bottom of its owner\'s library. That creature\'s controller reveals …" is not activated with no opponent\'s creature it may target (r7 game 90: Proteus Staff with every opponent\'s creature hexproof: no target taken, "reveal until: whose library" logged)');
+row('Proteus Staff', () => {
+  for (const hex of [true, false]) {
+    const { H, log } = turn(['Proteus Staff', 'Grizzly Bears', 'Island x30', 'Craw Wurm x5'], [hex ? 'Slippery Bogle' : 'Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 4); H.put('me:Proteus Staff'); H.put('me:Grizzly Bears'); H.put(hex ? 'op:Slippery Bogle' : 'op:Hill Giant');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Proteus Staff/.test(s));
+    check(hex ? 'only a hexproof opponent\'s creature: not activated, no gap' : 'an opponent\'s Hill Giant: activated at it', hex ? (!act && !H.skips().length) : (act && log.some(s => /targeting op's Hill Giant/.test(s))), [log, H.skips()]);
+  }
+});
+
+console.log('A creature whose own "deals combat damage to a player, roll a d20. Draw cards equal to the result" could draw the library out stays home (r7 game 51: Ancient Silver Dragon attacked with 13 cards left, rolled 14 and drew from an empty library)');
+row('Ancient Silver Dragon', () => {
+  for (const small of [true, false]) {
+    const { log } = turn(['Ancient Silver Dragon', 'Island x60', 'Craw Wurm x5'], null, (H, g) => {
+      H.put('me:Ancient Silver Dragon');
+      if (small) g.you.library.slice(13).forEach(o => g.move(o, 'exile'));
+    });
+    const att = log.some(s => /attack with .*Ancient Silver Dragon/.test(s));
+    check(small ? 'thirteen cards left: stays home' : 'a full library: attacks', att === !small, log);
+  }
+});
+
+console.log('"Choose target creature. When that creature dies this turn, search your library …" is not cast in our own turn with no way to make it die (r8 game 9: Rushed Rebirth cast in a main phase, nothing died, the card wasted)');
+row('Rushed Rebirth', () => {
+  // (the cast priority the main phase ranks it by: pilot priority, > 0 = cast)
+  for (const altar of [false, true]) {
+    const H = table(['Rushed Rebirth', 'Craw Wurm', "Ashnod's Altar", 'Forest x20', 'Swamp x5']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 2); puts(H, 'me', 'Swamp', 1); H.put('me:Craw Wurm'); if (altar) H.put("me:Ashnod's Altar"); const sp = H.put('me:Rushed Rebirth', 'hand');
+    const pr = makePilot().priority(g, sp);
+    check(altar ? 'with Ashnod\'s Altar to sacrifice to: worth casting' : 'no sacrifice outlet: not worth casting', altar ? pr > 0 : pr <= 0, pr);
+  }
+});
+
+
+console.log('"Two target players each draw" with one opponent left draws us a card too: not at a short library (r9 game 64: Gleaming Splendor at a library of four, decked by the monarch draw)');
+row('Gleaming Splendor', () => {
+  for (const lib of [6, 40]) {
+    const { log, g } = turn(['Gleaming Splendor', 'Plains x60'], null, (H, g) => {
+      H.t.eliminate(H.G('op2'), 'test');
+      puts(H, 'me', 'Plains', 6); H.put('me:Gleaming Splendor');
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const act = log.filter(s => /activate Gleaming Splendor/.test(s)).length;
+    check(lib < 20 ? `library ${lib}: not activated` : `library ${lib}: activated`, lib < 20 ? act === 0 : act > 0, [act, g.you.library.length]);
+  }
+});
+
+console.log('A loyalty ability that reveals our top cards and puts the rest in the graveyard is not used at a library that short (r4 game 31: Dihada, Binder of Wills −3 at a library of four, decked at the next draw)');
+row('Dihada, Binder of Wills', () => {
+  for (const lib of [5, 40]) {
+    const { log, g } = turn(['Dihada, Binder of Wills', 'Plains x60'], null, (H, g) => {
+      puts(H, 'me', 'Plains', 3); const d = H.put('me:Dihada, Binder of Wills'); d.counters.loyalty = 4;
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const minus = log.filter(s => /Dihada.*−3:/.test(s)).length;
+    if (lib < 20) check(`library ${lib}: −3 not used`, minus === 0 && !g.eliminated, [log.filter(s => /Dihada/.test(s)), g.you.library.length]);
+    else check(`library ${lib}: −3 used`, minus > 0, log.filter(s => /Dihada/.test(s)));
+  }
+});
+
+console.log('Ivy copies a spell onto itself only when the spell is not aimed at a creature its caster does not control (r10 game 52: our Pongify at an opponent\'s Light-Paws, copied onto Ivy and its eight Auras)');
+row('Ivy, Gleeful Spellthief', () => {
+  const H = table(['Ivy, Gleeful Spellthief', 'Pongify', 'Giant Growth', 'Craw Wurm', 'Forest x10', 'Island x10'], ['Hill Giant', 'Plains x8']);
+  const g = H.G('me'); const iv = H.put('me:Ivy, Gleeful Spellthief'), hg = H.put('op:Hill Giant');
+  const p0 = g.chars(iv).power;
+  H.put('me:Craw Wurm'); H.cast('me:Giant Growth', { aim: 'me:Craw Wurm' });
+  check('our Giant Growth on our Craw Wurm: copied onto Ivy (+3/+3)', g.chars(iv).power === p0 + 3, [p0, g.chars(iv).power, H.log(/./, 8)]);
+  H.cast('me:Pongify', { aim: 'op:Hill Giant' });
+  check('our Pongify at their Hill Giant: not copied onto Ivy', iv.zone === 'battlefield' && hg.zone !== 'battlefield', [iv.zone, hg.zone, H.log(/./, 8)]);
+});
+
+console.log('"When you cast a spell this way" is no trigger of every cast the pilot weighs (r10 game 32: The Ruinous Powers logged a filter gap as Be\'lakor\'s enters loss was counted)');
+row('The Ruinous Powers', () => {
+  const { H } = turn(['The Ruinous Powers', "Be'lakor, the Dark Master", 'Swamp x20', 'Mountain x10'], null, (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Swamp', 3); H.put('me:The Ruinous Powers'); H.put("me:Be'lakor, the Dark Master", 'hand');
+  });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Choose one: a team pump no attack will use is not the mode taken when another does something (r6 game 54: Thorin\'s Last Stand pumped at 8 life, then no attack)');
+row("Thorin's Last Stand", () => {
+  const { log, H } = turn(["Thorin's Last Stand", 'Craw Wurm', 'Hill Giant', 'Plains x20', 'Mountain x10'], ['Sol Ring', 'Grizzly Bears', 'Ghalta, Primal Hunger', 'Colossal Dreadmaw', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Plains', 3); H.put('me:Craw Wurm'); H.put('me:Hill Giant');
+    H.put('op:Sol Ring'); H.put('op:Grizzly Bears'); for (const n of ['Ghalta, Primal Hunger', 'Colossal Dreadmaw']) H.put('op:' + n).tapped = true;
+    g.you.life = 8; H.t.eliminate(H.G('op2'), 'test'); H.put("me:Thorin's Last Stand", 'hand');
+  });
+  const i = log.findIndex(s => /cast Thorin's Last Stand/.test(s)), atk = log.some(s => /^\[1\] attack with/.test(s));
+  check('cast: the pump only with an attack after it', i < 0 || /mode 2 of 2/.test(log[i + 1] || '') || atk, log);
+});
+
+console.log('"You may discard your hand. Draw X cards, where X is the number discarded" is declined with more cards in hand than in the library (r11 game 98: Balin, Loremaster discarded 45, decked)');
+row('Balin, Loremaster', () => {
+  for (const lib of [4, 40]) {
+    const { log, g } = turn(['Balin, Loremaster', 'Plains x60', 'Mountain x10'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); for (let i = 0; i < 8; i++) H.put('me:Plains', 'hand'); H.put('me:Balin, Loremaster', 'hand');
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const cast = log.some(s => /cast Balin/.test(s)), disc = log.some(s => /discards \d+ cards/.test(s));
+    if (lib < 20) check(`library ${lib}, 8 in hand: hand kept`, !disc && !g.eliminated, [cast, log.slice(-6), g.you.library.length]);
+    else check(`library ${lib}, 8 in hand: discarded and drew`, !cast || disc, log.slice(-6));
+  }
+});
+
+console.log('"Choose target card in a graveyard" needs a card there to cast (601.2c) (r11 game 11: Surgical Extraction cast on turn one for 2 life, nothing to target)');
+row('Surgical Extraction', () => {
+  const H = table(['Surgical Extraction', 'Swamp x20'], ['Sol Ring', 'Plains x8']); const g = H.G('me');
+  const sp = H.put('me:Surgical Extraction', 'hand');
+  check('every graveyard empty: not castable', !g.castable(sp, 'hand'));
+  const a = H.G('op'), r = H.put('op:Sol Ring'); a.move(r, 'graveyard');
+  check('Sol Ring in a graveyard: castable', !!g.castable(sp, 'hand'));
+});
+
+console.log('"If target player has exactly 10 life" is cast only with an opponent at 10 (r11 game 14: Hidetsugu\'s Second Rite cast with every opponent at 38 or more)');
+row("Hidetsugu's Second Rite", () => {
+  const H = table(["Hidetsugu's Second Rite", 'Mountain x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Mountain', 4); const sp = H.put("me:Hidetsugu's Second Rite", 'hand');
+  H.G('op').you.life = 40; const p40 = makePilot().priority(g, sp);
+  H.G('op').you.life = 10; const p10 = makePilot().priority(g, sp);
+  check('opponents at 40: not cast; one at 10: cast', p40 <= 0 && p10 > 0, [p40, p10]);
+});
+
+console.log('"Remove all counters from up to one target permanent or opponent. The next spell … costs {1} less for each counter removed this way" at an opponent counts the player\'s counters (r12 game 94: Mutated Cultist logged a gap)');
+row('Mutated Cultist', () => {
+  const H = table(['Mutated Cultist', 'Swamp x20', 'Forest x10']); const g = H.G('me'), a = H.G('op');
+  a.you.pcounters = Object.assign(a.you.pcounters || {}, { experience: 2 });
+  H.cast('me:Mutated Cultist', { aim: 'player:op' });
+  check('op\'s two experience counters removed, no gap', !((a.you.pcounters || {}).experience) && H.skips().length === 0, [a.you.pcounters, H.skips(), H.log(/./, 6)]);
+});
+
+console.log('A mode "Return target multicolored permanent card … from your graveyard" needs such a card there (601.2c) (r12 game 71: Obscura Charm cast for it with none, nothing happened)');
+row('Obscura Charm', () => {
+  const E = require('../engine2/sim/effects');
+  const H = table(['Obscura Charm', 'Sol Ring', 'Fleecemane Lion', 'Swamp x20', 'Island x10', 'Plains x5']); const g = H.G('me');
+  const sp = H.put('me:Obscura Charm', 'hand'), m = sp.def.statics.flatMap(r => r.a.effects).find(e => e.op === 'modal');
+  const sr = H.put('me:Sol Ring'); g.move(sr, 'graveyard');
+  const a = E.legalModes(g, m, { src: sp, spell: false, asSpell: true }) || [];
+  const fl = H.put('me:Fleecemane Lion'); g.move(fl, 'graveyard');
+  const b = E.legalModes(g, m, { src: sp, spell: false, asSpell: true }) || [];
+  check('only Sol Ring in the graveyard: the return mode is not legal; Fleecemane Lion there: it is', !a.includes(0) && b.includes(0), [a, b]);
+});
+
+console.log('"Change the target of target spell or ability with a single target" needs such a spell or ability on the stack (601.2c) (r12 game 17: Bolt Bend cast at a trigger aimed at two creatures, nothing changed)');
+row('Bolt Bend', () => {
+  const H = table(['Bolt Bend', 'Craw Wurm', 'Mountain x20'], ['Lightning Bolt', 'Mountain x8']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 4); H.put('me:Craw Wurm'); const sp = H.put('me:Bolt Bend', 'hand');
+  check('empty stack: not castable', !g.castable(sp, 'hand'));
+  H.t.running = true; H.cast('op:Lightning Bolt', { aim: 'me:Craw Wurm', hold: true, keepTurn: true });
+  check('Lightning Bolt at Craw Wurm on the stack: castable', !!g.castable(sp, 'hand'), H.t.stack.map(it => it.obj && it.obj.def.name));
+});
+
+console.log('"Return all enchantment cards from your graveyard to the battlefield" is not cast when the draws the returned cards set off as they enter would deck us (r13 game 68: Resurgent Belief returned Eidolon of Blossoms with a dozen more, ten cards left)');
+row('Resurgent Belief', () => {
+  const pr = [];
+  for (const lib of [6, 40]) {
+    const H = table(['Resurgent Belief', 'Eidolon of Blossoms', 'Sigil of the Empty Throne', 'Propaganda', 'Plains x60']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Plains', 4);
+    for (const n of ['Eidolon of Blossoms', 'Sigil of the Empty Throne', 'Propaganda']) g.move(H.put('me:' + n), 'graveyard');
+    while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    pr.push(makePilot().priority(g, H.put('me:Resurgent Belief', 'hand')));
+  }
+  check('library 6: not cast (Eidolon draws 3 as the three enter); library 40: cast', pr[0] <= 0 && pr[1] > 0, pr);
+});
+
+console.log('An escalate spell none of whose modes does anything is not cast; a mode with no legal target counts as none (r14 game 54: Collective Effort cast for "+1/+1 counter on each creature target player controls" with no creature of ours)');
+row('Collective Effort', () => {
+  const H = table(['Collective Effort', 'Craw Wurm', 'Plains x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Plains', 3); H.put('op:Grizzly Bears'); const sp = H.put('me:Collective Effort', 'hand');
+  const p0 = makePilot().priority(g, sp); H.put('me:Craw Wurm'); const p1 = makePilot().priority(g, sp);
+  check('no creature of ours, no enchantment, no power-4 creature: not cast; with our Craw Wurm: cast', p0 <= 0 && p1 > 0, [p0, p1]);
+});
+
+console.log('"Each player … draws" beside our own Notion Thief is every player\'s draws ours (r12 game 98: Whispering Madness, 28 cards each, Umbris drew 56 into a smaller library)');
+row('Whispering Madness', () => {
+  const gate = [];
+  for (const thief of [false, true]) {
+    const H = table(['Whispering Madness', 'Notion Thief', 'Island x40', 'Swamp x20'], ['Plains x30']); const g = H.G('me'), a = H.G('op');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 2); puts(H, 'me', 'Swamp', 2); if (thief) H.put('me:Notion Thief');
+    for (let i = 0; i < 12; i++) H.put('op:Plains', 'hand');
+    while (g.you.library.length > 20) g.move(g.you.library[0], 'exile');
+    gate.push(makePilot().freeCastGate(g, H.put('me:Whispering Madness', 'hand')));
+  }
+  check('12 cards in an opponent\'s hand, a library of 20: cast without Notion Thief, not with it', !gate[0] && gate[1], gate);
+});
+
+console.log('An attack trigger that exiles our own top cards counts against the library as the attack is chosen (r15 game 51: two Dragonhawk, Fate\'s Tempest and Kindred Discovery, 43 cards left, decked mid-combat)');
+row("Dragonhawk, Fate's Tempest", () => {
+  for (const lib of [2, 40]) {
+    const { log } = turn(["Dragonhawk, Fate's Tempest", 'Craw Wurm', 'Colossal Dreadmaw', 'Mountain x60'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 3); for (const n of ["Dragonhawk, Fate's Tempest", 'Craw Wurm', 'Colossal Dreadmaw']) H.put('me:' + n);
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const atk = log.find(s => /^\[1\] attack with/.test(s)) || '';
+    if (lib < 10) check(`library ${lib}: Dragonhawk stays home (exile 3), the others attack`, !/Dragonhawk/.test(atk) && /Craw Wurm/.test(atk), atk);
+    else check(`library ${lib}: Dragonhawk attacks`, /Dragonhawk/.test(atk), atk);
+  }
+});
+
+console.log('A copy of an opponent\'s legend whose name we control dies to the legend rule: the last choice (r11 game 41: Romana II copied an opponent\'s Belladonna Took beside our own)');
+row('Belladonna Took', () => {
+  const H = table(['Belladonna Took', 'Plains x20'], ['Belladonna Took', 'Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  H.put('me:Belladonna Took'); const b = H.put('op:Belladonna Took'), gb = H.put('op:Grizzly Bears');
+  const pick = makePilot().chooseCreatures(g, [b, gb], 1, 'copy', {});
+  check('copy: Grizzly Bears over their Belladonna Took', pick.length === 1 && pick[0] === gb, pick.map(o => o.def.name));
+});
+
+console.log('A mode that does nothing now is no reason to cast and not the mode taken (r16 game 84: Mob Rule took "power 4 or greater" with none of an opponent\'s that big; game 92: Inscription of Abundance gained 0 life on turn one)');
+row('Mob Rule', () => {
+  const H = table(['Mob Rule', 'Inscription of Abundance', 'Craw Wurm', 'Mountain x20', 'Forest x10'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Mountain', 6); puts(H, 'me', 'Forest', 3);
+  const ia = H.put('me:Inscription of Abundance', 'hand'); const p0 = makePilot().priority(g, ia);
+  H.put('me:Craw Wurm'); const mr = H.put('me:Mob Rule', 'hand'); const p1 = makePilot().priority(g, mr);
+  H.put('op:Grizzly Bears'); const p2 = makePilot().priority(g, mr);
+  const M = mr.def.statics.flatMap(r => r.a.effects).find(e => e.op === 'modal'), modes = makePilot().chooseModes(g, M, { src: mr });
+  check('Inscription with no creature anywhere: not cast', p0 <= 0, p0);
+  check('Mob Rule with only our Craw Wurm: not cast; with their Grizzly Bears: cast, "power 3 or less"', p1 <= 0 && p2 > 0 && JSON.stringify(modes) === '[1]', [p1, p2, modes]);
+});
+console.log('A "you may sacrifice another creature. If you do, … draw X cards, where X is that creature\'s power" skips a creature whose power is more than the library (r17 game 62: Disciple of Freyalise sacrificed a 59/59 Arbor Elf, drew from an empty library)');
+row('Disciple of Freyalise // Garden of Freyalise', () => {
+  for (const lib of [8, 40]) {
+    const { log } = turn(['Disciple of Freyalise // Garden of Freyalise', 'Arbor Elf', 'Forest x60'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 6); const ae = H.put('me:Arbor Elf'); ae.counters = { '+1/+1': 8 };
+      H.put('me:Disciple of Freyalise // Garden of Freyalise', 'hand');
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const sac = log.some(s => /^\[1\] sacrifice Arbor Elf/.test(s)), cast = log.some(s => /cast Disciple of Freyalise/.test(s));
+    check(`library ${lib}, a 9/9 Arbor Elf: ${lib < 9 ? 'kept' : 'sacrificed'}`, cast && sac === lib >= 9 && !log.some(s => /empty library/.test(s)), log.filter(s => /Disciple|sacrifice|draws|empty/.test(s)));
+  }
+});
+console.log('A permanent with X in its cost put onto the battlefield without being cast has X of 0 (r18 game 54: Slumbering Trudge put in from the hand, "three minus X" stun counters a counter-amount gap)');
+row('Slumbering Trudge', () => {
+  const H = table(['Slumbering Trudge', 'Forest x10']); const g = H.G('me');
+  const t = H.put('me:Slumbering Trudge');
+  check('put onto the battlefield: 3 stun counters, tapped', (t.counters || {}).stun === 3 && !!t.tapped, [t.counters, t.tapped]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1176,7 +1176,10 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   check('Redirect Lightning: cast in answer for {R}+{2}; the Shock kills their Grizzly Bears, our Hill Giant unhurt', rl.zone === 'graveyard' && hg.damage === 0 && gb.zone !== 'battlefield' && me.you.life === life0 && me.bf.filter(o => o.def.name === 'Mountain' && o.tapped).length === 3 && !skipsOf(me, 'Redirect Lightning').length, { rl: rl.zone, giant: hg.damage, bears: gb.zone, life: me.you.life - life0, skips: skipsOf(me, 'Redirect Lightning') });
   // short of mana: 5 life instead
   const b = pod([['Redirect Lightning', 'Mountain'], []]); const m2 = b.g[0]; b.put(m2, 'Mountain');
-  const r2 = b.put(m2, 'Redirect Lightning', 'hand'), i2 = m2.castable(r2, 'hand');
+  const r2 = b.put(m2, 'Redirect Lightning', 'hand');
+  // (a spell with a single target on the stack to redirect: with none, no cast, 601.2c)
+  const aim0 = b.put(m2, 'Mountain'); b.t.stack.push({ kind: 'spell', label: 'Shock', g: b.g[1], obj: { def: { name: 'Shock' } }, ctx: { picked: new Map([[{ op: 'damage' }, [aim0]]]) } });
+  const i2 = m2.castable(r2, 'hand'); b.t.stack.pop();
   check('…with only {R} it is castable for 5 life', !!i2 && !i2.lifeOr && i2.cost.generic === 0, i2 && { lifeOr: !!i2.lifeOr, cost: i2.cost });
 }
 {

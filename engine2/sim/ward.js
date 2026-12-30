@@ -192,6 +192,8 @@ function resolve(h, ctx) {
 function costFor(g, o, reserve) {
   const h = o.home || g;
   if (h === g) return [];
+  // (P54k, Nowhere to Run: "Ward abilities of those creatures don't trigger": no ward to pay, as trigger() above has it)
+  try { if (g.table && g.table.locked(h, 'no_ward') && h.isCreature(o)) return []; } catch (_) { /* no lock */ }
   const out = [];
   for (const w of instances(h, o)) {
     if (!w.cost) return null;
