@@ -1722,6 +1722,14 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // a328 game 25, a318 game 25 (Turnabout cast in our own main phase with all our mana, "tap all untapped permanents of the chosen type
+    // target player controls", at an opponent's one Mox Opal, untapped again at their next untap step): in our own turn only to tap an
+    // opponent's creatures out of the way of an attack of ours
+    if (!obj.def.isPermanent && g.table && g.table.active === g && /\btap all untapped permanents of the chosen type target player controls\b/i.test(String(obj.def.text || ''))) {
+      const atk = g.bf.some(o => (o.home || g) === g && g.isCreature(o) && !o.tapped && canAttack(g, o));
+      const walls = g.livingOpps().some(p => p.game && p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped && !o.phasedOut).length >= 2);
+      if (g.phase !== 'main1' || !atk || !walls) return -1;
+    }
     // tw a322 game 35 (Heal the Scars, "Regenerate target creature. You gain life equal to that creature's toughness.", cast in a main
     // phase with no creature of ours: no target taken, nothing regenerated, no life): a spell that regenerates a target creature of
     // ours (effects.js: the AI's shield goes on its own) is held with none

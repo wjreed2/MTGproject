@@ -1029,5 +1029,15 @@ row("Black Sun's Zenith", () => {
   check('X=3 (Hill Giant), Oblivion Stone cast too', log.some(s => /cast Black Sun's Zenith \(X=3\)/.test(s)) && log.some(s => /cast Oblivion Stone/.test(s)), log.filter(s => /cast/.test(s)));
 });
 
+console.log('Turnabout is not cast in our own main phase to tap an opponent\'s artifacts or lands, untapped again at their untap step (a328 game 25, a318 game 25)');
+row('Turnabout', () => {
+  const { log } = turn(['Turnabout', 'Island x20'], ['Mox Opal', 'Sol Ring', 'Plains x8'], (H, g) => {
+    const o = H.G('op'); o.you.hand.slice().forEach(x => o.move(x, 'library'));
+    puts(H, 'me', 'Island', 4); H.put('op:Mox Opal'); H.put('op:Sol Ring'); H.put('me:Turnabout', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('not cast', !log.some(s => /cast Turnabout/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
