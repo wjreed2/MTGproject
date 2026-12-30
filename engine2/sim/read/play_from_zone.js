@@ -392,6 +392,7 @@ function classify(e, rd, w, at, def, a) {
     if (/^(?:(?:for as long as that card remains exiled|while (?:it'?s|each one is) exiled), )?its owner may cast it for \{2\} rather than its mana cost$/.test(w) && /\bairbend/.test(at + ' ' + lc(e.keyword))) { rd.form = 'by'; rd.by = 'airbend'; return; }
     if (ow && from === 'exile' && (who === 'owner' || !who || who === 'you')) {
       rd.form = 'permit'; rd.owner = true; rd.verb = ow[2]; rd.free = !!ow[3];
+      if (ow[1] === 'for each of those cards') rd.eachThose = true;   // (Suspend Aggression: the target and the library's top card, both exiled by the steps before)
       rd.dur = ow[1] === 'for as long as that card remains exiled' || ow[4] === ' for as long as it remains exiled' ? 'exiled' : ow[4] ? 'next_turn' : durOf(w, at, null);
       const cm = /\ba spell cast (by an opponent )?this way costs \{(\d+)\} more to cast\b/.exec(at);
       if (cm) { rd.costMore = +cm[2]; rd.costMoreOpp = !!cm[1];
