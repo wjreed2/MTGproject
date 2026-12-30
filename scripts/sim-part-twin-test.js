@@ -3315,6 +3315,61 @@ row('Miss Highwater: the hit player wheels and gets a contract counter, once', (
   H.turn('me', { attack: [['me:Miss Highwater', 'op']] });
   check('second hit (10 damage dealt in all): no trigger (6 cards, still 1 counter)', d.you.life === 30 && d.you.hand.length === 6 && pc() === 1, [d.you.life, d.you.hand.length, pc()]);
 });
+// m (Suspend Aggression held in mix322 g21, mix331 g21, mix349 g21, mix387 g24; when cast, only its own top card exiled): "Exile target
+// nonland permanent and the top card of your library", filed as two effects with the whole sentence each, was read twice as the
+// library's top card (read/exile.js); "For each of those cards, its owner may play it" covers both (read/play_from_zone.js eachThose)
+row('Suspend Aggression: the target and the top card are exiled, each playable by its owner', () => {
+  const { H, log } = turn(['Suspend Aggression', 'Mountain x10', 'Plains x10'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 2); puts(H, 'me', 'Plains', 2); H.put('op:Craw Wurm'); g.move(g.you.library.find(o => o.def.name === 'Suspend Aggression'), 'hand'); });
+  const og = H.G('op'), cw = og.you.exile.find(o => o.def.name === 'Craw Wurm');
+  check('Craw Wurm exiled, playable by its owner, and a card of ours exiled', !!cw && cw.playableUntil != null && did(log, /Craw Wurm: its owner may play it/) && did(log, /^\[1\]\s+exile (?!op's)/), log.filter(s => /exile|play it|cast/.test(s)));
+});
+
+// u (mix331 g17: Fear of Sleep Paralysis's "tap up to one target creature and put a stun counter on it" tapped Junk Diver and put the
+// counter on the commander beside it): the data gave the counter a target of its own; "it" is the creature the tap chose
+// (read/put_counter.js rd.onPrev)
+row('Fear of Sleep Paralysis: the stun counter goes on the creature it tapped', () => {
+  const H = table(['Fear of Sleep Paralysis', 'Swamp x20'], ['Plains x8', 'Grizzly Bears', 'Hill Giant']);
+  puts(H, 'me', 'Swamp', 6); const gb = H.put('op:Grizzly Bears'), hg = H.put('op:Hill Giant'); hg.tapped = true; hg.isCommander = true;
+  H.cast('me:Fear of Sleep Paralysis'); H.settle();
+  const st = o => ((o.counters || {}).stun || 0);
+  check('Grizzly Bears tapped with the stun counter; none on the Hill Giant', gb.tapped && st(gb) === 1 && st(hg) === 0, [gb.tapped, st(gb), st(hg)]);
+});
+
+// u (mix401 g12, mix372 g13: Drown in the Loch's "Destroy target creature with mana value less than or equal to the number of cards in
+// its controller's graveyard" cast with no creature that low, resolving as nothing): the limit the data dropped (read/destroy.js
+// rd.mvMax) is part of the target's legality as it is cast (Game#targetsAvailable)
+row('Drown in the Loch: not cast at a mana value 2 creature over a 1-card graveyard; cast with 2 cards', () => {
+  for (const gy of [1, 2]) {
+    const { log } = turn(['Drown in the Loch', 'Island x10', 'Swamp x10'], ['Plains x8', 'Grizzly Bears'], (H, g) => {
+      H.put('me:Island'); H.put('me:Swamp'); H.put('op:Grizzly Bears'); const d = H.G('op'); for (let i = 0; i < gy; i++) d.move(d.you.library[0], 'graveyard');
+      g.move(g.you.library.find(o => o.def.name === 'Drown in the Loch'), 'hand'); });
+    const cast = did(log, /cast Drown in the Loch/);
+    check(gy === 1 ? '1 card: not cast' : '2 cards: Grizzly Bears destroyed', gy === 1 ? !cast : did(log, /destroy op's Grizzly Bears/), log.filter(s => /Drown|destroy|target/.test(s)));
+  }
+});
+// u (mix303 g12, mix309 g9, mix373 g18: Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your
+// graveyard to the battlefield tapped" chosen with no such card): the data's target has no count; "Return target … card from your
+// graveyard" is one target (cards.js noCountTarget), so with none the mode is not legal and the removal mode is taken
+row('Obscura Charm: with an empty graveyard the destroy mode is chosen, not the return', () => {
+  const { log } = turn(['Obscura Charm', 'Island x10', 'Swamp x10', 'Plains x5'], ['Plains x8', 'Grizzly Bears'], (H, g) => {
+    H.put('me:Island'); H.put('me:Swamp'); H.put('me:Plains'); H.put('op:Grizzly Bears'); g.move(g.you.library.find(o => o.def.name === 'Obscura Charm'), 'hand'); });
+  check('mode 3 at Grizzly Bears', did(log, /choosing mode 3 of 3/) && did(log, /destroy op's Grizzly Bears/), log.filter(s => /Obscura|mode|destroy|target/.test(s)));
+});
+
+// u / m (mix326 g21: Rite of Harmony's "Whenever a creature or enchantment you control enters this turn, draw a card" was made with the
+// placeholder subject {or_self}, its kinds lost to whatever reads the trigger's subject): the head's kinds are the subject
+// (read/branch.js turnWhen subject; effects.js turnWhen)
+row('Rite of Harmony: the delayed trigger\'s subject is creatures and enchantments you control; a Sol Ring draws nothing, a Grizzly Bears one', () => {
+  const H = table(['Rite of Harmony', 'Grizzly Bears', 'Sol Ring', 'Forest x20', 'Plains x5']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Forest', 3); puts(H, 'me', 'Plains', 3);
+  for (const n of ['Rite of Harmony', 'Grizzly Bears', 'Sol Ring']) g.move(g.you.library.concat(g.you.exile).find(o => o.def.name === n), 'hand');
+  H.cast('me:Rite of Harmony');
+  const sub = ((g.emblems || []).find(e => e.obj) || { obj: { def: { triggers: [{ a: { trigger: {} } }] } } }).obj.def.triggers[0].a.trigger.subject || {};
+  const l0 = g.you.library.length; H.cast('me:Sol Ring'); const l1 = g.you.library.length; H.cast('me:Grizzly Bears'); const l2 = g.you.library.length;
+  check('subject creature + enchantment, yours; draws 0 then 1', JSON.stringify(sub.types) === '["creature","enchantment"]' && sub.controller === 'you' && l0 - l1 === 0 && l1 - l2 === 1, [sub, l0 - l1, l1 - l2]);
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

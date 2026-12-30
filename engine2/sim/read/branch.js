@@ -115,8 +115,15 @@ function turnWhen(once, h, raw) {
   // T259: a "when you next cast …" head the cast trigger reader cannot read (a source's own power or name: the delayed trigger's
   // source is not the card) stays words: the delayed trigger would only record a gap as it is made
   if (once && event === 'cast_spell') { const h2 = require('./trigger_cast_spell').readHead(head + ', x.', null); if (!h2 || h2.unread || (h2.mvVsPower && !(powerSrc && h2.mvVsPower === '<=')) || h2.srcAttacking || (h2.adj && h2.adj.sharesSrc)) return null; }
-  return Object.assign({ k: 'turn_when', event, head, once }, powerSrc ? { powerSrc: true } : {});
+  // (m / u mix326 g21, Rite of Harmony: "Whenever a creature or enchantment you control enters this turn" made with the placeholder
+  // subject {or_self}: the kinds in its head are the subject's, for what reads the trigger's subject (effects.js turnWhen))
+  let subject = null;
+  if (event === 'etb') { const sm = /^(?:a|an|another|one or more) ([a-z ]+?) (?:(you control) )?enters?$/.exec(h);
+    const ws = sm ? sm[1].replace(/s$/, '').split(/,? or |, /).map(w => w.trim().replace(/s$/, '')) : [];
+    if (ws.length && ws.every(w => TURN_ETB_TYPES.has(w))) subject = Object.assign({ types: ws }, sm[2] ? { controller: 'you' } : {}, /^another /.test(h) ? { other: true } : {}); }
+  return Object.assign({ k: 'turn_when', event, head, once }, powerSrc ? { powerSrc: true } : {}, subject ? { subject } : {});
 }
+const TURN_ETB_TYPES = new Set(['creature', 'enchantment', 'artifact', 'land', 'planeswalker', 'permanent', 'battle']);
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 // T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
