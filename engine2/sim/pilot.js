@@ -7581,7 +7581,10 @@ function makePilot(options) {
           // Holding priority: with your own spell on the stack, cast a spell that copies it.
           if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent) return null;
           const st = spellThreat(g, top.obj);
-          if (st >= 4) for (const o of g.you.hand) {
+          // (a311 game 21, Anhelo, the Painter sacrificed for Flare of Duplication to copy its own Blasphemous Act, "13 damage to each
+          // creature"): a copy of a sweeper that only hits every permanent of a kind takes nothing the spell itself doesn't
+          const sweepOnly = (() => { const es = spellEffects(top.obj.def).filter(e => e && !/^(?:cost_reduction|cost_increase)$/.test(e.op)); return es.length > 0 && es.every(e => /^(?:destroy|damage|exile|bounce|tuck)$/.test(e.op) && e.target && e.target.object && e.target.object.all && !(e.rd && e.rd.each && e.rd.each.players)); })();
+          if (st >= 4 && !sweepOnly) for (const o of g.you.hand) {
             if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
             const info = handCast(g, o);
             if (info) return { obj: o, info };

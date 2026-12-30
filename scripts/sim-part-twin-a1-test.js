@@ -1121,5 +1121,14 @@ row('Riveteers Charm', () => {
   check('the opponent sacrifices Hill Giant, its greatest mana value', !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Savannah Lions'), [H.bf('op'), H.log(/Riveteers|sacrific|exile/, 8)]);
   check('no gap', H.skips().length === 0, H.skips());
 });
+console.log('A spell that copies our own sweeper is not cast on it: the copy takes nothing more (a311 game 21: Anhelo, the Painter sacrificed for Flare of Duplication to copy its Blasphemous Act)');
+row('Flare of Duplication', () => {
+  for (const cp of ['Reverberate', 'Flare of Duplication']) {
+    const { H, log } = turn(['Blasphemous Act', cp, 'Mountain x20'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 9); H.put('me:Blasphemous Act', 'hand'); H.put('me:' + cp, 'hand'); for (let i = 0; i < 3; i++) H.put('op:Hill Giant');
+    }, ['Hill Giant x3', 'Plains x8']);
+    check(`${cp}: Blasphemous Act cast, not copied`, log.some(s => /cast Blasphemous Act/.test(s)) && !log.some(s => new RegExp('cast ' + cp).test(s)), log.filter(s => /cast|copy/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
