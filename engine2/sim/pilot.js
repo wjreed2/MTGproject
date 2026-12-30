@@ -2536,7 +2536,8 @@ function makePilot(options) {
       // cast this spell"): at least the colours its own pips ask for
       const conv = x => x.n.kind === 'x' && /\bnumber of colou?rs of mana spent to cast this spell\b/i.test(String((d.cdf && d.cdf.formula) || x.text || '')) ? new Set([].concat((d.cost && d.cost.pips) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean)).size : 0;
       const amt = x => x.n.kind === 'fixed' ? +x.n.value || 0 : /^the mana value of a commander you own on the battlefield or in the command zone$/i.test(String(x.n.formula || '').trim()) ? cmv() : x.n.kind === 'x' ? conv(x) : cnt(x);
-      const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n).reduce((n, x) => n + amt(x), 0);
+      // (a323 game 23, Notion Rain at 2 life: "Surveil 2, then draw two cards. Notion Rain deals 2 damage to you."): damage to us the same
+      const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && (x.op === 'lose_life' || (x.op === 'damage' && x.target && x.target.who === 'you' && !x.target.object)) && !x.condition && (!x.target || x.target.who === 'you') && x.n).reduce((n, x) => n + amt(x), 0);
       if (fixed > 0 && fixed >= g.you.life && !lossMoot(g)) return true; }
     // (mix60, Flame Rift at 2 life: "deals 4 damage to each player"): a fixed damage to each player as large as our life, unless every
     // opponent dies of it too

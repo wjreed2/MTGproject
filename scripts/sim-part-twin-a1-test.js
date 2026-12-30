@@ -1279,5 +1279,15 @@ row('Sliver Overlord', () => {
     check(sl ? 'one Sliver in the library: searched once' : 'no Sliver in the library: not searched', n === (sl ? 1 : 0) && !none, log.filter(s => /Overlord|finds|search/.test(s)));
   }
 });
+console.log('A spell\'s fixed damage to us counts as its own loss (a323 game 23: Notion Rain, "Notion Rain deals 2 damage to you", cast at 2 life)');
+row('Notion Rain', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Notion Rain', 'Island x10', 'Swamp x10'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 2); puts(H, 'me', 'Swamp', 2); H.put('me:Notion Rain', 'hand'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Notion Rain/.test(s));
+    check(`${life} life: ${life === 2 ? 'held' : 'cast, alive at 1'}`, cast === (life === 3) && !g.eliminated && g.you.life === (cast ? 1 : life), [g.you.life, log.filter(s => /cast|damage/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
