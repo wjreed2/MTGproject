@@ -3007,7 +3007,11 @@ class Game {
         }
         if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
         if (d.effect === 'treasure') { h.createToken(require('./cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }), {}); this.note(`    ${this.name} skips a draw: ${h.name} creates a Treasure instead (${o.def.name})`); if (h.flush) h.flush(); return 'skip'; }   // tw (Hullbreacher)
-        if (d.effect === 'steal') { this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`); h.draw(1); if (h.flush) h.flush(); return 'skip'; }
+        // (a325 game 29, two opponents' Notion Thieves: each one's draw instead was taken by the other's, without end): a replacement
+        // gets one chance at a draw and at the draws that replace it (614.5); the draw it makes instead is passed through the others only
+        if (d.effect === 'steal') { const T = this.table || this, ch = T._stealChain || (T._stealChain = new Set()); if (ch.has(o)) continue;
+          this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`);
+          ch.add(o); try { h.draw(1); } finally { ch.delete(o); } if (h.flush) h.flush(); return 'skip'; }
         // T215: Asmodeus (face down, exiled with it), Eruth (you may play them this turn): the top N exiled instead of the draw
         if (d.effect === 'exile_opp_top') {   // trip3 (Shared Fate): an opponent's top card, face down, exiled by this player with it
           const opps = this.livingOpps().map(p => p.game).filter(x => x && !x.eliminated);

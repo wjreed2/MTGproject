@@ -1300,5 +1300,13 @@ row('Cryptolith Fragment // Aurora of Emrakul', () => {
     check(`1 life, ${mts} Mountain${mts > 1 ? 's' : ''}: ${mts > 1 ? 'Boots cast off the Mountains' : 'Boots held'}`, cast === (mts > 1) && !g.eliminated && g.you.life === 1, [g.you.life, log.filter(s => /cast|life/.test(s))]);
   }
 });
+console.log('Two opponents\' Notion Thieves: each replaces a draw once, the draws they make instead included (614.5) (a325 game 29: the two traded one draw back and forth until the stack overflowed)');
+row('Notion Thief', () => {
+  const H = table(['Notion Thief', 'Island x20'], ['Notion Thief', 'Island x20']); const g = H.G('me'), go = H.G('op');
+  H.put('me:Notion Thief'); H.put('op:Notion Thief');
+  const h0 = g.you.hand.length, o0 = go.you.hand.length; let err = null;
+  try { go.draw(1); } catch (e) { err = String(e.message || e).slice(0, 80); }
+  check('the opponent draws one: our Thief takes it, theirs takes it back, the opponent draws it', !err && go.you.hand.length === o0 + 1 && g.you.hand.length === h0, [err, go.you.hand.length - o0, g.you.hand.length - h0]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
