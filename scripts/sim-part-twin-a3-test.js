@@ -949,5 +949,16 @@ row('Hullbreaker Horror, Pact of Negation', () => {
   check('Pact cast and Hour of Revelation countered; the Horror bounces Serra Angel', log.some(s => /cast Pact of Negation/.test(s)) && !log.some(s => /Pact of Negation fizzles/.test(s)) && !H.bf('op').includes('Serra Angel'), log);
 });
 
+console.log('"Regenerate target creature. You gain life equal to that creature\'s toughness." is not cast with no creature of ours (a322 game 35: Heal the Scars cast in main 1, no target, a gap)');
+row('Heal the Scars', () => {
+  const { log, H } = turn(['Heal the Scars', 'Forest x20'], ['Serra Angel', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 5); H.put('op:Serra Angel'); H.put('me:Heal the Scars', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('not cast; no gap', !log.some(s => /cast Heal the Scars/.test(s)) && !H.skips().length, [log, H.skips()]);
+  const H2 = table(['Heal the Scars', 'Hill Giant', 'Forest x8']); const hg = H2.put('me:Hill Giant'); H2.cast('me:Heal the Scars', { pool: ['G', 'G', 'C', 'C'], aim: hg });
+  check('at our Hill Giant: shield and 3 life', H2.G('me').you.life === 43 && !!hg.regen, H2.log(/./, 5));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1722,6 +1722,10 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // tw a322 game 35 (Heal the Scars, "Regenerate target creature. You gain life equal to that creature's toughness.", cast in a main
+    // phase with no creature of ours: no target taken, nothing regenerated, no life): a spell that regenerates a target creature of
+    // ours (effects.js: the AI's shield goes on its own) is held with none
+    if (!obj.def.isPermanent && spellEffects(obj.def).some(e => e && e.op === 'regenerate' && e.target && e.target.n_targets) && !g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o))) return -1;
     // tw a187 g8 (Eventide's Shadow: "Remove any number of counters from among permanents on the battlefield. You draw cards and lose
     // life equal to the number of counters removed this way" cast for 5 with only our own +1/+1 counters and an opponent's -1/-1
     // counter there: it removed none): only with two or more counters the AI would take off (pilot.chooseCountersToRemove)
