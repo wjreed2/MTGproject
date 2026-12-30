@@ -912,5 +912,19 @@ row('Meek Attack', () => {
   check('Raging Goblin (2) put in, Hill Giant (6) not; no gap', H.bf('me').some(x => /^Raging Goblin/.test(x)) && !H.bf('me').some(x => /^Hill Giant/.test(x)) && H.skips().length === 0, [H.bf('me'), H.skips()]);
 });
 
+console.log('"Sacrifice a nontoken white creature rather than pay" for a shield of our permanents is not paid with the one the opponent\'s removal aims at (a318 game 2: Flare of Fortitude, Liesa sacrificed to answer Despark at Liesa)');
+row('Flare of Fortitude', () => {
+  for (const two of [false, true]) {
+    const H = table(['Serra Angel', 'Selfless Spirit', 'Flare of Fortitude', 'Plains x20'], ['Despark', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const sa = H.put('me:Serra Angel'); if (two) H.put('me:Selfless Spirit'); H.put('me:Flare of Fortitude', 'hand');
+    H.t.active = H.G('op'); H.G('op').phase = 'main1';
+    H.cast('op:Despark', { pool: ['W', 'B'], aim: sa });
+    const log = H.log(/./, 20);
+    if (!two) check('only Serra Angel to sacrifice: Flare not cast, the Angel exiled', !log.some(s => /cast Flare of Fortitude/.test(s)) && sa.zone === 'exile', log);
+    else check('Selfless Spirit sacrificed for it: Serra Angel kept', log.some(s => /sacrifice Selfless Spirit/.test(s)) && H.bf('me').includes('Serra Angel'), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

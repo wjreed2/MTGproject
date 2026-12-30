@@ -315,12 +315,18 @@ function pitchCast(g, o) {
   if (!info) return null;
   const used = new Set(), substPay = [];
   const keep = c => (c.isCommander ? 100 : 0) + (c.def.isLand ? (g.bf.filter(x => x.def.isLand).length < 5 ? 6 : 1) : 2 + (c.def.mv || 0)) + (c.isToken ? -3 : 0);
+  // a318 game 2 (Flare of Fortitude cast in answer to Despark at Liesa, Forgotten Archangel by sacrificing Liesa herself): a spell that
+  // shields our permanents (hexproof, indestructible, shroud, protection for all of them) is not paid for by sacrificing one an
+  // opponent's spell or ability on the stack aims at, the one it would shield
+  const SHIELD = /^(?:hexproof|indestructible|shroud|protection)\b/i;
+  const shields = (o.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).some(e => e && e.op === 'grant_keyword' && SHIELD.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you');
+  const shielded = new Set(shields && g.table ? g.table.stack.filter(it => it && it.g !== g && it.ctx && it.ctx.picked).flatMap(it => [...it.ctx.picked.values()].flat()).filter(x => x && !x.kind) : []);
   for (const part of sb.parts) {
     if (part.kind === 'life') continue;
     if (part.kind === 'reveal_hand') { substPay.push({ part, objs: [o] }); continue; }   // T326 (Land Grant): the hand shown as it is cast
     // T29: an opponent gains the life (Invigorate): the one least worth worrying about, the lowest life
     if (part.kind === 'opp_gain') { const ps = L.substCands(g, o, part); if (part.each) { substPay.push({ part, objs: ps }); continue; } if (!ps.length) return null; substPay.push({ part, objs: [ps.slice().sort((x, y) => x.game.you.life - y.game.you.life)[0]] }); continue; }
-    const cands = L.substCands(g, o, part).filter(c => !used.has(c)).sort((x, y) => keep(x) - keep(y));
+    const cands = L.substCands(g, o, part).filter(c => !used.has(c) && !(part.kind === 'sacrifice' && shielded.has(c))).sort((x, y) => keep(x) - keep(y));
     if (cands.length < part.n) return null;
     const objs = part.mvX ? cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, part.n) : cands.slice(0, part.n);   // (T326, the Shoals: X is its mana value, the biggest)
     for (const c of objs) used.add(c);
