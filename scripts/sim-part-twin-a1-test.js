@@ -2050,5 +2050,14 @@ row('Valgavoth, Terror Eater', () => {
   }
 });
 
+console.log('A card Guile lets us play free is played once a turn, not into the same counter again (a723 game 22: Guile beside our own Grandmother Goby, Gifts Ungiven exiled and recast without end, out of memory)');
+row('Guile', () => {
+  const H = table(['Grandmother Goby', 'Guile', 'Opt', 'Island x10'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  H.put('me:Grandmother Goby'); H.put('me:Guile');
+  H.cast('me:Opt', { pool: ['U'] });
+  const lg = H.log(/./, 99999), casts = lg.filter(s => /cast Opt/.test(s)).length;
+  check('Opt cast, exiled, played free once, then left in exile', casts === 2 && H.z('me', 'exile').includes('Opt') && lg.some(s => /does not play Opt again/.test(s)), [casts, H.z('me', 'exile'), lg.filter(s => /Opt|Guile/.test(s)).slice(0, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1366,8 +1366,15 @@ class Table {
       if (item.copy) return true;                                 // a copy just ceases to exist
       g.move(obj, 'exile');
       if (obj.zone !== 'exile' || obj.def.isLand) return true;
+      // (twin-a1 a723 g22, Guile beside our own Grandmother Goby, "Whenever you cast a noncreature spell, counter that spell": Gifts
+      // Ungiven exiled, cast free, countered again, without end, out of memory): the AI plays a card this way once a turn; the same card
+      // back here again the same turn stays in exile (the play is optional, 608.2d)
+      const tk = this.turnId(), nm = obj.def.name;
+      if (!by.isHuman) { if (!by.guileSeen || by.guileSeen.key !== tk) by.guileSeen = { key: tk, names: new Set() };
+        if (by.guileSeen.names.has(nm)) { g.note(`    ${by.name} does not play ${nm} again (${gu.def.name})`); return true; } }
       const may = by.pilot.mayCast ? by.pilot.mayCast(by, obj, 'free') : by.pilot.priority(by, obj) > 0;
       if (!may) return true;
+      if (!by.isHuman) by.guileSeen.names.add(nm);
       const p = by === g ? obj : by.borrow(g, obj, 'quiet');
       if (p && !(effects.castFreeNow(by, [p], 1, { force: true }) > 0) && p !== obj && p.zone === 'exile' && p.stolen) {
         const j = by.you.exile.indexOf(p); if (j >= 0) by.you.exile.splice(j, 1); p.zone = 'gone';
