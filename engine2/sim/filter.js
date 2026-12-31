@@ -57,6 +57,9 @@ function interpretText(text) {
   // creatures and planeswalkers they control"): the greatest (or tied) among that controller's creatures and planeswalkers
   eat(/^(?:they control )?with the greatest mana value among creatures and planeswalkers they control$/g, (g, o) => { const h = o.home || g, cp = x => h.isCreature(x) || x.def.types.has('planeswalker'); if (!cp(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
     return h.bf.filter(x => (x.home || h) === h && !x.phasedOut && cp(x)).every(x => mv(x) <= v); });
+  // a384 (Shorecrasher Mimic: "Whenever you cast a spell that's both green and blue"): both colours (105.2)
+  { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, bm = /^(?:that'?s )?both (white|blue|black|red|green) and (white|blue|black|red|green)$/.exec(rest.trim());
+    if (bm) eat(/^.*$/g, (g, o) => { const cs = colsOf(o.home || g, o); return cs.includes(CW[bm[1]]) && cs.includes(CW[bm[2]]); }); }
   // a310 game 85 (Gix's Command: "Each opponent sacrifices a creature with the greatest power among creatures they control", a gap):
   // the creature's own controller's greatest (or tied for it): each player's sacrifice among their own creatures
   eat(/^(?:with )?the greatest (power|toughness) among creatures (?:they control|that player controls)$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false;

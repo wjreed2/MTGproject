@@ -1289,5 +1289,19 @@ row('Drown in the Loch', () => {
   }
 });
 
+console.log('"A spell that\'s both green and blue" is read (a384: Shorecrasher Mimic gap)');
+row('Shorecrasher Mimic', () => {
+  for (const [sp, pt] of [['Simic Charm', '8/6'], ['Giant Growth', '5/4']]) {
+    const H = table(['Hill Giant', 'Shorecrasher Mimic', sp, 'Forest x10', 'Island x10']); const g = H.G('me');
+    for (let i = 0; i < 2; i++) { H.put('me:Forest'); H.put('me:Island'); } const sm = H.put('me:Shorecrasher Mimic'); H.put('me:' + sp, 'hand');
+    H.t.active = g; g.phase = 'main1'; H.cast('me:' + sp, { aim: sm, mode: 1 }); H.settle();
+    check(sp + ': Shorecrasher Mimic ' + pt + '; no gap', H.pt('me:Shorecrasher Mimic') === pt && !H.skips().length, [H.pt('me:Shorecrasher Mimic'), H.skips()]);
+    // (the pilot's reading of the trigger's subject words, pilot.js castSubFits, as an opponent's cast trigger it weighs: filter.js matches)
+    const F = require('../engine2/sim/filter'), card = g.you.graveyard.find(o => o.def.name === sp);
+    const fits = F.matches(g, { types: ['spell'], text: 'both green and blue' }, card, sm);
+    check(sp + ': "both green and blue" ' + (sp === 'Simic Charm') + '; no gap', fits === (sp === 'Simic Charm') && !H.skips().length, [fits, H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
