@@ -39,7 +39,7 @@
 
 /* ── the table ── */
 .pt-table { position: relative; z-index: 2; min-width: 0; min-height: 0; display: grid; gap: 6px; padding: 10px 10px 0;
-  grid-template-rows: minmax(0, 30fr) minmax(72px, 13fr) minmax(0, 42fr) minmax(0, 15fr); }
+  grid-template-rows: minmax(0, 30fr) minmax(72px, 13fr) minmax(0, 44fr) var(--hand); }
 .pt-opps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; min-height: 0; }
 .pt-mine { display: grid; min-height: 0; }
 
@@ -295,13 +295,58 @@
 /* shown inside the Archive's own page: its bar has the way back */
 .pt-framed .pt-back { display: none; }
 
+/* ── the scene: a felt table with a wooden rim in a dark room, as on the tabletop ──
+   The bar, the panels and the buttons stay the Archive's own; what lies on the table looks like things on a table.
+   The same in the light theme: a table does not change colour. */
+.pt-app { --hand: clamp(118px, 17.5vh, 176px);
+  background:
+    radial-gradient(60% 50% at 12% 78%, rgba(255, 170, 90, .16), transparent 70%),
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, .16) 0 2px, transparent 2px 9px, rgba(255, 255, 255, .012) 9px 11px, transparent 11px 23px),
+    linear-gradient(180deg, #1d0d09, #120706 60%, #0b0504); }
+.pt-table { margin: 0; max-width: none; width: auto; --text: #f3efe9; --text2: rgba(243, 239, 233, .82); --text3: rgba(243, 239, 233, .58); color: var(--text); padding: 22px 24px 0; gap: 8px; }
+.pt-table::before { content: ''; position: absolute; left: 4px; right: 4px; top: 4px; bottom: calc(var(--hand) - 12px); z-index: 0; border-radius: 16px; pointer-events: none;
+  border: 11px solid #4a2c1c; border-image: none;
+  background:
+    radial-gradient(90% 80% at 18% 70%, rgba(255, 196, 140, .13), transparent 65%),
+    radial-gradient(120% 100% at 50% 40%, transparent 55%, rgba(0, 0, 0, .28)),
+    #615d5a;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), inset 0 2px 14px rgba(0, 0, 0, .55), 0 0 0 1px #2a170e, 0 1px 0 2px rgba(255, 200, 150, .10), 0 18px 50px rgba(0, 0, 0, .7); }
+.pt-opps, .pt-lane, .pt-mine { position: relative; z-index: 1; }
+.pt-mine { margin-bottom: 8px; }
+
+/* a playmat: cloth in the seat's colour with a stitched edge, lying on the felt */
+.pt-mat { border-radius: 9px; border: 2px solid rgba(var(--seat), .78);
+  background: linear-gradient(180deg, rgba(var(--seat), .30), rgba(var(--seat), .22)), #55514f;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 6px 14px rgba(0, 0, 0, .28); }
+.pt-mat::after { inset: 4px; border-radius: 6px; border: 1px dashed rgba(255, 255, 255, .14); }
+.pt-mat-art { opacity: .20; filter: saturate(.9); }
+.pt-mat.pt-active { border-color: rgb(var(--seat)); box-shadow: 0 0 0 2px rgba(var(--seat), .45), 0 0 26px rgba(var(--seat), .40), 0 6px 14px rgba(0, 0, 0, .28); }
+.pt-mat.pt-attacked { border-color: #ff7a6b; box-shadow: inset 0 0 40px rgba(255, 90, 74, .22), 0 0 0 2px rgba(255, 122, 107, .4), 0 6px 14px rgba(0, 0, 0, .28); }
+.pt-row + .pt-row { border-top: 1px solid rgba(255, 255, 255, .09); }
+.pt-row-label { color: rgba(255, 255, 255, .26); }
+.pt-pile { border-color: rgba(255, 255, 255, .34); background-color: rgba(0, 0, 0, .14); border-radius: 4px; }
+.pt-pile-label { color: rgba(255, 255, 255, .42); }
+.pt-chip { background: rgba(0, 0, 0, .34); }
+
+/* life: a counter chip in the seat's colour */
+.pt-life { min-width: 0; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; font-size: .95rem; color: #1b1512;
+  background: radial-gradient(circle at 50% 38%, #fffaf0, #e9dcc3 68%, #cdbb99); border: 3px solid rgb(var(--seat));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(0, 0, 0, .25), 0 2px 5px rgba(0, 0, 0, .5); }
+.pt-mat-me .pt-life { width: 72px; height: 72px; min-width: 0; padding: 0; border-radius: 50%; border-width: 6px; font-size: 1.75rem; }
+
+/* the hand: a straight row of cards along the near edge, under a brass name plate */
+.pt-handzone::before { content: attr(data-name); position: absolute; left: 50%; top: -17px; transform: translateX(-50%); z-index: 1; padding: 1px 16px; border-radius: 3px; white-space: nowrap;
+  font-size: .68rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: #2a1708; text-shadow: 0 1px 0 rgba(255, 235, 190, .5);
+  background: linear-gradient(180deg, #e3bd6c, #b98a35 55%, #8f6722); border: 1px solid #5d3f12; box-shadow: 0 2px 5px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 240, 200, .6); }
+.pt-card[data-zone="hand"] .pt-card-in { box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 8px 22px rgba(0, 0, 0, .7); }
+
+/* a card with no picture yet is still a card: a frame, its name on the title bar */
+.pt-face { background-color: #2a2622; box-shadow: inset 0 0 0 3px #14110f, inset 0 0 0 4px rgba(255, 255, 255, .12); }
+.pt-card-name { inset: 5% 6% auto; padding: 2px 3px; border-radius: 3px; font-size: 10px; font-weight: 650; text-align: left; color: #1d1712; background: linear-gradient(180deg, #e8dfcf, #cfc3ad); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); white-space: nowrap; text-overflow: ellipsis; }
+.pt-lane::before { background: none; }
+
 /* ── light theme: milky glass ── */
 [data-theme="light"] .pt-bar { background: rgba(255, 255, 255, .6); border-bottom-color: rgba(30, 50, 90, .12); }
-[data-theme="light"] .pt-mat { background: linear-gradient(180deg, rgba(var(--seat), .16), rgba(var(--seat), .05) 70%), rgba(255, 255, 255, .55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 8px 28px rgba(30, 50, 90, .14); }
-[data-theme="light"] .pt-mat::after { border-color: rgba(30, 50, 90, .16); }
-[data-theme="light"] .pt-row-label, [data-theme="light"] .pt-pile-label { color: rgba(28, 40, 58, .38); }
-[data-theme="light"] .pt-pile { border-color: rgba(28, 40, 58, .3); background-color: rgba(255, 255, 255, .4); }
-[data-theme="light"] .pt-life, [data-theme="light"] .pt-chip { background: rgba(255, 255, 255, .6); border-color: rgba(28, 40, 58, .16); }
 [data-theme="light"] .pt-panel { background: linear-gradient(180deg, rgba(var(--lgx1), .12), rgba(var(--lgx2), .05) 60%), rgba(255, 255, 255, .6); border-color: rgba(255, 255, 255, .75); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 8px 28px rgba(30, 50, 90, .14); }
 [data-theme="light"] .pt-optchip, [data-theme="light"] .pt-mode { color: rgba(28, 40, 58, .86); background: rgba(255, 255, 255, .55); border-color: rgba(255, 255, 255, .75); }
 [data-theme="light"] .pt-optchip.on, [data-theme="light"] .pt-mode.on { color: #10203a; }

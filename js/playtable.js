@@ -246,7 +246,8 @@
       const src = imgOf(shown);
       f.innerHTML = `<span class="pt-card-name">${esc(shown)}</span>${src ? `<img alt="${esc(shown)}" draggable="false" src="${esc(src)}">` : ''}`;
       const im = $('img', f);
-      if (im) im.addEventListener('error', () => im.remove(), { once: true });
+      // a picture that will not load (a printing the image host does not have) is asked again by the card's name
+      if (im) im.addEventListener('error', () => { im.remove(); const cur = info(shown); if (cur && cur.img === src) { S.info.set(shown, Object.assign({}, cur, { img: null })); needArt(shown); } }, { once: true });
     }
     badges(c);
   }
@@ -369,7 +370,9 @@
     const oppH = opp ? Math.max(28, rect(opp.el.rows.creatures).height - 4) : meH;
     const lane = rect($('#ptLane')), hz = rect($('#ptHandZone'));
     const laneH = Math.max(44, Math.min(lane.height - 28, meH));
-    const handH = Math.max(110, Math.min(hz.height * 1.5, 250));
+    // the hand lies along the near edge as on the tabletop: big cards, their lower part off the screen until
+    // the pointer is on one
+    const handH = Math.max(120, Math.min(hz.height / 0.72, 260));
     $('#ptApp').style.setProperty('--lift', Math.max(0, handH - hz.height + 14) + 'px');
     return { meH, meW: meH * RATIO, oppH, oppW: oppH * RATIO, laneH, laneW: laneH * RATIO, handH, handW: handH * RATIO, lane, hz };
   }
@@ -416,10 +419,10 @@
     // the person's hand: a fan along the bottom
     const hand = all.filter(c => c.zone === 'hand' && c.seat === S.me).sort((a, b) => a.order - b.order);
     if (hand.length) {
-      const w = m.handW, room = m.hz.width - 24;
-      const step = hand.length > 1 ? Math.min(w * 0.94, (room - w) / (hand.length - 1)) : 0;
-      const x0 = m.hz.left + 12 + (room - (w + step * (hand.length - 1))) / 2;
-      hand.forEach((c, i) => place(c, x0 + step * i, m.hz.top + 6, w, m.handH, 300 + i));
+      const w = m.handW, n = hand.length, room = m.hz.width - 24;
+      const step = n > 1 ? Math.min(w + 6, (room - w) / (n - 1)) : 0;
+      const x0 = m.hz.left + (m.hz.width - (w + step * (n - 1))) / 2;
+      hand.forEach((c, i) => place(c, x0 + step * i, m.hz.top + 8, w, m.handH, 300 + i));
     }
     // spells on the stack lie on their row of the stack panel
     for (const it of S.stack) {
