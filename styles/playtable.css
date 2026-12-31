@@ -17,10 +17,31 @@
 .pt-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 20vw; font-size: .86rem; flex: 0 1 auto; }
 .pt-title strong { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pt-title span { color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pt-phases { --seat: 110,168,255; flex: 1 1 0; display: flex; align-items: center; justify-content: safe center; gap: 2px; min-width: 0; overflow: hidden; }
-.pt-phase-who { margin-right: 6px; font-size: .76rem; color: var(--text2); white-space: nowrap; }
-.pt-phase { padding: 2px 7px; border-radius: 999px; font-size: .68rem; color: var(--text3); border: 1px solid transparent; white-space: nowrap; transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease); }
-.pt-phase.on { color: #fff; border-color: rgba(var(--seat), .6); background: linear-gradient(135deg, rgba(var(--seat), .34), rgba(var(--seat), .16)); }
+.pt-phases { --seat: 110,168,255; flex: 1 1 0; display: flex; align-items: center; justify-content: safe center; gap: 12px; min-width: 0; overflow: hidden; }
+.pt-phase-who { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; font-size: .7rem; color: rgb(var(--seat)); white-space: nowrap; }
+.pt-phase-who b { font-size: .6rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); }
+/* the turn as a tracker: a row of arrow-shaped steps, each its own colour; passed steps stay lit low, the current one is bright and named */
+.pt-track { display: flex; align-items: stretch; margin: 0; padding: 0; list-style: none; height: 30px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .45)); }
+.pt-phase { --c: 148,163,184; position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 46px; margin-left: -7px; padding: 0 16px 0 20px; white-space: nowrap;
+  font-size: .7rem; font-weight: 650; color: rgba(255, 255, 255, .42); background: rgba(255, 255, 255, .07);
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%, 11px 50%);
+  transition: background .25s var(--ease), color .25s var(--ease), min-width .25s var(--ease), padding .25s var(--ease); }
+.pt-phase:first-child { margin-left: 0; padding-left: 14px; border-radius: 15px 0 0 15px; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%); }
+.pt-phase:last-child { padding-right: 14px; border-radius: 0 15px 15px 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 11px 50%); }
+.pt-phase span { display: none; }
+.pt-phase svg { flex: 0 0 auto; }
+.pt-phase.done { color: rgba(255, 255, 255, .85); background: linear-gradient(180deg, rgba(var(--c), .55), rgba(var(--c), .38)); }
+.pt-phase.on { color: #fff; padding-left: 24px; padding-right: 22px; background: linear-gradient(180deg, rgb(var(--c)), color-mix(in oklab, rgb(var(--c)) 72%, #000)); text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.pt-phase.on span { display: inline; }
+.pt-phase.on svg { animation: pt-phase-beat 1.6s var(--ease) infinite; }
+@keyframes pt-phase-beat { 0%, 100% { transform: none; } 50% { transform: scale(1.18); } }
+.pt-phase-untap { --c: 45,212,191; }
+.pt-phase-upkeep { --c: 56,189,248; }
+.pt-phase-draw { --c: 99,132,255; }
+.pt-phase-main1 { --c: 139,108,246; }
+.pt-phase-combat { --c: 239,83,80; }
+.pt-phase-main2 { --c: 244,140,60; }
+.pt-phase-end { --c: 234,179,8; }
 .pt-tools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .pt-tools .btn, .pt-tools .view-toggle button { min-height: 30px; }
 .pt-speed button { min-width: 54px; }

@@ -30,6 +30,16 @@
     crown: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h11l1-7-3.500 2.800L8 3.500 5 7.800 1.500 5z"/></svg>',
     x: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
   };
+  const pi = d => `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const PHASE_ICON = {
+    untap: pi('<path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.300"/><path d="M12.800 2.500v2.700h-2.700"/>'),
+    upkeep: pi('<path d="M5 2.500h6M5 13.500h6M5.500 2.500c0 3 5 3.500 5 5.500s-5 2.500-5 5.500M10.500 2.500c0 3-5 3.500-5 5.500s5 2.500 5 5.500"/>'),
+    draw: pi('<rect x="3" y="5" width="7" height="9" rx="1"/><path d="M6 5V3a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-2"/>'),
+    main1: pi('<path d="M8 1.800l1.700 4.500 4.500 1.700-4.500 1.700L8 14.200l-1.700-4.500L1.800 8l4.500-1.700z"/>'),
+    combat: pi('<path d="M2.500 2.500l7 7M2.500 2.500v2.500M2.500 2.500H5M13.500 2.500l-7 7M13.500 2.500v2.500M13.500 2.500H11M4 9.500l2.500 2.500M12 9.500l-2.500 2.500M3.500 13.500l2-2M12.500 13.500l-2-2"/>'),
+    main2: pi('<path d="M6 2.500l1.200 3.300L10.500 7l-3.300 1.200L6 11.500 4.800 8.200 1.500 7l3.300-1.200z"/><path d="M12 9.500l.7 1.800 1.800.7-1.800.7-.7 1.800-.7-1.800-1.800-.7 1.800-.7z"/>'),
+    end: pi('<path d="M13 9.500A5.500 5.500 0 0 1 6.500 3 5.500 5.500 0 1 0 13 9.500z"/>'),
+  };
   const STEPS = [['untap', 'Untap'], ['upkeep', 'Upkeep'], ['draw', 'Draw'], ['main1', 'Main 1'], ['combat', 'Combat'], ['main2', 'Main 2'], ['end', 'End']];
   const STEP_GROUP = { untap: 'untap', upkeep: 'upkeep', draw: 'draw', main1: 'main1', combat: 'combat', attackers: 'combat', blockers: 'combat', damage: 'combat', end_combat: 'combat', main2: 'main2', end: 'end', cleanup: 'end' };
   const STEP_WORD = { untap: 'untap step', upkeep: 'upkeep', draw: 'draw step', main1: 'first main phase', combat: 'beginning of combat', attackers: 'declare attackers', blockers: 'declare blockers', damage: 'combat damage', end_combat: 'end of combat', main2: 'second main phase', end: 'end step', cleanup: 'cleanup' };
@@ -71,9 +81,9 @@
   const scryQ = [], artAsked = new Set();
   let scryBusy = false, artTimer = null;
   /** Scryfall, one request at a time with a pause between: resolves the JSON, or null. */
-  function scry(url) {
+  function scry(url, body) {
     return new Promise(res => {
-      scryQ.push({ url, res });
+      scryQ.push({ url, res, body });
       if (scryBusy) return;
       scryBusy = true;
       (async () => {
@@ -82,7 +92,7 @@
           // "slow down" (429, which a browser sees as a failed fetch: the refusal carries no CORS header) is waited
           // out and asked again, three times at most; "no such card" is an answer
           let r = null;
-          try { r = await fetch(j.url); } catch (_) { r = null; }
+          try { r = await fetch(j.url, j.body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j.body) } : undefined); } catch (_) { r = null; }
           if ((!r || r.status === 429) && (j.tries = (j.tries || 0) + 1) <= 3) { scryQ.unshift(j); await sleep(20000 * j.tries); continue; }
           let body = null;
           if (r && r.ok) { try { body = await r.json(); } catch (_) { body = null; } }
@@ -93,19 +103,44 @@
       })();
     });
   }
+  /**
+   * Pictures the server had none for are asked of Scryfall by name, many names in one request (its collection
+   * lookup, 75 a time), and remembered in this browser, so a table shows real cards and asks for each only once.
+   */
+  const ART_KEY = 'playtable.art';
+  let artMemo = {}; try { artMemo = JSON.parse(localStorage.getItem(ART_KEY) || '{}') || {}; } catch (_) { artMemo = {}; }
+  const artWant = new Map();                                  // front-face name, lower case → the names it was asked under
+  let artFlush = null;
+  function gotArt(name, url, j) {
+    const cur = S.info.get(name) || { type: (j && j.type_line) || '', cost: (j && j.mana_cost) || '', text: (j && j.oracle_text) || '', pt: j && j.power != null ? `${j.power}/${j.toughness}` : null };
+    S.info.set(name, Object.assign({}, cur, { img: url }));
+    for (const c of S.cards.values()) if (c.name === name || c.real === name) paint(c);
+    clearTimeout(artTimer);
+    artTimer = setTimeout(() => { if (!S.seats.length) return; renderHeads(); renderStack(); if (S.sheet) paintSheet(); layout(); }, 150);
+  }
   function needArt(name) {
     const key = String(name || '').split(' // ')[0];
-    if (!key || artAsked.has(key) || /^(face-down|foretold) /i.test(key)) return;
-    artAsked.add(key);
-    scry('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(key)).then(j => {
-      const f = j && (j.image_uris || (j.card_faces && j.card_faces[0] && j.card_faces[0].image_uris));
-      if (!f || !f.normal) return;
-      const cur = S.info.get(name) || { type: j.type_line || '', cost: j.mana_cost || '', text: j.oracle_text || '', pt: j.power != null ? `${j.power}/${j.toughness}` : null };
-      S.info.set(name, Object.assign({}, cur, { img: f.normal }));
-      for (const c of S.cards.values()) if (c.name === name || c.real === name) paint(c);
-      clearTimeout(artTimer);
-      artTimer = setTimeout(() => { if (!S.seats.length) return; renderHeads(); renderStack(); if (S.sheet) paintSheet(); layout(); }, 150);
-    });
+    if (!key || artAsked.has(name) || /^(face-down|foretold) /i.test(key)) return;
+    artAsked.add(name);
+    if (artMemo[key]) { setTimeout(() => gotArt(name, artMemo[key], null), 0); return; }
+    const k = key.toLowerCase();
+    artWant.set(k, (artWant.get(k) || []).concat(name));
+    clearTimeout(artFlush);
+    artFlush = setTimeout(async () => {
+      const keys = [...artWant.keys()], asked = new Map(artWant);
+      artWant.clear();
+      for (let i = 0; i < keys.length; i += 75) {
+        const j = await scry('https://api.scryfall.com/cards/collection', { identifiers: keys.slice(i, i + 75).map(n => ({ name: n })) });
+        for (const cd of (j && j.data) || []) {
+          const f = cd.image_uris || (cd.card_faces && cd.card_faces[0] && cd.card_faces[0].image_uris);
+          if (!f || !f.normal) continue;
+          const front = String(cd.name || '').split(' // ')[0];
+          artMemo[front] = f.normal;
+          for (const nm of asked.get(front.toLowerCase()) || []) gotArt(nm, f.normal, cd);
+        }
+      }
+      try { const ks = Object.keys(artMemo); if (ks.length > 4000) for (const x of ks.slice(0, ks.length - 4000)) delete artMemo[x]; localStorage.setItem(ART_KEY, JSON.stringify(artMemo)); } catch (_) { /* private window */ }
+    }, 140);
   }
   const bg = url => (url ? `background-image:url('${esc(url)}')` : '');
   /** Rules text with mana symbols drawn ({R} → Scryfall's symbol). */
@@ -204,8 +239,9 @@
     if (t.seat == null || !seat(t.seat)) { el.innerHTML = ''; return; }
     const g = STEP_GROUP[t.step] || null;
     el.style.setProperty('--seat', seat(t.seat).hue);
-    el.innerHTML = `<span class="pt-phase-who">Turn ${t.round} · ${t.seat === S.me ? 'your turn' : esc(short(seat(t.seat).name))}</span>` +
-      STEPS.map(([k, label]) => `<span class="pt-phase${k === g ? ' on' : ''}">${label}</span>`).join('');
+    const at = STEPS.findIndex(([k]) => k === g);
+    el.innerHTML = `<span class="pt-phase-who"><b>Turn ${t.round}</b>${t.seat === S.me ? 'Your turn' : esc(short(seat(t.seat).name))}</span><ol class="pt-track">` +
+      STEPS.map(([k, label], i) => `<li class="pt-phase pt-phase-${k}${i === at ? ' on' : i < at ? ' done' : ''}"${i === at ? ' aria-current="step"' : ''} title="${label}">${PHASE_ICON[k]}<span>${label}</span></li>`).join('') + '</ol>';
   }
 
   // ── cards ───────────────────────────────────────────────────────────────────
