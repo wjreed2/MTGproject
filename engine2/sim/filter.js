@@ -1034,6 +1034,9 @@ function interpretText(text) {
   // b54 (Angelic Harold: "… with three or more words in its name"): its name's words (a name's hyphenated or comma'd parts as written)
   { const wm = /\bwith (\w+) or more words in (?:its|their) names?\b/.exec(rest), wn = wm ? num(wm[1]) : null;
     if (wn != null) eat(/\bwith \w+ or more words in (?:its|their) names?\b/g, (g, o) => String((o.def && o.def.name) || '').split(' // ')[0].trim().split(/\s+/).filter(Boolean).length >= wn); }
+  // a836 game 42 (Very Cryptic Command: "Tap each permanent target player controls with exactly one word in its name"): the same count, exact
+  { const wm = /\bwith exactly (\w+) words? in (?:its|their) names?\b/.exec(rest), wn = wm ? num(wm[1]) : null;
+    if (wn != null) eat(/\bwith exactly \w+ words? in (?:its|their) names?\b/g, (g, o) => String((o.def && o.def.name) || '').split(' // ')[0].trim().split(/\s+/).filter(Boolean).length === wn); }
   // b53 (Storm, Windrider: "Whenever you cast a spell that targets one or more creatures, those creatures gain flying"): the cast
   // spell's targets, as announced (evt.targets)
   // tw a33 (Tamiyo, Upriser Crowned: "… deal combat damage to you …, tap those creatures and put a stun counter on each of them"): the

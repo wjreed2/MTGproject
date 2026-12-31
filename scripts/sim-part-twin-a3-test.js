@@ -1665,5 +1665,13 @@ row('Toxic Deluge', () => {
   }
 });
 
+console.log('"… with exactly one word in its name" counts the name\'s words (a836 game 42: Very Cryptic Command, a "filter" gap)');
+row('Very Cryptic Command', () => {
+  const H = table(['Very Cryptic Command', 'Island x10'], ['Hill Giant', 'Plains x8']);
+  const p = H.put('op:Plains'), hg = H.put('op:Hill Giant');
+  H.aimPlayer = null; H.cast('me:Very Cryptic Command', { modes: [1, 2], aim: 'player:op' });
+  check('op\'s Plains tapped, Hill Giant untouched, no gap', p.tapped && !hg.tapped && !H.skips().length, [p.tapped, hg.tapped, H.skips(), H.log(/Cryptic|tap/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
