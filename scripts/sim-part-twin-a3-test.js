@@ -1346,5 +1346,15 @@ row('Elkin Lair, empty hand', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('Elkin Lair: the upkeep player may play the card exiled from their own hand (a3602 game 99: twenty cards of the other players exiled and put into their graveyards, never played; a phantom copy in the Lair controller\'s exile)');
+row('Elkin Lair, the owner plays it', () => {
+  const H = table(['Hill Giant', 'Elkin Lair', 'Mountain x10'], ['Plains x8', 'Serra Angel']); const og = H.G('op');
+  H.put('me:Elkin Lair'); og.you.hand.slice().forEach(o => og.move(o, 'library')); og.you.command.slice().forEach(o => og.move(o, 'exile'));
+  puts(H, 'op', 'Plains', 5); const sa = H.put('op:Serra Angel', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') og.pilot[k] = real[k];
+  H.turn('op', { main1: () => real.mainPhase(og), main2: () => real.mainPhase(og) });
+  check('op casts Serra Angel from exile; nothing in my exile', sa.zone === 'battlefield' && !H.G('me').you.exile.some(o => o.def.name === 'Serra Angel'), [sa.zone, H.log(/Elkin|Serra/, 9)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

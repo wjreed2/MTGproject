@@ -419,6 +419,10 @@ function classify(e, rd, w, at, def, a) {
     if (tp && from === 'exile' && ['controller', 'target_player', 'target_opponent', 'owner'].includes(who)
       && /\b(?:they|that player|its controller|its owner) (?:may )?exiles? (?:the top|that many|an?|one|two|three|x) (?:cards? )?(?:cards? )?from the top of their library\b|\bexiles? the top (?:card|\w+ cards) of their library\b/.test(at)) {
       rd.form = 'permit'; rd.owner = true; rd.verb = tp[1]; rd.free = false; rd.dur = tp[2] === ' this turn' ? 'turn' : 'next_turn'; return; } }
+  // a3602 game 99 (Elkin Lair: "At the beginning of each player's upkeep, that player exiles a card at random from their hand. The
+  // player may play that card this turn."): that player's own card, theirs to play (rd.owner); the Lair's controller played it before
+  if (/^the player may play that card this turn$/.test(w) && /\bthat player exiles a card at random from their hand\. the player may play that card this turn\b/.test(at)) {
+    rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.free = false; rd.dur = 'turn'; return; }
   // P15d: "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield" (Show and
   // Tell): each player chooses one (in turn order from the active player), then all enter at once
   // T48: the same for "each other player" / "each opponent" (Hunted Wumpus, Charmed Griffin, Iwamori: `others`, the source's
