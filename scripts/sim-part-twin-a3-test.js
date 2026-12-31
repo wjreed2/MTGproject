@@ -1693,5 +1693,12 @@ row('Solidarity of Heroes', () => {
   }
 });
 
+console.log('A cast trigger\'s subject words the cast reader reads ("whenever you cast a modal spell") are weighed by it, not the filter (a411 game 31: Riku of Many Paths, a "filter" gap)');
+row('Riku of Many Paths', () => {
+  const { H, log } = turn(['Riku of Many Paths', 'Hill Giant', 'Island x20', 'Mountain x10'], ['Underworld Dreams', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Island', 2); H.put('me:Riku of Many Paths'); H.put('me:Hill Giant', 'hand'); g.you.life = 3; H.put('op:Underworld Dreams'); });
+  check('at 3 life under Underworld Dreams: Hill Giant cast, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.skips().length, [log, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

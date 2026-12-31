@@ -599,6 +599,11 @@ function makePilot(options) {
       if (!rc || rc.unread || !rc.targets) return false;
       if (!spellEffects(obj.def).some(e => e && e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))))) return false;
       sub = Object.assign({}, sub, { text: null }); }
+    // (a411 game 31: Riku of Many Paths' "Whenever you cast a modal spell" weighed in castToll, a "filter" gap): subject words the filter
+    // has no word for but the cast reader reads are judged by its spellFits, as castTriggers judges them
+    if (sub.text) { let rc = null, unread = false; try { const t = sub.rdq || F.interpretText(sub.textHead || sub.text); unread = t.words.length && t.words.some(w => !F.subWord(g, w)); if (unread) rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }
+      if (unread && rc && !rc.unread) { const o2 = rc.adj && rc.adj.modal && !(obj.castModes > 0) && spellEffects(obj.def).some(e => e.op === 'modal' && e.modes) ? Object.assign(Object.create(obj), { castModes: 1 }) : obj;
+        try { return !!require('./read/trigger_cast_spell').spellFits(g, rc, o2, src, F); } catch (_) { return false; } } }
     try { return F.matches(g, sub, obj, src, obj) !== false; } catch (_) { return false; } };
   function castTriggers(g, obj) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
