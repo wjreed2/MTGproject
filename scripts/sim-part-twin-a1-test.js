@@ -1567,5 +1567,13 @@ row('Undead Augur', () => {
     check(`${life} life: ${life === 1 ? 'Hill Giant sacrificed, alive' : 'Diregraf Ghoul sacrificed'}`, life === 1 ? gave === 'Hill Giant' && !g.eliminated && g.you.life > 0 : gave === 'Diregraf Ghoul', [gave, g.you.life, log.filter(s => /sacrifice|Augur|Dreadfeast/.test(s))]);
   }
 });
+console.log('"Target opponent sacrifices a nontoken artifact" goes to an opponent who has one (a377 game 14: Rootcast Apprenticeship chose that mode three times at an opponent with no artifact)');
+row('Rootcast Apprenticeship', () => {
+  const H = table(['Rootcast Apprenticeship', 'Forest x10'], ['Hill Giant', 'Craw Wurm', 'Plains x8'], ['Etherium Sculptor', 'Breya, Etherium Shaper', 'Sol Ring', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.put('op2:Etherium Sculptor'); H.put('op2:Breya, Etherium Shaper'); H.put('op2:Sol Ring'); H.put('op:Craw Wurm'); H.put('op:Hill Giant');
+  H.cast('me:Rootcast Apprenticeship', { modes: [3, 3, 3] });
+  check('the artifact player sacrifices three nontoken artifacts, the Thopters stay', H.bf('op2').filter(n => n !== 'Thopter' && !/Plains/.test(n)).length === 0 && H.bf('op2').filter(n => n === 'Thopter').length === 2, [H.bf('op2'), H.bf('op')]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

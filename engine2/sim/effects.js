@@ -1679,6 +1679,16 @@ function chosenPlayer(g, e, ctx, ai) {
       const os = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b.game) - n(a.game));
       const o0 = g.targetOpp(); pick = os.length && n(os[0].game) > (o0 && o0.game ? n(o0.game) : 0) ? { opp: os[0] } : o0 ? { opp: o0 } : null;
     }
+    // (a377 g14, Rootcast Apprenticeship's "Target opponent sacrifices a nontoken artifact of their choice" chosen three times, aimed at an
+    // opponent with no artifact while another had four): a sacrifice of a noncreature kind goes to an opponent who has one (the default
+    // opponent while it has any)
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && e.op === 'sacrifice_forced' && e.target && e.target.object && (e.target.object.types || []).length && !(e.target.object.types || []).includes('creature')) {
+      const f = Object.assign({}, e.target.object, { controller: null, text: undefined });
+      const n = o => { const h = o.game; if (!h) return 0; try { return h.bf.filter(x => !x.phasedOut && F.matches(h, f, x, ctx && ctx.src) !== false).length; } catch (_) { return 0; } };
+      const o0 = g.targetOpp();
+      const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));
+      pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
+    }
     else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && takesFromOpp(e, ctx)) {
       // house18 (Reins of Power: "… You and that opponent each gain control of all creatures the other controls until end of turn"):
       // the AI aimed it at the opponent with the least life, who had no creature, and took nothing: with nothing to take from that
