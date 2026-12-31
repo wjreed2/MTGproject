@@ -1641,5 +1641,12 @@ row('Gleeful Arsonist', () => {
     check(`${life} life (1 power, tripled): The One Ring ${life > 3 ? 'cast' : 'held'}`, cast === (life > 3) && g.you.life > 0, [g.you.life, log.filter(s => /cast|Arsonist|damage/.test(s))]);
   }
 });
+console.log('A modal spell whose other modes do nothing now is a ritual: its mana mode is cast only for what it buys (a503 game 4: Konstrari Charm cast for {C}{C}{C} on turn 3 with nothing to cast)');
+row('Konstrari Charm', () => {
+  const { log } = turn(['Grizzly Bears', 'Konstrari Charm', 'Forest x10', 'Mountain x5'], null, (H, g) => {
+    H.put('me:Forest'); H.put('me:Forest'); H.put('me:Mountain'); H.put('me:Konstrari Charm', 'hand');
+  });
+  check('no flier, no creature, nothing to buy: not cast', !log.some(s => /cast Konstrari Charm/.test(s)), log.filter(s => /cast|play/.test(s)));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

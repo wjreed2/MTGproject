@@ -1980,7 +1980,13 @@ function makePilot(options) {
     }
     // A ritual is cast for what its mana buys: something in hand (or the commander) that it brings within reach.
     if (ex('ritual') && !d.isPermanent && g.you && !g._ritual && !castTriggers(g, obj)) {
-      const effs = spellEffects(d);
+      // (a503 g4, Konstrari Charm cast on turn 3 for its "Add {C}{C}{C}." with no flier to shoot and no creature to grow, then nothing cast):
+      // a modal spell each of whose other modes does nothing now is the ritual its one mana mode is
+      const effs = (() => { const es = spellEffects(d); const m = es.length === 1 && es[0] && es[0].op === 'modal' && es[0].modes && Array.isArray(es[0].modes.options) && (es[0].modes.choose || 1) === 1 ? es[0] : null;
+        if (!m) return es; const opts = m.modes.options.map(o => [].concat(o).filter(Boolean)), mana = opts.filter(o => o.length && o.every(x => x.op === 'add_mana'));
+        if (mana.length !== 1) return es;
+        let rest = false; try { rest = opts.filter(o => o !== mana[0]).every(o => deadNow(g, o, { src: obj }) || !g.targetsAvailable(o, obj)); } catch (_) { rest = false; }
+        return rest ? mana[0] : es; })();
       // mix148 (Geosurge, "Spend this mana only to cast artifact or creature spells", cast with only an enchantment to buy): a
       // spend-only restriction rides along, and what the mana reaches has to fit it
       const spendOnly = effs.filter(e => e.op === 'restriction' && e.restriction_kind === 'spend_only' && e.target && e.target.object);
