@@ -3113,9 +3113,14 @@ const STARTING_LIFE = 40;
  */
 /** T326 (Drizzt Do'Urden): the trigger's dying creature's last known power minus the source's power (null when either is unknown). */
 function evtPowGap(g, ctx, src) {
-  const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !src || src.zone !== 'battlefield') return null;
+  const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !src) return null;
+  // (a349 g10, Drizzt Do'Urden dying itself, a commander gone to the command zone): it is no greater than itself; a Drizzt that left
+  // at the same time as the creature is judged as it last existed (603.10a)
+  if (o === src) return 0;
+  const sp = src.zone === 'battlefield' ? (src.home || g).chars(src).power : src.lki && src.lki.power != null ? src.lki.power : src.lastPower;
+  if (sp == null) return null;
   const p = o.lki && o.lki.power != null ? o.lki.power : o.zone === 'battlefield' ? (o.home || g).chars(o).power : null;
-  return p == null ? null : p - (src.home || g).chars(src).power;
+  return p == null ? null : p - sp;
 }
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;

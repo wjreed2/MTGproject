@@ -1452,5 +1452,15 @@ row('Drown in the Loch', () => {
     check(`opponent's graveyard ${theirs}: ${theirs ? 'cast, Fleecemane Lion destroyed' : 'held'}`, cast === (theirs === 2) && H.bf('op').includes('Fleecemane Lion') === !theirs, [H.bf('op'), log.filter(s => /Drown|target|destroy/.test(s))]);
   }
 });
+console.log('Drizzt Do\'Urden\'s "if it had power greater than Drizzt\'s power" when Drizzt itself dies (a349 game 10: a "trigger condition" gap as the commander died)');
+row("Drizzt Do'Urden", () => {
+  const H = table(['Grizzly Bears', "Drizzt Do'Urden", 'Craw Wurm', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const d = H.put("me:Drizzt Do'Urden"); const w = H.put('me:Craw Wurm');
+  g.move(w, 'graveyard'); H.settle();
+  check('Craw Wurm (6 power) dies: Drizzt (3 power) gets 3 counters', ((d.counters || {})['+1/+1'] || 0) === 3, [d.counters, H.log(/Drizzt/, 6)]);
+  g.move(d, 'graveyard'); H.settle();
+  check('Drizzt itself dies: no gap', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
