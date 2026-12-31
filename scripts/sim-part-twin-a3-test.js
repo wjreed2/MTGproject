@@ -1810,5 +1810,14 @@ row('Undercity Upheaval', () => {
   }
 });
 
+console.log('A cast trigger of the creature a spell\'s own sacrifice gives up is no payoff for it (a866 game 5: Infernal Plunge cast giving up Balmor, Battlemage Captain, about to attack, for {R}{R}{R} spent on nothing)');
+row('Infernal Plunge', () => {
+  const { H, log } = turn(['Infernal Plunge', 'Dualcaster Mage', 'Octopus Form', 'Balmor, Battlemage Captain', 'Island x10', 'Mountain x10'], ['Plains x8'], (H, g) => {
+    const b = H.put('me:Balmor, Battlemage Captain'); b.sick = false; H.put('me:Mountain');
+    for (const n of ['Infernal Plunge', 'Dualcaster Mage', 'Octopus Form']) H.put('me:' + n, 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+  check('Infernal Plunge kept, Balmor attacks', !log.some(l => /cast Infernal Plunge/.test(l)) && H.bf('me').some(n => /Balmor/.test(n)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

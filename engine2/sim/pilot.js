@@ -634,8 +634,16 @@ function makePilot(options) {
         try { return !!require('./read/trigger_cast_spell').spellFits(g, rc, o2, src, F); } catch (_) { return false; } } }
     try { return F.matches(g, sub, obj, src, obj) !== false; } catch (_) { return false; } };
   function castTriggers(g, obj) {
+    // (a866 game 5, Infernal Plunge, "As an additional cost to cast this spell, sacrifice a creature. Add {R}{R}{R}.", cast giving up
+    // Balmor, Battlemage Captain, our only creature, for nothing to spend the mana on: Balmor's "whenever you cast an instant or sorcery
+    // spell" was weighed as its payoff): the creature the spell's own sacrifice gives up is gone before the cast triggers
+    let gone = null;
+    { const sc = obj && obj.def && !obj.def.isPermanent && (obj.def.additional || []).find(ac => ac && ac.kind === 'sacrifice' && !ac.optional && ac.what && (ac.what.types || []).includes('creature') && (!ac.what.controller || ac.what.controller === 'you'));
+      if (sc && obj.zone !== 'stack' && g.pilot && g.pilot.chooseSacrifice) { const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o));
+        try { gone = cands.length ? (g.pilot.chooseSacrifice(g, cands, 1, obj) || [])[0] || null : null; } catch (_) { gone = null; } } }
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
+      if (gone && src === gone) continue;
       let sub = rec.a.trigger.subject;
       // T289: "… spell with a single target" / "that targets …" is the cast reader's (read/trigger_cast_spell.js targets), not a
       // filter word (filter.js would log it as a gap): judged by the spell's types here, by its targets as it is cast
