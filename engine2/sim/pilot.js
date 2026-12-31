@@ -6206,7 +6206,8 @@ function makePilot(options) {
       if (ctx && ctx.onlyFrom) { const c = ctx.onlyFrom.filter(fits); return c.length ? c.slice().sort((a, b) => worth(b) - worth(a))[0].def.name : null; }
       // twin a129 (Demonic Consultation named an opponent's commander and exiled its whole library on turn 1): "reveal cards from the top
       // of your library until you reveal a card with the chosen name": a card in our own library (its order unknown: the best of them)
-      if (!(ctx && ctx.nameFrom && ctx.nameFrom !== g) && /\breveal cards from the top of your library until you reveal a card with the chosen name\b/i.test(String((src && src.def && src.def.text) || ''))) {
+      // (a597 g23, Spoils of the Vault, "… until you reveal a card with that name", named Zilortha, an opponent's commander: 40 to -51)
+      if (!(ctx && ctx.nameFrom && ctx.nameFrom !== g) && /\breveal cards from the top of your library until you reveal a card with (?:the chosen|that) name\b/i.test(String((src && src.def && src.def.text) || ''))) {
         const own = g.you.library.filter(fits), pool = own.some(o => !o.def.isLand) ? own.filter(o => !o.def.isLand) : own;
         if (pool.length) return pool.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0].def.name; }
       if (rd && rd.help) { const own = g.you.hand.filter(o => fits(o) && !o.def.isLand).concat(g.you.library.filter(o => fits(o) && !o.def.isLand)); if (own.length) return own.slice().sort((a, b) => (g.you.hand.includes(b) - g.you.hand.includes(a)) || ((b.def.mv || 0) - (a.def.mv || 0)))[0].def.name; }

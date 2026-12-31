@@ -1810,5 +1810,16 @@ row('Triarch Praetorian', () => {
     check(`at ${life} life: ${life === 1 ? 'held' : 'unearthed'}`, life === 1 ? !un && g.you.life === 1 : un, [g.you.life, un]);
   }
 });
+console.log('Spoils of the Vault names a card in our own library, not an opponent\'s (a597 game 23: it named an opponent\'s commander, revealed the whole library, 40 to -51)');
+row('Spoils of the Vault', () => {
+  const H = table(['Hill Giant', 'Spoils of the Vault', 'Craw Wurm', 'Swamp x12'], ['Air Elemental', 'Plains x8']); const g = H.G('me');
+  H.put('me:Swamp'); H.put('op:Air Elemental');
+  { const L = g.you.library; for (const nm of ['Craw Wurm', 'Hill Giant']) { const o = L.find(x => x.def.name === nm); if (o) { L.splice(L.indexOf(o), 1); L.splice(3, 0, o); } } }   // (near the top: the harness library is not shuffled)
+  const real = makePilot(); g.pilot.chooseCardName = real.chooseCardName;
+  const n0 = H.log(/./, 99999).length;
+  H.cast('me:Spoils of the Vault');
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), nm = (log.find(s => /chooses the name/.test(s)) || '').replace(/^.*chooses the name /, '');
+  check('a name from our own library, life not gone', !!nm && g.you.library.concat(g.you.hand, g.you.exile, g.you.graveyard, g.bf).some(o => o.def.name === nm && (o.home || g) === g) && g.you.life > 20, [nm, g.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
