@@ -8738,6 +8738,13 @@ class Game {
       // target tapped creature" with nothing tapped is not cast). Overload has no targets (702.96b).
       // Narrowed to the plain shape: a top-level targeted effect whose target is one permanent on the battlefield, its words
       // naming no X, spell, ability, player, graveyard or "or" (those have their own checks or are chosen with X/modes).
+      // tw a3658 game 95 (Refuse // Cooperate: Refuse's "deals damage to target spell's controller" cast with nothing on the stack; a split
+      // card, outside the check below): its target is a spell on the stack other than itself
+      if (r && obj.def && !obj.def.isPermanent && r.mode !== 'overload' && mode !== 'overload' && !obj.isCopy) {
+        const sd = r.def || (mode === 'back' && obj.def.backDef) || obj.def;
+        const ts = (sd.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'damage' && e.target && e.target.object && /^target spell'?s controller$/i.test(String(e.target.object.text || '').trim()));
+        if (ts.length && !this.targetsAvailable(ts, obj)) return null;
+      }
       if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && r.mode !== 'overload' && mode !== 'overload' && !obj.isCopy && !obj.def.fuseDef && !obj.def.backDef) {
         // (tw r188 g73, Quantum Misalignment: "Create a token that's a copy of target creature you control …" cast with only a creature
         // under Lightning Greaves: the data keeps the words on the ability, not its one effect)
@@ -9766,6 +9773,12 @@ class Game {
       // tw a76 game 9 (Mages' Contest cast in its own main phase with nothing on the stack: "You and target spell's controller bid
       // life", read/lose_life.js bid_life): its target is a spell on the stack other than itself (601.2c)
       if (e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())) {
+        if (!this.table || !this.table.stack.some(it => it && it.kind === 'spell' && it.obj !== obj && it.obj && it.obj.zone === 'stack')) return false;
+        continue;
+      }
+      // tw a3658 game 95 (Refuse // Cooperate, "Refuse deals damage to target spell's controller equal to that spell's mana value", cast
+      // in its own main phase with nothing on the stack: "the target spell is gone"): the same, a spell other than itself
+      if (e.op === 'damage' && e.target && e.target.object && /^target spell'?s controller$/i.test(String(e.target.object.text || '').trim())) {
         if (!this.table || !this.table.stack.some(it => it && it.kind === 'spell' && it.obj !== obj && it.obj && it.obj.zone === 'stack')) return false;
         continue;
       }

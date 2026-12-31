@@ -1553,5 +1553,17 @@ row('Borg Queen, Perfection Manifest', () => {
   check('Craw Wurm ours with one +1/+1 counter; no gap', !!mine && ((mine.counters || {})['+1/+1'] || 0) === 1 && !H.skips().length, [!!mine, mine && mine.counters, H.skips()]);
 });
 
+console.log('Refuse needs a spell on the stack to aim at (a3658 game 95: Refuse // Cooperate cast in its own main phase, "the target spell is gone")');
+row('Refuse // Cooperate', () => {
+  const H = table(['Hill Giant', 'Refuse // Cooperate', 'Island x20'], ['Plains x8', 'Craw Wurm']); const g = H.G('me');
+  const r = H.find('me:Refuse // Cooperate'); g.move(r, 'hand');
+  H.t.active = g; g.phase = 'main1'; g.you.pool.push('R', 'R', 'U', 'U', 'C', 'C', 'C');
+  const empty = !!g.castable(r, 'hand');
+  const cw = H.find('op:Craw Wurm'); H.G('op').move(cw, 'stack'); H.t.stack.push({ kind: 'spell', g: H.G('op'), obj: cw, ctx: {} });
+  g.you.pool.length = 0; g.you.pool.push('R', 'R', 'U', 'U', 'C', 'C', 'C');
+  const withSpell = !!g.castable(r, 'hand');
+  check('empty stack: not castable; Craw Wurm on the stack: castable', !empty && withSpell, [empty, withSpell, H.t.stack.map(it => it.obj && it.obj.def.name)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
