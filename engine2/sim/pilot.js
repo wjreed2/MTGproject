@@ -7159,6 +7159,15 @@ function makePilot(options) {
      */
     payWard(g, payable, info) {
       if (info.uncounterable) return null;
+      // (twin-a1 a721 g21, Coercive Impetus at 2 life into Valgavoth, Terror Eater's "Ward—Sacrifice three nonland permanents", paid with two
+      // creature tokens under an opponent's Massacre Wurm, "Whenever a creature an opponent controls dies, that player loses 2 life":
+      // dead): a payment whose life, or whose sacrificed creatures' death tolls, take all our life is not made
+      const hurtOf = a => { if (!g.table || lossMoot(g)) return 0; let n = 0;
+        for (const p of a) { if (p.kind === 'life') n += p.n || 0;
+          else if (p.kind === 'sacrifice') { let k = 0; try { const cs = g.bf.filter(x => p.fits(g, x)); k = (api.chooseSacrifice(g, cs, p.n, info.src) || []).filter(x => g.isCreature(x)).length; } catch (_) { k = 0; } if (k) n += k * (deathToll(g, null) + ownDeathToll(g)); } }
+        return n; };
+      payable = payable.filter(a => { const n = hurtOf(a); return !(n > 0 && n >= g.you.life); });
+      if (!payable.length) return null;
       const priced = payable.map(a => ({ a, v: wardCostValue(g, a) })).sort((x, y) => x.v - y.v);
       if (!ex('unless')) return priced[0].v < 99 ? priced[0].a : null;
       return wardLoss(g, info.item, info.src) > priced[0].v ? priced[0].a : null;

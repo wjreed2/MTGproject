@@ -2035,5 +2035,20 @@ row('Slash the Ranks', () => {
   check('cast into three of theirs: their commander (Grizzly Bears) stays, the rest destroyed', log.some(s => /cast Slash the Ranks/.test(s)) && op.some(n => /Grizzly/.test(n)) && !op.some(n => /Llanowar|Air Elemental|Hill Giant/.test(n)), [log, op]);
 });
 
+console.log('A ward payment whose sacrificed creatures\' death tolls take all our life is not made (a721 game 21: Coercive Impetus at 2 life into Valgavoth, Terror Eater\'s ward, two creature tokens sacrificed under an opponent\'s Massacre Wurm, dead)');
+row('Valgavoth, Terror Eater', () => {
+  for (const life of [2, 20]) {
+    const H = table(['Hill Giant', 'Coercive Impetus', 'Island x8'], ['Valgavoth, Terror Eater', 'Massacre Wurm', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+    H.put('op:Valgavoth, Terror Eater'); H.put('op:Massacre Wurm'); H.settle();
+    const tk = (name, types, pt) => g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef(Object.assign({ name, types }, pt ? { pt } : {})));
+    tk('Cat', 'Creature — Cat', '2/2'); tk('Pegasus', 'Creature — Pegasus', '2/2'); tk('Treasure', 'Artifact — Treasure'); H.settle();
+    g.you.life = life;
+    const v = o.bf.find(x => x.def.name === 'Valgavoth, Terror Eater');
+    H.cast('me:Coercive Impetus', { aim: v });
+    const paid = H.log(/./, 99999).some(s => /pays sacrifice/.test(s));
+    check(`at ${life} life: the ward ${life === 2 ? 'not paid, alive' : 'paid'}`, life === 2 ? !paid && g.you.life === 2 : paid, [life, g.you.life, H.log(/ward|sacrifice|Coercive/, 6)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
