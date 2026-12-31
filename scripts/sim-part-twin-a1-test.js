@@ -1892,5 +1892,13 @@ row('Variable Chaser // Arc of Fortune', () => {
     check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [life, g.you.life, cast]);
   }
 });
+console.log('"Deals X damage to target opponent and half X damage, rounded up, to you" counts the half X it deals us (a629 game 64: Eternal Flame with ten Mountains at 2 life, 5 to its caster, dead)');
+row('Eternal Flame', () => {
+  for (const life of [2, 20]) {
+    const { g, log } = turn(['Hill Giant', 'Eternal Flame', 'Mountain x20'], ['Plains x8'], (H, g) => { for (let i = 0; i < 6; i++) H.put('me:Mountain'); H.put('me:Eternal Flame', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Eternal Flame/.test(s));
+    check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [life, g.you.life, cast]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
