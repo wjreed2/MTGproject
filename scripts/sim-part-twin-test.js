@@ -3570,5 +3570,21 @@ row('a pick from our library into our hand ("look at the top five … reveal …
   }
 });
 
+// card lock (30 Dec evening, twin push: the deck games no longer showed these work; each played by name at a table)
+row('The Gaffer: a card at the end step only after 3 life gained this turn', () => {
+  for (const gain of [0, 3]) {
+    const H = table(['The Gaffer', 'Plains x20']); const g = H.G('me');
+    H.put('me:The Gaffer'); const h0 = g.you.hand.length;
+    H.turn('me', { main1: () => { if (gain) g.gainLife(gain); } });
+    check(`gained ${gain}: ${gain ? 'draw step and end step' : 'the draw step only'}`, g.you.hand.length - h0 === (gain ? 2 : 1), [g.you.hand.length - h0, H.log(/Gaffer/, 4)]);
+  }
+});
+row('Kirri, Talented Sprout: other Plants and Treefolk of ours get +2/+0', () => {
+  const H = table(['Kirri, Talented Sprout', 'Ironroot Treefolk', 'Grizzly Bears', 'Forest x20']); const g = H.G('me');
+  const t = H.put('me:Ironroot Treefolk'), b = H.put('me:Grizzly Bears'); const p0 = g.chars(t).power;
+  H.put('me:Kirri, Talented Sprout');
+  check('the Treefolk +2, the Bears not', g.chars(t).power === p0 + 2 && g.chars(b).power === 2, [p0, g.chars(t).power, g.chars(b).power]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

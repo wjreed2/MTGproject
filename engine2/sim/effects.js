@@ -1697,6 +1697,16 @@ function chosenPlayer(g, e, ctx, ai) {
       const os = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b.game) - n(a.game));
       const o0 = g.targetOpp(); pick = os.length && n(os[0].game) > (o0 && o0.game ? n(o0.game) : 0) ? { opp: os[0] } : o0 ? { opp: o0 } : null;
     }
+    // (a377 g14, Rootcast Apprenticeship's "Target opponent sacrifices a nontoken artifact of their choice" chosen three times, aimed at an
+    // opponent with no artifact while another had four): a sacrifice of a noncreature kind goes to an opponent who has one (the default
+    // opponent while it has any)
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && e.op === 'sacrifice_forced' && e.target && e.target.object && (e.target.object.types || []).length && !(e.target.object.types || []).includes('creature')) {
+      const f = Object.assign({}, e.target.object, { controller: null, text: undefined });
+      const n = o => { const h = o.game; if (!h) return 0; try { return h.bf.filter(x => !x.phasedOut && F.matches(h, f, x, ctx && ctx.src) !== false).length; } catch (_) { return 0; } };
+      const o0 = g.targetOpp();
+      const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));
+      pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
+    }
     else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && takesFromOpp(e, ctx)) {
       // house18 (Reins of Power: "… You and that opponent each gain control of all creatures the other controls until end of turn"):
       // the AI aimed it at the opponent with the least life, who had no creature, and took nothing: with nothing to take from that
@@ -1728,8 +1738,10 @@ function chosenPlayer(g, e, ctx, ai) {
     // (r4 game 34, Umbris, Fear Manifest: "target opponent exiles cards from the top of their library until they exile a land card",
     // aimed at an opponent with an empty library twenty times while another held 35 cards): an exile or mill from the library the same,
     // by the cards in it
-    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
-      const zone = e.op === 'discard' ? 'hand' : 'library';
+    // (a398 game 46, Talara's Bane: "Target opponent reveals their hand. You choose a green or white creature card from it …", aimed at
+    // the one opponent with an empty hand: a hand revealed for a pick is the same as a discard)
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || (e.op === 'reveal' && e.target && e.target.object && e.target.object.zone === 'hand') || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
+      const zone = e.op === 'discard' || e.op === 'reveal' ? 'hand' : 'library';
       const n = o => (o && o.game && o.game.you ? o.game.you[zone].length : 0), o0 = g.targetOpp();
       const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));
       pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
@@ -2520,8 +2532,11 @@ function ownTargets(g, e, ctx, opts) {
     // "Put … counters on target creature" with no controller named (opts.anyController): any creature on the table is a legal
     // target (115.1); the person is offered all of them. The AI still picks among its own.
     const wide = opts && opts.anyController && g.isHuman && g.table && f && !f.controller && who === 'any' && isTargeted(e);
+    // a384 game 15 (Agility Bobblehead's "Up to X target creatures you control each gain haste …", the data's effect with no words or
+    // count of its own: Dogmeat under Lightning Greaves chosen, the ability fizzled): the ability's words say target, a legal one (702.18a)
+    const wordlessAim = !String(e.text || '').trim() && !!(e.target && e.target.up_to) && /\btargets?\b/i.test(String(ctx.abilityText || ''));
     // (every candidate, the person's own included, passes the target's own filter: Animal Sanctuary, The Ozolith)
-    let cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
+    let cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!(isTargeted(e) || wordlessAim) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
     // T326: a target the words require ("put a flood counter on another target creature or land", The Flood of Mars): the AI with
     // none of its own that fits still has to choose one where one exists (603.3d, 601.2c): an opponent's, by the chooser's rule
     if (!cands.length && !g.isHuman && opts && opts.anyController && g.table && f && !f.controller && !f.all && !f.up_to && who === 'any' && isTargeted(e) && !(e.target && e.target.up_to)
@@ -8002,6 +8017,10 @@ const OPS = {
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     const made = makeTokens(g, def, n, rd, ctx, n);
+    if (rd.auraTp && made > 0) { const tp = playerPickOf(g, e, ctx);
+      for (const o of ctx.last || []) { if (!o || o.zone !== 'battlefield' || !o.def.isAura) continue;
+        if (!tp || tp.eliminated) { g.move(o, 'graveyard'); continue; }   // (303.4g: an Aura token with nothing it could enchant goes to the graveyard)
+        o.enchantsPlayer = tp; if (g.table) g.table.curses = true; g.dirty(); g.note(`    ${o.def.name} enters attached to ${tp.name}`); } }
     // e2 (Furygale Flocking, read/repeat_for_each.js attackEachOpp): each opponent's share attacks that player this turn if able
     if (rd.attackEachOpp && made > 0 && g.table) { const ops = g.livingOpps(), per = ops.length ? Math.max(1, Math.round(ctx.last.length / ops.length)) : 0;
       ctx.last.forEach((o, i) => { const p = ops[Math.min(ops.length - 1, Math.floor(i / per))]; if (p && p.game) o.attackAt = { game: p.game, key: g.table.turnId(), combat: null, by: cardName(ctx) }; }); }
@@ -22799,7 +22818,8 @@ function putOf(g, e, ctx, rd, f) {
     // (read/play_from_zone.js slots: "a creature card and/or a land card": up to one card of each kind, chosen a kind at a time)
     if (rd.slots) for (const t of rd.slots) { const cs = cands.filter(o => !picks.includes(o) && o.def.types.has(t) && !(o.def.isLegendary && picks.some(p => p.def.name === o.def.name)));
       const p = cs.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cs, 1, 'battlefield') : g.pilot.chooseCards(g, cs, 1, 'battlefield')) || []).find(o => cs.includes(o)) : null; if (p) picks.push(p); }
-    else for (const o of ((rd.upTo || rd.anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
+    // (a351 g19, Strefan, Maurer Progenitor: "you may put a Vampire card from your hand onto the battlefield"): a "may" is an up-to pick
+    else for (const o of ((rd.upTo || rd.anyNum || /^you may put\b/.test(String(rd.words || ''))) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
     if (!picks.length) return false;
     for (const pick of picks) {
       g.note(`    put ${pick.def.name} onto the battlefield`);
@@ -26366,7 +26386,7 @@ function runList0(g, list, ctx) {
         if (later.rd && /end step/i.test(dl[2]) && /^(?:end|yourEnd)$/.test(later.rd.when || '')) later.rd = Object.assign({}, later.rd, { when: 'now' });   // T29: sacrificed then, not at the end step after (Mardu Siegebreaker)
         const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
         if (e.op === 'branch' && e.condition && /^flip a coin at the beginning of the next end step\. if you (?:win|lose) the flip$/i.test(String(e.condition.text || '').trim()) && ctx.picked) carry.aimed = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind);   // T326 (Goblin Kites): "that creature" then is the one targeted now
-        const evt0 = (later.rd && later.rd.gy || e.op === 'draw' && later.rd && later.rd.who === 'that') && ctx.evt ? ctx.evt : undefined;   // (c5c34c, Horn of Plenty: "they draw" then is the event's player)
+        const evt0 = (later.rd && later.rd.gy || e.op === 'draw' && later.rd && later.rd.who === 'that' || e.op === 'copy_permanent' && later.rd && later.rd.copy && later.rd.copy.of === 'evt') && ctx.evt ? ctx.evt : undefined;   // (c5c34c, Horn of Plenty: "they draw" then is the event's player; a368 game 3, Esoteric Duplicator: "a copy of that artifact" then is the one sacrificed now)
         // a graveyard return delayed by its own words takes the riders of its sentence with it ("… with an additional +1/+1 counter
         // on it at the beginning of the next end step. That creature is a black Zombie …", Grave Betrayal)
         const rest = later.rd && later.rd.gy ? list.slice(list.indexOf(e) + 1) : [];
@@ -26489,6 +26509,19 @@ function runList0(g, list, ctx) {
         const at = objs.map(o => o.bfEntries || 0);
         if (objs.length) later(g, ctx, 'combat', () => objs.forEach((o, i) => { if (o.zone === 'battlefield' && (o.bfEntries || 0) === at[i]) { (o.home || g).sacrifice(o); g.note(`    ${o.def.name} is sacrificed (end of combat)`); } }));
         ctx.prevDid = objs.length > 0; continue;
+      }
+      // a358 game 38 (Mana Chains: 'Enchanted creature has "Cumulative upkeep {1}."', its reminder filed as an age counter and "sacrifices
+      // it unless they pay its upkeep cost {1} for each age counter on it"): the creature's controller pays that cost once for each age
+      // counter (702.24a; the AI while it is two mana or less, as for a printed cumulative upkeep), else sacrifices it
+      if (r === null && e.op === 'sacrifice_forced' && /^unless they pay its upkeep cost ((?:\{[0-9a-z/]+\})+) for each age counter on it$/i.test(String(e.condition.text || '').trim())) {
+        if (ctx.announcing) continue;
+        const s = ctx.src, h = s && (s.home || g); if (!s || s.zone !== 'battlefield' || !h) { ctx.prevDid = false; continue; }
+        const each = parseCost(/((?:\{[0-9a-z/]+\})+)/i.exec(e.condition.text)[1].toUpperCase()), age = (s.counters || {}).age || 0;
+        const total = { generic: each.generic * age, pips: [], mv: (each.mv || 0) * age }; for (let i = 0; i < age; i++) total.pips.push(...each.pips);
+        let plan = total.generic + total.pips.length === 0 ? true : (h.isHuman || h.pilot.chooseMayPay || total.generic + total.pips.length <= 2) ? (h.livePlan ? h.livePlan(total, null) : h.planPay(total)) : null;
+        if (plan && plan !== true && h.pilot.chooseMayPay && !h.pilot.chooseMayPay(h, { src: s }, { mana: (total.generic ? '{' + total.generic + '}' : '') + total.pips.map(x => '{' + x + '}').join('') + ' (cumulative upkeep)' })) plan = null;
+        if (plan) { if (plan !== true) h.pay(plan); h.note(`    pay cumulative upkeep (${total.generic + total.pips.length}) for ${s.def.name}`); ctx.prevDid = false; continue; }
+        h.note('    cumulative upkeep not paid'); h.sacrifice(s); ctx.prevDid = true; continue;
       }
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
@@ -27361,7 +27394,9 @@ function estimate(g, list, ctx) {
         if (n === 0 && e.n && e.n.kind === 'count') break;
         // (mix207 g1: Return of the Wildspeaker's "Draw cards equal to the greatest power among non-Human creatures you control" cast with
         // only a Human: read/amount 'among', the greatest of a stat among permanents now, reads 0: it draws nothing)
-        if (n === 0 && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return !!r && r.what === 'among'; } catch (_) { return false; } })()) break;
+        // (a353 g36, Lifestream's Blessing: "Draw X cards, where X is the greatest power among creatures you controlled as you cast this
+        // spell", filed as an X with that formula, cast with no creature)
+        if (n === 0 && e.n && (e.n.kind === 'variable' || (e.n.kind === 'x' && e.n.formula)) && (() => { try { const r = require('./read/amount').read(e.n.kind === 'x' ? { kind: 'variable', formula: e.n.formula } : e.n); return !!r && r.what === 'among'; } catch (_) { return false; } })()) break;
         // (mix31 Dream Salvage, "draw cards equal to the number of cards target opponent discarded this turn", cast on turn one: the
         // amount is unknown until the opponent is chosen) the most any living opponent would give it; none: it draws nothing
         if (n == null && e.n && e.n.kind === 'variable' && g.table && g.opps) {

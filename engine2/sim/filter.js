@@ -53,6 +53,13 @@ function interpretText(text) {
   // greatest (or tied for it) among the creatures of the source's controller's opponents
   eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
     return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
+  // a382 (Riveteers Charm: "Target opponent sacrifices a creature or planeswalker they control with the greatest mana value among
+  // creatures and planeswalkers they control"): the greatest (or tied) among that controller's creatures and planeswalkers
+  eat(/^(?:they control )?with the greatest mana value among creatures and planeswalkers they control$/g, (g, o) => { const h = o.home || g, cp = x => h.isCreature(x) || x.def.types.has('planeswalker'); if (!cp(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
+    return h.bf.filter(x => (x.home || h) === h && !x.phasedOut && cp(x)).every(x => mv(x) <= v); });
+  // a384 (Shorecrasher Mimic: "Whenever you cast a spell that's both green and blue"): both colours (105.2)
+  { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, bm = /^(?:that'?s )?both (white|blue|black|red|green) and (white|blue|black|red|green)$/.exec(rest.trim());
+    if (bm) eat(/^.*$/g, (g, o) => { const cs = colsOf(o.home || g, o); return cs.includes(CW[bm[1]]) && cs.includes(CW[bm[2]]); }); }
   // a310 game 85 (Gix's Command: "Each opponent sacrifices a creature with the greatest power among creatures they control", a gap):
   // the creature's own controller's greatest (or tied for it): each player's sacrifice among their own creatures
   eat(/^(?:with )?the greatest (power|toughness) among creatures (?:they control|that player controls)$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false;
@@ -144,6 +151,9 @@ function interpretText(text) {
   // c5 (Space Beleren -1 / -5): "in the sector of your choice": the sector its source chose as the ability resolved (Game#_ability)
   // c5 (Gideon's Triumph): "that attacked or blocked this turn" (eaten before the "or" and "that attacked" rules): Game#declareAttackers / blocks set foughtTurn
   eat(/\bthat attacked or blocked this turn\b/g, (g, o) => !!g.table && o.foughtTurn === g.table.turnId());   // c5 (Gideon's Triumph): Game#declareAttackers / blocks set foughtTurn
+  // (a379 g20, Aggressive Negotiations: "You choose a nonland card from it and exile that card", the data's "a nonland card chosen by you"):
+  // who chooses is the effect's chooser, no quality of the card
+  eat(/\bchosen by you\b/g, null);
   eat(/\bin the sector of your choice\b/g, (g, o, src) => !!(src && src.chosenSector) && (o.home || g).sectorOf(o) === src.chosenSector);
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": a card type or a subtype ("another" is the filter's
   // own `other`), either one fits
@@ -2330,7 +2340,10 @@ function ownAmount(g, r, ctx) {
   // T101: "… among creatures you controlled as you cast this spell": the values Game#cast recorded (obj.castCreatures); a spell not
   // cast (a copy, put onto the stack) had none
   if (r.what === 'among' && r.among === 'creatures you controlled as you cast this spell') {
-    const L = (src && src.castCreatures) || [], vals = L.map(x => x[r.stat]).filter(x => x != null);
+    // (a353 g36, Lifestream's Blessing cast for six with no creature: the AI weighs it before casting): a card not yet cast, our creatures now
+    // (and weighed with no source: pilot profile's estimate) our creatures now
+    const h0 = (src && src.home) || g, now = () => h0.bf.filter(o => o !== src && !o.phasedOut && h0.isCreature(o)).map(o => { const ch = h0.chars(o); return { power: ch.power, toughness: ch.toughness }; });
+    const L = (src && src.castCreatures) || (!src || src.zone !== 'stack' ? now() : []), vals = L.map(x => x[r.stat]).filter(x => x != null);
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(0, ...vals)) : 0;
   }
   // T303 (read/amount.js tpAmong): "among creatures they control": the player the effect is about (ctx.tpNow); none: no value
@@ -3161,9 +3174,14 @@ const STARTING_LIFE = 40;
  */
 /** T326 (Drizzt Do'Urden): the trigger's dying creature's last known power minus the source's power (null when either is unknown). */
 function evtPowGap(g, ctx, src) {
-  const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !src || src.zone !== 'battlefield') return null;
+  const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !src) return null;
+  // (a349 g10, Drizzt Do'Urden dying itself, a commander gone to the command zone): it is no greater than itself; a Drizzt that left
+  // at the same time as the creature is judged as it last existed (603.10a)
+  if (o === src) return 0;
+  const sp = src.zone === 'battlefield' ? (src.home || g).chars(src).power : src.lki && src.lki.power != null ? src.lki.power : src.lastPower;
+  if (sp == null) return null;
   const p = o.lki && o.lki.power != null ? o.lki.power : o.zone === 'battlefield' ? (o.home || g).chars(o).power : null;
-  return p == null ? null : p - (src.home || g).chars(src).power;
+  return p == null ? null : p - sp;
 }
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
@@ -3598,7 +3616,8 @@ function evalRd(g, rd, ctx, src) {
     case 'kw_repeat': return true;   // b63 (Kathril): the branch itself checks each keyword (effects.js branch kw_repeat)
     case 'lki_nonland_creature': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; if (o.zone === 'battlefield') { const h = o.home || g; return !!h.isCreature(o) && !((h.chars(o).types || o.def.types).has('land')); } const v = o.lki; if (!v) return undefined; return !!v.creature && !v.land; }   // b48 (Princess Yue)
     case 'self_prepared': { if (!src || src.zone !== 'battlefield') return false; return rd.neg ? !src.prepared : !!src.prepared; }   // twin (722.3)
-    case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
+    // (a380 game 8: Claim Jumper blinked by Cloudshift, back before Leader's Talent's "if it had a counter on it": as it left, 603.10a)
+    case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? (ctx && ctx.evt && ctx.evt.obj === o && ctx.evt.to ? o.lki : null) : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) { if (o.zone === 'battlefield') return (o.home || g).chars(o).power !== o.def.basePower; return o.lastPower != null ? o.lastPower !== o.def.basePower : false; } return v.power !== o.def.basePower; }   // (c5c34c Jason Bright: no last-known record (it never was changed on the battlefield): its printed power)   // TLV.snapshot
     case 'nc_hurt_now': { const k = g.table ? g.table.turnId() : g.turnKey; return g.table ? g.livingOpps().some(p => p.game && p.game.ncHurtKey === k) : undefined; }   // twin a122 (Grim Repriser; Game#noteDealt)
     case 'nc_hurt_last': return g.table ? g.livingOpps().some(p => p.game && !!p.game.ncHurtLast) : undefined;   // tw a19 (Command the Stage; Table#_beginTurn)

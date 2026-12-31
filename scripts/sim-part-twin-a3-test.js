@@ -1153,5 +1153,188 @@ row('Clash of Elements', () => {
   }
 });
 
+console.log('A flash creature cast after a lethal attack aims its enters exile at the attacker (a340 game 35: Solitude evoked at 2 life exiled a creature that was not attacking; dead)');
+row('Solitude, after attackers', () => {
+  const H = mk({ me: ['Hill Giant', 'Solitude', 'Silence', 'Plains x10'], op: ['Plains x8', 'Hill Giant', 'Serra Angel'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); g.you.life = 2;
+  const hg = H.put('op:Hill Giant'), sa = H.put('op:Serra Angel'); hg.sick = false; sa.sick = false;
+  H.put('me:Solitude', 'hand'); H.put('me:Silence', 'hand');
+  H.t.active = og; og.phase = 'combat'; H.t.step = 'attackers';
+  og.combat = { attackers: [hg] }; og.attackPlan = new Map([[hg, { game: g }]]); hg.attacking = true; hg.tapped = true;
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const r = real.instantAction(g, { kind: 'attack', active: og });
+  if (r) { if (r.etbWant) r.obj.etbWant = r.etbWant; g.cast(r.obj, r.info, { target: r.target || null, aim: r.aim || null }); H.settle(); }
+  check('Solitude cast; the attacking Hill Giant exiled, Serra Angel stays', !!r && r.obj.def.name === 'Solitude' && hg.zone === 'exile' && sa.zone === 'battlefield', [r && r.obj.def.name, hg.zone, sa.zone]);
+});
+
+console.log('Rebound\'s free cast at the upkeep is taken (a403, a328 game 45: World at War, Prey\'s Vengeance and Invisible Force Field left in exile)');
+row('World at War, Prey\'s Vengeance, Invisible Force Field: rebound', () => {
+  for (const n of ['World at War', "Prey's Vengeance", 'Invisible Force Field']) {
+    const H = table(['Hill Giant', n, 'Grizzly Bears', 'Mountain x20', 'Plains x10', 'Forest x10']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const gb = H.put('me:Grizzly Bears'); gb.sick = false; for (let i = 0; i < 3; i++) { H.put('me:Mountain'); H.put('me:Plains'); H.put('me:Forest'); }
+    H.put('me:' + n, 'hand'); H.t.active = g; g.phase = 'main1'; H.cast('me:' + n, { aim: gb }); H.settle();
+    const ex = g.you.exile.some(o => o.def.name === n);
+    H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+    check(n + ': exiled, then cast again at the upkeep', ex && H.log(new RegExp(n.replace(/[.*+?^${}()|[\]\\']/g, '.') + ' rebounds'), 99).length === 1, [ex, H.log(/rebound/, 9)]);
+  }
+});
+
+console.log('"Whenever one or more creature cards are put into your graveyard from anywhere" read in the pilot\'s sacrifice weighing without a gap (a348 game 26: Robot Domination, 8 gaps)');
+row('Robot Domination', () => {
+  const { H, log } = turn(['Hill Giant', 'Robot Domination', 'Viscera Seer', 'Llanowar Elves x3', 'Island x30'], null, (H, g) => {
+    H.put('me:Robot Domination'); H.put('me:Viscera Seer'); for (let i = 0; i < 2; i++) H.put('me:Llanowar Elves'); for (let i = 0; i < 3; i++) H.put('me:Island');
+  });
+  check('no gap', !H.skips().length, [H.skips(), log.filter(s => /Robot|sacrifice/.test(s)).slice(0, 6)]);
+});
+
+console.log('A creature\'s own pump before combat waits for a creature the attack choice sends (a356 game 11: Steel Hellkite pumped five times, then did not attack)');
+row('Steel Hellkite, pump before combat', () => {
+  for (const big of [true, false]) {
+    const { H, log } = turn(['Hill Giant', 'Steel Hellkite', 'Island x30'], ['Plains x8', 'Shivan Dragon x2'], (H, g) => {
+      const hk = H.put('me:Steel Hellkite'); hk.sick = false; for (let i = 0; i < 8; i++) H.put('me:Island');
+      if (big) for (const s of ['op', 'op2']) for (let i = 0; i < 2; i++) { const d = H.put(s + ':Shivan Dragon'); d.sick = false; }
+    }, ['Plains x8', 'Shivan Dragon x2']);
+    const pumps = log.filter(s => /activate Steel Hellkite: \{2\}/.test(s)).length, atk = log.some(s => /attack with Steel Hellkite/.test(s));
+    if (big) check('two Shivan Dragons at each opponent: no attack, at most one pump', !atk && pumps <= 1, [pumps, atk]);
+    else check('no blockers: pumped and attacked', atk && pumps >= 3, [pumps, atk]);
+  }
+});
+
+console.log('A granted "Cumulative upkeep {1}." is paid once for each age counter, or the creature is sacrificed; no gap (a358 game 38: Mana Chains on a Zendikon land, a gap each upkeep)');
+row('Mana Chains', () => {
+  for (const lands of [3, 0]) {
+    const H = mk({ me: ['Hill Giant', 'Island x20'], op: ['Plains x8', 'Mana Chains', 'Shivan Dragon'], op2: ['Plains x8'] }, { ai: true, cards }); const og = H.G('op');
+    const sd = H.put('op:Shivan Dragon'); for (let i = 0; i < lands; i++) H.put('op:Plains');
+    const ch = og.you.library.find(o => o.def.name === 'Mana Chains') || og.you.hand.find(o => o.def.name === 'Mana Chains');
+    og.move(ch, 'battlefield'); ch.attachedTo = sd; og.dirty(); H.settle();
+    H.turn('me', {}); H.turn('op', {}); H.turn('op2', {}); H.turn('me', {}); H.turn('op', {});
+    if (lands) check('with mana: paid twice ({1}, then {2}); it stays; no gap', H.log(/pay cumulative upkeep/, 9).length === 2 && sd.zone === 'battlefield' && !H.skips().length, [H.log(/cumulative/, 9), H.skips()]);
+    else check('no mana: not paid, sacrificed; no gap', sd.zone === 'graveyard' && !H.skips().length, [sd.zone, H.skips()]);
+  }
+});
+
+console.log('"Any number of target players may each search" is read: the caster fetches a basic land (a366 game 22: Turtle Tracks cast for 3, nothing happened)');
+row('Turtle Tracks', () => {
+  const H = table(['Hill Giant', 'Turtle Tracks', 'Forest x20']); const g = H.G('me'), og = H.G('op');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Turtle Tracks', 'hand');
+  const b = g.you.battlefield.length, ob = og.you.battlefield.length;
+  H.cast('me:Turtle Tracks'); H.settle();
+  check('one basic land for me, none for the opponent; no gap', g.you.battlefield.length === b + 1 && og.you.battlefield.length === ob && !H.skips().length, [g.you.battlefield.length - b, og.you.battlefield.length - ob, H.skips()]);
+});
+
+console.log('A delayed "copy of that artifact" copies the one sacrificed when it triggered (a368 game 3: Esoteric Duplicator paid {2} four times, "nothing to copy" each end step)');
+row('Esoteric Duplicator', () => {
+  const H = table(['Hill Giant', 'Esoteric Duplicator', 'Mind Stone', 'Island x20']); const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Island'); H.put('me:Esoteric Duplicator'); const ms = H.put('me:Mind Stone');
+  H.turn('me', { main1: () => { g.sacrifice(ms); H.settle(); } });
+  check('paid {2}; a Mind Stone token at the end step', H.log(/pays \{2\}/, 9).length === 1 && g.bf.some(o => o.isToken && o.def.name === 'Mind Stone') && !H.log(/nothing to copy/, 9).length, H.log(/Esoteric|copy|pays/, 9));
+});
+
+console.log('Omnipresence: spells from the hand with mana value up to your creature count are free; no gap (a370 game 10: "static condition" gap)');
+row('Omnipresence', () => {
+  for (const n of [6, 5]) {
+    const H = table(['Hill Giant', 'Omnipresence', 'Craw Wurm', 'Serra Angel x6', 'Forest x20']); const g = H.G('me');
+    H.put('me:Omnipresence'); puts(H, 'me', 'Serra Angel', n); const cw = H.put('me:Craw Wurm', 'hand');
+    const c = g.spellCost(cw, 'hand');
+    check(n + ' creatures: Craw Wurm costs ' + (n >= 6 ? 'nothing' : 'its mana cost') + '; no gap', (n >= 6 ? c.mv === 0 && !c.pips.length && !c.generic : c.mv === 6) && !H.skips().length, [c.raw, H.skips()]);
+  }
+});
+
+console.log('"A copy of target token you control that entered this turn" is no activation with no such token (a378 game 15: Ghired\'s ability tapped six creatures each turn for "nothing to copy")');
+row('Ghired, Mirror of the Wilds', () => {
+  const none = turn(['Hill Giant', 'Ghired, Mirror of the Wilds', 'Elvish Mystic', 'Forest x20'], null, (H) => { H.put('me:Ghired, Mirror of the Wilds'); H.put('me:Elvish Mystic'); puts(H, 'me', 'Forest', 2); });
+  check('no token: never activated', !none.log.some(l => /activate .*copy of target token/.test(l)) && !none.log.some(l => /nothing to copy/.test(l)), none.log.filter(l => /activate|copy/.test(l)));
+  const H = table(['Hill Giant', 'Ghired, Mirror of the Wilds', 'Elvish Mystic', 'Raise the Alarm', 'Plains x10']); const g = H.G('me');
+  H.put('me:Ghired, Mirror of the Wilds'); const em = H.put('me:Elvish Mystic'); puts(H, 'me', 'Plains', 2); H.put('me:Raise the Alarm', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Raise the Alarm'); H.settle();
+  const rec = em.def.activated.concat(g.grantedAbilities(em)).find(r => /copy of target token/i.test(r.a.text || ''));
+  check('a Soldier that entered this turn: activatable', !!rec && !!g.activatable(em, rec), [!!rec]);
+});
+
+console.log('"If it had a counter on it" of a creature blinked and back is read as it left (a380 game 8: Claim Jumper Cloudshifted, Leader\'s Talent gap)');
+row("Leader's Talent, Cloudshift", () => {
+  const H = table(['Hill Giant', "Leader's Talent", 'Cloudshift', 'Serra Angel', 'Plains x10']); const g = H.G('me');
+  const lt = H.put("me:Leader's Talent"); lt.level = 2; const sa = H.put('me:Serra Angel'); g.putCounters ? g.putCounters(sa, '+1/+1', 1) : (sa.counters = { '+1/+1': 1 });
+  puts(H, 'me', 'Plains', 2); H.put('me:Cloudshift', 'hand'); const life = g.you.life;
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Cloudshift', { aim: sa }); H.settle();
+  check('Serra Angel blinked: 2 life; no gap', sa.zone === 'battlefield' && g.you.life === life + 2 && !H.skips().length, [sa.zone, g.you.life - life, H.skips()]);
+});
+
+console.log('"Sacrifices a creature or planeswalker … with the greatest mana value among creatures and planeswalkers they control" is read (a382: Riveteers Charm gap)');
+row('Riveteers Charm', () => {
+  const H = table(['Hill Giant', 'Riveteers Charm', 'Swamp x5', 'Mountain x5', 'Forest x5'], ['Plains x8', 'Serra Angel', 'Grizzly Bears']); const g = H.G('me');
+  H.put('me:Swamp'); H.put('me:Mountain'); H.put('me:Forest'); const sa = H.put('op:Serra Angel'), gb = H.put('op:Grizzly Bears');
+  H.put('me:Riveteers Charm', 'hand'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Riveteers Charm', { mode: 0, aim: H.G('op') }); H.settle();
+  check('Serra Angel (mana value 5) sacrificed, Grizzly Bears stays; no gap', sa.zone === 'graveyard' && gb.zone === 'battlefield' && !H.skips().length, [sa.zone, gb.zone, H.skips()]);
+});
+
+console.log('"Up to X target creatures you control": a shrouded creature is no target; with none, no activation (a384 game 15: Agility Bobblehead aimed at Dogmeat under Lightning Greaves, fizzled three times)');
+row('Agility Bobblehead, Lightning Greaves', () => {
+  const r = turn(['Hill Giant', 'Agility Bobblehead', 'Serra Angel', 'Lightning Greaves', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 4); H.put('me:Agility Bobblehead'); const sa = H.put('me:Serra Angel'); const lg = H.put("me:Lightning Greaves"); lg.attachedTo = sa; });
+  check('not activated, no fizzle', !r.log.some(l => /activate Agility Bobblehead: \{3\}/.test(l) || /fizzles/.test(l)), r.log.filter(l => /Bobblehead|fizzle/.test(l)));
+});
+
+console.log('A modal spell whose only target mode has no creature within its controller\'s graveyard size is not cast (a384 game 28: Drown in the Loch cast on turn 2 for nothing)');
+row('Drown in the Loch', () => {
+  for (const gy of [0, 5]) {
+    const r = turn(['Hill Giant', 'Drown in the Loch', 'Island x10', 'Swamp x10'], ['Plains x20', 'Serra Angel'], (H, g) => {
+      H.put('me:Island'); H.put('me:Swamp'); H.put('op:Serra Angel'); H.put('me:Drown in the Loch', 'hand');
+      for (const h of H.t.games) h.you.graveyard.slice().forEach(o => h.move(o, 'exile'));
+      const og = H.G('op'); for (let i = 0; i < gy; i++) og.move(og.you.library.find(o => o.def.name === 'Plains'), 'graveyard'); });
+    const cast = r.log.some(l => /cast Drown in the Loch/.test(l)), sa = r.H.find('op:Serra Angel') || r.H.G('op').you.graveyard.find(o => o.def.name === 'Serra Angel');
+    if (!gy) check('empty graveyards: not cast', !cast, r.log.filter(l => /Drown|mode/.test(l)));
+    else check('five cards in its graveyard: cast, Serra Angel destroyed', cast && r.H.G('op').you.graveyard.some(o => o.def.name === 'Serra Angel'), r.log.filter(l => /Drown|mode|destroy/.test(l)));
+  }
+});
+
+console.log('"A spell that\'s both green and blue" is read (a384: Shorecrasher Mimic gap)');
+row('Shorecrasher Mimic', () => {
+  for (const [sp, pt] of [['Simic Charm', '8/6'], ['Giant Growth', '5/4']]) {
+    const H = table(['Hill Giant', 'Shorecrasher Mimic', sp, 'Forest x10', 'Island x10']); const g = H.G('me');
+    for (let i = 0; i < 2; i++) { H.put('me:Forest'); H.put('me:Island'); } const sm = H.put('me:Shorecrasher Mimic'); H.put('me:' + sp, 'hand');
+    H.t.active = g; g.phase = 'main1'; H.cast('me:' + sp, { aim: sm, mode: 1 }); H.settle();
+    check(sp + ': Shorecrasher Mimic ' + pt + '; no gap', H.pt('me:Shorecrasher Mimic') === pt && !H.skips().length, [H.pt('me:Shorecrasher Mimic'), H.skips()]);
+    // (the pilot's reading of the trigger's subject words, pilot.js castSubFits, as an opponent's cast trigger it weighs: filter.js matches)
+    const F = require('../engine2/sim/filter'), card = g.you.graveyard.find(o => o.def.name === sp);
+    const fits = F.matches(g, { types: ['spell'], text: 'both green and blue' }, card, sm);
+    check(sp + ': "both green and blue" ' + (sp === 'Simic Charm') + '; no gap', fits === (sp === 'Simic Charm') && !H.skips().length, [fits, H.skips()]);
+  }
+});
+
+console.log('Omniscience and an X spell: paid with X when it can be, never cast free for X 0 (a386 game 22: Sylvan Offering and Tempt with Vengeance cast for 0, 0/0 Treefolk)');
+row('Omniscience, Sylvan Offering', () => {
+  for (const n of [5, 0]) {
+    const r = turn(['Hill Giant', 'Omniscience', 'Sylvan Offering', 'Forest x20'], null, (H) => { H.put('me:Omniscience'); puts(H, 'me', 'Forest', n); H.put('me:Sylvan Offering', 'hand'); });
+    if (n) check('5 Forests (and the land drop): cast with X 5', r.log.some(l => /cast Sylvan Offering \(X=5\)/.test(l)), r.log.filter(l => /Sylvan|Treefolk/.test(l)));
+    else check('one Forest: not cast (no X 0)', !r.log.some(l => /cast Sylvan Offering/.test(l)), r.log.filter(l => /Sylvan|Treefolk/.test(l)));
+  }
+});
+
+console.log('A spell that only puts a counter on target creature is not cast under Solemnity (a388 game 18: Visions of Dominance, "no +1/+1 counter")');
+row('Visions of Dominance, Solemnity', () => {
+  for (const sol of [true, false]) {
+    const r = turn(['Hill Giant', 'Visions of Dominance', 'Serra Angel', 'Forest x20'], ['Plains x8', 'Solemnity'], (H) => { puts(H, 'me', 'Forest', 3); H.put('me:Serra Angel'); if (sol) H.put('op:Solemnity'); H.put('me:Visions of Dominance', 'hand'); });
+    const cast = r.log.some(l => /cast Visions of Dominance/.test(l));
+    check(sol ? 'Solemnity: not cast' : 'no Solemnity: cast', cast === !sol, r.log.filter(l => /Visions|counter/.test(l)));
+  }
+});
+
+console.log('An equipment is not attached to a creature an opponent\'s Horobi destroys once targeted (a398 game 41: Lightning Greaves equipped to Tellah, destroyed twice)');
+row("Lightning Greaves, Horobi, Death's Wail", () => {
+  const r = turn(['Hill Giant', 'Lightning Greaves', 'Serra Angel', 'Plains x20'], ['Plains x8', "Horobi, Death's Wail"], (H) => { puts(H, 'me', 'Plains', 4); H.put('me:Lightning Greaves'); H.put('me:Serra Angel'); H.put("op:Horobi, Death's Wail"); });
+  check('not equipped; Serra Angel lives', !r.log.some(l => /activate Lightning Greaves/.test(l)) && r.g.bf.some(o => o.def.name === 'Serra Angel'), r.log.filter(l => /Greaves|destroy|Horobi/.test(l)));
+});
+
+console.log('"Target opponent reveals their hand. You choose …" goes to an opponent holding cards (a398 game 46: Talara\'s Bane at the opponent with an empty hand, Avenger of Zendikar in another\'s)');
+row("Talara's Bane", () => {
+  const H = table(['Hill Giant', "Talara's Bane", 'Swamp x10'], null, ['Plains x8', 'Avenger of Zendikar']); const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  puts(H, 'me', 'Swamp', 2); H.put("me:Talara's Bane", 'hand');
+  for (const h of [og, o2]) h.you.hand.slice().forEach(o => h.move(o, 'library')); H.put('op2:Avenger of Zendikar', 'hand'); og.you.life = 10;
+  H.t.active = g; g.phase = 'main1'; H.cast("me:Talara's Bane"); H.settle();
+  check('aimed at the hand with Avenger of Zendikar: discarded, 5 life', o2.you.graveyard.some(o => o.def.name === 'Avenger of Zendikar') && g.you.life === 45, [H.log(/revealed|discard|gains/, 9), g.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

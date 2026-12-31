@@ -899,6 +899,9 @@ function readReduction(e, a, def) {
   // T326 (Fires of Invention): "You may cast spells with mana value less than or equal to the number of lands you control without
   // paying their mana costs": Omniscience for any spell (hand or command zone) with mana value up to your land count (Game#spellCost)
   if (/^you may cast spells with mana value less than or equal to the number of lands you control without paying their mana costs\.?$/i.test(trim(at || text))) return { scope: 'omni', kinds: { types: [], subs: [] }, mvLands: true };
+  // a370 game 10 (Omnipresence): "… less than or equal to the number of creatures you control from your hand without paying their mana
+  // costs": the same, up to your creature count, from the hand only (Game#spellCost)
+  if (/^you may cast spells with mana value less than or equal to the number of creatures you control from your hand without paying their mana costs\.?$/i.test(trim(at || text))) return { scope: 'omni', kinds: { types: [], subs: [] }, mvCreatures: true, handOnly: true };
   // "You may cast Dragon spells without paying their mana costs" (Dracogenesis), "You may pay {0} rather than pay the mana cost
   // for Zombie creature spells you cast" (Rooftop Storm): Omniscience for spells of a kind, from any zone they may be cast from
   { const q = /^you may (?:cast ([a-z ]+?) spells without paying their mana costs|pay \{0\} rather than pay the mana cost for ([a-z ]+?) spells you cast)\.?$/i.exec(trim(at || text));

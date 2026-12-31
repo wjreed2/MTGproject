@@ -1,6 +1,8 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
+    "The Gaffer": { "test": "scripts/sim-part-twin-test.js", "why": "twin 30 Dec (push card lock, weak-samwise-food): played by name (a card at the end step after 3 life gained this turn, none without); the deck game shifted and no longer gained 3 in a turn with The Gaffer out" },
+    "Kirri, Talented Sprout": { "test": "scripts/sim-part-twin-test.js", "why": "twin 30 Dec (push card lock, precon-yuma-deserts): played by name (another Treefolk of ours +2/+0, a Bear not); the deck game shifted and no longer had another Plant or Treefolk beside Kirri" },
     "Misdirection": { "test": "scripts/sim-part-twin-test.js", "why": "twin 30 Dec (push card lock, yuriko-ninjas): played by name (the opponent's Lightning Bolt at us moved to another target); the deck game no longer casts it since a retarget spell waits for a single-target spell on the stack (601.2c)" },
     "Imp's Mischief": { "test": "scripts/sim-part-c5-test.js", "why": "twin 30 Dec (push card lock, weak-rev-theft): played by name (op's Lightning Bolt at us retargeted; we lose 1, its mana value); the deck game no longer casts it since a retarget spell waits for a single-target spell on the stack (601.2c)" },
     "Satoru, the Infiltrator": { "test": "scripts/sim-part-twin-test.js", "why": "twin 30 Dec (push card lock, yuriko-ninjas): played by name (it and a creature put onto the battlefield, not cast: a card each); the deck game shifted and no longer put a creature in uncast" },
