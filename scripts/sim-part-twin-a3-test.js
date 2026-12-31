@@ -1525,5 +1525,24 @@ row('Eladamri\'s Call, Ashiok', () => {
   }
 });
 
+console.log('Lantern Flare cast for its mana cost has X = the creatures we control; cast for cleave, the X paid (a3656 game 87, a3650 game 11: no damage, no life)');
+row('Lantern Flare', () => {
+  for (const cleave of [false, true]) {
+    const H = mk({ me: ['Hill Giant', 'Lantern Flare', 'Grizzly Bears', 'Plains x20'], op: ['Plains x8', 'Craw Wurm'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Grizzly Bears'); H.put('me:Hill Giant'); const cw = H.put('op:Craw Wurm');
+    H.cast('me:Lantern Flare', cleave ? { aim: cw, mode: 'cleave', x: 3 } : { aim: cw });
+    const want = cleave ? 3 : 2;
+    check(cleave ? 'cleave with X 3: 3 damage, 3 life' : 'mana cost, two creatures: 2 damage, 2 life', cw.damage === want && g.you.life === 40 + want, [cw.damage, g.you.life]);
+  }
+});
+
+console.log('Blood\'s "Target creature you control deals damage equal to its power" is dealt by that creature (a3656 game 60: Flesh // Blood\'s face text read the target as the spell\'s name, nothing dealt)');
+row('Flesh // Blood', () => {
+  const H = table(['Hill Giant', 'Flesh // Blood', 'Mountain x20'], ['Plains x8', 'Serra Angel']);
+  H.put('me:Hill Giant'); const sa = H.put('op:Serra Angel');
+  H.cast('me:Flesh // Blood', { mode: 'back', aim: sa });
+  check('Blood with Hill Giant at Serra Angel: 3 damage', sa.damage === 3, [sa.damage, H.log(/Blood|damage|target/, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
