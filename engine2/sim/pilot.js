@@ -1756,6 +1756,11 @@ function makePilot(options) {
       // (tw a891 game 19: Fabricate, "Search your library for an artifact card", cast after Skyship Weatherlight exiled every artifact
       // from the library: its filter also names the zone searched)
       if (ks.length && ks.every(k => k === 'types' || k === 'sub' || k === 'super' || (k === 'zone' && f.zone === 'library')) && !g.you.library.some(c => { try { return F.matches(g, f, c, ctx && ctx.src) !== false; } catch (_) { return true; } })) return true; }
+    // tw a899 game 17 (Crypt Incursion, "Exile all creature cards from target player's graveyard. You gain 3 life for each card exiled this
+    // way", cast with no creature card in any opponent's graveyard: nothing): the cards of that kind in an opponent's graveyard, none there
+    if (e.op === 'exile' && !e.condition && e.target && e.target.who === 'target_player' && e.target.object && e.target.object.zone === 'graveyard' && e.target.object.all && g.table) {
+      const f = Object.assign({}, e.target.object, { zone: null, all: null, text: null });
+      if (!(e.target.object.types || []).length) {} else if (!g.livingOpps().some(p => p.game && p.game.you.graveyard.some(c => { try { return F.matches(p.game, f, c, ctx && ctx.src) !== false; } catch (_) { return true; } }))) return true; }
     // tw a891 game 28 (Summoner's Pact, "Search your library for a green creature card", cast with no creature left in the library; its
     // card data names no object, the words do): the words' kinds of card (read/search_library.js find.alts), none in our library; the
     // card's own reveal and its pact payment ride on that search

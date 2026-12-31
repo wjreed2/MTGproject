@@ -2351,6 +2351,19 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('"Exile all creature cards from target player\'s graveyard" is not cast with none in an opponent\'s graveyard (a899 game 17: Crypt Incursion cast at an opponent\'s graveyard of Path to Exile, Arid Mesa and Lightning Helix)');
+row('Crypt Incursion', () => {
+  for (const cr of [false, true]) {
+    const { H, log } = turn(['Crypt Incursion', 'Hill Giant', 'Craw Wurm x20'], ['Hill Giant', 'Lightning Bolt', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Crypt Incursion', 'hand'); H.put('me:Hill Giant', 'graveyard'); H.put('op:Lightning Bolt', 'graveyard'); if (cr) H.put('op:Hill Giant', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Lightning Bolt', 'Forest x8']);
+    const cast = log.some(l => /cast Crypt Incursion/.test(l));
+    if (cr) check('a Hill Giant in the opponent\'s graveyard: cast, exiled, 3 life', cast && H.G('me').you.life === 43, [log, H.life()]);
+    else check('no creature in an opponent\'s graveyard: held', !cast, log);
+  }
+});
+
 console.log('A search for a kind of card the words name and our library lacks is not cast (a891 game 28: Summoner\'s Pact cast with no creature left in the library, "finds nothing")');
 row("Summoner's Pact", () => {
   for (const wurm of [false, true]) {
