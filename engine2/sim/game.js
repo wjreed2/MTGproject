@@ -8853,6 +8853,10 @@ class Game {
         { const tx = String(obj.def.text || ''), RDM = require('./read/damage');
           const sc = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'damage' && !e.condition && (rd => !!(rd && rd.from === 'aim' && rd.aim && rd.aim.srcCtl))(e.rd && e.rd.form ? e.rd : RDM.read(e, { text: tx }, obj.def, 'static', null, tx.toLowerCase(), null, '')));
           if (sc.length && !this.targetsAvailable(sc, obj)) return null; }
+        // tw a903 game 8 (Trial of Agony, "Choose two target creatures controlled by the same opponent", cast at a table where no opponent
+        // had two creatures: "no target is still legal"): two creatures of one opponent it may target (601.2c)
+        if (/^choose two target creatures controlled by the same opponent\b/i.test(String(obj.def.text || '').trim()) && this.table
+          && !this.opps.some(p => !p.dead && p.game && !p.game.eliminated && p.game.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && p.game.isCreature(x) && effects.legalTarget(this, x, { src: obj })).length >= 2)) return null;
         // tw a76 game 9 (Mages' Contest): "You and target spell's controller bid life" needs a spell on the stack to target (601.2c)
         { const bid = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())); if (bid.length && !this.targetsAvailable(bid, obj)) return null; }
         // r12 game 17 (Bolt Bend, "Change the target of target spell or ability with a single target", cast at Bogardan Hellkite's

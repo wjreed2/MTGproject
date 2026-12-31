@@ -2351,6 +2351,19 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('"Choose two target creatures controlled by the same opponent" needs two of one opponent\'s (a903 game 8: Trial of Agony cast at an opponent with one creature: "no target is still legal")');
+row('Trial of Agony', () => {
+  for (const two of [false, true]) {
+    const { H, log } = turn(['Trial of Agony', 'Craw Wurm x20'], ['Hill Giant x2', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Trial of Agony', 'hand'); H.put('op:Hill Giant'); if (two) H.put('op:Hill Giant'); H.put('op2:Grizzly Bears');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Grizzly Bears', 'Forest x8']);
+    const cast = log.some(l => /cast Trial of Agony/.test(l));
+    if (two) check('two Hill Giants of one opponent: cast, one takes 5', cast && !log.some(l => /no target is still legal/.test(l)), log);
+    else check('one creature each: not cast', !cast, log);
+  }
+});
+
 console.log('A search for a coloured kind of card our library lacks is not cast (a901 game 16: Merchant Scroll, "a blue instant card", cast with none left: "finds nothing")');
 row('Merchant Scroll', () => {
   for (const opt of [false, true]) {
