@@ -8936,6 +8936,12 @@ function makePilot(options) {
       if (!g.isHuman && g.table && /^(?:damage|counters|put_counter|destroy|exile|pump|bounce|tuck|fight)$/.test(String(op || ''))) {
         const gone = o => !!(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') && doomedOnStack(g, o);
         if (cands.some(gone)) { const rest = cands.filter(o => !gone(o)); if (rest.length) cands = rest; } }
+      // (tw a899 game 19: Electrodominance's 4 damage put Doctor Doom, King of Latveria at -2, then the Cyclonic Rift it cast for free
+      // aimed at Doom's Loki, the Deceiver and fizzled as Doom left the game): a permanent of an opponent already at 0 or less life, with
+      // nothing keeping them in the game, is passed over while there is another
+      if (!g.isHuman && g.table) {
+        const out = o => { const h = o && o.def && !o.kind && o.home; if (!h || h === g || !h.you || h.you.life > 0 || h.eliminated) return false; let k = null; try { k = g.table.cantLose(h, 'life total reached 0'); } catch (_) { k = null; } return !k; };
+        if (cands.some(out)) { const rest = cands.filter(o => !out(o)); if (rest.length) cands = rest; } }
       const want = g.wantTarget                                // cast at instant speed with one thing in mind
         || (op === 'tap' && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker)
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {

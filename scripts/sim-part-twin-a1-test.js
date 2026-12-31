@@ -2351,6 +2351,16 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('A spell cast in the middle of another passes over the permanents of an opponent it already put at 0 life (a899 game 19: Electrodominance put Doctor Doom, King of Latveria at -2, then its free Cyclonic Rift aimed at Doom\'s Loki, the Deceiver and fizzled)');
+row('Electrodominance', () => {
+  const { H, log } = turn(['Electrodominance', 'Cyclonic Rift', 'Craw Wurm x20'], ['Craw Wurm x3', 'Serra Angel x2', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Island', 3); H.put('me:Electrodominance', 'hand'); H.put('me:Cyclonic Rift', 'hand');
+    for (let i = 0; i < 3; i++) H.put('op:Craw Wurm'); H.put('op:Serra Angel'); H.put('op:Serra Angel'); H.G('op').you.life = 3; H.put('op2:Hill Giant');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }, ['Hill Giant', 'Forest x8']);
+  check('the opponent at 0 out; the free Cyclonic Rift bounces op2\'s Hill Giant, no fizzle', log.some(l => /cast Cyclonic Rift/.test(l)) && !log.some(l => /fizzles/.test(l)) && !H.bf('op2').some(n => /Hill Giant/.test(n)), [log, H.bf('op2')]);
+});
+
 console.log('A spell that lets our lands be sacrificed for mana is cast only for what that mana reaches (a897 game 29: Rain of Filth on turn 1 with one Swamp, nothing to spend it on)');
 row('Rain of Filth', () => {
   for (const sw of [1, 4]) {
