@@ -1627,5 +1627,14 @@ row("Dragon's Approach", () => {
   }
 });
 
+console.log("Oketra's Last Mercy is not cast at the starting life total or more (a3684 game 32: cast on turn 3 at 40 life: life 40, lands held tapped)");
+row("Oketra's Last Mercy", () => {
+  for (const life of [40, 12]) {
+    const { log } = turn(["Oketra's Last Mercy", 'Plains x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Plains', 3); g.you.life = life; H.put("me:Oketra's Last Mercy", 'hand'); });
+    const cast = log.some(l => /cast Oketra's Last Mercy/.test(l));
+    check(life === 40 ? 'at 40: not cast' : 'at 12: cast', life === 40 ? !cast : cast, log.filter(l => /Oketra|life/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
