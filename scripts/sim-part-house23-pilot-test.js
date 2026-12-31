@@ -5367,6 +5367,38 @@ row('a "{T}: untap target land / another target permanent" untaps a tapped land 
     check(`${u}, ${nb} Bears: ${nb} cast${nb === 3 ? ', untapper used' : ', untapper not used'}`, bears === nb && used === (nb === 3), [bears, used, r.log.filter(x => /cast|activate|untap/.test(x)).slice(0, 8)]);
   }
 });
+row('a noncreature permanent that is only a card when cashed in is cashed in: Expedition Map with no land in hand finds a land that is played; with a land in hand that land is played first; Mishra\'s Bauble is cashed after the main play (r: Expedition Map cast 35 times, Mishra\'s Bauble 19, never activated)', () => {
+  for (const [what, landInHand] of [['Expedition Map', false], ['Expedition Map', true], ["Mishra's Bauble", false]]) {
+    const r = turn([what, 'Ornithopter x20', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:' + what); if (landInHand) g.move(g.you.library.find(o => o.def.name === 'Forest'), 'hand'); const L = g.you.library, t = L.findIndex(o => o.def.name === 'Ornithopter'); L.unshift(L.splice(t, 1)[0]); });
+    const act = did(r.log, new RegExp('activate ' + what.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))), played = did(r.log, /^\[1\] play /);
+    const ia = r.log.findIndex(x => /activate Expedition Map/.test(x)), ip = r.log.findIndex(x => /^\[1\] play /.test(x));
+    const want = what === 'Expedition Map' ? (landInHand ? ip >= 0 && (ia < 0 || ip < ia) : act && played && ia < ip) : act;
+    check(`${what}${landInHand ? ', a land in hand' : ''}: ${landInHand ? 'the land in hand played before any activation' : what === 'Expedition Map' ? 'activated, a land found and played' : 'activated'}`, want, [act, played, r.log.filter(x => /activate|play |search/.test(x)).slice(0, 6)]);
+  }
+});
+row('an instant that answers every attacker is cast like a fog when the attack at us is lethal: Aetherize ("Return all attacking creatures to their owner\'s hand"), Settle the Wreckage ("Exile all attacking creatures target player controls"), Aetherspouts, against Craw Wurm and Hill Giant at 8 life (p, mix800-873: Aetherize held in 101 games, never cast)', () => {
+  for (const card of ['Aetherize', 'Settle the Wreckage', 'Aetherspouts']) {
+    const H = mk({ me: [card, 'Island x10', 'Plains x10'], op: ['Craw Wurm', 'Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+    lands(H, 4, 'Island'); lands(H, 2, 'Plains'); H.put('me:' + card, 'hand'); const a = H.put('op:Craw Wurm'), b = H.put('op:Hill Giant'); a.enteredTurn = b.enteredTurn = -5; g.you.life = 8;
+    const real = makePilot(); g.pilot.respond = real.respond.bind(g.pilot);
+    H.turn('op', { attack: [['op:Craw Wurm', 'me'], ['op:Hill Giant', 'me']] });
+    check(`${card}: cast in their combat, alive at 8`, did(H.log(/./, 99999), new RegExp('cast ' + card)) && g.you.life === 8 && a.zone !== 'battlefield', [g.you.life, a.zone, H.log(/cast|attack/, 4)]);
+  }
+});
+row('a permanent\'s ability that protects a creature of ours answers removal aimed at it: Mother of Runes gives our Craw Wurm protection from white against Swords to Plowshares; Selfless Spirit is sacrificed to make it indestructible against Murder; an Ornithopter is not worth the Mother (r, mix830-874: Mother of Runes in 29 games, Giver of Runes and Selfless Spirit, never activated)', () => {
+  for (const [prot, rm, land, body, want] of [['Mother of Runes', 'Swords to Plowshares', 'Plains', 'Craw Wurm', true], ['Selfless Spirit', 'Murder', 'Swamp', 'Craw Wurm', true], ['Mother of Runes', 'Murder', 'Swamp', 'Ornithopter', false]]) {
+    const H = mk({ me: [prot, body, 'Plains x8'], op: [rm, land + ' x10'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile')); op.you.command.slice().forEach(o => op.move(o, 'exile'));
+    lands(H, 2, 'Plains'); const w = H.put('me:' + body); w.sick = false; w.enteredTurn = -5; const m = H.put('me:' + prot); m.sick = false; m.enteredTurn = -5;
+    for (let i = 0; i < 4; i++) H.put('op:' + land);
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const o = op.you.library.concat(op.you.hand).find(x => nm(x) === rm); op.move(o, 'hand'); H.t.active = op;
+    const n0 = H.log(/./, 99999).length; const info = op.castable(o, 'hand'); H.t.running = true; op.cast(o, info, { target: w }); H.t.running = false; H.t.run(); H.settle();
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, new RegExp('^\\[1\\] activate ' + prot));
+    check(prot + ' vs ' + rm + ' on ' + body + (want ? ': activated, it lives' : ': not activated'), want ? act && w.zone === 'battlefield' : !act, log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

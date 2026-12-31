@@ -815,6 +815,23 @@ function makePilot(options) {
     }
     return (d._prot = out);
   }
+  // (r, mix830-874: Mother of Runes in 29 games, Giver of Runes, Selfless Spirit, never activated while removal aimed at our creatures
+  // resolved): an activated ability of a permanent of ours that grants a protective keyword to its target creature of ours, or to
+  // all of them, read like a protection instant: { mass, kws, types, other } or null (protection())
+  // the topmost spell or ability on the stack of another player's that has `o` among its targets, else null
+  function aimedBy(g, o) {
+    const st = (g.table && g.table.stack) || [];
+    for (let i = st.length - 1; i >= 0; i--) { const it = st[i]; if (!it || it.g === g || !it.ctx || !it.ctx.picked) continue; if ([...it.ctx.picked.values()].flat().includes(o)) return it; }
+    return null;
+  }
+  function actProtection(rec, d) {
+    const a = rec && rec.a; if (!a || require('./cards').isManaAbility(a)) return null;
+    const asKw = e => { const k = e && e.op === 'restriction' ? RULES.restrictionKeywords(e, { text: d.text }) : null; return k && PROTECT_KW.test(k[0]) ? Object.assign({}, e, { op: 'grant_keyword', keyword: k[0] }) : e; };
+    const es = (a.effects || []).map(asKw);
+    const pr = es.filter(e => e && e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && e.target && e.target.object && e.target.object.controller === 'you' && !e.condition);
+    if (!pr.length || pr.length !== es.filter(Boolean).length) return null;
+    return { mass: pr.every(e => e.target.object.all), kws: new Set(pr.map(e => String(e.keyword).toLowerCase())), types: (pr[0].target.object.types || []).map(t => String(t).toLowerCase()), other: pr.some(e => e.target.object.other) };
+  }
   // Gift counterspells (Long River's Pull): "If the gift was promised, instead counter target spell."
   function giftCounter(d) { return (d.additional || []).some(ac => /^gift\b/i.test(ac.text || '')) ? spellEffects(d).flatMap(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') ? e.sub || [] : []).find(e => e.op === 'counter_spell') || null : null; }
   function giftCounterFits(d, spell, item, g) { const gc = giftCounter(d); return !!gc && spellFits(gc.target && gc.target.object, spell, item, g); }
@@ -5202,7 +5219,16 @@ function makePilot(options) {
         // hand, after the turn's main play (second main phase)
         const drawSac = selfSac && !g.isCreature(obj) && g.phase === 'main2' && effs.length > 0 && effs.every(e => e.op === 'draw' && (!e.target || e.target.who === 'you' || e.target.who === 'controller'))
           && (obj.def.manaAbilities || []).length > 0 && landsInPlay(g) >= 8 && g.you.hand.length <= 1;
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor) continue;
+        // (r, mix83x-87x: Expedition Map cast 35 times and never activated, Armillary Sphere, Mishra's Bauble 19, Aether Spellbomb's draw 14):
+        // a noncreature permanent that is only a card when cashed in (a land searched for into our hand, a draw, a look) is cashed in: a land
+        // search while no land is in hand and a land drop is left (or after the main play), a draw after the turn's main play (second main)
+        const CARD_OPS = new Set(['draw', 'look_at', 'scry', 'surveil', 'shuffle', 'reveal']);
+        const landToHand = e => e && e.op === 'search_library' && e.zone_to === 'hand' && (!e.target || !e.target.who || e.target.who === 'you') && findsLand(e) && landLeftFor(g, e, obj);
+        const drawLocked = () => { try { return !!(g.table && (g.table.locked(g, 'no_draw') || (g.table.locked(g, 'one_draw') && (g.you.drawnThisTurn || 0) >= 1))); } catch (_) { return false; } };
+        const cardSac = selfSac && !obj.isToken && !g.isCreature(obj) && !(obj.def.manaAbilities || []).length && effs.length > 0 && !effs.some(e => e && e.op === 'add_mana')
+          && effs.every(e => e && (landToHand(e) || (CARD_OPS.has(e.op) && (e.op !== 'draw' || !e.target || e.target.who === 'you'))))
+          && (effs.some(landToHand) ? !g.you.hand.some(h => h.def && h.def.isLand) && ((g.phase === 'main1' && g.you.landsPlayed < g.landPlays()) || g.phase === 'main2') : g.phase === 'main2' && effs.some(e => e.op === 'draw') && !drawLocked());
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -5395,6 +5421,7 @@ function makePilot(options) {
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
         if (!isAttach && v <= 0) v = Math.max(v, ownBounceWorth(g, effs, obj), exileToPlayWorth(g, effs, obj));
         if (manaUntap && v <= 0) v = 2;
+        if (cardSac && v <= 0) v = 1;
         // mix370 g17 (Rogue's Passage's "{4}, {T}: Target creature can't be blocked this turn" left up with six Forests, an 80/79 Titanbones
         // and the last opponent at 15 behind one blocker, no attack): making a creature of ours unblockable is worth it when its hit then kills
         if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;
@@ -6734,6 +6761,9 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
+      // (r: Mother of Runes answering a Murder) a protective grant to one creature of ours goes to the one an opponent's spell or
+      // ability on the stack is aimed at, the most threatening first
+      if (purpose === 'protect' && g.table) { const hit = cands.filter(o => !g.isForeign(o) && aimedBy(g, o)); if (hit.length) return hit.sort((a, b) => threat(g, b) - threat(g, a)).slice(0, n); }
       if (/^(?:attach|pump|counters)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && targetDoomed(g, o))) { cands = cands.filter(o => g.isForeign(o) || !targetDoomed(g, o)); if (!cands.length) return []; }
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
       if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
@@ -7712,6 +7742,9 @@ function makePilot(options) {
     },
     chooseProtectionQuality(g, src, opts, targets) {
       const n = new Map(opts.map(o => [o, 0]));
+      // (r: Mother of Runes in answer to Swords to Plowshares) protection from the colour of what an opponent aims at the target
+      for (const x of [].concat(targets || [])) { const it = x && aimedBy(g, x); const d = it && ((it.obj && it.obj.def) || (it.ctx && it.ctx.src && it.ctx.src.def)); if (!d) continue;
+        const c = (d.colors || []).find(k => n.has(k)); if (c) return c; if (!(d.colors || []).length && n.has('from colorless')) return 'from colorless'; }
       for (const o of g.foreignBf ? g.foreignBf() : []) {
         if (o.def.isLand) continue;
         for (const c of o.def.colors || []) if (n.has(c)) n.set(c, n.get(c) + 1);
@@ -9262,7 +9295,24 @@ function makePilot(options) {
         const info = handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
-      return best;
+      // …or an ability of a permanent of ours (Mother of Runes, Giver of Runes, Selfless Spirit, Benevolent Bodyguard): one that
+      // costs no card first, a hand spell next, one that sacrifices its permanent last; never the target's own sacrifice
+      let free = null, sac = null;
+      for (const o of g.bf) {
+        if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+        for (const rec of o.def.activated || []) {
+          const pr = actProtection(rec, o.def); if (!pr || (!target && !pr.mass)) continue;
+          if (target && pr.types.length && !pr.types.some(t => t === 'permanent' || (t === 'creature' ? (target.home || g).isCreature(target) : target.def.types.has(t)))) continue;
+          const c = rec.a.cost || {}, sacs = !!(c.sacrifice && c.sacrifice.or_self);
+          if (target && (target === o ? sacs || pr.other : false)) continue;
+          const stops = op === 'destroy' || op === 'damage' ? ['indestructible', 'hexproof', 'shroud', 'protection'].some(k => pr.kws.has(k)) : ['hexproof', 'shroud', 'protection'].some(k => pr.kws.has(k));
+          if (!stops || (!target && !((op === 'destroy' || op === 'damage') && pr.kws.has('indestructible')))) continue;
+          let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; }
+          if (!info) continue;
+          if (sacs) { if (!sac) sac = { obj: o, rec, info }; } else if (!free) free = { obj: o, rec, info };
+        }
+      }
+      return free || best || sac;
     },
     /** Removal: the most dangerous thing an opponent controls. */
     chooseEnemyTargets(g, cands, n, op, legal, _exact, _opt, src) {
@@ -9464,11 +9514,11 @@ function makePilot(options) {
           if (x.kind || x.home !== g || x.zone !== 'battlefield') continue;
           const amount = e.op === 'damage' ? F.quantity(top.g, e.n, top.ctx, 1) : null;
           const pr = P.chooseProtection(g, x, e.op, amount);
-          if (pr) return { obj: pr.obj, info: pr.info, target: x };
+          if (pr) return pr.rec ? { obj: pr.obj, rec: pr.rec, info: pr.info } : { obj: pr.obj, info: pr.info, target: x };
         }
         // A sweeper: protect the board.
         const sweep = (top.effs || []).find(e => (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && e.target && e.target.object && e.target.object.all && e.target.object.controller !== 'you' && (!e.zone_from || e.zone_from === 'battlefield'));
-        if (sweep) { const pr = P.chooseProtection(g, null, sweep.op); if (pr) return { obj: pr.obj, info: pr.info }; }
+        if (sweep) { const pr = P.chooseProtection(g, null, sweep.op); if (pr) return { obj: pr.obj, rec: pr.rec, info: pr.info }; }
         // (p: Heroic Intervention / Flawless Maneuver / Teferi's Protection held through Blasphemous Act and Toxic Deluge: in mix641-767
         // they answered targeted removal and destroy sweeps only) a damage or -N/-N sweep of every creature is a sweeper too, when our
         // creatures it kills have power 6 or more: indestructible answers the damage, phasing out answers both (chooseProtection)
@@ -9479,7 +9529,7 @@ function makePilot(options) {
             else if (ds.pump && Number.isFinite(+ds.pump.t)) amt = -ds.pump.t; else { try { amt = ds.n ? F.quantity(top.g, ds.n, top.ctx, null) : null; } catch (_) { amt = null; } }
             const dies = o => g.isCreature(o) && !o.phasedOut && (ds.op !== 'damage' || !g.hasKw(o, 'indestructible')) && (amt == null || g.chars(o).toughness - (ds.op === 'damage' ? (o.damage || 0) : 0) <= amt);
             const lost = g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && dies(o)).reduce((n, o) => n + Math.max(0, g.combatPower(o)), 0);
-            if (lost >= 6) { const pr = P.chooseProtection(g, null, ds.op === 'damage' ? 'damage' : 'pump'); if (pr) return { obj: pr.obj, info: pr.info }; } } }
+            if (lost >= 6) { const pr = P.chooseProtection(g, null, ds.op === 'damage' ? 'damage' : 'pump'); if (pr) return { obj: pr.obj, rec: pr.rec, info: pr.info }; } } }
         return null;
       }
       if (!v.active) return null;
@@ -9672,7 +9722,12 @@ function makePilot(options) {
       if (g.table.fog && g.table.fog.key === g.table.turnId()) return null;
       const FOG = /prevent all combat damage that would be dealt this turn/i;
       if (!this.combatHurts(g, fs)) return null;
-      for (const o of g.you.hand) if (!o.def.isPermanent && FOG.test(o.def.text || '')) { const info = handCast(g, o); if (info) return { obj: o, info }; }
+      // (p, mix800-873: Aetherize held in 101 games and never cast, Settle the Wreckage 0 of 7, Inkshield 0 of 5, Aetherspouts 0 of
+      // 4, through 798 attacks): an instant that answers every attacker at once ("Return all attacking creatures to their owner's
+      // hand", "Exile all attacking creatures target player controls", "For each attacking creature, its owner puts it …") or prevents
+      // all the combat damage that would be dealt to us is a fog too
+      const MASS = /^(?:prevent all combat damage that would be dealt to you this turn|(?:return|exile|destroy) all attacking creatures\b|for each attacking creature, its owner puts it\b)/i;
+      for (const o of g.you.hand) if (!o.def.isPermanent && (FOG.test(o.def.text || '') || MASS.test(String(o.def.text || '').trim()))) { const info = handCast(g, o); if (info) return { obj: o, info }; }
       for (const o of g.bf) for (const rec of o.def.activated) if (FOG.test(rec.a.text || '')) { const info = g.activatable(o, rec); if (info) return { obj: o, rec, info }; }
       return null;
     },
