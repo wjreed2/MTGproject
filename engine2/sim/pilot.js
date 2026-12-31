@@ -1753,7 +1753,9 @@ function makePilot(options) {
     // our library for a kind of card the library holds none of finds nothing (our own deck list; a plain type filter only)
     if (e.op === 'search_library' && e.target && e.target.who === 'you' && (!e.zone_from || e.zone_from === 'library') && e.target.object && !e.condition && g.you && g.you.library.length) {
       const f = e.target.object, ks = Object.keys(f).filter(k => f[k] != null && !(Array.isArray(f[k]) && !f[k].length));
-      if (ks.length && ks.every(k => k === 'types' || k === 'sub' || k === 'super') && !g.you.library.some(c => { try { return F.matches(g, f, c, ctx && ctx.src) !== false; } catch (_) { return true; } })) return true; }
+      // (tw a891 game 19: Fabricate, "Search your library for an artifact card", cast after Skyship Weatherlight exiled every artifact
+      // from the library: its filter also names the zone searched)
+      if (ks.length && ks.every(k => k === 'types' || k === 'sub' || k === 'super' || (k === 'zone' && f.zone === 'library')) && !g.you.library.some(c => { try { return F.matches(g, f, c, ctx && ctx.src) !== false; } catch (_) { return true; } })) return true; }
     if (prevDead && e.op === 'branch' && e.condition && /^if (?:it's|it is|that card is|you put|you do)\b/i.test(String(e.condition.text || '').trim())) return true;
     // (a404 g100, Painful Truths cast for nothing from hand under Yusri, Fortune's Flame's five won flips: "Converge — You draw X cards and
     // lose X life, where X is the number of colors of mana spent to cast this spell"): a count of the mana spent on a cast that spends none

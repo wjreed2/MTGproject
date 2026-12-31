@@ -2351,6 +2351,20 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('A search of our library for a card type it holds none of is not cast (a891 game 19: Fabricate cast after Skyship Weatherlight exiled every artifact: "finds nothing")');
+row('Fabricate', () => {
+  for (const ring of [false, true]) {
+    const { H, log } = turn(['Fabricate', 'Sol Ring', 'Hill Giant x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 3); H.put('me:Fabricate', 'hand');
+      g.you.library.filter(o => o.def.isLand || (!ring && o.def.name === 'Sol Ring')).forEach(o => g.move(o, 'exile'));
+      const sr = g.you.library.find(o => o.def.name === 'Sol Ring'); if (sr) { g.you.library.splice(g.you.library.indexOf(sr), 1); g.you.library.push(sr); }
+    });
+    const cast = log.some(l => /cast Fabricate/.test(l));
+    if (ring) check('Sol Ring in the library: cast, finds it', cast && !log.some(l => /finds nothing/.test(l)), log);
+    else check('no artifact in the library: held', !cast, log);
+  }
+});
+
 console.log('Forbidden Crypt waits for a graveyard that lasts (a897 game 84: cast with an empty graveyard, Blim, Comedic Genius lost at the next draw)');
 row('Forbidden Crypt', () => {
   for (const gy of [0, 10]) {
