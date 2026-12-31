@@ -3181,7 +3181,14 @@ function makePilot(options) {
       try { keep = g.table.cantLose(g, 'life total reached 0'); } catch (_) { keep = null; }
       if (keep && keep.zone === 'battlefield' && keep.def) { const h = keep.home || g;
         const wipes = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).some(e => e && /^(?:destroy|exile|bounce|sacrifice_forced|tuck)$/.test(e.op) && e.target && e.target.object && e.target.object.all && (() => { try { return F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null, text: null }), keep, obj) !== false; } catch (_) { return false; } })());
-        if (wipes) return true; } }
+        if (wipes) return true;
+        // (a837 game 13: Daretti, Scrap Savant at -44 life under its own Platinum Angel cast Chain Reaction, "X damage to each creature, where
+        // X is the number of creatures on the battlefield": the Angel died and Daretti lost): damage to each creature as much as the keeper's
+        // toughness left
+        if (h.isCreature(keep)) { const left = h.chars(keep).toughness - (keep.damage || 0);
+          const burns = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).some(e => { if (!e || e.op !== 'damage' || !e.target || !e.target.object || !e.target.object.all || !(e.target.object.types || []).includes('creature')) return false;
+            try { if (F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null, text: null }), keep, obj) === false) return false; const q = F.quantity(g, e.n, { src: obj, announcing: true }, 0); return Number.isFinite(q) && q >= left; } catch (_) { return false; } });
+          if (burns && !h.hasKw(keep, 'indestructible')) return true; } } }
     // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
     // with an unconditional fixed loss of ours as large as our life
     if (d.isPermanent) {

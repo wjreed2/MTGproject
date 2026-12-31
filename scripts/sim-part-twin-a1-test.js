@@ -2415,5 +2415,17 @@ row('Chandra, Torch of Defiance', () => {
   }
 });
 
+console.log('Below 1 life, no damage sweep that kills our own "can\'t lose" creature (a837 game 13: Daretti at -44 cast Chain Reaction into its own Platinum Angel and lost)');
+row('Chain Reaction', () => {
+  for (const life of [-5, 30]) {
+    const { H, g, log } = turn(['Chain Reaction', 'Platinum Angel', 'Mountain x20'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); if (life < 0) H.put('me:Platinum Angel'); H.put('me:Chain Reaction', 'hand'); puts(H, 'op', 'Hill Giant', 3); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Chain Reaction/.test(l));
+    if (life < 0) check('at -5 life: Chain Reaction held, Platinum Angel kept, still in the game', !cast && H.bf('me').includes('Platinum Angel') && !g.eliminated, [log, H.bf('me')]);
+    else check('at 30 life, no Angel: cast at three Hill Giants', cast && !H.bf('op').includes('Hill Giant'), [log, H.bf('op')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
