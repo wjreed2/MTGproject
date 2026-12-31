@@ -57,6 +57,9 @@ function interpretText(text) {
   // creatures and planeswalkers they control"): the greatest (or tied) among that controller's creatures and planeswalkers
   eat(/^(?:they control )?with the greatest mana value among creatures and planeswalkers they control$/g, (g, o) => { const h = o.home || g, cp = x => h.isCreature(x) || x.def.types.has('planeswalker'); if (!cp(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
     return h.bf.filter(x => (x.home || h) === h && !x.phasedOut && cp(x)).every(x => mv(x) <= v); });
+  // (a3614 game 88: Urianger Augurelt's whole subject a gap: an eat further down took its words first; the whole phrase first)
+  eat(/^\s*a player plays a land from exile or casts a spell from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield' && o.enteredFrom === 'exile'));
+  eat(/^\s*a land you play or a spell you cast from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield'));   // (the land: Game#playLand's play_from_exile, read/trigger_cast_spell.js alias)
   // a384 (Shorecrasher Mimic: "Whenever you cast a spell that's both green and blue"): both colours (105.2)
   { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, bm = /^(?:that'?s )?both (white|blue|black|red|green) and (white|blue|black|red|green)$/.exec(rest.trim());
     if (bm) eat(/^.*$/g, (g, o) => { const cs = colsOf(o.home || g, o); return cs.includes(CW[bm[1]]) && cs.includes(CW[bm[2]]); }); }
@@ -760,8 +763,6 @@ function interpretText(text) {
   // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile", the cast part): a spell cast from exile
   // online 24 Dec (Rocco, Street Chef: "Whenever a player plays a land from exile or casts a spell from exile"): a spell cast from exile,
   // or a land that entered from exile (read/trigger_cast_spell.js pairs the land half with landfall)
-  eat(/^\s*a player plays a land from exile or casts a spell from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield' && o.enteredFrom === 'exile'));
-  eat(/^\s*a land you play or a spell you cast from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield'));   // (the land: Game#playLand's play_from_exile, read/trigger_cast_spell.js alias)
   // c5c34c (Body Launderer "when this creature dies, return another target non-Rogue creature card with equal or lesser power"): the card's
   // power at most the source's, as it last existed (a card in a graveyard: its printed power)
   eat(/\bwith equal or lesser power\b/g, (g, o, src) => { if (!src || !src.def) return false; const sp = src.zone === 'battlefield' ? (src.home || g).chars(src).power : (src.lki && src.lki.power != null ? src.lki.power : src.lastPower != null ? src.lastPower : src.def.basePower);

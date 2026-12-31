@@ -1371,5 +1371,13 @@ row("Angrath's Rampage", () => {
   }
 });
 
+console.log('"A land you play or a spell you cast from exile" is read whole, no gap (a3614 game 88: Urianger Augurelt\'s subject a gap ×16 from the pilot\'s cast weighing)');
+row('Urianger Augurelt', () => {
+  const H = table(['Urianger Augurelt', 'Grizzly Bears', 'Forest x20']); const g = H.G('me'), F = require('../engine2/sim/filter');
+  const u = H.put('me:Urianger Augurelt'), gb = H.put('me:Grizzly Bears', 'hand'), sub = u.def.triggers[0].a.trigger.subject;
+  const inHand = F.matches(g, sub, gb, u, gb); gb.castFrom = 'exile'; const fromEx = F.matches(g, sub, gb, u, gb);
+  check('a card from the hand: no; one cast from exile: yes; no gap', inHand === false && fromEx === true && !H.skips().length, [inHand, fromEx, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
