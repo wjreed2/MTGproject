@@ -589,6 +589,10 @@ function makePilot(options) {
   // the subject of a cast trigger on `src` (controlled by `h`) fits this spell `obj` that `caster` casts
   const castSubOk = (h, rec, src, obj, caster) => { const t = rec.a.trigger; if (!t.subject) return true; const n = castNthFits(h, rec, src, obj, caster); if (n !== null) return n; return F.matches(h, t.subject, obj, src, obj) !== false; };
   const castSubFits = (g, rec, src, obj) => { const t = rec.a.trigger; let sub = t.subject; if (!sub) return true;
+    // (a834 game 67: Lullmage Mentor's "whenever a spell or ability you control counters a spell", filed as a cast trigger whose
+    // subject is those words, weighed in castToll: a "filter" gap): a trigger the cast reader aliases to another event (castTriggers)
+    // is not set off by a cast
+    if (t.rdCopyWatch) return false; { let rc0 = null; try { rc0 = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc0 = null; } if (rc0 && rc0.alias && rc0.alias !== 'play_from_exile') return false; }
     { const n = castNthFits(g, rec, src, obj, g); if (n !== null) return n; }
     if (sub.text && /^(?:a spell )?(?:with a single target|that targets\b)/i.test(String(sub.text).trim())) {
       let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }
@@ -2194,6 +2198,13 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // a834 game 30 (Toxic Deluge cast at 10 life paid with Ancient Tomb's 2 damage, then X = 0 at 8: "9 creatures get +0/+0"): "as an
+    // additional cost, pay X life" is chosen once the mana is paid (Game#cast, keeping 8): the life the payment costs comes off first,
+    // and with nothing the rest can kill the spell does nothing
+    if (!obj.def.isPermanent && g.table && /additional cost[^.]*pay x life/i.test(obj.def.text || '')) {
+      let hurt = 0; try { const inf = obj.zone === 'hand' ? handCast(g, obj) : null; if (inf && inf.plan) hurt = g.planHurt(inf.plan, g.sourcesFor(obj)) || 0; } catch (_) { hurt = 0; }
+      const cap = Math.max(0, g.you.life - hurt - 8), ts = g.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0));
+      if (!ts.some(t => t > 0 && t <= cap)) return -1; }
     // a330 game 37 (Magnetic Theft, "Attach target Equipment to target creature", cast with our only Equipment already on our only
     // creature: nothing moved): only with an Equipment and a creature of ours it is not on
     if (!obj.def.isPermanent && /^attach target equipment to target creature\.(?: \(control of the equipment doesn't change\.\))?$/i.test(String(obj.def.text || '').trim())) {

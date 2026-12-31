@@ -1646,5 +1646,24 @@ row("Queen's Bay Paladin", () => {
   }
 });
 
+console.log('A cast trigger the cast reader files under another event ("whenever a spell or ability you control counters a spell") is not weighed as set off by our cast (a834 game 67: Lullmage Mentor, 12 "filter" gaps)');
+row('Lullmage Mentor', () => {
+  const { H, log } = turn(['Lullmage Mentor', 'Hill Giant', 'Island x20', 'Mountain x10'], ['Underworld Dreams', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Island', 2); H.put('me:Lullmage Mentor'); H.put('me:Hill Giant', 'hand'); g.you.life = 3; H.put('op:Underworld Dreams'); });
+  check('at 3 life under Underworld Dreams: Hill Giant cast, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.skips().length, [log, H.skips()]);
+});
+
+console.log('"As an additional cost, pay X life" counts the life its mana payment costs (a834 game 30: Toxic Deluge cast at 10 life paid with Ancient Tomb\'s 2 damage, then X = 0: "9 creatures get +0/+0")');
+row('Toxic Deluge', () => {
+  for (const life of [10, 20]) {
+    const { log } = turn(['Toxic Deluge', 'Ancient Tomb', 'Swamp x20'], ['Llanowar Elves', 'Hill Giant x3', 'Craw Wurm', 'Plains x8'], (H, g) => {
+      H.put('me:Ancient Tomb'); H.put('me:Swamp'); H.put('me:Toxic Deluge', 'hand'); g.you.life = life;
+      H.put('op:Llanowar Elves'); puts(H, 'op', 'Hill Giant', 3); H.put('op:Craw Wurm');
+      g.you.library.filter(o => o.def.name !== 'Swamp').forEach(o => g.move(o, 'exile')); });
+    const cast = log.find(l => /cast Toxic Deluge/.test(l)), paid = log.find(l => /pays \d+ life/.test(l)) || '';
+    check(life === 10 ? 'at 10 life, 2 of it to Ancient Tomb: held' : 'at 20 life: cast, X paid', life === 10 ? !cast : !!cast && /pays [1-9]\d* life/.test(paid), log.filter(l => /Deluge|pays|life|damage/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
