@@ -2351,6 +2351,19 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('Demonic Pact is cast only with a card that gives it away (a903 game 32: Ertai Resurrected cast it alone and lost at the fourth upkeep)');
+row('Demonic Pact', () => {
+  for (const offer of [false, true]) {
+    const { H, log } = turn(['Demonic Pact', 'Harmless Offering', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 4); puts(H, 'me', 'Mountain', 2); H.put('me:Demonic Pact', 'hand'); H.put('me:Harmless Offering', offer ? 'hand' : 'exile');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Demonic Pact/.test(l));
+    if (offer) check('Harmless Offering in hand: cast', cast, log);
+    else check('alone: held', !cast, log);
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

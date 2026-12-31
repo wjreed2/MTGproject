@@ -2433,6 +2433,11 @@ function makePilot(options) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
     if (cloneDies(g, obj)) return -1;
+    // tw a903 game 32 (Demonic Pact, "At the beginning of your upkeep, choose one that hasn't been chosen — … • You lose the game", cast
+    // with no way to be rid of it: Ertai Resurrected lost at the fourth upkeep): a permanent whose own modes end in our loss is not cast
+    // without a card in hand that gives it away
+    if (d.isPermanent && /\bchoose one that hasn't been chosen\b[\s\S]*•\s*you lose the game\b/i.test(String(d.text || ''))
+      && !g.you.hand.some(o => o !== obj && /\bgains? control of target permanent you control\b|\bexchange control of\b/i.test(String(o.def.text || '')))) return -1;
     // tw a897 game 84 (Forbidden Crypt cast with an empty graveyard, "If you would draw a card, return a card from your graveyard to your
     // hand instead. If you can't, you lose the game", its own words exiling every card bound for it: lost at the next draw): a permanent
     // that turns our draws into returns from our graveyard on pain of losing waits for a graveyard that lasts (8 cards)
