@@ -1767,5 +1767,14 @@ row("Life's Legacy", () => {
   }
 });
 
+console.log('"Choose target land. Create three tokens that are copies of it, except …": "it" is that target (a846 game 21: Rebuild the City cast for 6, "nothing to copy")');
+row('Rebuild the City', () => {
+  const H = table(['Rebuild the City', 'Forest x20'], ['Plains x8']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Rebuild the City', 'hand');
+  H.cast('me:Rebuild the City', { pool: ['B', 'R', 'G', 'C', 'C', 'C'] });
+  const ts = g.bf.filter(o => o.isToken);
+  check('three 3/3 land creature copies with vigilance and menace', ts.length === 3 && ts.every(o => g.isCreature(o) && o.def.isLand && g.chars(o).power === 3 && g.chars(o).toughness === 3 && g.hasKw(o, 'vigilance') && g.hasKw(o, 'menace')), [H.log(/./, 6), H.bf('me')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
