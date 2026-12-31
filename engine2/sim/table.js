@@ -489,6 +489,10 @@ class Table {
     if (!yes) { viewer.note(`    ${og.name} does not pay {${says}}${life ? ' and ' + life + ' life' : ''}`); return false; }
     const plan = pipPlan || planPayment(info && info.cost ? info.cost : { generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
+    // (a675 g8, Rhystic Study's {1} paid at 1 life off a City of Brass: dead): an AI seat does not pay a tax with mana whose sources'
+    // damage (Game#planHurt) and the life it pays would take the rest of its life
+    if (!og.isHuman && !(og.lifeFrozen && og.lifeFrozen())) { let hurt = 0; try { hurt = og.planHurt(plan, og.sourcesFor(null)) || 0; } catch (_) { hurt = 0; }
+      if (hurt > 0 && hurt + life >= og.you.life) { viewer.note(`    ${og.name} does not pay {${says}}: the mana would cost the rest of its life`); return false; } }
     og.pay(plan); og.you.pool = plan.poolAfter;
     if (life) og.loseLife(life, { pay: true });
     viewer.note(`    ${og.name} pays {${says}}${life ? ' and ' + life + ' life' : ''}`);

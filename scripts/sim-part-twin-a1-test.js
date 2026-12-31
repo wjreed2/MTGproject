@@ -1956,5 +1956,16 @@ row('Emrakul, the Aeons Torn', () => {
   const gap = H.skips().filter(s => /protection/.test(s));
   check('no protection gap; Emrakul not dealt damage', !gap.length && !(e.damage > 0) && !H.log(/./, 99999).some(s => /3 damage to op's Emrakul/.test(s)), [gap, e.damage, H.log(/Bolt|Emrakul/, 5)]);
 });
+console.log('A tax is not paid with mana whose source\'s damage takes the rest of our life (a675 game 8: Rhystic Study\'s {1} paid at 1 life off a City of Brass, dead)');
+row('Rhystic Study', () => {
+  for (const life of [1, 20]) {
+    const H = table(['Hill Giant', 'Opt', 'City of Brass', 'Island x8'], ['Rhystic Study', 'Plains x8']); const g = H.G('me');
+    H.put('me:City of Brass'); H.put('op:Rhystic Study'); g.you.life = life;
+    H.cast('me:Opt', { pool: ['U'] });
+    const paid = H.log(/./, 99999).some(s => /pays \{1\}/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'not paid, alive' : 'paid'}`, life === 1 ? !paid && g.you.life === 1 : paid && g.you.life === 19, [life, g.you.life, paid, H.log(/Rhystic|pay|City/, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
