@@ -4557,6 +4557,14 @@ function makePilot(options) {
         // times the turn it was cast): a pump with no target whose text names the source itself ("This creature", its name) too
         if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))
           && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || ''))) && !canAttack(g, obj)) continue;
+        // (u mix465 g9: Charix, the Raging Isle's "{3}: Charix gets +X/-X until end of turn, where X is the number of Islands you
+        // control" activated twice, 4/18 to 24/-2, dead; Hermitic Nautilus, Flowstone Hellion the same on a probe): a pump of the creature
+        // itself that takes away toughness is not activated when what it leaves is lethal (toughness at or under its damage)
+        if (effs.length && g.isCreature(obj) && obj.zone === 'battlefield') { let dt = 0;
+          for (const e of effs) { if (!e || e.op !== 'pump' || !((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all))) continue;
+            if (e.pump && Number.isFinite(+e.pump.t)) dt += +e.pump.t;
+            else if (e.n && /\+X\/-X\b/.test(String(e.text || a.text || ''))) { let q = 0; try { q = F.quantity(g, e.n, { src: obj }, 0); } catch (_) { q = 0; } if (Number.isFinite(q) && q > 0) dt -= q; } }
+          if (dt < 0 && g.chars(obj).toughness + dt <= (obj.damage || 0)) continue; }
         // (u mix425 g7, Rograkh, Son of Rohgahh's "{R}: This creature gets +1/+0 until end of turn" activated eight times a game in the
         // first main phase, then left home; Nirkana Revenant, Rosnakht, Steel Hellkite, Chameleon Colossus the same): a fixed pump or
         // keyword only on the creature itself, before our attack, is tried on our own attack choice first (pumpAttacks, as crewAttacks
@@ -6679,6 +6687,14 @@ function makePilot(options) {
     orderTriggers(g, queue) {
       const by = new Map(); queue.forEach((q, i) => { if (q && q.rec && q.rec.renownN != null && q.src) { const l = by.get(q.src) || []; l.push(i); by.set(q.src, l); } });
       for (const ix of by.values()) if (ix.length > 1) { const qs = ix.map(i => queue[i]).sort((a, b) => a.rec.renownN - b.rec.renownN); ix.forEach((i, k) => { queue[i] = qs[k]; }); }   // the last put on the stack resolves first
+      // (u mix463 g20 twice, mix464 g11: Tibor and Lumia's two cast triggers off one blue-red spell, "target creature gains flying" and
+      // "deals 1 damage to each creature without flying": the damage resolved first and killed Tibor, the flying target, and the
+      // flying trigger fizzled): a sweep of creatures among our triggers goes on the stack first (resolves last) while another of them
+      // grants or pumps a target creature, so what that one saves is saved first
+      const effsOf = q => (q && q.rec && q.rec.a && q.rec.a.effects) || [];
+      const sweeps = q => effsOf(q).some(e => e && (e.op === 'damage' || e.op === 'destroy' || (e.op === 'pump' && e.rd && e.rd.shrink)) && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature'));
+      const boosts = q => effsOf(q).some(e => e && (e.op === 'grant_keyword' || e.op === 'pump' || e.op === 'add_counters') && e.target && e.target.n_targets && !(e.target.object || {}).all);
+      if (queue.length > 1 && queue.some(sweeps) && queue.some(q => !sweeps(q) && boosts(q))) { const sw = queue.filter(sweeps), rest = queue.filter(q => !sweeps(q)); queue.length = 0; queue.push(...sw, ...rest); }
     },
     chooseColor(g, obj, ctx) {
       // T326 (Selective Obliteration): the colour that keeps the most of its own (nonland, by mana value) of what is only that colour
@@ -6992,6 +7008,14 @@ function makePilot(options) {
     chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
     chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
     chooseOptional(g, ctx, may, e) {
+      // (u mix466 g10: Hikari, Twilight Guardian's "Whenever you cast a Spirit or Arcane spell, you may exile Hikari. If you do, return it
+      // … at the beginning of the next end step" taken while the Arcane spell, Hundred-Talon Strike, was aimed at Hikari: the spell
+      // fizzled and Hikari missed the attack): an optional exile of the source itself is declined while a spell or ability of ours
+      // on the stack targets it (an opponent's aimed at it is the reason to take it)
+      { const src = ctx && ctx.src;
+        if (src && e && e.op === 'exile' && e.target && e.target.object && e.target.object.or_self && !e.target.n_targets && src.zone === 'battlefield' && g.table && Array.isArray(g.table.stack)
+          && g.table.stack.some(it => it && it.g === g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).includes(src)))
+          && !g.table.stack.some(it => it && it.g !== g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).includes(src)))) return false; }
       // mix55 (Mister Negative at 46 life: "you may exchange life totals with target opponent" with one at 7, then drew 39 and decked):
       // a life exchange with a target opponent is taken only when an opponent it may name has more life than ours
       if (e && [].concat(e, e.sub || []).some(x => x && x.op === 'gain_life' && x.rd && x.rd.form === 'exchange' && x.rd.with === 'aim') && g.table) {

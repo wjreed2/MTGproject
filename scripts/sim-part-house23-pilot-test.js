@@ -4712,6 +4712,24 @@ row('a move out of our own graveyard is worth nothing while it is empty: Enhance
     check(k ? 'three cards there: activated' : 'empty graveyard: not activated', k ? act : !act, r.log);
   }
 });
+row('our simultaneous triggers: a sweep of creatures resolves after a grant aimed at a creature: Tibor and Lumia wearing Basilisk Collar, Electrolyze cast: "target creature gains flying" resolves before "1 damage to each creature without flying", Tibor lives (mix463 g20 twice, mix464 g11)', () => {
+  const r = turn(['Electrolyze', 'Tibor and Lumia', 'Basilisk Collar', 'Island x10', 'Mountain x10'], ['Grizzly Bears', 'Hill Giant', 'Plains x8'], (H, g) => { lands(H, 3, 'Island'); lands(H, 3, 'Mountain');
+    const t = H.put('me:Tibor and Lumia'); t.sick = false; t.enteredTurn = -5; const c = H.put('me:Basilisk Collar'); if (g.attach) g.attach(c, t); else c.attachedTo = t;
+    g.move(g.you.library.find(o => nm(o) === 'Electrolyze'), 'hand'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant'); });
+  const fl = r.log.findIndex(s => /Tibor and Lumia gains flying/.test(s)), dm = r.log.findIndex(s => /1 damage to .*Hill Giant/.test(s));
+  check('Electrolyze cast; flying before the damage; Tibor and Lumia still on the battlefield', did(r.log, /cast Electrolyze/) && fl >= 0 && dm > fl && r.g.bf.some(o => nm(o) === 'Tibor and Lumia'), r.log);
+});
+row('a self-pump that takes away toughness is not activated into lethal: Charix, the Raging Isle (+X/-X, three Islands), Hermitic Nautilus (+3/-3), Flowstone Hellion ({0}: +1/-1) each pump and still live (mix465 g9: Charix pumped 4/18 to 24/-2 and died)', () => {
+  for (const c of ['Charix, the Raging Isle', 'Hermitic Nautilus', 'Flowstone Hellion']) {
+    const r = turn([c, 'Island x12'], ['Plains x8'], (H, g) => { lands(H, 8, 'Island'); const o = H.put('me:' + c); o.sick = false; o.enteredTurn = -5; });
+    check(c + ': pumped at least once, alive', did(r.log, new RegExp('activate ' + c.split(',')[0])) && r.g.bf.some(o => nm(o) === c) && !did(r.log, /dies: its toughness/), r.log);
+  }
+});
+row('an optional exile of a permanent itself is declined while our own spell targets it: Hikari, Twilight Guardian ("you may exile Hikari", on casting an Arcane spell) stays for the Hundred-Talon Strike aimed at it; the spell resolves (mix466 g10: the Strike fizzled, Hikari missed the attack)', () => {
+  const r = turn(['Hundred-Talon Strike', 'Hikari, Twilight Guardian', 'Plains x12'], ['Grizzly Bears', 'Plains x8'], (H, g) => { lands(H, 3, 'Plains'); const h = H.put('me:Hikari, Twilight Guardian'); h.sick = false; h.enteredTurn = -5;
+    g.move(g.you.library.find(o => nm(o) === 'Hundred-Talon Strike'), 'hand'); H.put('op:Grizzly Bears'); });
+  check('Strike cast at Hikari; not fizzled; Hikari not exiled', did(r.log, /cast Hundred-Talon Strike/) && !did(r.log, /Hundred-Talon Strike fizzles/) && r.g.bf.some(o => nm(o) === 'Hikari, Twilight Guardian'), r.log);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
