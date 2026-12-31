@@ -1583,5 +1583,15 @@ row('Aggressive Negotiations', () => {
   H.cast('me:Aggressive Negotiations');
   check('Craw Wurm exiled from their hand, the Plains kept, no gap', o.you.exile.some(x => x.def.name === 'Craw Wurm') && o.you.hand.some(x => x.def.name === 'Plains') && H.skips().length === 0, [o.you.hand.map(x => x.def.name), H.skips()]);
 });
+console.log('A search of our library under a lock we cannot pay to ignore does nothing: not cast, not activated (a381 game 20: Final Parting and Oriq Loremage under an opponent\'s Ashiok, Dream Render)');
+row('Ashiok, Dream Render', () => {
+  for (const ash of [true, false]) {
+    const { log } = turn(['Oriq Loremage', 'Final Parting', 'Swamp x10', 'Hill Giant', 'Craw Wurm'], ['Ashiok, Dream Render', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 5); H.put('me:Oriq Loremage'); H.put('me:Final Parting', 'hand'); if (ash) H.put('op:Ashiok, Dream Render');
+    });
+    const used = log.filter(s => /cast Final Parting|activate Oriq Loremage/.test(s)).length;
+    check(`${ash ? 'under Ashiok: neither used' : 'no Ashiok: both used'}`, ash ? used === 0 : used === 2, log.filter(s => /cast|activate|search/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

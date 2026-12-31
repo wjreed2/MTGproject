@@ -1329,6 +1329,13 @@ function makePilot(options) {
     if (!e || !g || !g.bf) return false;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
+    // (a381 g20, Final Parting cast and Oriq Loremage's "{T}: Search your library for a card …" activated three turns running under an
+    // opponent's Ashiok, Dream Render, "Spells and abilities your opponents control can't cause their controller to search their library"):
+    // a search of our library while a lock we cannot pay to ignore forbids it does nothing; the steps on what it found with it
+    if (e.op === 'search_library' && (!e.target || !e.target.who || e.target.who === 'you') && g.table && g.table.locked) {
+      let lk = null; try { lk = (g.table.locked(g, 'no_search') || []).filter(x => !(x.l && x.l.payIgnore)); } catch (_) { lk = null; }
+      if (lk && lk.length) return true; }
+    if (prevDead && e.op === 'branch' && e.condition && /^if (?:it's|it is|that card is|you put|you do)\b/i.test(String(e.condition.text || '').trim())) return true;
     // tw a30 game 5 (Dream Salvage on turn 2: "Draw cards equal to the number of cards target opponent discarded this turn", none had):
     // a draw counted on what a target opponent did this turn, 0 whichever opponent it targets
     if (e.op === 'draw' && e.n && e.n.kind === 'variable' && /\btarget opponent\b.*\bthis turn$/i.test(String(e.n.formula || '')) && g.table) {
@@ -4099,6 +4106,7 @@ function makePilot(options) {
         // This creature deals damage equal to the number of +1/+1 counters on it to any target" with none: one that only deals, draws,
         // gains or drains an amount that is 0 now)
         if (effs.every(e => e.op === 'create_token' || (DEAD_MAG.has(e.op) && e.op !== 'add_mana')) && g.you && deadNow(g, effs, { src: obj })) continue;
+        if (effs[0] && effs[0].op === 'search_library' && g.you && deadNow(g, effs, { src: obj })) continue;   // (a381 g20: Oriq Loremage under Ashiok, Dream Render)
         if (effs.length >= 2 && effs[0].op === 'draw' && effs[1].op === 'discard' && effs.every(e => e.op === 'draw' || e.op === 'discard' || e.op === 'put_counter') && g.you && deadNow(g, effs, { src: obj })) continue;   // (connive X at 0: Spymaster's Vault)
         // (u mix222 g18 and 114 more in the mix logs: Nesting Grounds' "Move a counter from target permanent you control onto a second
         // target permanent" aimed at a Plains with nothing on it; Goldberry, River-Daughter the same): a move of counters from a target
