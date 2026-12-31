@@ -81,6 +81,8 @@ function protHits(g, w, from, fc, obj) {
   // T190 (Emrakul, the World Anew): "from spells" — a spell on the stack (its damage, its targets; an ability is not a spell);
   // "from permanents that were cast this turn" — a permanent that entered from the stack this turn (its wasCast, enteredTid)
   if (w === 'spells') return from.zone === 'stack';
+  // a669 (Emrakul, the Aeons Torn: "protection from spells that are one or more colors"): a coloured spell on the stack
+  if (/^spells that are one or more colou?rs$/.test(w)) return from.zone === 'stack' && (fc || []).length > 0;
   // T326 day B (Geyadrone Dihada): "from permanents with corruption counters on them": a permanent source with that counter now
   { const pc = /^permanents with ([a-z+\/0-9-]+) counters on them$/.exec(w); if (pc) return from.zone === 'battlefield' && ((from.counters || {})[pc[1]] || 0) > 0; }
   if (/^permanents that were cast this turn$/.test(w)) { const fh = (from.home || g); return from.zone === 'battlefield' && !!from.wasCast && from.enteredTid === (fh.table ? fh.table.turnId() : fh.turnKey); }
@@ -487,6 +489,10 @@ class Table {
     if (!yes) { viewer.note(`    ${og.name} does not pay {${says}}${life ? ' and ' + life + ' life' : ''}`); return false; }
     const plan = pipPlan || planPayment(info && info.cost ? info.cost : { generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
+    // (a675 g8, Rhystic Study's {1} paid at 1 life off a City of Brass: dead): an AI seat does not pay a tax with mana whose sources'
+    // damage (Game#planHurt) and the life it pays would take the rest of its life
+    if (!og.isHuman && !(og.lifeFrozen && og.lifeFrozen())) { let hurt = 0; try { hurt = og.planHurt(plan, og.sourcesFor(null)) || 0; } catch (_) { hurt = 0; }
+      if (hurt > 0 && hurt + life >= og.you.life) { viewer.note(`    ${og.name} does not pay {${says}}: the mana would cost the rest of its life`); return false; } }
     og.pay(plan); og.you.pool = plan.poolAfter;
     if (life) og.loseLife(life, { pay: true });
     viewer.note(`    ${og.name} pays {${says}}${life ? ' and ' + life + ' life' : ''}`);
@@ -1360,8 +1366,15 @@ class Table {
       if (item.copy) return true;                                 // a copy just ceases to exist
       g.move(obj, 'exile');
       if (obj.zone !== 'exile' || obj.def.isLand) return true;
+      // (twin-a1 a723 g22, Guile beside our own Grandmother Goby, "Whenever you cast a noncreature spell, counter that spell": Gifts
+      // Ungiven exiled, cast free, countered again, without end, out of memory): the AI plays a card this way once a turn; the same card
+      // back here again the same turn stays in exile (the play is optional, 608.2d)
+      const tk = this.turnId(), nm = obj.def.name;
+      if (!by.isHuman) { if (!by.guileSeen || by.guileSeen.key !== tk) by.guileSeen = { key: tk, names: new Set() };
+        if (by.guileSeen.names.has(nm)) { g.note(`    ${by.name} does not play ${nm} again (${gu.def.name})`); return true; } }
       const may = by.pilot.mayCast ? by.pilot.mayCast(by, obj, 'free') : by.pilot.priority(by, obj) > 0;
       if (!may) return true;
+      if (!by.isHuman) by.guileSeen.names.add(nm);
       const p = by === g ? obj : by.borrow(g, obj, 'quiet');
       if (p && !(effects.castFreeNow(by, [p], 1, { force: true }) > 0) && p !== obj && p.zone === 'exile' && p.stolen) {
         const j = by.you.exile.indexOf(p); if (j >= 0) by.you.exile.splice(j, 1); p.zone = 'gone';

@@ -316,7 +316,7 @@ function pickModes(g, e, ctx) {
     const tp = [].concat(...e.modes.options.map(o => [].concat(o))).map(x => ctx && ctx.tpPick && ctx.tpPick.get(x)).find(p => p && p.opp);
     const ch = tp && !tp.opp.dead && tp.opp.game && !tp.opp.game.eliminated && playerLegal(g, tp, ctx.src) ? tp.opp.game : null;
     const n = F.quantity(g, [].concat(e.modes.options[0])[0].n, ctx, 1) || 1;
-    const yes = !!(ch && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, g), n, ctx));
+    const yes = !!(ch && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, g), n, ctx, [].concat(e.modes.options[1] || [])));   // (the other mode: what refusing costs)
     g.note(`    ${ch ? ch.name : 'no opponent'} ${yes ? 'lets' : 'does not let'} ${g.name} ${rd.mayWords.replace(/^have you /, '')}`);
     if (yes && ctx) ctx.mayAsked = ctx.punisherYes = [].concat(e.modes.options[0])[0];   // (the chosen mode's own "may" is this choice: effects.js mayDraw; punisherYes: not a generic run-list ask)
     return [yes ? 0 : 1];
@@ -17270,7 +17270,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (sj.anaphor) {
     // T211: "Those creatures don't untap …" after "Tap all creatures target player controls" (Sleep): every one the step before
     // touched, not the first (it.slice(0, 1) below)
-    if (/\bthose creatures don'?t untap\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '')) && Array.isArray(ctx.tappedWay) && ctx.tappedWay.length && RS.of(e, { text: ctx.abilityText }).k === 'cant_untap') return ctx.tappedWay.filter(o => o && o.zone === 'battlefield' && isC(o));
+    if (/\bthose creatures don'?t untap\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '')) && RS.of(e, { text: ctx.abilityText }).k === 'cant_untap') { const w = Array.isArray(ctx.tapAimed) && ctx.tapAimed.length ? ctx.tapAimed : ctx.tappedWay; if (Array.isArray(w) && w.length) return w.filter(o => o && o.zone === 'battlefield' && isC(o)); }
     // (P33b: the one object the ability targeted comes before the trigger's event object: "When this creature enters, tap target
     // creature an opponent controls. That creature doesn't untap …" is the target, not the entering creature: Dungeon Geists)
     const pk = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
@@ -18229,6 +18229,9 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
     }
   }
   if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
+  // (twin-a1 a691 g20, Sleep aimed at an opponent whose creatures were all tapped: nothing tapped, so nothing held down): what the tap
+  // was aimed at, already-tapped ones included ("Those creatures don't untap" names every creature that player controls)
+  if (verb === 'tap') ctx.tapAimed = picks.filter(o => o && o.def);
   if (verb === 'tap' && rd.amountWay) ctx.amount = tapped.length;   // tw (Yotia Declares War: "When you do, … that much damage")
   if (verb === 'tap') ctx.tapPicks = picks.filter(o => o && o.zone === 'battlefield');   // T288: "each of those creatures" (put_counter anaphor 'tapped_all')
   for (const o of tapped) (o.home || g).tappedNow([o], { tapper: g });   // T250: who tapped it (read/trigger_tap.js tapper)

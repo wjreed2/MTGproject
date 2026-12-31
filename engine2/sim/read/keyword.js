@@ -1998,7 +1998,7 @@ const PROT_Q = [/^(?:white|blue|black|red|green)$/, /^(?:everything|creatures|ar
   /^mana value \d+ or (?:less|greater)$/, /^(?:odd|even) mana values$/, /^non-[a-z]+ creatures$/, /^(?:legendary|[a-z]+) creatures$/, /^[a-z-]+$/];
 const PROT_NOT = new Set(['spells', 'permanents', 'players', 'abilities', 'tokens', 'sources']);
 // T190: "from spells" (a spell on the stack) and "from permanents that were cast this turn" (Emrakul, the World Anew): table.js protHits
-const PROT_SPECIAL = new Set(['spells', 'permanents that were cast this turn', 'permanents with corruption counters on them']);   // (T326 day B: Geyadrone Dihada, table.js protHits)
+const PROT_SPECIAL = new Set(['spells', 'spells that are one or more colors', 'permanents that were cast this turn', 'permanents with corruption counters on them']);   // (a669: Emrakul, the Aeons Torn, table.js protHits)   // (T326 day B: Geyadrone Dihada, table.js protHits)
 function protKnown(q) { return PROT_SPECIAL.has(q) || (!PROT_NOT.has(q) && PROT_Q.some(re => re.test(q))); }
 /** "protection from black and from red" → ['black', 'red'], or null when a quality is not known. */
 function protQualities(words) {

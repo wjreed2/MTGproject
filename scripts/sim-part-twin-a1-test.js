@@ -1879,5 +1879,196 @@ row('Rakshasa Vizier', () => {
   for (const o of cs) g.move(o, 'exile'); H.settle();
   check('three +1/+1 counters, no gap', ((v.counters || {})['+1/+1'] || 0) === 3 && H.skips().length === 0, [v.counters, H.skips()]);
 });
+console.log('A prepared creature\'s spell is held by the cast gates (a406 game 100: Arc of Fortune cast off a prepared Variable Chaser at 2 life into an opponent\'s Spellshock, dead)');
+row('Variable Chaser // Arc of Fortune', () => {
+  for (const life of [2, 10]) {
+    const H = table(['Hill Giant', 'Variable Chaser // Arc of Fortune', 'Island x12'], ['Spellshock', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 6; i++) H.put('me:Island'); const v = H.put('me:Variable Chaser // Arc of Fortune'); v.prepared = true; v.sick = false; H.put('op:Spellshock');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; real.mainPhase(g); }, main2: () => {} });
+    const cast = H.log(/./, 99999).slice(n0).some(s => /cast Arc of Fortune/.test(s));
+    check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [life, g.you.life, cast]);
+  }
+});
+console.log('"Deals X damage to target opponent and half X damage, rounded up, to you" counts the half X it deals us (a629 game 64: Eternal Flame with ten Mountains at 2 life, 5 to its caster, dead)');
+row('Eternal Flame', () => {
+  for (const life of [2, 20]) {
+    const { g, log } = turn(['Hill Giant', 'Eternal Flame', 'Mountain x20'], ['Plains x8'], (H, g) => { for (let i = 0; i < 6; i++) H.put('me:Mountain'); H.put('me:Eternal Flame', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Eternal Flame/.test(s));
+    check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [life, g.you.life, cast]);
+  }
+});
+console.log('What cascade hits is not cast into a free-cast toll that takes our life (a631 game 71: Boltwave cascaded at 3 life into an opponent\'s Roiling Vortex, 5 damage, dead)');
+row('Roiling Vortex', () => {
+  for (const life of [3, 20]) {
+    const H = table(['Hill Giant', 'Bloodbraid Elf', 'Lightning Bolt', 'Mountain x12', 'Forest x6'], ['Roiling Vortex', 'Plains x8']); const g = H.G('me');
+    H.put('op:Roiling Vortex'); const b = g.you.library.find(o => o.def.name === 'Lightning Bolt'); g.you.library.splice(g.you.library.indexOf(b), 1); g.you.library.unshift(b);
+    g.you.life = life; H.cast('me:Bloodbraid Elf');
+    const bolt = H.log(/./, 99999).some(s => /cast Lightning Bolt/.test(s));
+    check(`at ${life} life: Lightning Bolt ${life === 3 ? 'not cast' : 'cast'}`, life === 3 ? !bolt && g.you.life === 3 : bolt, [life, g.you.life, H.log(/Bolt|cascade/, 6)]);
+  }
+});
+console.log('A land\'s tapped-for-mana damage to us counts our own damage doublers (a641 game 21: Darksteel Plate equipped at 4 life under its own Manabarbs beside its own Furnace of Rath, two lands at 2 each, dead)');
+row('Furnace of Rath', () => {
+  for (const life of [4, 20]) {
+    const H = table(['Hill Giant', 'Darksteel Plate', 'Manabarbs', 'Furnace of Rath', 'Mountain x12'], ['Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.put('me:Manabarbs'); H.put('me:Furnace of Rath'); H.put('me:Darksteel Plate'); const c = H.put('me:Hill Giant'); c.sick = false;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; real.mainPhase(g); }, main2: () => {} });
+    const eq = H.log(/./, 99999).slice(n0).some(s => /activate Darksteel Plate/.test(s));
+    check(`at ${life} life: ${life === 4 ? 'not equipped' : 'equipped'}`, life === 4 ? !eq && g.you.life === 4 : eq, [life, g.you.life, eq]);
+  }
+});
+console.log('A spell whose cast trigger of ours draws pays the draw\'s toll (a649 game 6: Invigorate at 1 life, our Season of Growth drawing a card under an opponent\'s Scrawling Crawler, dead)');
+row('Season of Growth', () => {
+  for (const life of [1, 20]) {
+    const H = table(['Hill Giant', 'Giant Growth', 'Season of Growth', 'Grizzly Bears', 'Forest x12'], ['Scrawling Crawler', 'Island x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Season of Growth'); const b = H.put('me:Grizzly Bears'); b.sick = false; H.put('op:Scrawling Crawler');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; H.put('me:Giant Growth', 'hand'); real.mainPhase(g); }, main2: () => {} });
+    const cast = H.log(/./, 99999).slice(n0).some(s => /cast Giant Growth/.test(s));
+    check(`at ${life} life: Giant Growth ${life === 1 ? 'held' : 'cast'}`, life === 1 ? !cast && g.you.life === 1 : cast, [life, g.you.life, cast]);
+  }
+});
+console.log('An enchantment whose own enters trigger draws pays the draw\'s toll (a653 game 5: Garruk\'s Uprising at 2 life, its "if you control a creature with power 4 or greater, draw a card" under an opponent\'s Scrawling Crawler and Princess Irulan Corrino, dead)');
+row("Garruk's Uprising", () => {
+  for (const life of [1, 20]) {
+    const H = table(['Hill Giant', "Garruk's Uprising", 'Craw Wurm', 'Forest x12'], ['Scrawling Crawler', 'Island x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 4; i++) H.put('me:Forest'); H.put('me:Craw Wurm').sick = false; H.put('op:Scrawling Crawler');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; H.put("me:Garruk's Uprising", 'hand'); real.mainPhase(g); }, main2: () => {}, combat: () => {} });
+    const cast = H.log(/./, 99999).slice(n0).some(s => /cast Garruk's Uprising/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'held' : 'cast'}`, life === 1 ? !cast && g.you.life === 1 : cast, [life, g.you.life, cast]);
+  }
+});
+console.log('"Protection from spells that are one or more colors" is read: a coloured spell can\'t target it (a669: Emrakul, the Aeons Torn, a "keyword: protection (wording not read)" gap)');
+row('Emrakul, the Aeons Torn', () => {
+  const H = table(['Hill Giant', 'Lightning Bolt', 'Mountain x8'], ['Emrakul, the Aeons Torn', 'Plains x8']);
+  const e = H.put('op:Emrakul, the Aeons Torn'); H.cast('me:Lightning Bolt', { aim: e });
+  const gap = H.skips().filter(s => /protection/.test(s));
+  check('no protection gap; Emrakul not dealt damage', !gap.length && !(e.damage > 0) && !H.log(/./, 99999).some(s => /3 damage to op's Emrakul/.test(s)), [gap, e.damage, H.log(/Bolt|Emrakul/, 5)]);
+});
+console.log('A tax is not paid with mana whose source\'s damage takes the rest of our life (a675 game 8: Rhystic Study\'s {1} paid at 1 life off a City of Brass, dead)');
+row('Rhystic Study', () => {
+  for (const life of [1, 20]) {
+    const H = table(['Hill Giant', 'Opt', 'City of Brass', 'Island x8'], ['Rhystic Study', 'Plains x8']); const g = H.G('me');
+    H.put('me:City of Brass'); H.put('op:Rhystic Study'); g.you.life = life;
+    H.cast('me:Opt', { pool: ['U'] });
+    const paid = H.log(/./, 99999).some(s => /pays \{1\}/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'not paid, alive' : 'paid'}`, life === 1 ? !paid && g.you.life === 1 : paid && g.you.life === 19, [life, g.you.life, paid, H.log(/Rhystic|pay|City/, 4)]);
+  }
+});
+
+console.log('"Those creatures don\'t untap" after "Tap all creatures target player controls" holds every one of them, the already tapped too (a691 game 20: Sleep at an opponent whose creatures were all tapped held none down)');
+row('Sleep', () => {
+  const { log, H } = turn(['Hill Giant', 'Sleep', 'Island x10', 'Grizzly Bears'], ['Llanowar Elves', 'Hill Giant', 'Air Elemental', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 5); H.put('me:Sleep', 'hand'); H.put('me:Grizzly Bears'); H.put('me:Hill Giant');
+    for (const s of ['op', 'op2']) for (const n of ['Hill Giant', 'Air Elemental', 'Llanowar Elves']) H.put(s + ':' + n);
+    H.G('op').bf.forEach(o => { if (o.def.isCreature) o.tapped = true; });
+  }, ['Llanowar Elves', 'Hill Giant', 'Air Elemental', 'Plains x8']);
+  const cast = log.some(s => /cast Sleep/.test(s)), tp = log.find(s => /tap op2's/.test(s));
+  const held = tp ? 'op2' : 'op';
+  H.turn(held, {});
+  const still = H.G(held).bf.filter(o => o.def.isCreature && o.tapped).length;
+  check(`Sleep cast, its player's three creatures still tapped after their untap step, no gap`, cast && still === 3 && H.skips().length === 0, [log.filter(s => /Sleep|tap|untap/.test(s)), held, still, H.skips()]);
+});
+
+console.log('An aftermath half or a disturb back face cast from the graveyard is held by the cast gates (as a modal double-faced card\'s back face: Kambal, Consul of Allocation\'s 2 at 2 life)');
+row('Dusk // Dawn', () => {
+  for (const life of [2, 9]) {
+    const { log } = turn(['Grizzly Bears', 'Dusk // Dawn', 'Plains x10', 'Hill Giant', 'Llanowar Elves'], ['Kambal, Consul of Allocation', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 6); H.put('me:Dusk // Dawn', 'graveyard'); H.put('me:Llanowar Elves', 'graveyard'); H.put('op:Kambal, Consul of Allocation'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Dawn/.test(s));
+    check(`${life} life (2 to Kambal): Dawn ${life > 2 ? 'cast' : 'held'}`, cast === (life > 2), log.filter(s => /cast|Kambal/.test(s)));
+  }
+});
+row("Lantern Bearer // Lanterns' Lift", () => {
+  for (const life of [2, 9]) {
+    const { log } = turn(['Grizzly Bears', "Lantern Bearer // Lanterns' Lift", 'Island x10', 'Hill Giant'], ['Kambal, Consul of Allocation', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 3); H.put("me:Lantern Bearer // Lanterns' Lift", 'graveyard'); H.put('me:Hill Giant'); H.put('op:Kambal, Consul of Allocation'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Lanterns' Lift/.test(s));
+    check(`${life} life (2 to Kambal): Lanterns' Lift ${life > 2 ? 'cast' : 'held'}`, cast === (life > 2), log.filter(s => /cast|Kambal/.test(s)));
+  }
+});
+
+console.log('A punisher\'s "may have you draw" is let through when the other mode\'s damage to us could take all our life (a699 game 19: an opponent\'s Combustible Gearhulk refused at 3 life, 10 damage, dead)');
+row('Combustible Gearhulk', () => {
+  for (const life of [3, 30]) {
+    const H = table(['Grizzly Bears', 'Combustible Gearhulk', 'Mountain x8', 'Hill Giant x3'], ['Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+    g.you.library.slice().forEach(x => { if (x.def.name === 'Hill Giant') { g.you.library.splice(g.you.library.indexOf(x), 1); g.you.library.unshift(x); } });
+    o.you.life = life;
+    H.cast('me:Combustible Gearhulk', { pool: ['R','R','C','C','C','C'] });
+    const lets = H.log(/./, 99999).some(s => /\blets me draw/.test(s));
+    check(`at ${life} life: the draw ${life <= 10 ? 'let through, alive' : 'refused'}`, life <= 10 ? lets && o.you.life === life : !lets, [life, o.you.life, H.log(/let|draw|damage/, 5)]);
+  }
+});
+
+console.log('A cast paid with life from the top of the library keeps its margin against this turn\'s end-step "life lost this turn" losses (a709 game 32: Bolas\'s Citadel paid 4 life twice from 21 under an opponent\'s Archfiend of Despair, dead at the end step)');
+row("Bolas's Citadel", () => {
+  for (const arch of [true, false]) {
+    const { log } = turn(['Grizzly Bears', "Bolas's Citadel", 'Swamp x10', 'Hill Giant'], ['Archfiend of Despair', 'Plains x8'], (H, g) => {
+      H.put("me:Bolas's Citadel"); if (arch) H.put('op:Archfiend of Despair'); g.you.life = 14;
+      const o = g.you.library.find(x => x.def.name === 'Hill Giant'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.splice(1, 0, o);
+    });
+    const cast = log.some(s => /cast Hill Giant without paying/.test(s));
+    check(`14 life${arch ? ', their Archfiend of Despair' : ''}: Hill Giant off the top ${arch ? 'held' : 'cast for 4 life'}`, cast === !arch, log.filter(s => /cast|life|draws/.test(s)));
+  }
+});
+
+console.log('"except for commanders" spares the commanders, and the wipe is weighed so (a711 game 21: Slash the Ranks, a filter gap, never cast)');
+row('Slash the Ranks', () => {
+  const { H, log } = turn(['Grizzly Bears', 'Slash the Ranks', 'Plains x10', 'Hill Giant'], ['Grizzly Bears', 'Llanowar Elves', 'Air Elemental', 'Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 5); H.put('me:Slash the Ranks', 'hand'); H.put('op:Llanowar Elves'); H.put('op:Air Elemental'); H.put('op:Hill Giant');
+    const o = H.G('op'); if (o.commander.zone !== 'battlefield') o.move(o.commander, 'battlefield');
+  });
+  const op = H.bf('op');
+  check('cast into three of theirs: their commander (Grizzly Bears) stays, the rest destroyed', log.some(s => /cast Slash the Ranks/.test(s)) && op.some(n => /Grizzly/.test(n)) && !op.some(n => /Llanowar|Air Elemental|Hill Giant/.test(n)), [log, op]);
+});
+
+console.log('A ward payment whose sacrificed creatures\' death tolls take all our life is not made (a721 game 21: Coercive Impetus at 2 life into Valgavoth, Terror Eater\'s ward, two creature tokens sacrificed under an opponent\'s Massacre Wurm, dead)');
+row('Valgavoth, Terror Eater', () => {
+  for (const life of [2, 20]) {
+    const H = table(['Hill Giant', 'Coercive Impetus', 'Island x8'], ['Valgavoth, Terror Eater', 'Massacre Wurm', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+    H.put('op:Valgavoth, Terror Eater'); H.put('op:Massacre Wurm'); H.settle();
+    const tk = (name, types, pt) => g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef(Object.assign({ name, types }, pt ? { pt } : {})));
+    tk('Cat', 'Creature — Cat', '2/2'); tk('Pegasus', 'Creature — Pegasus', '2/2'); tk('Treasure', 'Artifact — Treasure'); H.settle();
+    g.you.life = life;
+    const v = o.bf.find(x => x.def.name === 'Valgavoth, Terror Eater');
+    H.cast('me:Coercive Impetus', { aim: v });
+    const paid = H.log(/./, 99999).some(s => /pays sacrifice/.test(s));
+    check(`at ${life} life: the ward ${life === 2 ? 'not paid, alive' : 'paid'}`, life === 2 ? !paid && g.you.life === 2 : paid, [life, g.you.life, H.log(/ward|sacrifice|Coercive/, 6)]);
+  }
+});
+
+console.log('A card Guile lets us play free is played once a turn, not into the same counter again (a723 game 22: Guile beside our own Grandmother Goby, Gifts Ungiven exiled and recast without end, out of memory)');
+row('Guile', () => {
+  const H = table(['Grandmother Goby', 'Guile', 'Opt', 'Island x10'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  H.put('me:Grandmother Goby'); H.put('me:Guile');
+  H.cast('me:Opt', { pool: ['U'] });
+  const lg = H.log(/./, 99999), casts = lg.filter(s => /cast Opt/.test(s)).length;
+  check('Opt cast, exiled, played free once, then left in exile', casts === 2 && H.z('me', 'exile').includes('Opt') && lg.some(s => /does not play Opt again/.test(s)), [casts, H.z('me', 'exile'), lg.filter(s => /Opt|Guile/.test(s)).slice(0, 8)]);
+});
+
+console.log('A creature put into play off the graveyard (eternalize, unearth) meets the enters tolls (a725 game 6: Timeless Witness eternalized at 1 life into an opponent\'s Suture Priest, dead)');
+row('Timeless Witness', () => {
+  for (const life of [1, 20]) {
+    const { log } = turn(['Grizzly Bears', 'Timeless Witness', 'Forest x12', 'Hill Giant'], ['Suture Priest', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 8); H.put('me:Timeless Witness', 'graveyard'); H.put('op:Suture Priest'); g.you.life = life;
+    });
+    const et = log.some(s => /eternalize of Timeless Witness/.test(s));
+    check(`${life} life (1 to Suture Priest): ${life > 1 ? 'eternalized' : 'held'}`, et === (life > 1), log.filter(s => /eternalize|Suture|life/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
