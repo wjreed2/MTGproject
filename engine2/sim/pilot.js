@@ -7451,6 +7451,11 @@ function makePilot(options) {
       if (e && e.op === 'draw' && !self.length && opps.length) { const effs = (((ctx && (ctx.triggerRec || ctx.rec)) || {}).a || {}).effects || [];
         if (effs.some(x => x && x !== e && x.n && /drawn this way/i.test(String((x.n.of && x.n.of.text) || x.n.formula || '')))) return opps.slice(0, max); }
       // c5c34c (Officious Interrogation, read/create_token.js tpAll): Clues for each creature the chosen players control: the most first
+      // (a3648 game 18: Call the Coppercoats, "Choose any number of target opponents. Create X … where X is the number of creatures those
+      // opponents control", aimed at an opponent with none, Willie Lumpkin's player passed over: nothing made): the opponents with the
+      // most creatures, one with none only to fill the minimum
+      if (e && e.op === 'create_token' && e.rd && e.rd.tpStrive && !e.rd.tpAll) { const n = p => { const h = p.opp && p.opp.game; return h ? h.bf.filter(o => !o.phasedOut && h.isCreature(o)).length : 0; };
+        const by = opps.slice().sort((a, b) => n(b) - n(a)), some = by.filter(p => n(p) > 0); return (some.length >= min ? some : by.slice(0, Math.max(min, some.length))).slice(0, max); }
       if (e && e.op === 'create_token' && e.rd && e.rd.tpAll) { const n = p => { const h = p.self ? g : p.opp.game; return h ? h.bf.filter(o => h.isCreature(o)).length : 0; }; return legal.slice().sort((a, b) => n(b) - n(a)).slice(0, max); }
       // T326 (Soul Conduit, Axis of Mortality: two target players exchange life totals): itself and the opponent with the most life,
       // only when that is more than its own; otherwise none

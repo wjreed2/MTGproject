@@ -1436,5 +1436,25 @@ row('Helm of the Host', () => {
   check('equipped to Serra Angel, a copy at combat', eq >= 0 && cp, log.filter(l => /Helm|cast|copy/.test(l)));
 });
 
+console.log('Call the Coppercoats names the opponent with creatures (a3648 game 18: aimed at one with none, Willie Lumpkin\'s player passed over, nothing made)');
+row('Call the Coppercoats', () => {
+  for (const seat of ['op', 'op2']) {
+    const { log } = turn(['Call the Coppercoats', 'Plains x20'], ['Plains x8'].concat(seat === 'op' ? ['Grizzly Bears'] : []), (H) => { puts(H, 'me', 'Plains', 2); H.put('me:Call the Coppercoats', 'hand'); H.put(seat + ':Grizzly Bears'); }, ['Plains x8'].concat(seat === 'op2' ? ['Grizzly Bears'] : []));
+    check('Grizzly Bears at ' + seat + ': one Human Soldier', log.some(l => /cast Call the Coppercoats/.test(l)) && log.some(l => /create Human Soldier 1\/1 token/.test(l)), log.filter(l => /Coppercoats|create|target/.test(l)));
+  }
+});
+
+console.log('Enchantment Alteration is no spell with no Aura on a creature or land (a3648 game 49: cast with no Aura anywhere, "the Aura is no longer a legal target")');
+row('Enchantment Alteration', () => {
+  for (const aura of [false, true]) {
+    const H = table(['Enchantment Alteration', 'Grizzly Bears', 'Island x20'], ['Plains x8', 'Pacifism', 'Hill Giant']); const g = H.G('me');
+    const gb = H.put('me:Grizzly Bears'); const ea = H.put('me:Enchantment Alteration', 'hand');
+    if (aura) { const hg = H.put('op:Hill Giant'), pc = H.put('op:Pacifism'); pc.attachedTo = hg; }
+    H.t.active = g; g.phase = 'main1'; g.you.pool.push('U', 'U');
+    const ok = !!g.castable(ea, 'hand'); g.you.pool.length = 0;
+    check(aura ? 'an opponent\'s Pacifism on a creature: castable' : 'no Aura anywhere: not castable', ok === aura, [aura, ok]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

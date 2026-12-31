@@ -8745,6 +8745,8 @@ class Game {
           && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
+        // (a3648 game 49: Enchantment Alteration, "Attach target Aura …", cast with no Aura anywhere: its step's words lack "target")
+        if (/^attach target\b/i.test(String(obj.def.text || '').trim())) { const at = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'attach' && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.zone); if (at.length && !this.targetsAvailable(at, obj)) return null; }
         // (tw r174 g25: Breaking of the Fellowship's words name an opponent, outside the plain shape): a source and another target of one opponent's
         { const tx = String(obj.def.text || ''), RDM = require('./read/damage');
           const sc = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'damage' && !e.condition && (rd => !!(rd && rd.from === 'aim' && rd.aim && rd.aim.srcCtl))(e.rd && e.rd.form ? e.rd : RDM.read(e, { text: tx }, obj.def, 'static', null, tx.toLowerCase(), null, '')));
@@ -9828,7 +9830,10 @@ class Game {
       // battlefield tapped" chosen with none there, the data's target filed with no count): a "return target … card … from your
       // graveyard" is one target all the same
       const nT = e.target && (e.target.n_targets || (f && f.zone === 'graveyard' && e.op === 'reanimate' && /^return target\b[^.]*\bcard\b[^.]*\bfrom your graveyard\b/i.test(String(e.text || '')) ? 1 : 0));
-      if (!f || !nT || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
+      // (a3648 game 49: Enchantment Alteration, "Attach target Aura attached to a creature or land to another permanent of that type", cast
+      // with no Aura anywhere: the data's words for the step are only "to another permanent of that type")
+      const attachT = e.op === 'attach' && /^attach target\b/i.test(String((obj && obj.def && obj.def.text) || '').trim());
+      if (!f || !nT || e.target.up_to || f.all || f.or_self || (!attachT && !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target')))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;
