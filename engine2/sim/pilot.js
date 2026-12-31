@@ -3916,7 +3916,8 @@ function makePilot(options) {
   const searchesUs = d => { if (!d) return false; const mine = (rec, es) => (es || []).some(e => e && e.op === 'search_library' && !e.condition && !(rec && optional(rec, e)) && (!e.target || e.target.who === 'you'));
     if (!d.isPermanent) return mine(null, spellEffects(d));
     return (d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !r.a.trigger.condition && mine(r, r.a.effects)); };
-  const drawToll = g => {
+  // (step: the one draw of our next draw step, "the first one they draw in each of their draw steps")
+  const drawToll = (g, step) => {
     if (!g.table) return 0;
     let n = 0;
     // (a306 seed-55306 g46, Crushing Disappointment at 3 life beside our own Spiteful Visions, "Whenever a player draws a card, this
@@ -3929,7 +3930,7 @@ function makePilot(options) {
           // (a331 g38, Orcish Bowmasters: "whenever an opponent draws a card except the first one they draw in each of their draw steps"):
           // the draws weighed here are ones outside our draw step; (a333 g28, Princess Irulan Corrino: "Whenever an opponent draws their
           // second card each turn"): the next one we draw this turn
-          if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o, evt: { drawStep: false, index: ((g.you && g.you.drawnThisTurn) || 0) + 1 } }) === true; } catch (_) { ok = false; } if (!ok) continue; }
+          if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o, evt: { drawStep: !!step, index: step ? 1 : ((g.you && g.you.drawnThisTurn) || 0) + 1 } }) === true; } catch (_) { ok = false; } if (!ok) continue; }
           // mix181 g12 (Acrobatic Maneuver's draw at 1 life under an opponent's Curse of Fool's Wisdom, "Whenever enchanted player draws a
           // card, they lose 2 life and you gain 2 life"): a curse on us takes its fixed loss for each of our draws (its drain too)
           const onUs = !!o.enchantsPlayer && (o.enchantsPlayer.game || o.enchantsPlayer) === g, ench = e => onUs && e.target && ((e.target.object && e.target.object.text) === 'enchanted player' || e.target.who === 'enchanted_player');
@@ -8882,7 +8883,19 @@ function makePilot(options) {
       for (const x of alt || []) if (x && (x.op === 'damage' || x.op === 'lose_life') && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { if (x.n && x.n.kind === 'fixed') hurt += x.n.value || 0; else unknown = true; }
       return (hurt > 0 && hurt >= g.you.life) || (unknown && g.you.life <= 10);
     },
-    declineDraw(g, n) {
+    declineDraw(g, n, e, ctx) {
+      // (mix862 g2, Stitcher Geralf at 3 life: Hordewing Skaab's "you may draw cards equal to the number of opponents dealt damage
+      // this way. If you do, discard that many cards" under an opponent's Fell Specter and Raiders' Wake, "Whenever an opponent
+      // discards a card, that player loses 2 life", each: dead on its own loot): an optional draw whose "if you do" discard of
+      // ours costs all our life in discard tolls (discardToll, gyToll) is declined
+      if (e && g.table && !lossMoot(g)) {
+        const whole = ctx && ((ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a));
+        const home = (L => { const q = [L]; while (q.length) { const l = q.shift(); if (!Array.isArray(l)) continue; if (l.includes(e)) return l; for (const x of l) if (x && Array.isArray(x.sub)) q.push(x.sub); } return null; })((whole && whole.effects) || []);
+        let k = 0;
+        for (const x of home ? home.slice(home.indexOf(e) + 1) : []) if (x && x.op === 'discard' && x.condition && /^if you do\b/i.test(String(x.condition.text || '').trim()) && (!x.target || x.target.who === 'you') && !(x.target && x.target.object && x.target.object.all))
+          k += x.n && x.n.kind === 'fixed' ? Math.max(0, +x.n.value || 0) : Math.max(1, n || 1);
+        if (k > 0) { let t = 0; try { t = k * (discardToll(g) + gyToll(g)); } catch (_) { t = 0; } if (t > 0 && t >= g.you.life) return true; }
+      }
       // (mix192 g27, Seshiro the Anointed at 2 life: "Whenever a Snake you control deals combat damage to a player, you may draw a card"
       // under an opponent's Scrawling Crawler, "Whenever an opponent draws a card, that player loses 1 life"): an optional draw whose
       // draw tolls take all our life is declined
@@ -9645,7 +9658,10 @@ function makePilot(options) {
       return blockers.slice(0, k);
     },
     // (p, mix829 g1: blocks judged at the life our next upkeep's own losses leave us, upkeepLoss)
-    chooseBlocks(g, attackers, info) { const L0 = g.you.life, u = g.table && !lossMoot(g) ? upkeepLoss(g) : 0;
+    // (p, mix843 g7: out at 2 life to an opponent's Sheoldred, the Apocalypse, "Whenever an opponent draws a card, they lose 2 life", at
+    // our draw step; Scrawling Crawler, Psychosis Crawler, Kederekt Parasite: 53 such draw-step deaths in mix1-849): on another player's
+    // turn, with the draw tolls our next draw step's draw pays (drawToll)
+    chooseBlocks(g, attackers, info) { const L0 = g.you.life, u = g.table && !lossMoot(g) ? upkeepLoss(g) + (g.table.active !== g ? (() => { try { return drawToll(g, true); } catch (_) { return 0; } })() : 0) : 0;
       if (!(u > 0 && L0 - u > 0)) return this.chooseBlocks0(g, attackers, info);
       g.you.life = L0 - u; try { return this.chooseBlocks0(g, attackers, info); } finally { g.you.life = L0; } },
     chooseBlocks0(g, attackers, info) {

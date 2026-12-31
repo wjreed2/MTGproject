@@ -2866,7 +2866,7 @@ function mayDraw(g, e, ctx, rd, seat, n) {
     return !!(ch && ch !== g && ch.pilot && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, seatGame(g, seat) || g), n, ctx));
   }
   if (!h) return true;
-  return !h.pilot.declineDraw(h, n);
+  return !h.pilot.declineDraw(h, n, e, ctx);   // (e, ctx: the steps riding on this draw, pilot.js declineDraw)
 }
 /** Each seat's hand and creatures now (read/draw.js rdWatch: "each player who discarded / sacrificed … this way"). */
 function watchSnap(g) {

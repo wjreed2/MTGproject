@@ -5293,6 +5293,22 @@ row('under a Repercussion attackers are trimmed while what the blockers they mee
     check(`${rep ? 'Repercussion' : 'no Repercussion'}: ${want}`, l === want, l);
   }
 });
+row('our next draw step\'s draw tolls lower the life blocks are judged at: Grizzly Bears chumps Craw Wurm at 8 life when the attacker has Sheoldred, the Apocalypse ("Whenever an opponent draws a card, they lose 2 life"), not without it (mix843 g7: out at 2 life at the draw step; 53 draw-step deaths to draw punishers in mix1-849)', () => {
+  for (const [sh, want] of [[true, 'Grizzly Bears'], [false, null]]) {
+    const H = mk({ me: ['Craw Wurm', 'Sheoldred, the Apocalypse', 'Forest x10'], op: ['Grizzly Bears', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    for (const x of [g, op, H.G('op2')]) x.you.command.slice().forEach(c => x.move(c, 'exile'));
+    const a = H.put('me:Craw Wurm'); a.sick = false; a.enteredTurn = -5; if (sh) H.put('me:Sheoldred, the Apocalypse').tapped = true; H.put('op:Grizzly Bears'); H.G('op2').eliminated = true; op.you.life = 8;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') op.pilot[k] = real[k];
+    const m = op.pilot.chooseBlocks(op, [a], { attacker: g, table: H.t, cmdDmg: new Map() }), bs = (m.get(a) || []).map(nm);
+    check(`Craw Wurm at 8 life${sh ? ' beside Sheoldred' : ''}: ${want || 'no block'}`, want ? bs.length === 1 && bs[0] === want : bs.length === 0, bs);
+  }
+});
+row('an optional draw whose "if you do" discard costs all our life in an opponent\'s discard tolls is declined: Riddlesmith\'s loot off Sol Ring under Megrim, 2 damage per discard, is passed at 2 life and taken at 20 (mix862 g2: Hordewing Skaab\'s loot at 3 life into Fell Specter and Raiders\' Wake)', () => {
+  const run = life => turn(['Riddlesmith', 'Sol Ring', 'Island x30'], ['Megrim', 'Plains x8'], (H, g) => { lands(H, 3, 'Island'); H.put('me:Riddlesmith'); H.put('op:Megrim'); H.put('me:Sol Ring', 'hand'); H.put('me:Island', 'hand'); g.you.life = life; });
+  const lo = run(2), hi = run(20);
+  check('at 2 life Sol Ring is cast and nothing is discarded, life stays 2; at 20 the loot discards a card', did(lo.log, /cast Sol Ring/) && !did(lo.log, /discards/) && lo.g.you.life === 2 && did(hi.log, /discards/), [lo.log.filter(s => /Riddle|discard|Megrim|life/.test(s)), hi.log.filter(s => /Riddle|discard/.test(s))]);
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
