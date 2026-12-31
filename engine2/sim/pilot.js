@@ -4019,6 +4019,17 @@ function makePilot(options) {
   // (a permanent's enters or first-chapter draws too) loses the game, unless something of ours wins or saves us on an empty draw
   const decksUs = (g, obj) => {
     const d = obj && obj.def; if (!d || d.isLand) return false;
+    // (a831 game 79: Shabraz, the Skyshark, "Whenever you draw a card, … you gain 1 life", cast beside our Drogskol Reaver, "Whenever you
+    // gain life, draw a card": drew the library out the same turn): a permanent that closes a mandatory draw / life-gain loop with one
+    // of ours (no "may", no condition, no once-a-turn) decks us, unless a "you win the game" card of ours waits for the empty library
+    if (d.isPermanent && g.you.library.length < 200) {
+      const mand = (r, ev, op) => { const t = r && r.a && r.a.trigger; if (!t || t.event !== ev || t.condition || t.once_each_turn || (t.controller_scope && t.controller_scope !== 'you') || (t.subject && Object.keys(t.subject).length)) return false;
+        return (r.a.effects || []).some(e => e && e.op === op && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' && +e.n.value > 0 && !optional(r, e)); };
+      const gd = x => (x.triggers || []).some(r => mand(r, 'lifegain', 'draw')), dg = x => (x.triggers || []).some(r => mand(r, 'draw', 'gain_life'));
+      const mine = g.bf.filter(o => o !== obj && (o.home || g) === g && !o.phasedOut && !o.neutered);
+      if (((gd(d) && (dg(d) || mine.some(o => dg(o.def)))) || (dg(d) && mine.some(o => gd(o.def))))
+        && !g.bf.concat(g.you.hand).some(o => o !== obj && o.def && /\byou win the game\b/i.test(String(o.def.text || '')) && /\blibrary\b/i.test(String(o.def.text || '')))) return true;
+    }
     // (a306 seed-55306 g23, g91: Demonic Consultation cast as a tutor on turn 1 and turn 4, naming Force of Will, the one copy among the
     // top six it exiles first: the whole library exiled, decked at the next draw): a singleton name in the top six (about 6 in the
     // library's size, the order unknown) loses the game; cast only beside our own "you win the game" on an empty library

@@ -2308,5 +2308,16 @@ row('Shalai and Hallar', () => {
   check('six 1-damage triggers: three kill the opponent on 3, three go to the other', H.G('op').you.life <= 0 && H.G('op2').you.life === 17 && !H.log(/fizzles/, 99).length, [H.life(), H.log(/fizzles/, 3)]);
 });
 
+console.log('A permanent that closes a mandatory draw / life-gain loop with one of ours is not cast (a831 game 79: Shabraz, the Skyshark beside Drogskol Reaver, decked)');
+row('Shabraz, the Skyshark', () => {
+  for (const reaver of [true, false]) {
+    const { H, log } = turn(['Shabraz, the Skyshark', 'Drogskol Reaver', 'Island x10', 'Plains x10'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 3); puts(H, 'me', 'Plains', 3); H.put('me:Shabraz, the Skyshark', 'hand'); if (reaver) H.put('me:Drogskol Reaver');
+    });
+    const cast = log.some(l => /cast Shabraz/.test(l));
+    check(reaver ? 'beside Drogskol Reaver: Shabraz held, not decked' : 'alone: Shabraz cast', cast === !reaver && !H.G('me').eliminated, [cast, H.G('me').you.library.length, log.filter(l => /Shabraz|empty/.test(l)).slice(0, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
