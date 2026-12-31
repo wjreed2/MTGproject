@@ -857,6 +857,10 @@ function makePilot(options) {
     // tw r188 g35 (Path to Exile cast at the end of a turn at Mister Negative under Sword of Hearth and Home, protection from white:
     // no legal target, the spell did nothing): protection from the spell's quality (702.16b)
     try { if (require('./table').protectedFrom(o.home || g, o, { def: d, home: g, zone: 'stack' })) return false; } catch (_) { /* unknown quality */ }
+    // tw a408 game 35 (Swords to Plowshares at the end of a turn at Adrix and Nev, Twincasters, Ward {2}, with one land: chooseEnemyTargets
+    // declined the ward it could not pay, and the spell went to the graveyard doing nothing): a ward we can't pay past the spell's own
+    // mana is no target for it
+    if (o.home && o.home !== g && WARD.costFor(g, o, d.mv || 0) === null) return false;
     return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && (g.hasKw(o, 'indestructible') || (o.def.mv || 0) > destroyMvCap(g, d, null)))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
       && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
   }
@@ -1644,6 +1648,16 @@ function makePilot(options) {
     if (prevDead && e.op === 'branch' && e.condition && /^if you put\b[^.]*\bthis way$/i.test(String(e.condition.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
+    // tw a3666 game 40 (Rites of Initiation cast in the first main phase with only a new Snail token: "Discard any number of cards at
+    // random. Creatures you control get +1/+0 … for each card discarded this way", none discarded): our discard of any number at
+    // random that chooseRandomDiscardN would make none, and what it counts
+    if (e.op === 'discard' && e.target && e.target.who === 'you' && e.n && e.n.kind === 'variable' && /^any number of cards$/i.test(String(e.n.formula || '').trim()) && /\bat random\b/i.test(String(e.text || '')) && g.pilot && g.pilot.chooseRandomDiscardN) {
+      let k = 1; try { k = g.pilot.chooseRandomDiscardN(g, Math.max(1, g.you.hand.length - 1), ctx && ctx.src) | 0; } catch (_) { k = 1; } if (k <= 0) return true; }
+    if (prevDead && e.op === 'pump' && e.n && e.n.kind === 'variable' && /\bdiscarded this way$/i.test(String(e.n.formula || '').trim())) return true;
+    // tw a408 game 41 (Self-Destruct, "Target creature you control deals X damage to any other target and X damage to itself, where X is
+    // its power", cast with only PuPu UFO, a 0/4): damage dealt by a creature of ours, by its power, with none of ours that has power
+    if (e.op === 'damage' && e.rd && ((e.rd.from === 'aim_own' && e.rd.fromAim && e.rd.fromAim.mine) || (e.rd.from === 'prev' && e.rd.ownQual && prevDead)) && !e.rd.amount && /\bwhere x is its power\b/i.test(String((e.n && e.n.formula) || ''))
+      && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && g.chars(o).power > 0)) return true;
     // a3636 game 33 (Shared Roots cast on turn 2 for its whole mana under an opponent's Leonin Arbiter: "can't search"): our own search
     // that a lock stops, its price to ignore it not left over once the spell is paid, does nothing
     if (e.op === 'search_library' && g.table && g.table.locked && (!e.target || !e.target.who || e.target.who === 'you')) {
@@ -1692,7 +1706,9 @@ function makePilot(options) {
     if (prevDead && e.condition && /^if you do\b/i.test(String(e.condition.text || '').trim())) return true;
     // tw r8 game 292 (Corpse Dance, "… That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
     // with nothing returned): a step about the object the dead step before it would have made or moved does nothing either
-    if (prevDead && ((e.rd && (e.rd.lastRef || e.rd.anaphor)) || /^(?:that (?:creature|card|permanent|token)|it|they|those (?:creatures|cards|permanents|tokens))\b|^exile (?:it|them|that (?:creature|card|permanent|token))\b/i.test(String(e.text || '').trim()))) return true;
+    if (prevDead && ((e.rd && (e.rd.lastRef || e.rd.anaphor)) || /^(?:that (?:creature|card|permanent|token)|it|they|those (?:creatures|cards|permanents|tokens))\b|^exile (?:it|them|that (?:creature|card|permanent|token))\b/i.test(String(e.text || '').trim())
+      // (tw a3654 game 6: Eladamri's Call cast under Ashiok, Dream Render, "can't search": its "reveal that card" after the locked search)
+      || (e.op === 'reveal' && /^reveal (?:it|them|that card|those cards)\b/i.test(String(e.text || '').trim())))) return true;
     // (u mix418 g23, Chief Montgomery Scott's "{6}, {T}: You may put a creature or Spacecraft card from your hand onto the battlefield. It
     // enters with X additional +1/+1 counters …" activated with an empty hand, 4 activations): counters on the card the dead step
     // before would have moved (read/put_counter.js onto 'last') go nowhere either
@@ -1792,6 +1808,11 @@ function makePilot(options) {
     if (e.n && e.n.kind === 'variable' && e.target && e.target.who === 'target_opponent' && /\bthose opponents\b/i.test(String(e.n.formula || ''))
       && zero(Object.assign({}, e.n, { formula: String(e.n.formula).replace(/\bthose opponents\b/gi, 'your opponents') }))) return true;
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
+    // tw a3670 game 92 (Lifestream's Blessing cast for six mana after Time Wipe left no creature: "Draw X cards, where X is the greatest
+    // power among creatures you controlled as you cast this spell"): an X the words define (no X in the cost) counted now that is 0
+    if (DEAD_MAG.has(e.op) && e.n && e.n.kind === 'x' && /^the (?:greatest|highest) power among creatures you control(?:led as you cast this spell)?$/i.test(String(e.n.formula || '').trim())
+      && !(ctx && ctx.src && ctx.src.def && ctx.src.def.cost && ctx.src.def.cost.x)
+      && zero({ kind: 'variable', formula: String(e.n.formula).trim().replace(/controlled as you cast this spell$/i, 'control') })) return true;
     // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && (!/\bx\b/i.test(String(e.n.formula || '')) || /^x,? where x is (?:the|equal to)\b/i.test(String(e.n.formula || '').trim())))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
     // (u mix242 g6, 64 of 67 activations in mix: Willowdusk, Essence Seer's "Put a number of +1/+1 counters on it equal to the amount of
@@ -1951,6 +1972,9 @@ function makePilot(options) {
             if (!buys) return true; } } catch (_) { /* leave it */ } }
       return false; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
+      // (tw a3670 game 92, Lifestream's Blessing: "If this spell was cast from exile, you gain twice X life", cast from the hand): a
+      // branch on the zone the spell is cast from, another zone
+      if (rb && rb.k === 'cast_from' && !rb.instead && rb.zone && ctx && ctx.src && /^(?:hand|graveyard|exile|command|library)$/.test(String(ctx.src.zone || '')) && ctx.src.zone !== rb.zone) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
       const ct = String((e.condition && e.condition.text) || '').toLowerCase();
@@ -5308,7 +5332,10 @@ function makePilot(options) {
   function expertAttack(g) {
     const T = g.table, plan = g.attackPlan = new Map();
     const dmg = a => { const c = g.chars(a); return Math.max(0, g.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1); };
-    const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0).sort((a, b) => dmg(b) - dmg(a));
+    // tw a3650 game 35 (Merieke Ri Berit, "doesn't untap during your untap step. {T}: Gain control of target creature …", attacked on
+    // turn 4 and never tapped for her steal): a creature that does not untap and has a {T} ability of its own stays home for it
+    const stuck = o => { let u = false; try { u = !!RS.rdr(o.def).untapSelf; } catch (_) { u = false; } return u && (o.def.activated || []).some(r => r.a && r.a.cost && r.a.cost.tap); };
+    const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0 && !stuck(o)).sort((a, b) => dmg(b) - dmg(a));
     // A player no damage can reach (Solitary Confinement) is not worth attacking.
     // tw r6 game 49 (Avacyn's player at -57 life under Platinum Angel, attacked into Avacyn and the Angel): nor is one at 0 or less
     // life who can't lose the game, since the damage changes nothing
@@ -5953,7 +5980,14 @@ function makePilot(options) {
     /** "Discard up to two cards, then draw that many" / "discard any number of cards": only cards it would not miss (P18). */
     chooseDiscardUpTo(g, n, opts) {
       const only = opts && opts.only;
-      const cheap = g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+      const cheap = g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b));
+      // tw a3652 game 78 (Steal the Show's "Target player discards any number of cards, then draws that many", chosen for the spare land
+      // in hand, effects.estimate, then nothing discarded): the lands beyond the six a hand wants in play go too
+      { const inPlay = g.bf.filter(o => o.def.isLand && !g.isForeign(o)).length, src = opts && opts.src;
+        const lands = g.you.hand.filter(o => o !== src && o.def.isLand && (!only || only(o)) && !cheap.includes(o)).sort((a, b) => keepValue(g, a) - keepValue(g, b));
+        const spare = Math.max(0, lands.length + cheap.filter(o => o.def.isLand).length - Math.max(0, 6 - inPlay)) - cheap.filter(o => o.def.isLand).length;
+        if (spare > 0) cheap.push(...lands.slice(0, spare)); }
+      cheap.splice(n);
       const pay = discardWayPick(g, opts && opts.src, only);
       return pay && !cheap.some(o => o === pay) ? [pay].concat(cheap).slice(0, n) : cheap;
     },
@@ -6291,7 +6325,9 @@ function makePilot(options) {
       // (a204 game 30, Charming Prince's enters-trigger made twice by Elesh Norn: the exile is one of its modes, so the stack item's
       // effects show 'modal': both exiled Sun Titan, the second fizzled): an exile among the item's modes counts too
       const exiles = es => (es || []).some(e => e && (e.op === 'exile' || (e.op === 'modal' && e.modes && (e.modes.options || []).some(o => exiles([].concat(o))))));
-      const pend = new Set(); if (info && info.op === 'exile' && g.table) for (const it of g.table.stack || []) if (it && it.g === g && it.ctx && exiles(it.effs)) for (const o of g.aimedBy(it.ctx)) pend.add(o);
+      // (tw a3650 game 80: Displacer Kitten, off a cipher copy of Stolen Identity aimed at our Cloud of Faeries, blinked the Cloud: the copy
+      // fizzled, twice): nor one a spell of ours on the stack aims at (the blink would leave it with no target)
+      const pend = new Set(); if (info && info.op === 'exile' && g.table) for (const it of g.table.stack || []) if (it && it.g === g && it.ctx && (exiles(it.effs) || it.kind === 'spell')) for (const o of g.aimedBy(it.ctx)) pend.add(o);
       const fresh = cands.filter(o => !pend.has(o) && (o.blinkKey !== g.turnKey || (info && info.src && o.blinkBy === info.src)));
       let picks;
       if (cands.length && cands.every(o => o.def.isLand)) {
@@ -7569,7 +7605,9 @@ function makePilot(options) {
       let best = null;
       ways.forEach((w, i) => {
         if (w.act === 'sacrifice') { for (const o of w.cands) { const v = o === src || o.isCommander ? null : worth(o); if (v != null && (!best || v < best.v)) best = { way: i, obj: o, v }; } }
-        else if (w.cands.length && g.you.hand.length >= 2) { const d = (this.chooseDiscard(g, 1, null, { only: o => w.cands.includes(o) }) || []).find(o => w.cands.includes(o)) || w.cands[0]; if (!best || best.v > 2) best = { way: i, obj: d, v: 2 }; }
+        // tw a408 game 63 (Vision of Love cast with Bedlam the one card left: "Magar declines", the spell did nothing): a spell
+        // whose whole point is the payment discards the last card too, when there is no land or small creature to give up instead
+        else if (w.cands.length && (g.you.hand.length >= 2 || spellOnly)) { const d = (this.chooseDiscard(g, 1, null, { only: o => w.cands.includes(o) }) || []).find(o => w.cands.includes(o)) || w.cands[0]; const v = g.you.hand.length >= 2 ? 2 : 7; if (!best || best.v > v) best = { way: i, obj: d, v }; }
       });
       return best ? { way: best.way, obj: best.obj } : null;
     },
@@ -8343,6 +8381,11 @@ function makePilot(options) {
       if (e && e.op === 'draw' && !self.length && opps.length) { const effs = (((ctx && (ctx.triggerRec || ctx.rec)) || {}).a || {}).effects || [];
         if (effs.some(x => x && x !== e && x.n && /drawn this way/i.test(String((x.n.of && x.n.of.text) || x.n.formula || '')))) return opps.slice(0, max); }
       // c5c34c (Officious Interrogation, read/create_token.js tpAll): Clues for each creature the chosen players control: the most first
+      // (a3648 game 18: Call the Coppercoats, "Choose any number of target opponents. Create X … where X is the number of creatures those
+      // opponents control", aimed at an opponent with none, Willie Lumpkin's player passed over: nothing made): the opponents with the
+      // most creatures, one with none only to fill the minimum
+      if (e && e.op === 'create_token' && e.rd && e.rd.tpStrive && !e.rd.tpAll) { const n = p => { const h = p.opp && p.opp.game; return h ? h.bf.filter(o => !o.phasedOut && h.isCreature(o)).length : 0; };
+        const by = opps.slice().sort((a, b) => n(b) - n(a)), some = by.filter(p => n(p) > 0); return (some.length >= min ? some : by.slice(0, Math.max(min, some.length))).slice(0, max); }
       if (e && e.op === 'create_token' && e.rd && e.rd.tpAll) { const n = p => { const h = p.self ? g : p.opp.game; return h ? h.bf.filter(o => h.isCreature(o)).length : 0; }; return legal.slice().sort((a, b) => n(b) - n(a)).slice(0, max); }
       // T326 (Soul Conduit, Axis of Mortality: two target players exchange life totals): itself and the opponent with the most life,
       // only when that is more than its own; otherwise none

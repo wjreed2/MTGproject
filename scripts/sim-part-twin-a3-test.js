@@ -1436,5 +1436,167 @@ row('Helm of the Host', () => {
   check('equipped to Serra Angel, a copy at combat', eq >= 0 && cp, log.filter(l => /Helm|cast|copy/.test(l)));
 });
 
+console.log('Call the Coppercoats names the opponent with creatures (a3648 game 18: aimed at one with none, Willie Lumpkin\'s player passed over, nothing made)');
+row('Call the Coppercoats', () => {
+  for (const seat of ['op', 'op2']) {
+    const { log } = turn(['Call the Coppercoats', 'Plains x20'], ['Plains x8'].concat(seat === 'op' ? ['Grizzly Bears'] : []), (H) => { puts(H, 'me', 'Plains', 2); H.put('me:Call the Coppercoats', 'hand'); H.put(seat + ':Grizzly Bears'); }, ['Plains x8'].concat(seat === 'op2' ? ['Grizzly Bears'] : []));
+    check('Grizzly Bears at ' + seat + ': one Human Soldier', log.some(l => /cast Call the Coppercoats/.test(l)) && log.some(l => /create Human Soldier 1\/1 token/.test(l)), log.filter(l => /Coppercoats|create|target/.test(l)));
+  }
+});
+
+console.log('Enchantment Alteration is no spell with no Aura on a creature or land (a3648 game 49: cast with no Aura anywhere, "the Aura is no longer a legal target")');
+row('Enchantment Alteration', () => {
+  for (const aura of [false, true]) {
+    const H = table(['Enchantment Alteration', 'Grizzly Bears', 'Island x20'], ['Plains x8', 'Pacifism', 'Hill Giant']); const g = H.G('me');
+    const gb = H.put('me:Grizzly Bears'); const ea = H.put('me:Enchantment Alteration', 'hand');
+    if (aura) { const hg = H.put('op:Hill Giant'), pc = H.put('op:Pacifism'); pc.attachedTo = hg; }
+    H.t.active = g; g.phase = 'main1'; g.you.pool.push('U', 'U');
+    const ok = !!g.castable(ea, 'hand'); g.you.pool.length = 0;
+    check(aura ? 'an opponent\'s Pacifism on a creature: castable' : 'no Aura anywhere: not castable', ok === aura, [aura, ok]);
+  }
+});
+
+console.log('A removal at the end of a turn is not aimed at a ward it can\'t pay (a408 game 35: Swords to Plowshares at Adrix and Nev, Twincasters, Ward {2}, with one land: no target taken, the spell did nothing)');
+row('Swords to Plowshares, Adrix and Nev ward', () => {
+  for (const lands of [1, 3]) {
+    const H = mk({ me: ['Swords to Plowshares', 'Plains x20'], op: ['Adrix and Nev, Twincasters', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op');
+    for (let i = 0; i < lands; i++) H.put('me:Plains'); H.put('me:Swords to Plowshares', 'hand'); const an = H.put('op:Adrix and Nev, Twincasters');
+    H.t.active = og; og.phase = 'end'; H.t.step = 'end';
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const r = real.instantAction(g, { kind: 'end', active: og, next: true });
+    const at = r && r.obj.def.name === 'Swords to Plowshares' && r.target === an;
+    check(lands === 1 ? 'one land: not cast at Adrix and Nev' : 'three lands: cast at Adrix and Nev (the ward paid)', lands === 1 ? !at : at, [lands, r && r.obj.def.name, r && r.target && r.target.def.name]);
+  }
+});
+
+console.log('Vision of Love discards the one card left to draw two (a408 game 63: cast with Bedlam the only other card, "declines", the spell did nothing)');
+row('Vision of Love', () => {
+  const H = table(['Vision of Love', 'Hill Giant', 'Mountain x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const hg = H.put('me:Hill Giant', 'hand'); const n0 = H.log(/./, 99999).length;
+  H.cast('me:Vision of Love');
+  const log = H.log(/./, 99999).slice(n0);
+  check('Hill Giant discarded, two cards drawn', hg.zone === 'graveyard' && g.you.hand.length === 2, [hg.zone, g.you.hand.map(o => o.def.name), log.filter(l => !/Δ/.test(l))]);
+});
+
+console.log('Self-Destruct is not cast with no creature of ours that has power (a408 game 41: cast with only PuPu UFO, a 0/4: nothing dealt)');
+row('Self-Destruct', () => {
+  for (const mine of ['PuPu UFO', 'Hill Giant']) {
+    const { log } = turn(['Self-Destruct', mine, 'Mountain x20'], ['Plains x8', 'Grizzly Bears'], (H) => { puts(H, 'me', 'Mountain', 2); H.put('me:' + mine).sick = false; H.put('me:Self-Destruct', 'hand'); H.put('op:Grizzly Bears'); });
+    const cast = log.some(l => /cast Self-Destruct/.test(l));
+    check(mine === 'PuPu UFO' ? 'PuPu UFO (power 0): not cast' : 'Hill Giant: cast', mine === 'PuPu UFO' ? !cast : cast, log.filter(l => /Self-Destruct|deals|target/.test(l)));
+  }
+});
+
+console.log('"<Name> doesn\'t untap during your untap step" by its name holds it tapped, and such a tapper is not sent to attack (a3650 game 35: Merieke Ri Berit attacked, then untapped each turn)');
+row('Merieke Ri Berit', () => {
+  { const H = table(['Hill Giant', 'Merieke Ri Berit', 'Swamp x20']); const m = H.put('me:Merieke Ri Berit'); m.tapped = true; H.turn('me', {});
+    check('tapped Merieke stays tapped through the untap step', m.tapped === true, [m.tapped]); }
+  const { log } = turn(['Hill Giant', 'Merieke Ri Berit', 'Swamp x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Swamp', 3); H.put('me:Merieke Ri Berit').sick = false; });
+  check('Merieke does not attack', !log.some(l => /attack with Merieke/.test(l)), log.filter(l => /attack|Merieke/.test(l)));
+});
+
+console.log('Displacer Kitten does not blink what our own spell on the stack aims at (a3650 game 80: a cipher copy of Stolen Identity aimed at Cloud of Faeries, the Cloud blinked, the copy fizzled twice)');
+row('Displacer Kitten, own spell\'s target', () => {
+  const H = mk({ me: ['Hill Giant', 'Displacer Kitten', 'Wall of Omens', 'Grizzly Bears', 'Giant Growth', 'Forest x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Displacer Kitten'); const w = H.put('me:Wall of Omens'); H.put('me:Grizzly Bears'); const gg = H.put('me:Giant Growth', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.t.active = g; g.phase = 'main1'; g.you.pool.push('G'); const n0 = H.log(/./, 99999).length;
+  g.cast(gg, g.castable(gg, 'hand'), { target: w }); H.settle();
+  const log = H.log(/./, 99999).slice(n0);
+  check('Wall of Omens not exiled; Giant Growth does not fizzle', !log.some(l => /exile Wall of Omens|Giant Growth fizzles/.test(l)), log.filter(l => !/Δ/.test(l)));
+});
+
+console.log('Steal the Show\'s rummage is aimed at us and pitches the spare land it was chosen for (a3652 game 78: aimed at an opponent with no hand, nothing discarded)');
+row('Steal the Show, rummage', () => {
+  const { log, g } = turn(['Hill Giant', 'Steal the Show', 'Craw Wurm', 'Mountain x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Mountain', 4); H.put('me:Steal the Show', 'hand'); H.put('me:Craw Wurm', 'hand'); H.put('me:Mountain', 'hand'); H.put('me:Mountain', 'hand'); });
+  // (hand: Craw Wurm, the turn's draw and the rummage's draw)
+  check('cast; we discard a Mountain and draw one', log.some(l => /cast Steal the Show/.test(l)) && log.some(l => /me discards Mountain/.test(l)) && g.you.hand.length === 3, [log.filter(l => /Steal|discard|draw/.test(l)), g.you.hand.map(o => o.def.name)]);
+});
+
+console.log('A tutor that reveals what it finds is not cast under a search lock (a3654 game 6: Eladamri\'s Call cast under Ashiok, Dream Render, "can\'t search")');
+row('Eladamri\'s Call, Ashiok', () => {
+  for (const lock of [true, false]) {
+    const { log } = turn(['Hill Giant', 'Eladamri\'s Call', 'Craw Wurm', 'Forest x20'], ['Plains x8', 'Ashiok, Dream Render'], (H) => { puts(H, 'me', 'Forest', 2); puts(H, 'me', 'Plains', 2); H.put('me:Eladamri\'s Call', 'hand'); if (lock) H.put('op:Ashiok, Dream Render'); });
+    const cast = log.some(l => /cast Eladamri's Call/.test(l));
+    check(lock ? 'under Ashiok: not cast' : 'no lock: cast', cast === !lock, log.filter(l => /Eladamri|search/.test(l)));
+  }
+});
+
+console.log('Lantern Flare cast for its mana cost has X = the creatures we control; cast for cleave, the X paid (a3656 game 87, a3650 game 11: no damage, no life)');
+row('Lantern Flare', () => {
+  for (const cleave of [false, true]) {
+    const H = mk({ me: ['Hill Giant', 'Lantern Flare', 'Grizzly Bears', 'Plains x20'], op: ['Plains x8', 'Craw Wurm'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Grizzly Bears'); H.put('me:Hill Giant'); const cw = H.put('op:Craw Wurm');
+    H.cast('me:Lantern Flare', cleave ? { aim: cw, mode: 'cleave', x: 3 } : { aim: cw });
+    const want = cleave ? 3 : 2;
+    check(cleave ? 'cleave with X 3: 3 damage, 3 life' : 'mana cost, two creatures: 2 damage, 2 life', cw.damage === want && g.you.life === 40 + want, [cw.damage, g.you.life]);
+  }
+});
+
+console.log('Blood\'s "Target creature you control deals damage equal to its power" is dealt by that creature (a3656 game 60: Flesh // Blood\'s face text read the target as the spell\'s name, nothing dealt)');
+row('Flesh // Blood', () => {
+  const H = table(['Hill Giant', 'Flesh // Blood', 'Mountain x20'], ['Plains x8', 'Serra Angel']);
+  H.put('me:Hill Giant'); const sa = H.put('op:Serra Angel');
+  H.cast('me:Flesh // Blood', { mode: 'back', aim: sa });
+  check('Blood with Hill Giant at Serra Angel: 3 damage', sa.damage === 3, [sa.damage, H.log(/Blood|damage|target/, 8)]);
+});
+
+console.log('Borg Queen, Perfection Manifest assimilates the target creature card from an opponent\'s graveyard (a3658 game 81: its words read as the reminder\'s "put it onto the battlefield", keyword and change_type gaps)');
+row('Borg Queen, Perfection Manifest', () => {
+  const H = table(['Hill Giant', 'Borg Queen, Perfection Manifest', 'Plains x20'], ['Plains x8', 'Craw Wurm']); const g = H.G('me');
+  const cw = H.find('op:Craw Wurm'); H.G('op').move(cw, 'graveyard');
+  H.cast('me:Borg Queen, Perfection Manifest');
+  const mine = g.bf.find(o => o.def.name === 'Craw Wurm');
+  check('Craw Wurm ours with one +1/+1 counter; no gap', !!mine && ((mine.counters || {})['+1/+1'] || 0) === 1 && !H.skips().length, [!!mine, mine && mine.counters, H.skips()]);
+});
+
+console.log('Refuse needs a spell on the stack to aim at (a3658 game 95: Refuse // Cooperate cast in its own main phase, "the target spell is gone")');
+row('Refuse // Cooperate', () => {
+  const H = table(['Hill Giant', 'Refuse // Cooperate', 'Island x20'], ['Plains x8', 'Craw Wurm']); const g = H.G('me');
+  const r = H.find('me:Refuse // Cooperate'); g.move(r, 'hand');
+  H.t.active = g; g.phase = 'main1'; g.you.pool.push('R', 'R', 'U', 'U', 'C', 'C', 'C');
+  const empty = !!g.castable(r, 'hand');
+  const cw = H.find('op:Craw Wurm'); H.G('op').move(cw, 'stack'); H.t.stack.push({ kind: 'spell', g: H.G('op'), obj: cw, ctx: {} });
+  g.you.pool.length = 0; g.you.pool.push('R', 'R', 'U', 'U', 'C', 'C', 'C');
+  const withSpell = !!g.castable(r, 'hand');
+  check('empty stack: not castable; Craw Wurm on the stack: castable', !empty && withSpell, [empty, withSpell, H.t.stack.map(it => it.obj && it.obj.def.name)]);
+});
+
+console.log('Iron Man keeps its Treasure with no artifact one mana value up in the library (a408 game 26: the new Treasure sacrificed four attacks running, every search finding nothing)');
+row('Iron Man, Titan of Innovation', () => {
+  for (const ring of [false, true]) {
+    const { log } = turn(['Hill Giant', 'Iron Man, Titan of Innovation', 'Island x20'].concat(ring ? ['Sol Ring'] : []), ['Plains x8'], (H) => { H.put('me:Iron Man, Titan of Innovation'); puts(H, 'me', 'Island', 3); });
+    const sac = log.some(l => /sacrifice Treasure/.test(l));
+    check(ring ? 'Sol Ring in the library: Treasure sacrificed, Sol Ring found' : 'no 1-mana artifact: Treasure kept', ring ? sac && log.some(l => /searches library: 1 card/.test(l)) : !sac, log.filter(l => /Treasure|search|sacrifice/.test(l)));
+  }
+});
+
+console.log('Iron Man gives up the artifact whose step up the library holds, not the cheapest (a3668 game 67: Sol Ring and two Signets in play, the new Treasure given up five times, every search finding nothing)');
+row('Iron Man, the artifact sacrificed', () => {
+  const { log } = turn(['Hill Giant', 'Iron Man, Titan of Innovation', 'Island x20', 'Mind Stone', 'Sol Ring'], ['Plains x8'], (H) => { H.put('me:Iron Man, Titan of Innovation'); H.put('me:Sol Ring'); puts(H, 'me', 'Island', 3); });
+  check('Sol Ring sacrificed, Mind Stone found, Treasure kept', log.some(l => /sacrifice Sol Ring/.test(l)) && !log.some(l => /sacrifice Treasure/.test(l)) && log.some(l => /searches library: 1 card/.test(l)), log.filter(l => /Treasure|search|sacrifice/.test(l)));
+});
+
+console.log('Rites of Initiation is not cast when it would discard nothing (a3666 game 40: cast in the first main phase with only a new Snail token to attack: nothing discarded, the card lost)');
+row('Rites of Initiation', () => {
+  for (const two of [false, true]) {
+    const { log } = turn(['Rites of Initiation', 'Hill Giant', 'Gray Ogre', 'Divination', 'Mountain x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Mountain', 2); H.put('me:Hill Giant').sick = false; if (two) H.put('me:Gray Ogre').sick = false; H.put('me:Divination', 'hand'); H.put('me:Rites of Initiation', 'hand'); });
+    const cast = log.some(l => /cast Rites of Initiation/.test(l));
+    check(two ? 'two attackers: cast' : 'one attacker: not cast', two ? cast : !cast, log.filter(l => /Rites|discard/.test(l)));
+  }
+});
+
+console.log("Lifestream's Blessing is not cast with no creature of ours (a3670 game 92: cast for six mana after Time Wipe left none: nothing drawn)");
+row("Lifestream's Blessing", () => {
+  for (const crt of [false, true]) {
+    const { log } = turn(["Lifestream's Blessing", 'Hill Giant', 'Forest x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Forest', 5); if (crt) H.put('me:Hill Giant').sick = false; H.put("me:Lifestream's Blessing", 'hand'); });
+    const cast = log.some(l => /cast Lifestream's Blessing/.test(l));
+    check(crt ? 'Hill Giant: cast, 3 drawn' : 'no creature: not cast', crt ? cast && log.some(l => /draws 3$/.test(l)) : !cast, log.filter(l => /Lifestream|draw/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
