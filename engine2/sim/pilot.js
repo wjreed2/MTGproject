@@ -5924,13 +5924,17 @@ function makePilot(options) {
         return !(g.you.hand.some(c => reach(c) && priority(g, c) > 0) || (g.commander && g.commander.zone === 'command' && reach(g.commander))); };
       // tw a210 game 17 (Pharika's Libation: "Target opponent sacrifices a creature of their choice" chosen over "… an enchantment", with no
       // opponent controlling a creature): a mode that only makes an opponent sacrifice a kind of permanent none of them controls
-      const deadSac = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && /^(?:target_opponent|each_opponent)$/.test(String(x.target.who || '')) && x.target.object && (x.target.object.types || []).length)) return false;
-        return xs.every(x => { const f = Object.assign({}, x.target.object, { controller: null, text: null });
+      // (a3614 game 56: Angrath's Rampage's "Target player sacrifices an artifact of their choice" chosen on turn 2 with no artifact
+      // anywhere and a Soul Warden to take: the data kept no object on "target player"; its words name it, read/sacrifice_forced.js)
+      const sacObj = x => { if (x.target.object && (x.target.object.types || []).length) return x.target.object; if (x.target.who !== 'target_player') return null;
+        let rf = null; try { rf = (require('./read/sacrifice_forced').read(x, { text: x.text || '' }, ctx && ctx.src && ctx.src.def) || {}).f; } catch (_) { rf = null; } return rf && (rf.types || []).length ? rf : null; };
+      const deadSac = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && /^(?:target_opponent|each_opponent|target_player)$/.test(String(x.target.who || '')) && sacObj(x))) return false;
+        return xs.every(x => { const f = Object.assign({}, sacObj(x), { controller: null, text: null });
           return !g.livingOpps().some(p => p.game && p.game.bf.some(c => { if (c.zone !== 'battlefield' || c.phasedOut) return false; try { return F.matches(p.game, f, c, ctx && ctx.src) !== false; } catch (_) { return false; } })); }); };
       // (u mix272 g8 and five more: Sheoldred's Edict's "Each opponent sacrifices a nontoken creature of their choice" chosen with each
       // opponent holding only creature tokens): an edict mode is worth one for each opponent with a permanent it makes them sacrifice
-      const edictHits = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && (x.target.who === 'each_opponent' || x.target.who === 'target_opponent') && x.target.object && (!x.n || x.n.kind === 'fixed'))) return 0;
-        const f = Object.assign({}, xs[0].target.object, { controller: null }); return g.livingOpps().filter(p => p.game.bf.some(c => { try { return c.zone === 'battlefield' && !c.phasedOut && F.matches(p.game, f, c, ctx && ctx.src); } catch (_) { return true; } })).length; };
+      const edictHits = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && (x.target.who === 'each_opponent' || x.target.who === 'target_opponent' || x.target.who === 'target_player') && sacObj(x) && (!x.n || x.n.kind === 'fixed'))) return 0;
+        const f = Object.assign({}, sacObj(xs[0]), { controller: null }); return g.livingOpps().filter(p => p.game.bf.some(c => { try { return c.zone === 'battlefield' && !c.phasedOut && F.matches(p.game, f, c, ctx && ctx.src); } catch (_) { return true; } })).length; };
       // (r1 replay of a307 game 75: Cathartic Pyre's "Discard up to two cards, then draw that many cards" chosen on turn 2 with a hand of
       // lands and spells it would keep: nothing discarded, nothing drawn): a loot of "up to" cards with no card it would give up
       const deadLoot = o => { const xs = [].concat(o).filter(Boolean); if (M.against || xs.length !== 2 || xs[0].op !== 'discard' || !(xs[0].target && xs[0].target.up_to && xs[0].target.who === 'you') || xs[1].op !== 'draw' || !/^that many/i.test(String((xs[1].n || {}).formula || ''))) return false;

@@ -1363,5 +1363,13 @@ row('Nirkana Revenant, pump after blockers', () => {
   check('attacks; no pump before the attack, pumps after it', at >= 0 && acts.length > 0 && acts.every(i => i > at), [at, acts.length, acts[0]]);
 });
 
+console.log('"Target player sacrifices <a kind>" is chosen for a kind an opponent controls (a3614 game 56: Angrath\'s Rampage took "an artifact" on turn 2, no artifact anywhere, a Soul Warden out)');
+row("Angrath's Rampage", () => {
+  for (const [opp, mode, gone] of [['Soul Warden', 2, 'Soul Warden']]) {
+    const { H, log } = turn(["Angrath's Rampage", 'Swamp x10', 'Mountain x10'], [opp, 'Plains x8'], (H) => { H.put('me:Swamp'); H.put('me:Mountain'); H.put("me:Angrath's Rampage", 'hand'); H.put('op:' + opp); });
+    check(opp + ': mode ' + mode + ', the ' + gone + ' sacrificed', log.some(l => new RegExp('choosing mode ' + mode + ' of 3$').test(l)) && !H.bf('op').includes(gone), [log.filter(l => /Rampage|mode|sacrifice/.test(l)), H.bf('op')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
