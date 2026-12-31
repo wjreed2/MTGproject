@@ -193,7 +193,8 @@ function mods(def) {
   if (def._lifeMods) return def._lifeMods;
   const out = [];
   for (const r of def.replacements || []) { const a = r && (r.a || r); for (const e of (a && a.effects) || []) if (e && LIFE_OPS.has(e.op) && e.rd && e.rd.form === 'replace' && e.rd.mod) out.push(e.rd.mod);
-    if (a && /^if you would gain life, draw that many cards instead\.?$/i.test(String(a.text || '').trim())) out.push({ on: 'gain', whose: 'you', draw: true }); }   // T326 (Nefarious Lich: Game#gainLife draws)
+    if (a && /^if you would gain life, draw that many cards instead\.?$/i.test(String(a.text || '').trim())) out.push({ on: 'gain', whose: 'you', draw: true }); }
+  if (def.tokLifeMod) { const r = modOf(def.tokLifeMod); if (r && r.mod) out.push(r.mod); }   // a3636 (Selenia's Curse: cards.js tokenDef)   // T326 (Nefarious Lich: Game#gainLife draws)
   Object.defineProperty(def, '_lifeMods', { value: out, enumerable: false, configurable: true });
   return out;
 }

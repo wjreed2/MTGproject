@@ -8028,6 +8028,9 @@ const OPS = {
       for (const o of ctx.last || []) { if (!o || o.zone !== 'battlefield' || !o.def.isAura) continue;
         if (!tp || tp.eliminated) { g.move(o, 'graveyard'); continue; }   // (303.4g: an Aura token with nothing it could enchant goes to the graveyard)
         o.enchantsPlayer = tp; if (g.table) g.table.curses = true; g.dirty(); g.note(`    ${o.def.name} enters attached to ${tp.name}`); } }
+    // a3636 (Selenia's Curse): an Aura token "attached to target opponent" enchants the opponent chosen as the ability went on the stack
+    if (rd.attachOpp && !rd.auraTp && made > 0) { const tp = ctx.tpPick && ctx.tpPick.get(e), P = tp && tp.opp && !tp.opp.dead && tp.opp.game && !tp.opp.game.eliminated ? tp.opp.game : null;
+      for (const o of ctx.last || []) if (o && o.isToken && o.def.isAura) { if (P) { o.enchantsPlayer = P; if (g.table) g.table.curses = true; g.note(`    ${o.def.name} enters attached to ${P.name}`); } } g.dirty(); }
     // e2 (Furygale Flocking, read/repeat_for_each.js attackEachOpp): each opponent's share attacks that player this turn if able
     if (rd.attackEachOpp && made > 0 && g.table) { const ops = g.livingOpps(), per = ops.length ? Math.max(1, Math.round(ctx.last.length / ops.length)) : 0;
       ctx.last.forEach((o, i) => { const p = ops[Math.min(ops.length - 1, Math.floor(i / per))]; if (p && p.game) o.attackAt = { game: p.game, key: g.table.turnId(), combat: null, by: cardName(ctx) }; }); }
@@ -19412,9 +19415,9 @@ function removal(g, e, ctx, act) {
   let did = false;
   for (const o of picks) {
     const ok = e.op === 'destroy' ? !g.hasKw(o, 'indestructible') : true;
-    g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}${ok ? '' : ' — it is indestructible'}`);
-    ctx.thatController = o.home; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g);
-    act(o, o.home); did = true;
+    g.note(`    ${e.op} ${g.isForeign(o) ? (o.home || g).name + "'s " : ''}${o.def.name}${ok ? '' : ' — it is indestructible'}`);   // (a3620: a blink's own pick, pilot chooseEnemyTargets)
+    ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g);
+    act(o, o.home || g); did = true;
   }
   if (did) T.settle();
   // tw a17 (Shredder's Technique redirected by Deflecting Swat onto an indestructible creature: "If an enchantment was destroyed this

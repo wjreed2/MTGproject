@@ -330,6 +330,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // controller's (the data files it as 'controller', which on an opponent's attack would be the attacked player); the rider
   // "Each opponent attacking that player does the same." is its own condition (runList: rd.sameForAttackers)
   if ((e.target && e.target.who) === 'controller' && /^create\b/.test(t) && /^whenever enchanted player is attacked\b/.test(aw)) rd.youMake = true;
+  // a3636 (Selenia, the Cursed Heart: "create a legendary black Aura Curse enchantment token named Selenia's Curse attached to target
+  // opponent"): you make it; it enchants that opponent (effects.js create_token rd.attachOpp)
+  if ((e.target && e.target.who) === 'target_opponent' && /\btokens? (?:named [^.]+? )?attached to target opponent\b/.test(t || aw) && !/\b(?:target|each) opponent creates\b/.test(t || aw)) { rd.youMake = true; rd.attachOpp = true; }
   // T22: "Create a number of … tokens equal to the number of creatures target player controls" (Will of the Mardu): the target
   // player is the amount's (effects.js handCountKey); you create them
   if (/^target_(?:player|opponent)$/.test((e.target && e.target.who) || '') && /^create\b/.test(t) && /\bequal to the number of [a-z ]+ target (?:player|opponent) controls\b/.test(t)) rd.youMake = true;

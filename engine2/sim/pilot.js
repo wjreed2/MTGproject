@@ -336,6 +336,18 @@ function pitchCast(g, o) {
   }
   return Object.assign(info, { substPay, substText: sb.text });
 }
+/** A creature's own "{mana}: This creature gets +N/+M until end of turn" (no tap, no other cost): a self pump. */
+function selfPumpOnly(a, obj, effs) {
+  const c = a && a.cost; if (!c || !c.mana || c.tap || c.untap || c.sacrifice || c.discard || c.life || c.exile || c.other) return false;
+  if (!/^(?:\{[0-9wubrgc]\})+:\s*(?:this creature|~|[a-z][a-z' ,-]*?) gets \+\d+\/\+\d+ until end of turn\.?$/i.test(String(a.text || '').trim())) return false;
+  return effs.length === 1 && effs[0].op === 'pump' && !effs[0].target && selfSubject(a.text, obj);
+}
+/** Hard to block now: flying / shadow / horsemanship / menace / trample / unblockable, or no opponent with an untapped creature. */
+function evasiveNow(g, obj) {
+  if (['flying', 'shadow', 'horsemanship', 'menace', 'trample', 'unblockable', 'fear', 'intimidate'].some(k => g.hasKw(obj, k))) return true;
+  if (/\bcan'?t be blocked\b/i.test(String(obj.def.text || ''))) return true;
+  return !(g.foreignBf ? g.foreignBf() : []).some(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || g).isCreature(o));
+}
 // a398 game 41 (Lightning Greaves equipped to Tellah, Great Sage with an opponent's Horobi, Death's Wail out: "Whenever a creature
 // becomes the target of a spell or ability, destroy that creature", our commander destroyed twice): a creature of ours that dies the
 // moment it is targeted is no host for our own aura, equipment or pump
@@ -1592,12 +1604,14 @@ function makePilot(options) {
     if (prevDead && e.op === 'branch' && e.condition && /^if you put\b[^.]*\bthis way$/i.test(String(e.condition.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
-    // (a381 g20, Final Parting cast and Oriq Loremage's "{T}: Search your library for a card …" activated three turns running under an
-    // opponent's Ashiok, Dream Render, "Spells and abilities your opponents control can't cause their controller to search their library"):
-    // a search of our library while a lock we cannot pay to ignore forbids it does nothing; the steps on what it found with it
-    if (e.op === 'search_library' && (!e.target || !e.target.who || e.target.who === 'you') && g.table && g.table.locked) {
-      let lk = null; try { lk = (g.table.locked(g, 'no_search') || []).filter(x => !(x.l && x.l.payIgnore)); } catch (_) { lk = null; }
-      if (lk && lk.length) return true; }
+    // a3636 game 33 (Shared Roots cast on turn 2 for its whole mana under an opponent's Leonin Arbiter: "can't search"): our own search
+    // that a lock stops, its price to ignore it not left over once the spell is paid, does nothing
+    if (e.op === 'search_library' && g.table && g.table.locked && (!e.target || !e.target.who || e.target.who === 'you')) {
+      let lk = []; try { lk = (g.table.locked(g, 'no_search') || []).filter(x => !(x.l.payIgnore && (g.searchIgnore || {})[x.o.id] === g.table.turnId())); } catch (_) { lk = []; }
+      if (lk.length) { const src = ctx && ctx.src, own = src && src.def && src.zone !== 'battlefield' && !src.def.isLand ? (src.def.mv || 0) : 0;
+        const need = lk.reduce((n, x) => n + (x.l.payIgnore ? (parseInt(String(x.l.payIgnore), 10) || 2) : Infinity), 0);
+        let av = 0; try { av = g.available(); } catch (_) { av = 0; }
+        if (av - own < need) return true; } }
     // (a511 g4, Steelshaper's Gift, "Search your library for an Equipment card", cast with no Equipment left in the library): a search of
     // our library for a kind of card the library holds none of finds nothing (our own deck list; a plain type filter only)
     if (e.op === 'search_library' && e.target && e.target.who === 'you' && (!e.zone_from || e.zone_from === 'library') && e.target.object && !e.condition && g.you && g.you.library.length) {
@@ -4858,7 +4872,10 @@ function makePilot(options) {
               else if (e.keyword && !kws++) mod.kw = String(e.keyword).toLowerCase(); }
             if (mod.p > 0) { const had = obj.mods, rng = g.rng, pulled = g._pulled;
               try { obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { obj.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); } } }
-          if (plan && !plan.includes(obj)) continue; }
+          if (plan && !plan.includes(obj)) continue;
+          // (a3604 game 22: Nirkana Revenant pumped nineteen times before combat, then chump-blocked by a Saproling): a pump paid with
+          // mana alone waits for blockers (P.selfPumpAfterBlocks) unless the creature is hard to block or no opponent has a blocker
+          if (selfPumpOnly(a, obj, effs) && !evasiveNow(g, obj)) continue; }
         // (u mix475 g19: Dwarven Provisioner's "{3}{W}: Creatures you control get +1/+1 until end of turn" before combat, then no attack;
         // Castle Embereth mix466 g14 the same): a fixed pump of all our creatures, on our own turn before combat, only when the attack
         // plan, asked with that pump on each of them, sends one; after combat (no further combat) never
@@ -5267,7 +5284,10 @@ function makePilot(options) {
         else if (ex('wall') && !indestructible && !killers.length && walled(p, a, bl, ap, A)) score = precious || pressure ? -Infinity : 6;   // it would only bounce off a blocker
         else if (!killers.length || indestructible) score = 20;
         else if (!freeKill.length && (a.isToken || (!ex('wall') && a.def.mv <= 2))) score = 5;
-        else if (ex('trade') && !freeKill.length && !a.isCommander && killers.every(b => threat(p.game, b) >= threat(g, a) * P.trade)) score = 4;   // any block is a trade we are happy with
+        // (a356 Steel Hellkite row, house report: a 5/5 sent at two untapped 5/5 fliers of each opponent, on the rng draws where it was
+        // not pumped first: a real card facing two or more blockers that each kill it is no trade on offer, the defender picks the
+        // block) a trade only against one killer
+        else if (ex('trade') && !freeKill.length && !a.isCommander && (a.isToken || killers.length < 2) && killers.every(b => threat(p.game, b) >= threat(g, a) * P.trade)) score = 4;   // any block is a trade we are happy with
         else score = -Infinity;
         if (score > -Infinity) {
           score += (cursedAttacked(g, p) ? 2 : 0) + (dying.has(p) ? 3 : 0) + (p === leader && ex('lead') ? P.lead : 0) + (p.life <= total ? 8 : 0) + g.rng() * 2 - tax * 4;
@@ -5566,8 +5586,12 @@ function makePilot(options) {
       if (g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) {
         const eqs = abilityOptions(g).filter(x => x.obj.def.isEquipment && !x.obj.attachedTo && (x.rec.a.effects || []).some(e => e.op === 'attach') && !(g._dudActs && g._dudActs.key === g.turnKey && g._dudActs.list.some(d => d.obj === x.obj && d.rec === x.rec)));
         const top = casts.slice().sort((x, y) => y.pr - x.pr)[0], paidOf = c => c.info.cost.generic + c.info.cost.pips.length;
-        const eq = eqs.sort((x, y) => paidOf(x) - paidOf(y))[0];
-        if (eq && (!top || paidOf(eq) + paidOf(top) <= g.available())) { const sig0 = boardSig(g, eq.obj); g.activate(eq.obj, eq.rec, eq.info); if (!g.over && boardSig(g, eq.obj) === sig0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: eq.obj, rec: eq.rec }); } continue; }
+        // (a3646: Helm of the Host cast four times and never equipped, its {5} always going to the turn's spells; 24 begin-combat
+        // triggers with nothing to copy): an Equipment that copies the creature it is on each turn goes on first, whatever the spells
+        const copier = x => (x.obj.def.triggers || []).some(r => ((r.a && r.a.effects) || []).some(e => e && (e.op === 'copy_permanent' || e.op === 'create_token') && /\bcopy of equipped creature\b/i.test(String(e.text || r.a.text || ''))));
+        const cpEq = eqs.find(x => copier(x) && paidOf(x) <= g.available() && g.bf.some(o => !o.isToken && g.isCreature(o) && (o.home || g) === g));
+        const eq = cpEq || eqs.sort((x, y) => paidOf(x) - paidOf(y))[0];
+        if (eq && (eq === cpEq || !top || paidOf(eq) + paidOf(top) <= g.available())) { const sig0 = boardSig(g, eq.obj); g.activate(eq.obj, eq.rec, eq.info); if (!g.over && boardSig(g, eq.obj) === sig0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: eq.obj, rec: eq.rec }); } continue; }
       }
       if (casts.length) {
         casts.sort((a, b) => b.pr - a.pr || b.obj.def.mv - a.obj.def.mv);
@@ -6633,16 +6657,20 @@ function makePilot(options) {
         return !(g.you.hand.some(c => reach(c) && priority(g, c) > 0) || (g.commander && g.commander.zone === 'command' && reach(g.commander))); };
       // tw a210 game 17 (Pharika's Libation: "Target opponent sacrifices a creature of their choice" chosen over "… an enchantment", with no
       // opponent controlling a creature): a mode that only makes an opponent sacrifice a kind of permanent none of them controls
-      const deadSac = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && /^(?:target_opponent|each_opponent)$/.test(String(x.target.who || '')) && x.target.object && (x.target.object.types || []).length)) return false;
-        return xs.every(x => { const f = Object.assign({}, x.target.object, { controller: null, text: null });
+      // (a3614 game 56: Angrath's Rampage's "Target player sacrifices an artifact of their choice" chosen on turn 2 with no artifact
+      // anywhere and a Soul Warden to take: the data kept no object on "target player"; its words name it, read/sacrifice_forced.js)
+      const sacObj = x => { if (x.target.object && (x.target.object.types || []).length) return x.target.object; if (x.target.who !== 'target_player') return null;
+        let rf = null; try { rf = (require('./read/sacrifice_forced').read(x, { text: x.text || '' }, ctx && ctx.src && ctx.src.def) || {}).f; } catch (_) { rf = null; } return rf && (rf.types || []).length ? rf : null; };
+      const deadSac = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && /^(?:target_opponent|each_opponent|target_player)$/.test(String(x.target.who || '')) && sacObj(x))) return false;
+        return xs.every(x => { const f = Object.assign({}, sacObj(x), { controller: null, text: null });
           return !g.livingOpps().some(p => p.game && p.game.bf.some(c => { if (c.zone !== 'battlefield' || c.phasedOut) return false; try { return F.matches(p.game, f, c, ctx && ctx.src) !== false; } catch (_) { return false; } })); }); };
       // (u mix272 g8 and five more: Sheoldred's Edict's "Each opponent sacrifices a nontoken creature of their choice" chosen with each
       // opponent holding only creature tokens): an edict mode is worth one for each opponent with a permanent it makes them sacrifice
-      const edictHits = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && (x.target.who === 'each_opponent' || x.target.who === 'target_opponent') && x.target.object && (!x.n || x.n.kind === 'fixed'))) return 0;
+      const edictHits = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && (x.target.who === 'each_opponent' || x.target.who === 'target_opponent' || x.target.who === 'target_player') && sacObj(x) && (!x.n || x.n.kind === 'fixed'))) return 0;
         // (a311 game 53, Riveteers Charm: "… sacrifices a creature or planeswalker they control with the greatest mana value among creatures
         // and planeswalkers they control": the words are the choice, not a filter, read as one they were a gap; with any of that kind it hits)
-        const t0 = xs[0].target.object.text, choice = /(?:^|\bwith )the (?:greatest|highest|least|lowest) (?:mana value|power|toughness)\b/i.test(String(t0 || ''));   // (a359 g8, Gix's Command: the data's words begin at "the greatest power")
-        const f = Object.assign({}, xs[0].target.object, { controller: null }, choice ? { text: null } : {}); return g.livingOpps().filter(p => p.game.bf.some(c => { try { return c.zone === 'battlefield' && !c.phasedOut && F.matches(p.game, f, c, ctx && ctx.src); } catch (_) { return true; } })).length; };
+        const t0 = sacObj(xs[0]).text, choice = /(?:^|\bwith )the (?:greatest|highest|least|lowest) (?:mana value|power|toughness)\b/i.test(String(t0 || ''));   // (a359 g8, Gix's Command: the data's words begin at "the greatest power")
+        const f = Object.assign({}, sacObj(xs[0]), { controller: null }, choice ? { text: null } : {}); return g.livingOpps().filter(p => p.game.bf.some(c => { try { return c.zone === 'battlefield' && !c.phasedOut && F.matches(p.game, f, c, ctx && ctx.src); } catch (_) { return true; } })).length; };
       // (r1 replay of a307 game 75: Cathartic Pyre's "Discard up to two cards, then draw that many cards" chosen on turn 2 with a hand of
       // lands and spells it would keep: nothing discarded, nothing drawn): a loot of "up to" cards with no card it would give up
       const deadLoot = o => { const xs = [].concat(o).filter(Boolean); if (M.against || xs.length !== 2 || xs[0].op !== 'discard' || !(xs[0].target && xs[0].target.up_to && xs[0].target.who === 'you') || xs[1].op !== 'draw' || !/^that many/i.test(String((xs[1].n || {}).formula || ''))) return false;
@@ -8406,6 +8434,18 @@ function makePilot(options) {
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
       }
+      // a3620 game 24 (Flicker of Fate, "Exile target creature or enchantment, then return it to the battlefield under its owner's
+      // control", cast at an opponent's tapped Ancient Gold Dragon beside 31 Faerie Dragon tokens of theirs and our own Wall of Omens):
+      // a blink is removal only for what does not come back as it was: a token, one with counters or an Aura of its controller's, an
+      // attacker (out of combat); else one of ours with an enters-trigger worth having again, else as before
+      if (op === 'exile' && !g.isHuman && src && src.def && !src.def.isPermanent && blinkSpell(src.def)) {
+        const gone = cands.filter(o => o && o.def && !o.kind && (o.isToken || Object.values(o.counters || {}).some(v => v > 0) || (o.home || g).bf.some(a => a.attachedTo === o && (a.home || g) === (o.home || g) && a.def.isAura) || o.attacking));
+        if (gone.length) cands = gone;
+        else if (typeof legal === 'function') {
+          const mine = legal().filter(o => o && o.def && !o.kind && (o.home || g) === g && o.zone === 'battlefield' && o.blinkKey !== g.turnKey && etbValue(g, o) > 0).sort((a, b) => etbValue(g, b) - etbValue(g, a));
+          if (mine.length) return [mine[0]];
+        }
+      }
       let lead = null;
       if (ex('target') && g.table) { const ps = g.livingOpps(); lead = ps.length > 1 ? ps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game : null; }
       // Ward (702.21): a permanent whose ward we could not pay is a wasted target (last); one we can pay costs that much
@@ -8578,6 +8618,7 @@ function makePilot(options) {
         if (!mine) { const bo = P.bandingBlock(g, fs); if (bo) return bo; }   // trip3 (banding)
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
+        if (mine) { const sp = P.selfPumpAfterBlocks(g, pairs, unblocked); if (sp) return sp; }
         return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked });
       }
       if (g === v.active) return null;
@@ -8640,6 +8681,23 @@ function makePilot(options) {
         if (!kill.length) continue;
         const info = g.activatable(o, rec);
         if (info) return { obj: o, rec, info, target: kill.sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] };
+      }
+      return null;
+    },
+    /** a3604 game 22: blockers declared, an attacker of ours with a self pump paid with mana (selfPumpOnly): unblocked, pumped
+     *  with the mana there is (damage to the player); blocked, pumped when one more makes it survive or kill its blocker. */
+    selfPumpAfterBlocks(g, pairs, unblocked) {
+      const T = g.table; if (!T || !T.duel) return null;
+      const recOf = o => (o.def.activated || []).find(r => r && r.a && selfPumpOnly(r.a, o, (r.a.effects || []).filter(Boolean)));
+      for (const { att } of unblocked) { if (att.home && att.home !== g) continue; const rec = recOf(att); if (!rec) continue; const info = g.activatable(att, rec); if (info) return { obj: att, rec, info }; }
+      for (const { att, block } of pairs) {
+        if (att.home && att.home !== g) continue; const rec = recOf(att); if (!rec) continue;
+        const pm = (rec.a.effects || [])[0].pump || {}; const r0 = T.duel(g, att, block, false);
+        const each = Math.max(1, (/^((?:\{[^}]+\})+)/.exec(String(rec.a.text || '')) || ['', '{1}'])[1].match(/\{/g).length), most = Math.min(10, Math.floor(g.available() / each));
+        let worth = false; const before = att.mods;
+        try { for (let n = 1; n <= most && !worth; n++) { att.mods = (before || []).concat([{ p: (pm.p || 0) * n, t: (pm.t || 0) * n, until: 'eot' }]); g.dirty(); const r1 = T.duel(g, att, block, false); worth = !!r1 && ((r0.attDies && !r1.attDies) || r1.killed.length > r0.killed.length); } }
+        finally { att.mods = before; g.dirty(); }
+        if (worth) { const info = g.activatable(att, rec); if (info) return { obj: att, rec, info }; }
       }
       return null;
     },
