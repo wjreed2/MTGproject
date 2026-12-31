@@ -1418,5 +1418,15 @@ row('Selenia, the Cursed Heart', () => {
   check('ours, on an opponent; that player loses 6 for 3, the other 3; no gap', !!c && !!P && P !== g && P.you.life === l0[0] - 6 && Q.you.life === l0[1] - 3 && !H.skips().length, [!!c, P && P.name, P && P.you.life, Q.you.life, H.skips()]);
 });
 
+console.log('A search of our own a lock stops, its price to ignore not left over after the spell, is not cast (a3636 game 33: Shared Roots on turn 2 under an opponent\'s Leonin Arbiter, "can\'t search")');
+row('Shared Roots, Leonin Arbiter', () => {
+  for (const lands of [2, 4]) {
+    const { H, log } = turn(['Shared Roots', 'Forest x20'], ['Leonin Arbiter', 'Plains x8'], (H) => { puts(H, 'me', 'Forest', lands - 1); H.put('me:Shared Roots', 'hand'); H.put('op:Leonin Arbiter'); });
+    const cast = log.some(l => /cast Shared Roots/.test(l)), stopped = log.some(l => /can't search/.test(l));
+    if (lands === 2) check('two lands: not cast', !cast, log.filter(l => /Shared|search/.test(l)));
+    else check('four lands: cast, {2} paid to ignore the Arbiter, a land found', cast && !stopped && log.some(l => /pays \{2\} to ignore/.test(l)), log.filter(l => /Shared|search|pays/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

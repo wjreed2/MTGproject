@@ -1369,6 +1369,14 @@ function makePilot(options) {
     if (!e || !g || !g.bf) return false;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
+    // a3636 game 33 (Shared Roots cast on turn 2 for its whole mana under an opponent's Leonin Arbiter: "can't search"): our own search
+    // that a lock stops, its price to ignore it not left over once the spell is paid, does nothing
+    if (e.op === 'search_library' && g.table && g.table.locked && (!e.target || !e.target.who || e.target.who === 'you')) {
+      let lk = []; try { lk = (g.table.locked(g, 'no_search') || []).filter(x => !(x.l.payIgnore && (g.searchIgnore || {})[x.o.id] === g.table.turnId())); } catch (_) { lk = []; }
+      if (lk.length) { const src = ctx && ctx.src, own = src && src.def && src.zone !== 'battlefield' && !src.def.isLand ? (src.def.mv || 0) : 0;
+        const need = lk.reduce((n, x) => n + (x.l.payIgnore ? (parseInt(String(x.l.payIgnore), 10) || 2) : Infinity), 0);
+        let av = 0; try { av = g.available(); } catch (_) { av = 0; }
+        if (av - own < need) return true; } }
     // tw a30 game 5 (Dream Salvage on turn 2: "Draw cards equal to the number of cards target opponent discarded this turn", none had):
     // a draw counted on what a target opponent did this turn, 0 whichever opponent it targets
     if (e.op === 'draw' && e.n && e.n.kind === 'variable' && /\btarget opponent\b.*\bthis turn$/i.test(String(e.n.formula || '')) && g.table) {
