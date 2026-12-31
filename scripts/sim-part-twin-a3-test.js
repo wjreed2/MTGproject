@@ -1188,5 +1188,18 @@ row('Robot Domination', () => {
   check('no gap', !H.skips().length, [H.skips(), log.filter(s => /Robot|sacrifice/.test(s)).slice(0, 6)]);
 });
 
+console.log('A creature\'s own pump before combat waits for a creature the attack choice sends (a356 game 11: Steel Hellkite pumped five times, then did not attack)');
+row('Steel Hellkite, pump before combat', () => {
+  for (const big of [true, false]) {
+    const { H, log } = turn(['Hill Giant', 'Steel Hellkite', 'Island x30'], ['Plains x8', 'Shivan Dragon x2'], (H, g) => {
+      const hk = H.put('me:Steel Hellkite'); hk.sick = false; for (let i = 0; i < 8; i++) H.put('me:Island');
+      if (big) for (const s of ['op', 'op2']) for (let i = 0; i < 2; i++) { const d = H.put(s + ':Shivan Dragon'); d.sick = false; }
+    }, ['Plains x8', 'Shivan Dragon x2']);
+    const pumps = log.filter(s => /activate Steel Hellkite: \{2\}/.test(s)).length, atk = log.some(s => /attack with Steel Hellkite/.test(s));
+    if (big) check('two Shivan Dragons at each opponent: no attack, at most one pump', !atk && pumps <= 1, [pumps, atk]);
+    else check('no blockers: pumped and attacked', atk && pumps >= 3, [pumps, atk]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

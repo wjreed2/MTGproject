@@ -4184,6 +4184,15 @@ function makePilot(options) {
           let dead = false; try { const opps = g.livingOpps(), left = g.available() - (info.cost.generic || 0) - (info.cost.pips || []).length;
             dead = opps.length > 0 && opps.every(p => { const t = g.table.attackTax(g, p.game); return t > 0 && t > left; }); } catch (_) { dead = false; }
           if (dead) continue; }
+        // (a356 game 11: Steel Hellkite's "{2}: This creature gets +1/+0 until end of turn" five times before combat, then only Master of
+        // Etherium attacked): a pump of the creature itself before our combat only on one the attack choice sends; after it (the second
+        // main phase, no further combat) never
+        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0) && effs.every(e => e.op === 'pump' && e.duration === 'eot' && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))) continue;
+        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && g.phase === 'main1' && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))
+          && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || '')))) {
+          const ap = g.attackPlan, wp = g.walkerPlan; let plan = null;
+          try { plan = expertAttack(g); } catch (_) { plan = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+          if (plan && !plan.includes(obj)) continue; }
         // tw a186 g2 (Yue, the Moon Spirit: "Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana
         // cost" activated with only Fierce Guardianship, nothing to counter, and Mox Diamond, no land to discard): a cast from hand only
         // with a card there worth casting now
