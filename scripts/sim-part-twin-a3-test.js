@@ -1456,5 +1456,19 @@ row('Enchantment Alteration', () => {
   }
 });
 
+console.log('A removal at the end of a turn is not aimed at a ward it can\'t pay (a408 game 35: Swords to Plowshares at Adrix and Nev, Twincasters, Ward {2}, with one land: no target taken, the spell did nothing)');
+row('Swords to Plowshares, Adrix and Nev ward', () => {
+  for (const lands of [1, 3]) {
+    const H = mk({ me: ['Swords to Plowshares', 'Plains x20'], op: ['Adrix and Nev, Twincasters', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op');
+    for (let i = 0; i < lands; i++) H.put('me:Plains'); H.put('me:Swords to Plowshares', 'hand'); const an = H.put('op:Adrix and Nev, Twincasters');
+    H.t.active = og; og.phase = 'end'; H.t.step = 'end';
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const r = real.instantAction(g, { kind: 'end', active: og, next: true });
+    const at = r && r.obj.def.name === 'Swords to Plowshares' && r.target === an;
+    check(lands === 1 ? 'one land: not cast at Adrix and Nev' : 'three lands: cast at Adrix and Nev (the ward paid)', lands === 1 ? !at : at, [lands, r && r.obj.def.name, r && r.target && r.target.def.name]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -780,6 +780,10 @@ function makePilot(options) {
     // tw r188 g35 (Path to Exile cast at the end of a turn at Mister Negative under Sword of Hearth and Home, protection from white:
     // no legal target, the spell did nothing): protection from the spell's quality (702.16b)
     try { if (require('./table').protectedFrom(o.home || g, o, { def: d, home: g, zone: 'stack' })) return false; } catch (_) { /* unknown quality */ }
+    // tw a408 game 35 (Swords to Plowshares at the end of a turn at Adrix and Nev, Twincasters, Ward {2}, with one land: chooseEnemyTargets
+    // declined the ward it could not pay, and the spell went to the graveyard doing nothing): a ward we can't pay past the spell's own
+    // mana is no target for it
+    if (o.home && o.home !== g && WARD.costFor(g, o, d.mv || 0) === null) return false;
     return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && (g.hasKw(o, 'indestructible') || (o.def.mv || 0) > destroyMvCap(g, d, null)))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
       && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
   }
