@@ -8441,12 +8441,15 @@ class Game {
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
     // As Foretold (read/cost.js by 'free_once'): once each turn per source, {0} for a spell with mana value up to its counters
     if ((mode === 'hand' || mode === 'command' || mode == null || (mode === 'exile' && !obj.playFree && !obj.playLife)) && this.freeOnceSrc(obj)) base = parseCost('');
+    // a386 game 22 (Omniscience: Tempt with Vengeance and Sylvan Offering cast for nothing, X 0, a 0/0 Treefolk): free, X is 0 (107.3b);
+    // the AI that can pay the cost with X 1 or more pays it instead (a choice: "you may cast … without paying")
+    const omniX = () => !this.isHuman && !!(d.cost && d.cost.x > 0) && this.available() >= (d.mv || 0) + 1;
     // Dracogenesis / Rooftop Storm: spells of a kind for nothing, cast from hand or the command zone (commander tax is still owed)
-    if ((mode === 'hand' || mode === 'command' || mode == null) && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && (!rk.mvLands || (d.mv || 0) <= this.bf.filter(x => x.def.isLand && !x.phasedOut).length) && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
-    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /(?<!until end of turn, )\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem (T326 batch 13: not Chandra, Flame's Catalyst's −8, a turn's: turnCuts fromHand)
+    if ((mode === 'hand' || mode === 'command' || mode == null) && !omniX() && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && (!rk.mvLands || (d.mv || 0) <= this.bf.filter(x => x.def.isLand && !x.phasedOut).length) && (!rk.mvCreatures || (d.mv || 0) <= this.bf.filter(x => this.isCreature(x) && !x.phasedOut).length) && (!rk.handOnly || obj.zone === 'hand') && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && !omniX() && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /(?<!until end of turn, )\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem (T326 batch 13: not Chandra, Flame's Catalyst's −8, a turn's: turnCuts fromHand)
     // (a337 g5, Omnipresence: "You may cast spells with mana value less than or equal to the number of creatures you control from your hand
     // without paying their mana costs"): a spell from hand up to our creature count, for nothing
-    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.bf.length && this._rulesText('omniCreatures', OMNI_CREATURES, true) && (d.mv || 0) <= this.bf.filter(x => !x.phasedOut && this.isCreature(x)).length) base = parseCost('');
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && !omniX() && this.bf.length && this._rulesText('omniCreatures', OMNI_CREATURES, true) && (d.mv || 0) <= this.bf.filter(x => !x.phasedOut && this.isCreature(x)).length) base = parseCost('');
     // T259: "the next … spell you cast this turn can be cast without paying its mana cost" (read/cost.js turnCutWords free):
     // instead of its mana cost only (118.9a: not with another alternative cost); used up as it is cast (Game#cast)
     // (T326 batch 13, Marshland Bloodcaster: a lifeMv cut is life equal to the mana value instead, taken while life stays well above it)
@@ -9153,6 +9156,9 @@ class Game {
       if (pick && cands.includes(pick)) { harmonizeTap = pick; harmonizePow = Math.max(0, this.chars(pick).power); this._reserve = new Set([...(this._reserve || []), pick]); }
     }
     let x = 0;
+    // a386 game 22 (Sylvan Offering cast through Omniscience for nothing: X 0, a 0/0 Treefolk each): an X spell made free by a static
+    // from the hand (spellCost dropped the X, 107.3b) is no cast for the AI, as below
+    if (!cost.x && d.cost && d.cost.x && this.xMin == null && !this.isHuman && (mode === 'hand' || mode == null) && obj.zone === 'hand' && !RS.xMinOf(d) && !cost.generic && !cost.pips.length) return null;
     if (cost.x) {
       const spare = this.available(obj) - cost.generic - cost.pips.length + harmonizePow + (waterX ? this.waterHelpers(obj).length : 0);   // (e2 Crashing Wave: the helpers pay the waterbend {X})
       x = Math.floor(spare / cost.x);
@@ -9758,6 +9764,12 @@ class Game {
       if (e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || RB.reflexPay(e.condition))))) break;
       if (e.op === 'branch' && (RB.reflexPayEff(e) || RB.reflexAct(e))) continue;
       if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
+      // a384 game 28 (Drown in the Loch's "Destroy target creature with mana value less than or equal to the number of cards in its
+      // controller's graveyard", cast on turn 2 with every graveyard empty): a creature within its controller's graveyard size (read/destroy.js mvMax)
+      if (e.op === 'destroy' && e.target && e.target.n_targets && /\bwith mana value less than or equal to the number of cards in its controller'?s graveyard\b/i.test(String(e.text || ''))) {
+        const xr = e.rd && e.rd.form ? e.rd : require('./read/destroy').read(e, null, obj && obj.def);
+        if (xr && xr.mvMax === 'controller_gy' && !this.bf.concat(this.foreignBf()).some(x => x.zone === 'battlefield' && !x.phasedOut && (x.home || this).isCreature(x) && (x.def.mv || 0) <= ((x.home || this).you.graveyard || []).length && effects.legalTarget(this, x, { src: obj }))) return false;
+      }
       // T326 day A (Gryff's Boon): "Return this card from your graveyard to the battlefield attached to target creature" (read/
       // reanimate.js rd.attachedTo): its target is a creature on the battlefield, not a card in a graveyard
       // T326 (Vengeful Strangler, read/reanimate.js rd.attachTgt): "… attached to target creature or planeswalker an opponent controls"
@@ -11035,7 +11047,7 @@ class Game {
       // exile (702.88a). Printed (read/keyword.js rdKw.rebound) or granted ("spells you cast from your hand have rebound":
       // read/grant_keyword.js spell_kw); instances are redundant (702.88b). A copy is not cast from a hand.
       const rebound = !fizzled && obj.castFrom === 'hand' && obj.zone === 'stack' && !obj.isCopy && !obj.castCopy && (!!RKW.kw(d, 'rebound') || !!(obj.gainedKws && obj.gainedKws.has('rebound')) || this.spellKwCount(obj, 'rebound', 'hand', true) > 0);
-      if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (!ri || !this.targetsAvailable(d.statics.flatMap(r => (r.a && r.a.effects) || []), obj)) { this.note(`${d.name} cannot be cast (rebound): it stays in exile`); return; }   /* 601.2c: no legal target, no cast */ if (this.pilot.mayCast ? this.pilot.mayCast(this, obj, 'free') : this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.note(`${d.name} is not cast (rebound): it stays in exile`); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
+      if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (!ri || !this.targetsAvailable(d.statics.flatMap(r => (r.a && r.a.effects) || []), obj)) { this.note(`${d.name} cannot be cast (rebound): it stays in exile`); return; }   /* 601.2c: no legal target, no cast */ if (this.pilot.mayCast ? this.pilot.mayCast(this, obj, 'free') : this.pilot.reboundCast ? this.pilot.reboundCast(this, obj) : this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.note(`${d.name} is not cast (rebound): it stays in exile`); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
       // Epic (702.50a, POOLA): for the rest of the game its controller can't cast spells (Table#cantCastWhy); at the beginning of
       // each of their upkeeps, a copy of the spell, except for its epic ability (a copy has none here: isCopy), its targets new.
       if (!fizzled && !obj.isCopy && !this.over && RKW.kw(d, 'epic')) { this.epicLock = true; (this.epics = this.epics || []).push({ obj, x: info.x, kicked: obj.kicked }); this.note(`    epic: ${this.name} can't cast spells for the rest of the game`); }
@@ -11534,6 +11546,10 @@ class Game {
       // (f301 game 12, Kiki-Jiki, Mirror Breaker's "… a copy of target nonlegendary creature you control" with only legendary ones: "nothing to copy")
       const nonLeg = ye && /^nonlegendary$/i.test(String(ye.target.object.text || '').trim());
       if (ye && this.table && !this.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && !this.isForeign(o) && (!ye.target.object.other || o !== obj) && !(nonLeg && o.def.isLegendary) && effects.legalTarget(this, o, { src: obj }))) return null; }
+    // a378 game 15 (Ghired, Mirror of the Wilds' "{T}: Create a token that's a copy of target token you control that entered this turn",
+    // six creatures tapped for it each turn, "nothing to copy"): with no such token of ours there is no activation (601.2c)
+    { const tm = /\bcopy of target token you control( that entered (?:the battlefield )?this turn)?\b/i.exec(String(a.text || ''));
+      if (tm && this.table && !this.bf.some(o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && !this.isForeign(o) && (!tm[1] || F.enteredNow(this, o)) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // b301 game 56 (Mishra's Foundry's "{1}, {T}: Target attacking Assembly-Worker gets +2/+2 until end of turn", activated in main 1):
     // a target that must be attacking, with no attacking creature of that kind, is no activation (601.2c)
     // (d301 game 21, Mishra's Factory's "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn" activated with none, aimed at

@@ -1946,6 +1946,9 @@ function finishDef(def) {
     const a0 = def.abilities.find(a => a && a.kind === 'static' && /^sacrifice any number of lands\. /i.test(String(a.text || '')));
     if (a0 && !(a0.effects || []).some(e => e && e.op === 'sacrifice_forced')) { a0.effects = [{ op: 'sacrifice_forced', text: 'Sacrifice any number of lands.', target: { who: 'you', object: { types: ['land'], controller: 'you' } } }].concat(a0.effects || []); def.additional = []; }
   }
+  // a370 game 10 (Omnipresence): "You may cast spells with mana value less than or equal to the number of creatures you control from
+  // your hand without paying their mana costs" filed as a play_from_zone with a condition: Omniscience up to a count (read/cost.js omni)
+  for (const a of def.abilities || []) if (a && a.kind === 'static' && /^you may cast spells with mana value less than or equal to the number of creatures you control from your hand without paying their mana costs\.?$/i.test(String(a.text || '').trim())) a.effects = [{ op: 'cost_reduction', text: a.text }];
   // trip3 (Rhuk, Hexgold Nabber): "Whenever an equipped creature you control other than ~ attacks or dies, …" filed as an attack trigger
   // only: its dies half, the same ability as its own record (read/trigger_attack.js pair 'dies'; read/trigger_leave.js pair 'attack')
   for (const a of def.abilities.slice()) {
