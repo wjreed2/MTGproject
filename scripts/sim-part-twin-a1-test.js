@@ -2351,6 +2351,19 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('A blink is not taken on a permanent whose own enters-trigger draws from a library too small (a901 game 30: Displacer Kitten blinked Spelunking, "draw a card, then you may put a land card …", with one card left: decked)');
+row('Displacer Kitten', () => {
+  for (const lib of [2, 20]) {
+    const { H, log } = turn(['Displacer Kitten', 'Spelunking', 'Swords to Plowshares', 'Craw Wurm x30'], ['Serra Angel', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 2); H.put('me:Displacer Kitten'); H.put('me:Spelunking'); H.put('me:Swords to Plowshares', 'hand'); H.put('op:Serra Angel');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.library.slice(lib).forEach(o => g.move(o, 'exile'));
+    });
+    const blinked = log.some(l => /exile Spelunking/.test(l));
+    if (lib > 2) check('a full library: Spelunking blinked', blinked, log);
+    else check('one card left after the draw: Spelunking not blinked', !blinked && log.some(l => /cast Swords to Plowshares/.test(l)), log);
+  }
+});
+
 console.log('"Exile all creature cards from target player\'s graveyard" is not cast with none in an opponent\'s graveyard (a899 game 17: Crypt Incursion cast at an opponent\'s graveyard of Path to Exile, Arid Mesa and Lightning Helix)');
 row('Crypt Incursion', () => {
   for (const cr of [false, true]) {

@@ -505,6 +505,12 @@ function makePilot(options) {
   // Draws a card's recurring triggers force on you, by when they happen. "May" draws are
   // declined by the kernel when the library is short, so only mandatory ones count here.
   const optional = (rec, e) => /\bmay\b/i.test((e.text || '') + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (rec.a.text || ''));
+  // (tw a901 game 30: Displacer Kitten blinked Spelunking, "When this enchantment enters, draw a card, then you may put a land card from
+  // your hand onto the battlefield", with one card left, twice: decked): a draw with no words of its own is optional only when the
+  // ability's words before it ask ("you may", "If you do"), not for a "may" in a later step
+  const drawOptional = (rec, e) => { if (e.text || (e.condition && e.condition.text)) return optional(rec, e);
+    const t = String(rec.a.text || ''), m = /\b(?:draws?|mills?)\b/i.exec(t); if (!m) return optional(rec, e);
+    const before = t.slice(0, m.index), clause = before.slice(before.lastIndexOf('.') + 1); return /\bmay\b|\bif you do\b/i.test(clause); };
   function forcedDrawsOf(g, def, src) {
     const out = { turn: 0, hit: 0, chain: 0, etb: 0 };
     for (const rec of def.triggers || []) {
@@ -514,7 +520,7 @@ function makePilot(options) {
       // more permanents you don't own, draw three cards", with none of ours not ours): a trigger whose own "if" fails now draws nothing now
       if (tr.condition && ex('drawif')) { let ok = null; try { ok = F.condition(g, tr.condition, { src: src || null }); } catch (_) { ok = null; } if (ok === false) continue; }
       for (const e of rec.a.effects || []) {
-        if ((e.op !== 'draw' && e.op !== 'mill') || optional(rec, e)) continue;
+        if ((e.op !== 'draw' && e.op !== 'mill') || drawOptional(rec, e)) continue;
         const who = e.target && e.target.who;
         if (e.op === 'mill' && who !== 'you' && who !== 'each_player' && who !== 'controller') continue;   // milling yourself empties the library just the same
         if (who && who !== 'you' && who !== 'each_player' && who !== 'controller') continue;
