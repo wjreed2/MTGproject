@@ -2575,7 +2575,13 @@ function makePilot(options) {
     const sacPow = () => { const ps = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o)).map(o => Math.max(0, g.chars(o).power || 0)); return ps.length ? Math.min(...ps) : 0; };
     { const es0 = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []), sacFirst = es0.some(x => x && x.op === 'sacrifice_forced' && x.target && x.target.who === 'you' && x.target.object && [].concat(x.target.object.types || []).includes('creature'));
       const each = es0.filter(x => x && x.op === 'damage' && !x.condition && x.target && x.target.who === 'each_player' && x.n && (x.n.kind === 'fixed' || (sacFirst && x.n.kind === 'variable' && /^that creature's power$/i.test(String(x.n.formula || '').trim())))).reduce((n, x) => n + (x.n.kind === 'fixed' ? +x.n.value || 0 : sacPow()), 0);
-      if (each > 0 && each >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= each))) return true; }
+      if (each > 0 && each >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= each))) return true;
+      // (a559 g15, Acidic Soil at 4 life with five lands: "deals damage to each player equal to the number of lands they control"): each
+      // player's own lands, ours against our life
+      const landsOf = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def && o.def.isLand && (o.home || h) === h).length;
+      const perLand = es0.filter(x => x && x.op === 'damage' && !x.condition && x.target && x.target.who === 'each_player' && x.n && x.n.kind === 'variable' && /^the number of lands (?:they|that player) controls?$/i.test(String(x.n.formula || '').trim())).length;
+      if (perLand && !lossMoot(g)) { const mine = each + perLand * landsOf(g);
+        if (mine > 0 && mine >= g.you.life && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= each + perLand * landsOf(o.game)))) return true; } }
     const k = selfLossStat(d), gk = giftStat(d); if (!k && !gk) return false;
     const e = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.target && x.target.n_targets && x.target.object);
     if (!e) return false;

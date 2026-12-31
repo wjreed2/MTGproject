@@ -1759,5 +1759,13 @@ row('Great Train Heist', () => {
   const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
   check('the protected opponent passed over: aimed at the other, not fizzled', !!ok && log.some(s => /targeting op2$/.test(s)) && !log.some(s => /fizzles/.test(s)), log);
 });
+console.log('"Deals damage to each player equal to the number of lands they control" counts our own lands against our life (a559 game 15: Acidic Soil at 4 life with five lands, dead)');
+row('Acidic Soil', () => {
+  for (const life of [4, 10]) {
+    const { H, g, log } = turn(['Grizzly Bears', 'Acidic Soil', 'Mountain x12'], ['Plains x8'], (H, g) => { for (let i = 0; i < 5; i++) H.put('me:Mountain'); for (let i = 0; i < 6; i++) { H.put('op:Plains'); H.put('op2:Plains'); } H.put('me:Acidic Soil', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Acidic Soil/.test(s));
+    check(`five lands at ${life} life: ${life === 4 ? 'held' : 'cast'}`, life === 4 ? !cast && g.you.life === 4 : cast, [g.you.life, cast]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
