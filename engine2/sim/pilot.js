@@ -1016,10 +1016,18 @@ function makePilot(options) {
     try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(x)) || null;
       const rd = x.rd && x.rd.form ? x.rd : require('./read/sacrifice_forced').read(x, a, d, undefined);
       return rd && rd.form === 'rest' && rd.f && rd.keep && (rd.keep.kinds || []).includes('creature') ? rd : null; } catch (_) { return null; } };
+  // (mix471 g21, Slaughter the Strong held three turns at 8 mana by a board of walls and 1/1s facing a 28/28 trampler: "Each player
+  // chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control", a
+  // branch on its words around the sacrifice): read/sacrifice_forced.js files it as 'rest' with a keep of total power; each player
+  // keeps the best set under that power (chooseKeepPower) and loses the rest
+  const keepPowerRd = x => { const subs = x && x.op === 'branch' && !x.target && x.condition && x.condition.rd && x.condition.rd.k === 'text' ? (x.sub || []) : [x];
+    for (const y of subs) { if (!y || y.op !== 'sacrifice_forced' || y.condition || !y.target || y.target.who !== 'each_player') continue;
+      const rd = y.rd; if (rd && rd.form === 'rest' && rd.keep && Number.isFinite(+rd.keep.power) && rd.keep.power !== null && rd.f && (rd.f.types || []).includes('creature')) return rd; }
+    return null; };
   // (mix456 g20, Spectral Deluge held at five Islands, "Return each creature your opponents control with toughness X or less …"; Ruinous
   // Ultimatum, "Destroy all nonland permanents your opponents control", held in all 146 snapshots it sat in): a one-sided mass bounce or
   // tuck is a sweeper too, and so is one whose kind is only in its words ("nonland permanents": no types)
-  const sweepShape = d => spellEffects(d).some(x => keepEachRd(d, x)) || spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (/^(bounce|tuck)$/.test(x.op) && x.target && x.target.object && x.target.object.controller === 'opp') || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
+  const sweepShape = d => spellEffects(d).some(x => keepEachRd(d, x) || keepPowerRd(x)) || spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (/^(bounce|tuck)$/.test(x.op) && x.target && x.target.object && x.target.object.controller === 'opp') || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
     && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && ((x.target.object.types || []).some(t => /creature|permanent/i.test(t)) || (!(x.target.object.types || []).length && x.target.object.controller === 'opp' && /\bpermanents?\b/i.test(String(x.target.object.text || ''))))
     && (!x.target.object.zone || x.target.object.zone === 'battlefield') && (!x.zone_from || x.zone_from === 'battlefield'));   // (mix23 Crypt Incursion: "exile all creature cards from target player's graveyard" is no sweeper)
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
@@ -1032,6 +1040,10 @@ function makePilot(options) {
     const ch1 = r => r.a.trigger.event === 'saga_chapter' && /^lore_counter=1$/.test(String((r.a.trigger.condition || {}).metric || ''));
     const effs = only ? only : d.isPermanent ? d.triggers.filter(r => r.a.trigger && ((r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length) || ch1(r) || (ex('selfsweep') && r.a.trigger.event === 'saga_chapter'))).flatMap(r => r.a.effects || []) : spellEffects(d);
     const shrink = x => ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t < 0 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))));
+    const kp = !d.isPermanent && effs.map(keepPowerRd).find(Boolean);
+    if (kp) { const lostK = game => { const cs = game.bf.filter(o => o.zone === 'battlefield' && (o.home || game) === game && game.isCreature(o)); let keep; try { keep = new Set(api.chooseKeepPower(game, cs, +kp.keep.power) || []); } catch (_) { keep = new Set(); }
+        return cs.filter(o => !keep.has(o)).reduce((t, o) => t + Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) + (game === g && o.isCommander ? 6 : 0), 0); };
+      return { mine: lostK(g), theirs: g.opps.filter(x => !x.dead && x.game).reduce((t, x) => t + lostK(x.game), 0) }; }
     const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t)) || (x.op === 'destroy' && x.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t)))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1'))) || effs.find(x => keepEachRd(d, x));
     if (!e) return null;
     const eo = e.target.object || {};   // (a keep-one-of-each sacrifice targets players, with no object)
@@ -1043,6 +1055,17 @@ function makePilot(options) {
     let spared = null;
     if (e.op === 'sacrifice_forced') { try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(e)) || null; const rd = e.rd && e.rd.form ? e.rd : require('./read/sacrifice_forced').read(e, a, d, undefined); if (rd && rd.f && (rd.form === 'spared_rest' || (rd.form === 'rest' && keepEachRd(d, e)))) spared = rd; } catch (_) { spared = null; } }
     const f = spared ? Object.assign({}, spared.f, { all: null, controller: null, zone: null }) : Object.assign({}, eo, { all: null, controller: null, zone: null });
+    // (mix471 g21, Expel the Interlopers held from turn 1 to turn 8 into a 28/28 and a 10/10 Hydra, toll 0 / 0; Fell the Mighty the same,
+    // mix460 g12): "with power greater than or equal to the chosen number" and "with power greater than target creature's power" match
+    // nothing without a source. The number chooseNumber picks as it resolves (read from "choose a number between A and B"), or the aim
+    // chooseCreatures picks for 'power_floor', and every creature above it
+    const cast0 = d.isPermanent ? null : g.you.hand.find(o => o.def === d) || null;
+    let cut = null, cn = null;
+    if (cast0 && /\bthe chosen number\b/i.test(String(f.text || ''))) { const m = /\bchoose a number between (\d+) and (\d+)\b/i.exec(String(d.text || '')); if (m) { try { cn = +api.chooseNumber(g, cast0, +m[1], +m[2]); } catch (_) { cn = null; } if (!Number.isFinite(cn)) cn = null; } }
+    if (e.op === 'destroy' && e.rd && e.rd.form === 'power_floor' && !e.rd.below && g.foreignBf) {
+      const legal = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      let aim = null; try { aim = (api.chooseCreatures(g, legal, 1, 'power_floor', { src: cast0 }) || [])[0] || null; } catch (_) { aim = null; }
+      if (aim) cut = (aim.home || g).chars(aim).power; }
     let n = null;
     if (e.op === 'damage') { if (x != null && e.n && e.n.kind === 'x') n = x; else { try { n = F.quantity(g, e.n, {}, null); } catch (_) { n = null; } } }
     if (shrink(e)) { let k = null; if (e.n && e.n.kind !== 'x') { try { k = F.quantity(g, e.n, {}, null); } catch (_) { k = null; } } n = e.pump ? -e.pump.t * (e.n ? (k == null ? 1 : k) : 1) : (e.n && e.n.kind === 'x' ? null : k); }
@@ -1058,7 +1081,7 @@ function makePilot(options) {
     const dies = (game, o) => {
       if (things) { let h2; try { h2 = !game.isCreature(o) && F.matches(g, f, o, null); } catch (_) { h2 = false; } return !!h2 && !game.chars(o).keywords.has('indestructible'); }
       if (!game.isCreature(o)) return false;
-      let hit; try { hit = F.matches(g, game === g && tapsFor(o) ? Object.assign({}, f, { tapped: null }) : f, o, null); } catch (_) { hit = true; }   // (the caster's view, as it resolves: "the number of cards in your hand" is ours)
+      let hit; try { hit = cut != null ? game.chars(o).power > cut : F.matches(g, game === g && tapsFor(o) ? Object.assign({}, f, { tapped: null }) : f, o, cn != null ? cast0 : null); } catch (_) { hit = true; }   // (the caster's view, as it resolves: "the number of cards in your hand" is ours)
       if (!hit) return false;
       const c = game.chars(o);
       // tw r13 game 40 (Blasphemous Act cast into Lyra Dawnbringer and Avacyn, Angel of Hope alone): lethal damage destroys (704.5g),
@@ -1075,8 +1098,9 @@ function makePilot(options) {
       return vs.reduce((t, v) => t + v, 0) - (keepOne && vs.length ? Math.max(...vs) : 0) - (spared && !things && vs.length ? (game === g || spared.form === 'rest' ? Math.max(...vs) : Math.min(...vs)) : 0); };
     // A spell in our hand has left it by the time it resolves ("the number of cards in your hand": Nightmare Unmaking): out while counted.
     const hand = g.you.hand, at = d.isPermanent ? -1 : hand.findIndex(o => o.def === d), held = at >= 0 ? hand.splice(at, 1)[0] : null;
+    const had = cast0 && Object.prototype.hasOwnProperty.call(cast0, "chosenNumber"), was = cast0 ? cast0.chosenNumber : undefined; if (cn != null) cast0.chosenNumber = cn;
     try { return { mine: oneSided ? 0 : lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) }; }
-    finally { if (held) hand.splice(at, 0, held); }
+    finally { if (held) hand.splice(at, 0, held); if (cn != null) { if (had) cast0.chosenNumber = was; else delete cast0.chosenNumber; } }
   }
   // A modal spell with a mode that sweeps (Perplexing Test, Austere Command): estimate() scores a mass removal that also hits
   // our side -50 and a modal spell by its best mode, so such a spell was never a sweeper and never cast. Each sweeping mode's
@@ -2373,6 +2397,16 @@ function makePilot(options) {
     }
     // A spell that only helps its target, with no creature of our own it could target: held (never a gift to an opponent).
     if (g.table && helpsItsTarget(d) && !g.bf.some(o => (o.home || g) === g && g.isCreature(o) && effects.legalTarget(g, o, { src: obj }))) return -1;
+    // (u mix472 g21: Reckless Charge, "Target creature gets +3/+0 and gains haste until end of turn", cast from hand and again from
+    // flashback on Quicksilver, Brash Blur, which then stayed home): a sorcery-speed pump of one target creature, on our own turn, is
+    // cast only before our combat on a creature of ours that, pumped, would attack (pumpAttacks, as the self-pumps)
+    if (g.table && g.table.active === g && !d.isPermanent && !isInstant(d) && !castTriggers(g, obj)) {
+      const es = spellEffects(d);
+      if (es.length && es.every(e => e && (e.op === 'pump' || e.op === 'grant_keyword') && e.target && e.target.n_targets === 1 && !(e.target.object || {}).all)) {
+        if (g.phase !== 'main1') return -1;
+        const mine = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o) && !o.tapped && effects.legalTarget(g, o, { src: obj }));
+        let any = false; for (const o of mine) { const hs = es.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || ''))); if ((!o.sick || hs || g.hasKw(o, 'haste')) && pumpAttacks(g, o, es)) { any = true; break; } }
+        if (!any) return -1; } }
     // Kalamax copies the first instant each turn only while tapped: instants wait until it has attacked.
     if (g.table && g.phase === 'main1' && d.types.has('instant') && g.bf.some(o => !o.tapped && !o.sick && g.isCreature(o) && o.def.triggers.some(r => /your first instant spell each turn, if [^.]* is tapped/i.test(r.a.text || '')))) return -1;
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
@@ -4726,8 +4760,16 @@ function makePilot(options) {
         if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0) && effs.every(e => e.op === 'pump' && e.duration === 'eot' && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))) continue;
         if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && g.phase === 'main1' && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))
           && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || '')))) {
-          const ap = g.attackPlan, wp = g.walkerPlan; let plan = null;
-          try { plan = expertAttack(g); } catch (_) { plan = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+          // (u-105 row on the merge: Charix, the Raging Isle, 0/17, "+X/-X … where X is the number of Islands you control", never in the
+          // plan unpumped): the plan is asked with this one activation's pump on the creature (a fixed pump, an +X/-X read off its count,
+          // one keyword), as pumpAttacks does
+          const mod = { p: 0, t: 0 }; let kws = 0;
+          for (const e of effs) {
+            if (e.op === 'pump') { if (e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)) { mod.p += +e.pump.p; mod.t += +e.pump.t; }
+              else if (e.n && /\+X\/-X\b/.test(String(e.text || a.text || ''))) { let q = 0; try { q = F.quantity(g, e.n, { src: obj }, 0); } catch (_) { q = 0; } if (Number.isFinite(q) && q > 0) { mod.p += q; mod.t -= q; } } }
+            else if (e.keyword && !kws++) mod.kw = String(e.keyword).toLowerCase(); }
+          const ap = g.attackPlan, wp = g.walkerPlan, had = obj.mods, rng = g.rng, pulled = g._pulled; let plan = null;
+          try { obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { obj.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); }
           if (plan && !plan.includes(obj)) continue; }
         // tw a186 g2 (Yue, the Moon Spirit: "Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana
         // cost" activated with only Fierce Guardianship, nothing to counter, and Mox Diamond, no land to discard): a cast from hand only

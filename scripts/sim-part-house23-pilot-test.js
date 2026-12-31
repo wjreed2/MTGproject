@@ -4743,6 +4743,33 @@ row('an untargeted self-pump ("This creature gets +1/+0", granted by an Aura) is
     check(walls ? 'four Craw Wurms: not pumped' : 'open boards: pumped and attacking', walls ? !act : act && atk, log);
   }
 });
+row('a sweep that spares what is under a power line is weighed by what goes over it: Slaughter the Strong, Expel the Interlopers and Fell the Mighty cast into three Craw Wurms beside our Hill Giant, held with our two Wurms facing their Giant (mix471 g21, mix460 g12)', () => {
+  const run = (card, ours, theirs) => turn([card, 'Plains x8', 'Swamp x8', ...ours.map(n => n + ' x4'), 'Hill Giant x10'], [...theirs.map(n => n + ' x4'), 'Island x8'], (H, g) => {
+    lands(H, 3, 'Plains'); lands(H, 3, 'Swamp'); for (const n of ours) { const o = H.put('me:' + n); o.sick = false; }
+    for (const n of theirs) H.put('op:' + n);
+    g.move(g.you.library.find(o => nm(o) === card), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  for (const card of ['Slaughter the Strong', 'Expel the Interlopers', 'Fell the Mighty']) {
+    const re = new RegExp('cast ' + card);
+    const a = run(card, ['Hill Giant'], ['Craw Wurm', 'Craw Wurm', 'Craw Wurm']), b = run(card, ['Craw Wurm', 'Craw Wurm'], ['Hill Giant']);
+    check(card + ': cast into the three Wurms, all three gone, our Giant kept', did(a.log, re) && !a.H.G('op').you.battlefield.some(o => nm(o) === 'Craw Wurm') && a.H.G('me').you.battlefield.some(o => nm(o) === 'Hill Giant'), a.log.filter(s => /cast|sacrifice|destroy|keeps|chooses|aimed/.test(s)));
+    check(card + ': held with our two Wurms facing their Giant', !did(b.log, re), b.log.filter(s => /cast/.test(s)));
+  }
+});
+row('a sorcery pump of one creature of ours is cast only on one that, pumped, attacks: Reckless Charge (in hand, flashback in the graveyard) not cast for a summoning-sick Grizzly Bears facing four Craw Wurms; with open boards, cast and the Bears attack (mix472 g21: cast twice on Quicksilver, Brash Blur, then home)', () => {
+  for (const walls of [true, false]) {
+    const H = mk({ me: ['Grizzly Bears', 'Reckless Charge x2', 'Mountain x12'], op: ['Craw Wurm', 'Craw Wurm', 'Plains x8'], op2: ['Craw Wurm', 'Craw Wurm', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Mountain'); const b = H.put('me:Grizzly Bears'); b.sick = true;
+    const rcs = g.you.library.filter(o => nm(o) === 'Reckless Charge'); g.move(rcs[0], 'hand'); g.move(rcs[1], 'graveyard');
+    if (walls) { H.put('op:Craw Wurm'); H.put('op:Craw Wurm'); H.put('op2:Craw Wurm'); H.put('op2:Craw Wurm'); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), cast = did(log, /cast Reckless Charge/), atk = did(log, /attack with Grizzly Bears/);
+    check(walls ? 'four Craw Wurms: not cast' : 'open boards: cast, Bears attack', walls ? !cast : cast && atk, log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
