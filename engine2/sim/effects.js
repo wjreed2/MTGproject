@@ -1647,6 +1647,12 @@ function chosenPlayer(g, e, ctx, ai) {
       if (os.length) deckPick = { opp: os[0] };
     }
     if (deckPick) pick = deckPick;
+    // twin-a1 (a523 g6, Tree of Perdition at toughness 33 aimed at the opponent at 8, who went to 33): "exchange target opponent's life
+    // total with this creature's toughness" names the opponent with the most life (the exchange costs them the most)
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && e.op === 'lose_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'aim') {
+      const top = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((x, y) => y.game.you.life - x.game.you.life)[0];
+      if (top) pick = { opp: top };
+    }
     // mix155 g40 (Sudden Impact and Gaze of Adamaro, "deals damage to target player equal to the number of cards in that player's
     // hand", both aimed at the opponent with the least life and no cards): a damage or life loss whose amount is counted on the
     // player it targets goes to an opponent it kills, else to the one it hits hardest

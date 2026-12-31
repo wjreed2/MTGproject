@@ -1683,5 +1683,10 @@ row('Phyrexian Devourer', () => {
   const ok = H.activate('me:Phyrexian Devourer');
   check('Hill Giant exiled (mana value 4): four +1/+1 counters', !!ok && hg.zone === 'exile' && (pd.counters || {})['+1/+1'] === 4, [ok, hg.zone, pd.counters, H.skips()]);
 });
+console.log('"Exchange target opponent\'s life total with this creature\'s toughness" names the opponent with the most life, not the one at the least (a523 game 6: Tree of Perdition at toughness 33 took an opponent at 8 up to 33)');
+row('Tree of Perdition', () => {
+  const { H, g } = turn(['Tree of Perdition', 'Swamp x12'], ['Plains x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Swamp'); const o = H.put('me:Tree of Perdition'); o.setT = 33; o.sick = false; g.dirty(); H.G('op').you.life = 8; H.G('op2').you.life = 39; });
+  check('the opponent at 39 goes to 33, the one at 8 stays', H.G('op').you.life === 8 && H.G('op2').you.life === 33, [H.G('op').you.life, H.G('op2').you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
