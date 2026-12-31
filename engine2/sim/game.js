@@ -12744,6 +12744,9 @@ class Game {
   }
   syncExiledWith() {
     if (!this.table) return;
+    // (a842 game 32: Jeleva's stand-in for an opponent's Extract from Darkness left in our exile once the card was cast and in its
+    // owner's graveyard, then cast again): a stand-in whose card has left exile is gone
+    for (const x of this.you.exile.slice()) if (x.stolen && x.stolen.held && x.stolen.card && x.stolen.card.zone !== 'exile') this.you.exile.splice(this.you.exile.indexOf(x), 1);
     const ks = this.castFromEach().filter(k => k.zone === 'exile_with'), kc = this.rules().castFrom.filter(k => k.zone === 'exile_counter' && !k.ownOnly);
     // T20: "you may play cards you don't own with stash counters on them from exile" (Tinybones): any other player's exiled card with that counter
     if (kc.length) for (const h of this.table.games) if (h !== this) for (const c of h.you.exile.slice()) {

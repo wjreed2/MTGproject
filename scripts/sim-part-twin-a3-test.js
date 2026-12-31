@@ -1717,5 +1717,17 @@ row('Welcome to the Fold', () => {
   check('Llanowar Elves taken, Craw Wurm left', H.bf('me').includes('Llanowar Elves') && H.bf('op').some(n => /Craw Wurm/.test(n)), [H.bf('me'), H.log(/Welcome|control|target/, 5)]);
 });
 
+console.log('A card "exiled with" our permanent and cast from another player\'s exile is cast once, its stand-in in our exile gone with it (a842 game 32: Jeleva cast an opponent\'s Extract from Darkness on two attacks; the card then in its owner\'s graveyard twice, a delve gap)');
+row("Jeleva, Nephalia's Scourge", () => {
+  const H = mk({ me: ['Plains x20'], op: ['Extract from Darkness', 'Hill Giant', 'Plains x20'], op2: ["Jeleva, Nephalia's Scourge", 'Island x10', 'Swamp x10', 'Mountain x10'] }, { ai: true, cards }); const g = H.G('op2'), op = H.G('op');
+  const ex = H.find('op:Extract from Darkness'); op.you.library = [ex].concat(op.you.library.filter(o => o !== ex));
+  H.put('op:Hill Giant', 'graveyard');
+  H.cast("op2:Jeleva, Nephalia's Scourge", { pool: ['U', 'B', 'R', 'C'] }); H.ref("op2:Jeleva, Nephalia's Scourge").o.sick = false;
+  g.syncExiledWith();
+  for (let i = 0; i < 2; i++) { H.turn('op2', { attack: [["op2:Jeleva, Nephalia's Scourge", 'op']] }); g.syncExiledWith(); }
+  const n = z => H.t.games.reduce((k, h) => k + h.you[z].filter(o => o.def.name === 'Extract from Darkness').length, 0);
+  check('cast once: in op\'s graveyard once, in no exile', H.log(/cast Extract from Darkness/, 9).length === 1 && op.you.graveyard.filter(o => o.def.name === 'Extract from Darkness').length === 1 && n('exile') === 0, [H.log(/cast Extract/, 9), n('graveyard'), n('exile')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

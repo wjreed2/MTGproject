@@ -22623,6 +22623,10 @@ function castNow(g, e, ctx, rd, ff) {
       const mvEq = rd.mvEq ? mvCapOf({ mvCap: rd.mvEq }, ctx, g) : null;
       if (rd.mvEq && mvEq == null) return skip(g, ctx, 'cast from exile: X not known');
       let cands = (g.table ? g.table.games : [g]).filter(h => !rd.ownOnly || h === g).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && (!rd.types || rd.types.some(t => o.def.types.has(t))) && (mvEq == null || (o.def.mv || 0) === mvEq) && F.matches(h, ff, o, ctx.src)));
+      // (a842 game 32: Jeleva, Nephalia's Scourge cast an opponent's Extract from Darkness, then again from the stand-in Game#syncExiledWith
+      // had left in its own exile, the card then in its owner's graveyard and exile at once): a stand-in (o.stolen) is not a card of its
+      // own: the real card is the candidate, and one whose card has left exile is none
+      cands = cands.filter(o => !(o.stolen && o.stolen.held && o.stolen.card && (o.stolen.card.zone !== 'exile' || cands.includes(o.stolen.card))));
       if (!cands.length) return false;
       // T257: "choose one of them at random. You may cast it" (River Song's Diary): that one card only
       if (rd.random) { cands = [cands[Math.floor(g.rng() * cands.length)]]; if (cands[0].def.isLand) return false; }
