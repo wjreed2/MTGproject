@@ -3520,6 +3520,11 @@ function makePilot(options) {
     const draws = es.reduce((k, e) => k + (own(e) && e.op === 'draw' ? +e.n.value || 0 : 0), 0), loss = es.reduce((k, e) => k + (own(e) && e.op === 'lose_life' ? +e.n.value || 0 : 0), 0);
     if (!draws && !loss) return false;
     return endToll(g, { hand: g.you.hand.length - (g.you.hand.includes(obj) ? 1 : 0) + draws }) + loss >= L; };
+  // a617 game 18 (Noxious Revival escaped ten times off Underworld Breach in one turn, 20 life paid: "Put target card from a graveyard
+  // on top of its owner's library" each time over the last one): a spell that only puts a graveyard card on top of a library is cast
+  // once a turn: a second one puts its card over the first, nothing drawn between
+  const topTuckAgain = (g, obj) => { const d = obj && obj.def; if (!d || d.isPermanent || !g.castNames || !g.castNames.has(d.name)) return false;
+    const effs = spellEffects(d); return effs.length > 0 && effs.every(e => e && e.op === 'return_from_gy' && e.zone_to === 'library' && e.library_position === 'top'); };
   const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj) || poisonCast(g, obj) || endCast(g, obj) || (obj.zone === 'hand' && lethalAfterPay(g, obj, 'hand'))));
   // w301 game 45 (Dream Halls casts "for 0" and a free Edgar Markov under an opponent's Lavinia, Azorius Renegade, "Whenever an opponent
   // casts a spell, if no mana was spent to cast it, counter that spell": each one countered): a cast paying no mana is not made into it
@@ -3544,6 +3549,7 @@ function makePilot(options) {
       if (decksUs(g, obj)) return;
       if (poisonCast(g, obj)) return;
       if (endCast(g, obj)) return;   // (mix177 g3: Sign in Blood beside our own Vislor Turlough)
+      if (topTuckAgain(g, obj)) return;
       if (tollBlocks(g, obj)) return;   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)

@@ -1845,5 +1845,13 @@ row('Breath of Dreams', () => {
     check(`${lands} lands: ${lands ? 'pays {2}, kept' : 'sacrificed'}`, lands ? !!bears && log.some(s => /pays \{2\}/.test(s)) : !bears && log.some(s => /sacrifice Grizzly Bears/.test(s)), [lands, !!bears, log.slice(0, 6)]);
   }
 });
+console.log('A spell that only puts a graveyard card on top of a library is cast once a turn (a617 game 18: Noxious Revival escaped ten times off Underworld Breach in one turn, 20 life paid)');
+row('Noxious Revival', () => {
+  const { g, log } = turn(['Hill Giant', 'Noxious Revival', 'Underworld Breach', 'Lightning Bolt', 'Grizzly Bears', 'Craw Wurm', 'Forest x20'], ['Plains x8'], (H, g) => {
+    for (let i = 0; i < 4; i++) H.put('me:Forest'); H.put('me:Underworld Breach'); H.put('me:Noxious Revival', 'graveyard'); for (let i = 0; i < 12; i++) H.put('me:Forest', 'graveyard');
+    H.put('me:Lightning Bolt', 'graveyard'); H.put('me:Grizzly Bears', 'graveyard'); H.put('me:Craw Wurm', 'graveyard'); });
+  const n = log.filter(s => /cast Noxious Revival/.test(s)).length;
+  check('cast at most once', n <= 1, [n, g.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
