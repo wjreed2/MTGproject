@@ -4639,6 +4639,23 @@ row('a fixed amount of damage to a target creature or planeswalker only is remov
   check('Lithomantic Barrage cast: 5 damage to the Serra Angel', did(a.log, /cast Lithomantic Barrage/) && did(a.log, /5 damage to op's Serra Angel/), a.log.filter(s => /cast|damage/.test(s)));
   check('Flame Slash held: 4 damage does not kill a 6/6', !did(b.log, /cast Flame Slash/), b.log.filter(s => /cast/.test(s)));
 });
+row('a spell whose steps are rows on its target\'s own size is removal of what fits: Welcome to the Fold cast at an opponent\'s Wind Drake, held into a Craw Wurm (its madness row not this cast\'s) (mix447 g18)', () => {
+  const run = foe => turn(['Welcome to the Fold', 'Island x8', 'Hill Giant x10'], [foe, 'Island x8'], (H, g) => {
+    lands(H, 4, 'Island'); H.put('op:' + foe); g.move(g.you.library.find(o => nm(o) === 'Welcome to the Fold'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run('Wind Drake'), b = run('Craw Wurm');
+  check('cast: control of the Wind Drake gained', did(a.log, /gain control of op's Wind Drake/), a.log.filter(s => /cast|control/.test(s)));
+  check('held into the Craw Wurm (toughness 4)', !did(b.log, /cast Welcome to the Fold/), b.log.filter(s => /cast/.test(s)));
+});
+row('a rummage of our own hand ("discard any number / up to two cards, then draw that many") with nothing we would pitch does nothing: Steal the Show not cast with no instant or sorcery in our graveyard and only the spell in hand, an opponent\'s Grizzly Bears there; with spare lands in hand, cast at ourselves (mix438 g8)', () => {
+  for (const sp of ['Steal the Show']) for (const spare of [false, true]) {
+    const r = turn([sp, 'Mountain x12', 'Hill Giant x10'], ['Grizzly Bears', 'Plains x8'], (H, g) => {
+      lands(H, spare ? 8 : 4, 'Mountain'); g.move(g.you.library.find(o => nm(o) === sp), 'hand'); H.put('op:Grizzly Bears');
+      if (spare) for (let i = 0; i < 3; i++) g.move(g.you.library.find(o => nm(o) === 'Mountain'), 'hand'); });
+    const cast = did(r.log, new RegExp('cast ' + sp));
+    check(sp + (spare ? ': three spare lands in hand: cast, and we discard and draw' : ': nothing to pitch: not cast'), spare ? cast && did(r.log, /me discards 3 cards/) && did(r.log, /me draws 3/) : !cast, r.log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

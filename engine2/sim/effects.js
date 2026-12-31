@@ -1823,7 +1823,13 @@ function lootChain(e, ctx) { if (!e || e.op !== 'draw') return false; const xs =
   const out = xs.filter(x => x.op === 'discard' || x.op === 'exile'); if (!out.length || out.some(x => x.op === 'exile' && x.zone_from !== 'hand')) return false;
   if (xs.some(x => x !== e && x.op !== 'draw' && x.op !== 'discard' && x.op !== 'exile' && x.op !== 'create_token')) return false;
   const drawn = xs.filter(x => x.op === 'draw').reduce((k, x) => k + (nOf(x) || 0), 0), lost = out.reduce((k, x) => k + (nOf(x) == null ? 1 : nOf(x)), 0); return drawn > 0 && drawn >= lost; }
-function aiSelf(e, ctx) { if (lootChain(e, ctx)) return true; const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => (PLAYER_HARM_OPS.has(o) || (i > 0 && o === 'damage' && (e.op === 'reveal' || e.op === 'look_at'))) && !(i === 0 && sc)); }
+// (u mix438 g8, Steal the Show's "Target player discards any number of cards, then draws that many cards" aimed at an opponent, who
+// pitched nothing): a discard whose size the target player chooses (read/discard.js any / upTo), with only draws after it about that
+// player, is a rummage: ours to take, at an opponent their free choice
+function rummageTp(e, ctx) { if (!e || e.op !== 'discard') return false; let rd = null; try { rd = e.rd && e.rd.form ? e.rd : RDI.readIn(e, null, ctx.src && ctx.src.def); } catch (_) { rd = null; }
+  if (!rd || rd.form !== 'n' || !(rd.any || rd.upTo) || rd.random || rd.f) return false;
+  const rest = ctx.tpChainEffs || []; return rest.length > 0 && rest.every(x => x && x.op === 'draw'); }
+function aiSelf(e, ctx) { if (lootChain(e, ctx) || rummageTp(e, ctx)) return true; const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => (PLAYER_HARM_OPS.has(o) || (i > 0 && o === 'damage' && (e.op === 'reveal' || e.op === 'look_at'))) && !(i === 0 && sc)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || dmgSrcOpp(g, ctx) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || (ctx.chooseOpp && ctx.chooseOpp.opp) || null; }   // (t326 Keeper of the Dead: the opponent chosen as it was activated)   // (tpLast: "target player … that player controls", Yosei)
 // T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player

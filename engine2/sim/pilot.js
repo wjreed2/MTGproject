@@ -374,7 +374,11 @@ function makePilot(options) {
       // (mix440 g20, Power of Persuasion held all game: "Choose target creature an opponent controls, then roll a d20. 1—9 | Return it
       // to its owner's hand. 10—19 | … top or bottom of their library. 20 | Gain control of it …", worth 0 by estimate): a spell whose
       // every step is a row of its own die roll, a row aimed at an opponent's permanent, is removal as a plain one is
-      const rollRows = es => es.length > 0 && es.every(e => e && e.op === 'branch' && e.condition && /^d20_(?:roll|row)$/.test(String(e.condition.metric || '')) && (e.sub || []).length) && es.some(e => e.sub.some(effects.isPhantom));
+      // (mix447 g18, Welcome to the Fold held five turns at 9-12 mana: "Gain control of target creature if its toughness is 2 or less. If this
+      // spell's madness cost was paid, instead …", both steps branches): a row on the target's own size ("if its …", "if that creature …")
+      // is that too, its filter carrying the size (enemyTargetValue)
+      const rowOn = e => /^d20_(?:roll|row)$/.test(String(e.condition.metric || '')) || /^if (?:its|it|that creature)\b/i.test(String(e.condition.text || '').trim());
+      const rollRows = es => es.length > 0 && es.every(e => e && e.op === 'branch' && e.condition && (e.sub || []).length) && es.some(e => rowOn(e) && e.sub.some(effects.isPhantom));
       const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom) || rollRows(rec.a.effects || []));
       // (house C4, Blue Sun's Zenith held 30 rounds: a spell with {X} in its cost is judged at an X of three, never at an unknown X)
       for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, def.cost && def.cost.x ? { phantomList, x: 3, estDef: def } : { phantomList, estDef: def });   // (estDef: mix27, the spell weighed, for chooseSacAny)
@@ -1120,7 +1124,10 @@ function makePilot(options) {
   function enemyTargetValue(g, def) {
     const mvCap = destroyMvCap(g, def, null);
     let best = 0;
-    for (const rec of def.statics) for (const e of (ex('edict') ? flat(rec.a.effects) : rec.a.effects || [])) {
+    // (Welcome to the Fold: "If this spell's madness cost was paid, instead …" weighed a cast from hand at any creature): a row only a
+    // madness cast takes is not this cast's
+    const unpaid = l => (l || []).filter(e => !(e && e.op === 'branch' && e.condition && /\bmadness cost was paid\b/i.test(String(e.condition.text || ''))));
+    for (const rec of def.statics) for (const e of (ex('edict') ? flat(unpaid(rec.a.effects)) : rec.a.effects || [])) {
       // An edict: each opponent gives up the creature they value least, so it is worth the sum of those.
       const who = e.target && e.target.who;
       if (ex('edict') && e.op === 'sacrifice_forced' && (who === 'each_opponent' || who === 'target_opponent' || who === 'target_player' || who === 'each_player')) {
@@ -1486,6 +1493,15 @@ function makePilot(options) {
   }
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
+    // (u mix438 g8, Steal the Show cast for its mode "Target player discards any number of cards, then draws that many cards" with nothing
+    // in hand to pitch; Cathartic Pyre, Tersa Lightshatter, Greasewrench Goblin, Daretti's +2 the same words): a rummage of our own hand,
+    // any number or up to N, does nothing when our own pick of what to discard as it resolves (chooseDiscardUpTo) is none; the "that
+    // many" draw after a step that does nothing draws none
+    if (e.op === 'discard' && e.target && (e.target.who === 'you' || e.target.who === 'target_player') && (e.target.up_to || /^any number\b/i.test(String((e.n && e.n.formula) || '').trim())) && !g.isHuman && g.you && g.pilot && g.pilot.chooseDiscardUpTo) {
+      const src = ctx && ctx.src, n = e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : g.you.hand.length;
+      let ps = [1]; try { ps = g.pilot.chooseDiscardUpTo(g, n, { src, only: o => o !== src }) || []; } catch (_) { ps = [1]; }
+      if (!ps.length) return true; }
+    if (prevDead && e.op === 'draw' && /^that many(?: cards)?$/i.test(String((e.n && e.n.formula) || '').trim())) return true;
     // (u, 28 Dec open item: Abandoned Air Temple's "Put a +1/+1 counter on each creature you control" activated under an opponent's
     // Vorinclex, Monstrous Raider, every counter halved to none): a counter on the source itself that it can't get, or that a
     // halving takes to 0
