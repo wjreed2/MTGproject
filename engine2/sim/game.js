@@ -2976,6 +2976,21 @@ class Game {
    * A replacement of this draw (def.rdReps.draw: who, cond, may, effect): 'skip', { n, lose } (draw that many instead), or
    * null. "You may skip": the AI skips only a draw from an empty library; the person is asked (pilot.chooseReplacement).
    */
+  /** (v, mix611 g5: draws activated turn after turn under Possessed Portal, "If a player would draw a card, that player skips that draw
+   * instead", Waterlogged Grove sacrificed for one): every draw of this player is skipped now (a skip that is not optional and holds
+   * at any time), so a draw does nothing (effects.js estimate). The same reading as drawReplaced. */
+  drawsSkipped() {
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      const list = o.def.rdReps && o.def.rdReps.draw;
+      if (!list || !list.length || o.neutered || o.phasedOut || o.faceDown) continue;
+      for (const d of list) {
+        if ((d.who === 'you' && h !== this) || (d.who === 'opp' && h === this)) continue;
+        if (d.effect !== 'skip' || d.may || d.dsOnly || d.cond || d.selfCtr) continue;
+        return true;
+      }
+    }
+    return false;
+  }
   drawReplaced(dsFirst) {
     for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
       const list = o.def.rdReps && o.def.rdReps.draw;
@@ -9840,6 +9855,17 @@ class Game {
         if (!this.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && x.def.isLegendary && this.isCreature(x) && effects.legalTarget(this, x, { src: obj }))) return false;
         continue;
       }
+      // (v, mix621 g2: Shuri, Wakandan Inventor's "Target artifact you control becomes a copy of a second target artifact you control"
+      // activated with one artifact): read/copy_permanent.js become_target's two targets, two different permanents
+      if (e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.first && e.rd.second && !e.rd.second.exCtr) {
+        const pool = this.bf.concat(this.foreignBf()).filter(x => x.zone === 'battlefield' && !x.phasedOut && effects.legalTarget(this, x, { src: obj }));
+        const fits = (w, x) => { const h = x.home || this; if (w.you && h !== this) return false; if (w.legendary && !x.def.isLegendary) return false;
+          if (w.sub && !F.hasSub(h, x, w.sub)) return false;
+          return !(w.types || []).length || w.types.some(t => (t === 'creature' ? h.isCreature(x) : t === 'permanent' ? true : (h.chars(x).types || x.def.types).has(t))); };
+        const A = pool.filter(x => fits(e.rd.first, x)), B = pool.filter(x => fits(e.rd.second, x));
+        if (!A.some(x => B.some(y => y !== x))) return false;
+        continue;
+      }
       if (e.op === 'return_from_gy' && e.rd && e.rd.form === 'self' && e.rd.attachedTo === 'target creature') {
         if (!(this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(x => x !== obj && x.zone === 'battlefield' && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return false;
         continue;
@@ -11645,7 +11671,7 @@ class Game {
     { const ce = (a.effects || []).find(e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.object && /^(?:target )?(?:commander|token) that entered (?:the battlefield )?this turn$/i.test(String(e.target.object.text || '').trim()));
       if (ce && !this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(o.home || this, Object.assign({}, ce.target.object, { controller: null }), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
-    if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) && !this.targetsAvailable(a.effects, obj)) return null;
+    if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second) && !this.targetsAvailable(a.effects, obj)) return null;   // (v, mix621 g2: any become_target's two targets, Shuri, Wakandan Inventor)
     if (this.actTimingWhy(obj, rec, rd)) return null;
     let tapOther = null, extra = null, tapCands = null;
     const X = o => { extra = Object.assign(extra || {}, o); };

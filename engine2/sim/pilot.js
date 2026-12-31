@@ -1259,6 +1259,17 @@ function makePilot(options) {
         // (the skill switched off, these words are worth nothing, as they were before filter.js read them: a382 Riveteers Charm)
         if (!sup && /\bwith the (?:greatest|highest) (?:mana value|power)\b/i.test((e.target.object && e.target.object.text) || '')) continue;
         const f = Object.assign({ types: ['creature'] }, e.target.object, { controller: null }, sup ? { text: null } : {});
+        // (Blasphemous Edict, "Each player sacrifices thirteen creatures", held with five Craw Wurms against none of ours: read as one
+        // creature each): an edict of a fixed number above one takes that many of each player's least; one that takes ours too is a
+        // sweep, worth what it takes of theirs over ours when it is one worth making (sweepNow)
+        const nn = e.n && e.n.kind === 'fixed' ? +e.n.value : 1;
+        if (ex('edictn') && !sup && nn > 1) {
+          const take = cs => cs.map(o => threat(g, o)).sort((a, b) => a - b).slice(0, nn).reduce((a, v) => a + v + 2, 0);
+          const per2 = g.livingOpps().map(p => take(p.game.bf.filter(o => F.matches(p.game, f, o, null))));
+          const theirs = who === 'each_opponent' || who === 'each_player' ? per2.reduce((a, b) => a + b, 0) : Math.max(0, ...per2);
+          const mineV = who === 'each_player' ? take(g.bf.filter(o => (o.home || g) === g && F.matches(g, f, o, null))) : 0;
+          best = Math.max(best, !mineV ? theirs : sweepNow(g, mineV, theirs) > 0 ? theirs - mineV : 0);
+          continue; }
         const per = g.livingOpps().map(p => { const cs = p.game.bf.filter(o => F.matches(p.game, f, o, null)); return cs.length ? (sup ? Math.max(...cs.map(o => threat(g, o))) : Math.min(...cs.map(o => threat(g, o)))) + 2 : 0; });
         const mine = who === 'each_player' ? g.bf.filter(o => F.matches(g, f, o, null)).length : 0;
         best = Math.max(best, who === 'each_opponent' || who === 'each_player' ? (mine ? 0 : per.reduce((a, b) => a + b, 0)) : Math.max(0, ...per));

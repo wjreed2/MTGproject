@@ -4977,6 +4977,23 @@ row('a land\'s colour from a mana ability that makes nothing now is no colour: a
     for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
   check('Forest played, not the City', did(r.log, /play Forest/) && !did(r.log, /play Three Tree City/), r.log.filter(s => /play|cast/.test(s)));
 });
+row('a draw while every draw of ours is skipped does nothing: Spectral Sailor is not activated under Possessed Portal (v, mix611 g5)', () => {
+  for (const portal of [false, true]) {
+    const { log } = turn(['Spectral Sailor', 'Possessed Portal', 'Island x12'], ['Plains x8'], H => { lands(H, 6, 'Island'); H.put('me:Spectral Sailor').sick = false; if (portal) H.put('me:Possessed Portal'); });
+    check(portal ? 'under Possessed Portal: not activated' : 'no Portal: activated', did(log, /activate Spectral Sailor/) === !portal, log.slice(0, 8));
+  }
+});
+
+row('an edict of a fixed number above one takes that many: Blasphemous Edict ("each player sacrifices thirteen creatures") cast with our Vampire Nighthawk against five Craw Wurms, held with three of ours against three of theirs', () => {
+  for (const [mine, theirs] of [[1, 5], [3, 3]]) {
+    const r = turn(['Blasphemous Edict', 'Swamp x12', 'Vampire Nighthawk x8', 'Swamp x4'], ['Craw Wurm x8', 'Forest x8'], (H, g) => {
+      lands(H, 6, 'Swamp'); for (let i = 0; i < mine; i++) H.put('me:Vampire Nighthawk'); for (let i = 0; i < theirs; i++) H.put('op:Craw Wurm');
+      g.move(g.you.library.find(o => nm(o) === 'Blasphemous Edict'), 'hand');
+      for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+    const cast = did(r.log, /cast Blasphemous Edict/);
+    check(mine + ' of ours, ' + theirs + ' of theirs: ' + (theirs > mine ? 'cast' : 'held'), theirs > mine ? cast : !cast, r.log.filter(s => /cast|sacrifice/.test(s)));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

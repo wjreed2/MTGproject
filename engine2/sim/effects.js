@@ -27462,6 +27462,8 @@ function estimate(g, list, ctx) {
         // each turn", with the turn's card drawn): a draw for us while we can't draw (Table lock no_draw), or one_draw with a card drawn
         // this turn, draws nothing (Game#draw)
         if (g.table && g.phase !== 'setup' && g.you && (() => { try { return !!g.table.locked(g, 'no_draw') || (!!g.table.locked(g, 'one_draw') && (g.you.drawnThisTurn || 0) >= 1); } catch (_) { return false; } })()) break;
+        // (v, mix611 g5): every draw of ours skipped by a replacement (Possessed Portal; Game#drawsSkipped): nothing
+        if (g.phase !== 'setup' && g.drawsSkipped && g.drawsSkipped()) break;
         // an opponent's "whenever an opponent draws a card, … damage to them / they lose life" (Razorkin Needlehead, Sheoldred):
         // the life each card costs; a draw that would kill is never worth it, one that leaves little life is not worth it either
         // twin a3 (Shamanic Revelation's "draw a card for each creature you control" with no creature): a counted draw that counts

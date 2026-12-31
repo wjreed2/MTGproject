@@ -3723,5 +3723,13 @@ row('an activated ability whose target card is moved out of exile needs one in a
   }
 });
 
+row('"becomes a copy of a second target" needs two different permanents that fit: Shuri, Wakandan Inventor activatable only with two artifacts of ours (v, mix621 g2)', () => {
+  for (const two of [false, true]) {
+    const H = table(['Shuri, Wakandan Inventor', 'Sol Ring', 'Mind Stone', 'Island x10']); const g = H.G('me');
+    const s = H.put('me:Shuri, Wakandan Inventor'); for (let i = 0; i < 3; i++) H.put('me:Island'); H.put('me:Sol Ring'); if (two) H.put('me:Mind Stone');
+    check(two ? 'Sol Ring and Mind Stone: activatable' : 'only Sol Ring: not activatable', !!g.activatable(s, s.def.activated[0]) === two, H.bf('me'));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
