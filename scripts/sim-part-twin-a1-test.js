@@ -2224,5 +2224,14 @@ row('Parker Luck', () => {
   }
 });
 
+console.log('A target player\'s hand revealed for a pick is aimed at an opponent holding cards (tw a3678 game 26: Divest at an opponent with an empty hand)');
+row('Divest', () => {
+  const H = table(['Divest', 'Swamp x20'], ['Plains x8'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); }
+  H.G('op').you.life = 5; H.put('op2:Hill Giant', 'hand'); H.settle();
+  H.cast('me:Divest', { pool: ['B'] }); H.settle();
+  check('Divest makes the opponent holding Hill Giant discard it', H.z('op2', 'graveyard').includes('Hill Giant'), [H.z('op2', 'hand'), H.z('op2', 'graveyard'), H.log(/Divest|reveal|discard/i, 5)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
