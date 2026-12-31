@@ -2070,5 +2070,16 @@ row('Timeless Witness', () => {
   }
 });
 
+console.log('"with mana value 4, 5, or 6": a list of mana values (a733: Kozilek\'s Unsealing, read as mana value 4 only, and a filter gap)');
+row("Kozilek's Unsealing", () => {
+  for (const nm of ['Air Elemental', 'Grizzly Bears']) {
+    const H = table(['Hill Giant', "Kozilek's Unsealing", 'Air Elemental', 'Grizzly Bears', 'Island x8'], ['Plains x8']); const g = H.G('me');
+    H.put("me:Kozilek's Unsealing");
+    H.cast('me:' + nm);
+    const spawn = H.bf('me').filter(n => /Eldrazi Spawn/.test(n)).length;
+    check(`${nm} (mana value ${nm === 'Air Elemental' ? 5 : 2}): ${nm === 'Air Elemental' ? 'two' : 'no'} Eldrazi Spawn, no gap`, spawn === (nm === 'Air Elemental' ? 2 : 0) && H.skips().length === 0, [H.bf('me'), H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

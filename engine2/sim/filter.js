@@ -51,6 +51,8 @@ function interpretText(text) {
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // twin (Padishah Emperor Shaddam IV: "target creature with the greatest power among creatures your opponents control"): the
   // greatest (or tied for it) among the creatures of the source's controller's opponents
+  // (twin-a1 a733, Kozilek's Unsealing: "Whenever you cast a spell with mana value 4, 5, or 6", a gap): a list of mana values
+  eat(/\bwith mana value (\d+), (\d+),? or (\d+)\b/g, (g, o) => { const m = /\bwith mana value (\d+), (\d+),? or (\d+)\b/.exec(key); return !!m && [+m[1], +m[2], +m[3]].includes(o.def.mv || 0); });
   eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
     return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
   // a382 (Riveteers Charm: "Target opponent sacrifices a creature or planeswalker they control with the greatest mana value among
