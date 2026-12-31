@@ -11,6 +11,7 @@ const RAA = require('./read/any_activate');   // T158: "Any player may activate 
 const RM = require('./read/add_mana');
 const RA = require('./read/activated');   // P11: ability costs read once (a.rd)
 const RD_CS = require('./read/counter_spell');   // (chooseCounter taxPaid: a counter's "unless its controller pays")
+const RGC = require('./read/gain_control');   // (swapTwoGain: an exchange of two targets, rd.two)
 const minusSelf = (r, d) => RA.read(r.a, d).parts.some(p => p.k === 'counter_self' && p.kind === '-1/-1');   // "Put a -1/-1 counter on this creature"
 // Counters that hurt the permanent's controller (removing them helps that player).
 const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
@@ -1221,6 +1222,20 @@ function makePilot(options) {
   // in all 35 games it sat in: its amount read as no stat): twice the power is a bite too, of double the damage
   const biteTwice = e => !!(e && e.rd && e.rd.amount == null && e.n && e.n.kind === 'variable' && /^(?:equal to )?twice its power$/i.test(String(e.n.formula || '').trim()));
   const biteOf = e => !!(e && e.op === 'damage' && !e.condition && e.rd && e.rd.from === 'aim_own' && ((e.rd.amount === 'stat' && e.rd.stat === 'power') || biteTwice(e)) && e.target && e.target.object && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature'));
+  /** An "exchange control of two target <kind>" (rd.two): the pair effects.js picks (one of ours for an opponent's, sharing a type
+   *  when the words ask; chooseExchangeTwo when they don't), and its gain to us: theirs' threat less ours'. None of ours: nothing. */
+  function swapTwoGain(g, rd) {
+    if (rd.notYours) return 0;
+    const TY = rd.share === 'permanent' ? ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'] : ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'];
+    const isT = (o, t) => t === 'creature' ? (o.home || g).isCreature(o) : !!(o.def.types && o.def.types.has(t));
+    const kind = o => { const n2 = rd.noun2 || 'creature'; return n2 === 'permanent' || isT(o, n2); };
+    const ok = o => o.zone === 'battlefield' && !o.phasedOut && kind(o) && (!rd.nonleg || !(o.def.supertypes && o.def.supertypes.has('legendary')))
+      && (!rd.noncreature || !(o.home || g).isCreature(o)) && (!rd.nonbasic || !(o.def.supertypes && o.def.supertypes.has('basic'))) && (!rd.nonland || !o.def.isLand);
+    const mineAll = g.bf.filter(o => (o.home || g) === g && ok(o)), theirsAll = g.foreignBf().filter(o => ok(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+    const share = (a, b) => TY.some(t => isT(a, t) && isT(b, t));
+    const pair = rd.share ? api.chooseExchangePair(g, mineAll.concat(theirsAll), share, null) : api.chooseExchangeTwo(g, mineAll.concat(theirsAll), null);
+    return pair && pair.length === 2 ? Math.max(0, threat(g, pair[1]) - threat(g, pair[0])) : 0;
+  }
   function enemyTargetValue(g, def) {
     const mvCap = destroyMvCap(g, def, null);
     let best = 0;
@@ -1268,8 +1283,13 @@ function makePilot(options) {
           const dies = h.isCreature(o) ? !h.chars(o).keywords.has('indestructible') && h.chars(o).toughness - (o.damage || 0) <= n : o.def.types && o.def.types.has('planeswalker') && ((o.counters || {}).loyalty || 0) <= n;
           if (dies) best = Math.max(best, threat(g, o)); }
         continue; }
+      // (mix539 g10, Role Reversal, "Exchange control of two target permanents that share a permanent type", held twelve turns with
+      // Kharn the Betrayer of ours and the opponent's 7/7: the words matched no permanent, so it was worth nothing): an exchange of two
+      // targets (read/gain_control.js rd.two) is worth what the pair the resolution picks (effects.js) takes over what it gives
+      if (e.op === 'gain_control' && ex('swaptwo')) { let rd = null; try { rd = RGC.of(e, {}); } catch (_) { rd = null; }
+        if (rd && rd.form === 'exchange' && rd.two) { best = Math.max(best, swapTwoGain(g, rd)); continue; } }
       if (!effects.isPhantom(e) || e.op === 'counter_spell' || (e.op === 'tap' && !lock)) continue;
-      if (e.op === 'fight' && !g.bf.some(o => g.isCreature(o))) continue;
+      if (e.op === 'fight'&& !g.bf.some(o => g.isCreature(o))) continue;
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
       // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
       const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
@@ -6317,6 +6337,16 @@ function makePilot(options) {
       const pw = o => { const h = o.home || g; return h.isCreature(o) ? h.chars(o).power : (o.def.mv || 0); };
       const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => pw(a) - pw(b)), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => pw(b) - pw(a));
       return mine.length && theirs.length ? [mine[0], theirs[0]] : [];
+    },
+    /** An exchange of two targets sharing a type (Role Reversal, Shifting Loyalties): the one of ours and the opponent's, sharing a
+     *  type (share), whose swap gains the most (their threat less ours); none that gains, none. */
+    chooseExchangePair(g, cands, share, src) {
+      let best = [], gain = 0;
+      const mine = cands.filter(o => (o.home || g) === g), theirs = cands.filter(o => (o.home || g) !== g);
+      // (t326, The Trickster-God's Heist: the Saga itself, its last chapter to come, is not ours to offer; none that gains, the
+      // resolution's own pair)
+      for (const a of mine) { if (a === src) continue; const ta = threat(g, a); for (const b of theirs) { if (!share(a, b)) continue; const d = threat(g, b) - ta; if (d > gain) { gain = d; best = [a, b]; } } }
+      return best;
     },
     chooseOkoExchange(g, own, opposing, src) {
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });

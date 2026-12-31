@@ -7380,6 +7380,9 @@ const OPS = {
             // <kind>" case is T201's chooseExchangeTwo below, whose human twin asks for both)
             if (g.isHuman && (rd.notYours || rd.share) && g.pilot.chooseEnemyTargets) return cands.length >= 2 ? g.pilot.chooseEnemyTargets(g, cands, 2, 'gain_control', () => cands, true).slice(0, 2) : [];
             if (rd.notYours || rd.share) {
+              // (mix539 g10, Role Reversal: the cheapest of ours for the dearest of theirs sharing a type was our Island for their Forest,
+              // with our 5/1 and their 7/7 there): one of ours, the pilot's pair by what it gains (chooseExchangePair)
+              if (!rd.notYours && g.pilot.chooseExchangePair) { const r = g.pilot.chooseExchangePair(g, cands, share, src); if (r && r.length === 2) return r; }
               // the best pair under two different controllers (yours first, unless it may not be yours)
               const val = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0) + (o.def.mv || 0);
               const mine = rd.notYours ? [] : cands.filter(o => (o.home || g) === g).sort((a, b) => val(a) - val(b));
@@ -27841,8 +27844,12 @@ function graveyardReady(g, list, ctx, min) {
     // Revival's "on top of its owner's library" does nothing for us with theirs)
     const pool = e.op === 'reanimate' && e.target && e.target.who === 'any' && g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard) : g.you.graveyard;
     if (xCap != null) return pool.some(c => c !== src && (c.def.mv || 0) <= xCap && F.matches(g, f, c, src));
-    // a reanimation spell also wants something worth the card (`min` mana value)
-    return pool.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
+    // a reanimation spell also wants something worth the card (`min` mana value)…
+    // (v, mix578 g23: Unearth's "target creature card with mana value 3 or less" held five turns beside a 3-drop and a 2-drop in our
+    // graveyard, then cycled): …unless its own target is capped below that: no card it can take is ever bigger, so any that fits
+    const mc = o.mv_cmp, cap = mc && +mc.n === +mc.n ? (mc.op === '<=' ? +mc.n : mc.op === '<' ? +mc.n - 1 : null) : null;
+    const minE = cap != null && min && cap < min ? 0 : min;
+    return pool.some(c => c !== src && F.matches(g, f, c, src) && (!minE || e.op !== 'reanimate' || c.def.mv >= minE));
   });
 }
 

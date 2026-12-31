@@ -569,7 +569,7 @@ function interpretText(text) {
     return was != null && o.madeBySrcMoves === was;
   });
   eat(/\bone or more target\b/g, null);   // trip3 (Touch of Darkness: "One or more target creatures become black"): the count is the effect's
-  eat(/\b(?:(?:that )?you|but) don'?t own\b/g, (g, o) => !!(o.stolen || (o.ownerCard && o.ownerCard.h && o.ownerCard.h !== (o.home || g))));   // T20: a permanent another player owns (Arvinox: a stand-in, Game#borrow)
+  eat(/\b(?:(?:that )?you|but) don'?t own\b/g, (g, o) => !!(o.stolen || (o.ownerCard && o.ownerCard.h && o.ownerCard.h !== (o.home || g)) || (['exile', 'graveyard', 'library', 'hand'].includes(o.zone) && g.you && Array.isArray(g.you[o.zone]) && !g.you[o.zone].includes(o))));   // (v, mix578 g17: Sentinel of Lost Lore's "target card you don't own in exile": a card in another player's exile, graveyard, library or hand)   // T20: a permanent another player owns (Arvinox: a stand-in, Game#borrow)
   eat(/\b(?:that (?:was|were) )?put there from (?:their|your|its owner'?s|that player'?s) library this turn\b/g, (g, o) => !!o.fromLibTurn && o.fromLibTurn === (g.table ? g.table.turnId() : g.turnKey));   // T20 (Captain N'ghathrod)
   // T20: "target creature that has an activated ability with {T} in its cost" (Magewright's Stone): mana abilities are activated abilities too (605.1a)
   eat(/\b(?:that |which )?(?:has|have) an activated ability with \{t\} in its cost\b/gi, (g, o) => ['activated', 'manaAbilities'].some(k => (o.def[k] || []).some(r => { const a = r && (r.a || r); return !!(a && ((a.cost && a.cost.tap) || /^\{T\}|, \{T\}[,:]/.test(String(a.text || '')))); })));

@@ -3692,5 +3692,17 @@ row('Daily Bugle Reporters: "from your graveyard" mode legal only with a fitting
   }
 });
 
+row('a target card moved out of exile is one in an exile: Sentinel of Lost Lore\'s Adventure modes legal only with such a card in the right exile (v, mix578 g17)', () => {
+  for (const [where, m1, m2] of [[null, false, false], ['me', true, false], ['op', false, true]]) {
+    const H = table(['Sentinel of Lost Lore', 'Bonecrusher Giant', 'Forest x20'], ['Bonecrusher Giant', 'Plains x8']); const g = H.G('me');
+    if (where) H.put(where + ':Bonecrusher Giant', 'exile');
+    const d = H.put('me:Sentinel of Lost Lore', 'hand'); const e = d.def.triggers[0].a.effects[0];
+    const ok = i => !!g.targetsAvailable(e.modes.options[i], d, { words: e.modes.options[i][0].text });
+    check(`return-to-hand mode with ${where || 'no'} Bonecrusher Giant in exile: ${m1}`, ok(0) === m1, g.you.exile.map(o => o.def.name));
+    check(`bottom-of-library mode with ${where || 'no'} Bonecrusher Giant in exile: ${m2}`, ok(1) === m2, g.you.exile.map(o => o.def.name));
+    check('exile-a-graveyard mode always legal', ok(2));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -4938,6 +4938,31 @@ row('+1/+1 counters on each creature target player controls are nothing with no 
   }
 });
 
+row('an exchange of two targets sharing a type is worth the pair it gains, not nothing for words that match no permanent: Role Reversal with our Gray Ogre and their Craw Wurm (and their lands) cast, taking the Wurm, not a land for a land; with our Hill Giant and their Gray Ogre, held (mix539 g10: held twelve turns)', () => {
+  for (const good of [true, false]) {
+    const [mine, theirs, land] = good ? ['Gray Ogre', 'Craw Wurm', 'Forest'] : ['Hill Giant', 'Gray Ogre', 'Mountain'];
+    const r = turn(['Role Reversal', 'Island x8', 'Mountain x8', 'Hill Giant x6', 'Gray Ogre'], [theirs, land + ' x8'], (H, g) => {
+      lands(H, 5, 'Island'); lands(H, 5, 'Mountain'); H.put('me:' + mine); H.put('op:' + theirs); for (let i = 0; i < 3; i++) H.put('op:' + land);
+      g.move(g.you.library.find(o => nm(o) === 'Role Reversal'), 'hand');
+      for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+    const cast = did(r.log, /cast Role Reversal/);
+    check(good ? 'our Ogre for their Wurm: cast' : 'our Wurm for their Ogre: held', good ? cast && did(r.log, /gain control of op's Craw Wurm/) : !cast, r.log.filter(s => /cast|control of/.test(s)));
+  }
+});
+row('a payment keeps back the sources another spell in hand needs when every land makes a wanted colour: Hill Giant {3}{R} paid from four Islands and four Mountains leaves two Islands and a Mountain, and Role Reversal {U}{U}{R} is cast too (mix539 g10)', () => {
+  const r = turn(['Role Reversal', 'Island x8', 'Mountain x8', 'Hill Giant x6', 'Gray Ogre'], ['Craw Wurm', 'Forest x8'], (H, g) => {
+    lands(H, 4, 'Island'); lands(H, 4, 'Mountain'); H.put('me:Gray Ogre'); H.put('op:Craw Wurm');
+    g.move(g.you.library.find(o => nm(o) === 'Role Reversal'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('Hill Giant and Role Reversal both cast', did(r.log, /cast Hill Giant/) && did(r.log, /cast Role Reversal/), r.log.filter(s => /cast|control of/.test(s)));
+});
+row('a reanimation whose own target is capped below the size a reanimator waits for takes any card that fits: Unearth returns Gifted Aetherborn (v, mix578 g23)', () => {
+  for (const gy of [false, true]) {
+    const { log } = turn(['Unearth', 'Gifted Aetherborn', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); if (gy) H.put('me:Gifted Aetherborn', 'graveyard'); g.move(g.you.library.find(o => nm(o) === 'Unearth'), 'hand'); });
+    check(gy ? 'Gifted Aetherborn in our graveyard: Unearth cast' : 'nothing in our graveyard: not cast', did(log, /cast Unearth/) === gy, log.slice(0, 8));
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

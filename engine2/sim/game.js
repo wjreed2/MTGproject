@@ -8010,11 +8010,23 @@ class Game {
     const wants = s => s.units.some(u => [...String(u)].some(ch => want.has(ch)));
     if (!q.tap.some(id => wants(byId.get(id)))) return q;
     const ok = this.poolOk(obj);
-    let q2 = null; try { q2 = planPayment(cost, this.you.pool, src.map(s => (wants(s) ? Object.assign({}, s, { late: (s.late || 0) + 1 }) : s)), ok); } catch (_) { q2 = null; }
-    if (!q2 || (q2.tap.length === q.tap.length && q2.tap.every(id => q.tap.includes(id)))) return q;
     const fits = plan => { const left = src.filter(s => !plan.tap.includes(s.id)); let n = 0; for (const c of rest) { try { if (planPayment(c, plan.poolAfter, left, ok)) n++; } catch (_) {} } return n; };
-    if (fits(q2) <= fits(q) || this.planHurt(q2, src) > this.planHurt(q, src)) return q;
-    return Game.planUsed(q2, src);
+    let best = null, bestN = fits(q);
+    { let q2 = null; try { q2 = planPayment(cost, this.you.pool, src.map(s => (wants(s) ? Object.assign({}, s, { late: (s.late || 0) + 1 }) : s)), ok); } catch (_) { q2 = null; }
+      if (q2 && !(q2.tap.length === q.tap.length && q2.tap.every(id => q.tap.includes(id))) && fits(q2) > bestN && this.planHurt(q2, src) <= this.planHurt(q, src)) { best = q2; bestN = fits(q2); } }
+    // (mix539 g10, Role Reversal {U}{U}{R} beside Hill Giant {3}{R}, four Islands and four Mountains: every land made a colour the
+    // hand wanted, so none was kept back and three Islands paid the generic) with every land wanted, none of one colour to keep back:
+    // the sources one other spell's pips need, each spell in turn, one source a pip, single-colour sources first
+    let cur = best || q, curN = bestN; const seen = new Set();
+    for (const c of rest) { if (curN >= rest.length) break;
+      const pips = (c.pips || []).map(String).filter(x => x.length === 1 && 'WUBRG'.includes(x)), key = pips.slice().sort().join('');
+      if (!pips.length || seen.has(key)) continue; seen.add(key);
+      const keep = new Set(), cand = src.filter(x => !x.oneShot && !x.linked && (x.input || 0) + (x.inputPips || []).length === 0).sort((x, y) => x.units.length - y.units.length || Math.max(...x.units.map(u => String(u).length)) - Math.max(...y.units.map(u => String(u).length)));
+      for (const ch of pips) { const x = cand.find(x => !keep.has(x.id) && x.units.some(u => String(u).includes(ch))); if (x) keep.add(x.id); }
+      let q2 = null; try { q2 = planPayment(cost, this.you.pool, src.map(x => (keep.has(x.id) ? Object.assign({}, x, { late: (x.late || 0) + 1 }) : x)), ok); } catch (_) { q2 = null; }
+      if (!q2) continue; const n = fits(q2); if (n > curN && this.planHurt(q2, src) <= this.planHurt(q, src)) { cur = q2; curN = n; }
+    }
+    return cur !== q ? Game.planUsed(cur, src) : q;
   }
   /**
    * mix257 g10 (Selvala, Heart of the Wilds, "{G}, {T}: Add X mana in any combination of colors", X 10, left untapped while nine
@@ -9914,6 +9926,17 @@ class Game {
         const mvX = e.op === 'play_from_zone' && this._runX != null && /\bcard with mana value x from a graveyard\b/i.test(String(e.text || '')) ? this._runX : null;   // (T326 day A: Halo Forager, read/play_from_zone.js mvX)
         const gyFit = gys.flat().filter(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })());
         if (gyFit.length < (o2 && o2.count ? targetsNeeded(e, o2.words) : 1)) return false;
+        continue;
+      }
+      // (v, mix578 g17: Sentinel of Lost Lore's "Return target card you own in exile that has an Adventure" chosen in every game with
+      // our exile empty, its "Exile target player's graveyard" passed over): a target card moved out of exile is one in an exile,
+      // ours for "you own", an opponent's for "you don't own"; words the filter can't read ask only for some card there
+      if (f.zone === 'exile' && e.zone_from === 'exile') {
+        const exs = (theirs ? [] : [this.you.exile]).concat(own || !this.table ? [] : this.livingOpps().map(p => p.game.you.exile));
+        const rq = f.text ? F.interpretText(f.textHead || f.text) : null, plain = rq && rq.words.length && !rq.words.every(w => F.subWord(this, w));
+        const fx = Object.assign({}, any, { zone: null }, plain ? { text: null, textHead: null, rdq: null } : {});
+        const exFit = exs.flat().filter(o => o !== obj && (() => { try { return F.matches(this, fx, o, obj); } catch (_) { return false; } })());
+        if (exFit.length < (o2 && o2.count ? targetsNeeded(e, o2.words) : 1)) return false;
         continue;
       }
       // "target spell" (Hullbreaker Horror's "return target spell you don't control"): a spell on the stack other than this
