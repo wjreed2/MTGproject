@@ -1021,6 +1021,8 @@ function makePilot(options) {
         // battlefield this turn", none yet): an edict of a counted number that counts nothing now takes nothing
         if (e.n && e.n.kind !== 'fixed') { let n = null; try { n = F.quantity(g, e.n, { src: null, announcing: true }, 1); } catch (_) { n = null; } if (n === 0) continue; }
         const sup = ex('edictmax') && /\bwith the (?:greatest|highest) (?:mana value|power)\b/i.test((e.target.object && e.target.object.text) || '');
+        // (the skill switched off, these words are worth nothing, as they were before filter.js read them: a382 Riveteers Charm)
+        if (!sup && /\bwith the (?:greatest|highest) (?:mana value|power)\b/i.test((e.target.object && e.target.object.text) || '')) continue;
         const f = Object.assign({ types: ['creature'] }, e.target.object, { controller: null }, sup ? { text: null } : {});
         const per = g.livingOpps().map(p => { const cs = p.game.bf.filter(o => F.matches(p.game, f, o, null)); return cs.length ? (sup ? Math.max(...cs.map(o => threat(g, o))) : Math.min(...cs.map(o => threat(g, o)))) + 2 : 0; });
         const mine = who === 'each_player' ? g.bf.filter(o => F.matches(g, f, o, null)).length : 0;
