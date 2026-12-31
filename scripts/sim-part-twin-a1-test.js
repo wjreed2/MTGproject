@@ -1879,5 +1879,18 @@ row('Rakshasa Vizier', () => {
   for (const o of cs) g.move(o, 'exile'); H.settle();
   check('three +1/+1 counters, no gap', ((v.counters || {})['+1/+1'] || 0) === 3 && H.skips().length === 0, [v.counters, H.skips()]);
 });
+console.log('A prepared creature\'s spell is held by the cast gates (a406 game 100: Arc of Fortune cast off a prepared Variable Chaser at 2 life into an opponent\'s Spellshock, dead)');
+row('Variable Chaser // Arc of Fortune', () => {
+  for (const life of [2, 10]) {
+    const H = table(['Hill Giant', 'Variable Chaser // Arc of Fortune', 'Island x12'], ['Spellshock', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 6; i++) H.put('me:Island'); const v = H.put('me:Variable Chaser // Arc of Fortune'); v.prepared = true; v.sick = false; H.put('op:Spellshock');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; real.mainPhase(g); }, main2: () => {} });
+    const cast = H.log(/./, 99999).slice(n0).some(s => /cast Arc of Fortune/.test(s));
+    check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [life, g.you.life, cast]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
