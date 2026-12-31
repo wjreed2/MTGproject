@@ -2071,6 +2071,17 @@ function makePilot(options) {
             finally { g._ritual = false; }
             if (!buys) return true; } } catch (_) { /* leave it */ } }
       return false; }
+    // tw a897 game 29 (Rain of Filth on turn 1, "Until end of turn, lands you control gain 'Sacrifice this land: Add {B}.'", with one
+    // Swamp and nothing its mana could reach): as a ritual, the mana sacrificing our lands makes has to reach a card in hand (or the
+    // commander) the mana left after it could not pay for
+    if (e.op === 'grant_ability' && e.granted && e.granted.kind === 'mana' && /^sacrifice this land$/i.test(String(e.granted.cost_other || '').trim()) && e.target && e.target.who === 'you'
+      && e.target.object && e.target.object.all && (e.target.object.types || []).includes('land') && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && g.table && g.table.active === g && !g._ritual && g.you) {
+      const sp = ctx.src, lands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isLandObj && g.isLandObj(o)).length;
+      const left = g.available() - (sp.def.mv || 0), after = left + lands, mvOf = o => (o.def.mv || 0) + (o.isCommander ? 2 * (g.you.commanderCasts || 0) : 0);
+      g._ritual = true; let buys = true;
+      try { buys = g.you.hand.filter(o => o !== sp && o.def && !o.def.isLand && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []).some(o => mvOf(o) > left && mvOf(o) <= after); }
+      catch (_) { buys = true; } finally { g._ritual = false; }
+      if (!buys) return true; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
       // (tw a3670 game 92, Lifestream's Blessing: "If this spell was cast from exile, you gain twice X life", cast from the hand): a
       // branch on the zone the spell is cast from, another zone

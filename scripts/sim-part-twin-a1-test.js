@@ -2351,6 +2351,19 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('A spell that lets our lands be sacrificed for mana is cast only for what that mana reaches (a897 game 29: Rain of Filth on turn 1 with one Swamp, nothing to spend it on)');
+row('Rain of Filth', () => {
+  for (const sw of [1, 4]) {
+    const { H, log } = turn(['Rain of Filth', 'Demonic Tutor', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', sw); H.put('me:Rain of Filth', 'hand'); H.put('me:Demonic Tutor', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Rain of Filth/.test(l));
+    if (sw > 1) check('four Swamps and a Craw Wurm drawn (its mana reaches the Wurm): cast', cast, log);
+    else check('one Swamp, only Demonic Tutor: held', !cast, log);
+  }
+});
+
 console.log('A search of our library for a card type it holds none of is not cast (a891 game 19: Fabricate cast after Skyship Weatherlight exiled every artifact: "finds nothing")');
 row('Fabricate', () => {
   for (const ring of [false, true]) {
