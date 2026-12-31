@@ -2188,5 +2188,17 @@ row('Slimefoot and Squee', () => {
   }
 });
 
+console.log('A creature spell with power 4, 5, or 6 is read as the list (a821: Sarkhan\'s Unsealing, a filter gap)');
+row("Sarkhan's Unsealing", () => {
+  for (const nm of ['Craw Wurm', 'Grizzly Bears']) {
+    const H = table(['Hill Giant', "Sarkhan's Unsealing", 'Craw Wurm', 'Grizzly Bears', 'Forest x30'], ['Plains x8']); const g = H.G('me');
+    H.put("me:Sarkhan's Unsealing"); H.settle();
+    const tot = () => ['op', 'op2'].reduce((k, s) => k + H.G(s).you.life, 0), t0 = tot();
+    H.cast('me:' + nm, { pool: ['G', 'G', 'G', 'G', 'G', 'G'] }); H.settle();
+    const lost = t0 - tot();
+    check(nm + ': ' + (nm === 'Craw Wurm' ? '4 damage' : 'nothing') + ', no gap', lost === (nm === 'Craw Wurm' ? 4 : 0) && H.skips().length === 0, [lost, H.skips(), H.log(/Unsealing|damage/i, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

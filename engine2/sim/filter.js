@@ -51,6 +51,10 @@ function interpretText(text) {
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // twin (Padishah Emperor Shaddam IV: "target creature with the greatest power among creatures your opponents control"): the
   // greatest (or tied for it) among the creatures of the source's controller's opponents
+  // (twin-a1 a821, Sarkhan's Unsealing: "Whenever you cast a creature spell with power 4, 5, or 6", a gap): a list of powers, the
+  // spell's as it is cast (its printed power off the battlefield)
+  eat(/\bwith power (\d+), (\d+),? or (\d+)\b/g, (g, o) => { const m = /\bwith power (\d+), (\d+),? or (\d+)\b/.exec(key); if (!m) return false;
+    let p = 0; try { p = o.zone === 'battlefield' ? (o.home || g).chars(o).power : (o.def.basePower != null ? +o.def.basePower : 0); } catch (_) { p = 0; } return [+m[1], +m[2], +m[3]].includes(p || 0); });
   // (twin-a1 a733, Kozilek's Unsealing: "Whenever you cast a spell with mana value 4, 5, or 6", a gap): a list of mana values
   eat(/\bwith mana value (\d+), (\d+),? or (\d+)\b/g, (g, o) => { const m = /\bwith mana value (\d+), (\d+),? or (\d+)\b/.exec(key); return !!m && [+m[1], +m[2], +m[3]].includes(o.def.mv || 0); });
   eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
