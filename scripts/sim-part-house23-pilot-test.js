@@ -5309,6 +5309,19 @@ row('an optional draw whose "if you do" discard costs all our life in an opponen
   check('at 2 life Sol Ring is cast and nothing is discarded, life stays 2; at 20 the loot discards a card', did(lo.log, /cast Sol Ring/) && !did(lo.log, /discards/) && lo.g.you.life === 2 && did(hi.log, /discards/), [lo.log.filter(s => /Riddle|discard|Megrim|life/.test(s)), hi.log.filter(s => /Riddle|discard/.test(s))]);
 });
 
+row('a sacrifice loop pays what each death of ours costs: Ashnod\'s Altar with Lesser Masticore (persist) beside Melira, Sylvok Outcast at 12 life under the opponent\'s Syr Konrad, the Grim (1 damage to each opponent when another creature dies) is not run; without Syr Konrad it may be, alive either way (mix849 g6: run from 25 life to 0)', () => {
+  for (const sk of [true, false]) {
+    const r = turn(["Ashnod's Altar", 'Lesser Masticore', 'Melira, Sylvok Outcast', 'Forest x10'], ['Syr Konrad, the Grim', 'Plains x8'], (H, g) => { lands(H, 3, 'Forest'); H.put("me:Ashnod's Altar"); H.put('me:Melira, Sylvok Outcast'); H.put('me:Lesser Masticore'); if (sk) H.put('op:Syr Konrad, the Grim'); g.you.life = 12; });
+    const n = r.log.filter(x => /activate Ashnod's Altar/.test(x)).length;
+    check(`${sk ? 'under Syr Konrad: not run' : 'no Syr Konrad'}, alive`, (!sk || n === 0) && r.g.you.life > 0, [n, r.g.you.life]);
+  }
+});
+row('an attack trigger\'s "lose X life, where X is the number of opponents you attacked this turn" is an attack toll of one at least: Kurn, Son of Mogh does not attack at 1 life, attacks at 5 (mix858 g4: attacked at 1 life, out)', () => {
+  for (const [life, att] of [[1, false], [5, true]]) {
+    const r = turn(['Kurn, Son of Mogh', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); const k = H.put('me:Kurn, Son of Mogh'); k.sick = false; k.enteredTurn = -5; g.you.life = life; });
+    check(`Kurn at ${life} life: ${att ? 'attacks' : 'stays home'}, alive`, did(r.log, /attack with Kurn/) === att && r.g.you.life > 0, r.log.filter(x => /attack|out|life/.test(x)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

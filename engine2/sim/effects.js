@@ -1771,7 +1771,10 @@ function chosenPlayer(g, e, ctx, ai) {
      counts; one they will already kill is passed over for the opponent closest to dying (mix201 g44, Blood Artist's "target player
      loses 1 life", a batch of deaths all aimed at an opponent at 1 life: a target player aimed at an opponent too) */
   if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && e.n.kind === 'fixed' && e.n.value > 0) {
-    const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && it.obj === ctx.src) || (it.src && it.src === ctx.src) || (it.ctx.src && it.ctx.src === ctx.src));
+    // (r, mix853 g16: Tendrils of Agony's six storm copies all aimed at the opponent on 3 life, the four the original and the first
+    // copy left fizzling while another opponent lived on 5): a copy of a spell (copyOf) is the same source as the spell and its other copies
+    const fam = o => (o && o.isCopy && o.copyOf) || o, me = fam(ctx.src);
+    const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && fam(it.obj) === me) || (it.src && it.src === ctx.src) || (it.ctx.src && fam(it.ctx.src) === me));
     // (mix208 g32, Blood Artist beside Bastion of Remembrance: the fixed loss our other triggers on the stack, or waiting to go on it,
     // deal each opponent counts too)
     const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);

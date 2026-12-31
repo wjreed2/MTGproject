@@ -3836,5 +3836,13 @@ row('a morph cost of mana alone, filed as an activated ability, is the face-up c
   }
 });
 
+row('storm copies of a "target player loses N life" spell count the copies already aimed: Tendrils of Agony after three Ornithoppers with one opponent on 4 life and one on 10 sends two drains at each, none fizzles (r, mix853 g16: six copies at the opponent on 3 life, four fizzled)', () => {
+  const H = table(['Tendrils of Agony', 'Ornithopter x5', 'Swamp x20']);
+  puts(H, 'me', 'Swamp', 4); for (let i = 0; i < 3; i++) H.cast('me:Ornithopter');
+  H.G('op').you.life = 4; H.G('op2').you.life = 10;
+  H.cast('me:Tendrils of Agony');
+  check('the 4-life opponent at 0, the other at 6, no fizzle', H.G('op').you.life <= 0 && H.G('op2').you.life === 6 && !H.log(/fizzles/, 40).length, [H.G('op').you.life, H.G('op2').you.life, H.log(/fizzles|targeting|copy/, 20)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

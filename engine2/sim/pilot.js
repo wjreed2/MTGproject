@@ -5869,6 +5869,12 @@ function makePilot(options) {
     if (!outs.length) return false;
     if (g.sacKey !== g.turnKey) { g.sacKey = g.turnKey; g.sacCount = 0; }
     if (g.sacCount >= 400) return false;
+    // (p, mix849 g6: Lesser Masticore fed to Ashnod's Altar beside Melira, Sylvok Outcast, 25 times from 25 life under an opponent's
+    // Syr Konrad, the Grim, "Whenever another creature dies, … deals 1 damage to each opponent": out): a creature sacrificed here pays
+    // what each death of ours costs (deathToll, ownDeathToll); a loop is not run while that is our life, nor at all when its only
+    // gain is mana and each pass costs life
+    const toll = g.table && !lossMoot(g) ? (() => { try { return deathToll(g, null) + ownDeathToll(g); } catch (_) { return 0; } })() : 0;
+    if (toll > 0 && toll >= g.you.life) return false;
     let deathValue = 0, drainPer = 0;
     for (const src of g.bf) for (const rec of src.def.triggers) {
       const tr = rec.a.trigger;
@@ -5892,7 +5898,7 @@ function makePilot(options) {
       const outDr = o.mana ? 0 : (o.rec.a.effects || []).reduce((z, x) => z + (x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
       const cands = creatures.filter(c => c !== o.obj && (outDr + dieDraws(g, c) === 0 || outDr + dieDraws(g, c) <= g.you.library.length));
       const est = o.mana ? 0 : effects.estimate(g, o.rec.a.effects, { src: o.obj });
-      const worth = deathValue > 0 || (o.mana ? cands.some(comesBack) : est > 0);
+      const worth = deathValue > 0 || (o.mana ? cands.some(comesBack) && !(toll > 0 && drainPer <= 0) : est > 0);
       if (ex('sacval')) {
         const f = sacValueFodder(g, o, cands, deathValue + drainPer > 0 || est > 0);
         if (f && g.useSacOutlet(o, f)) { g.sacCount++; return true; }
@@ -9869,7 +9875,9 @@ function makePilot(options) {
             // (r7 game 51, Ancient Silver Dragon: "Whenever this creature deals combat damage to a player, roll a d20. Draw cards equal to
             // the result", attacking with 13 cards left: drew 14): a die's result, at the most it can roll
             const die = (r.a.effects || []).find(x => x && x.op === 'roll_die' && x.sides);
-            const amt = e => { if (e.n.kind === 'fixed') return +e.n.value || 0; if (die && /^equal to the result$/i.test(String(e.n.formula || '').trim())) return +die.sides || 0; if (e.n.kind !== 'count' || !e.n.of || e.n.of.zone || e.n.of.controller !== 'you') return 0;
+            // (p, mix858 g4: Kurn, Son of Mogh attacking at 1 life, "Whenever Kurn attacks, you draw X cards and lose X life, where X is the
+            // number of opponents you attacked this turn": out): that X is one at least
+            const amt = e => { if (e.n.kind === 'fixed') return +e.n.value || 0; if (die && /^equal to the result$/i.test(String(e.n.formula || '').trim())) return +die.sides || 0; if (/^(?:x, )?(?:where x is )?the number of opponents you attacked this turn$/i.test(String(e.n.formula || '').trim())) return 1; if (e.n.kind !== 'count' || !e.n.of || e.n.of.zone || e.n.of.controller !== 'you') return 0;
               let v = null; try { v = F.quantity(g, e.n, { src: o }, null); } catch (_) { v = null; } return v == null || !Number.isFinite(+v) ? 0 : +v; };
             for (const e of r.a.effects || []) {
               // (r15 game 51: two Dragonhawk, Fate's Tempest, "Whenever ~ enters or attacks, exile the top X cards of your library, where X
@@ -9886,7 +9894,7 @@ function makePilot(options) {
               if (e && e.op === 'draw' && !e.condition && !/\bmay\b/i.test(String(e.text || '')) && e.n && e.n.kind === 'count' && e.n.of && /^(?:attacking creatures|that attacked)$/i.test(String(e.n.of.text || '').trim()) && (!e.target || e.target.who === 'you')) { k += cards ? 1 : per; continue; }
               if (!e || e.condition || optional(r, e) || !e.n) continue;
               if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * amt(e);
-              else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you') && e.n.kind === 'fixed') k += +e.n.value || 0; }
+              else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you') && (e.n.kind === 'fixed' || e.n.kind === 'x' || e.n.kind === 'variable')) k += amt(e); }
             if (!k) continue;
             if (t.event === 'attack') { const rr = g.rules(); k *= 1 + (rr.attackTrigExtra || 0) + (rr.attackTrigExtraAny || 0); }
             // (mix149 Krydle of Baldur's Gate, "whenever you attack": a subject this check cannot read is not a gap of the card)
