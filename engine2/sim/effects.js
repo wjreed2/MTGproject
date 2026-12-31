@@ -1690,8 +1690,11 @@ function chosenPlayer(g, e, ctx, ai) {
       const x = ownLossOnTp(e, ctx).find(x => x && x.op === 'lose_life' && x.target && x.target.who === 'you' && x.n && x.n.kind === 'count' && x.n.gyOf === 'tp');
       const cnt = p => { try { return F.quantity(g, x.n, Object.assign(Object.create(ctx), { tpNow: p }), 0) || 0; } catch (_) { return 0; } };
       const ps = [{ self: true }].concat(g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => ({ opp: o }))).map(p => [p, cnt(p)]);
-      const safe = ps.filter(([, v]) => v < g.you.life).sort((a, b) => b[1] - a[1])[0], least = ps.slice().sort((a, b) => a[1] - b[1])[0];
-      pick = (safe || least || [null])[0];
+      // (a837 game 89: Teysa Karlov at 5 life doubling Corpse Augur's trigger, both aimed at a graveyard of three: 6 lost, dead): the
+      // loss our triggers already on the stack were aimed for (ctx.ownTpLoss) counts too
+      const pend = (g.table.stack || []).reduce((k, it) => k + (it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.ownTpLoss > 0 ? it.ctx.ownTpLoss : 0), 0), room = g.you.life - pend;
+      const safe = ps.filter(([, v]) => v < room).sort((a, b) => b[1] - a[1])[0], least = ps.slice().sort((a, b) => a[1] - b[1])[0];
+      const pk = safe || least || [null]; pick = pk[0]; if (pick && pk[1] > 0) ctx.ownTpLoss = pk[1];
     }
     else if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
     else if (typeof ai === 'function' && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;   // (mix59: Phyrexian Grimoire's caller passes true, no chooser: the default pick below)

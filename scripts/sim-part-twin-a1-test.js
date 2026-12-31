@@ -2452,5 +2452,13 @@ row('Cowardice', () => {
   }
 });
 
+console.log('A doubled "you lose X life, X counted in target player\'s graveyard" trigger counts what the first copy already takes (a837 game 89: Teysa Karlov at 5 life, both Corpse Augur triggers at a graveyard of three)');
+row('Corpse Augur', () => {
+  const H = table(['Corpse Augur', 'Teysa Karlov', 'Wrath of God', 'Plains x20'], ['Hill Giant x5', 'Plains x8'], ['Craw Wurm x5', 'Plains x8']); const g = H.G('me');
+  H.put('me:Corpse Augur'); H.put('me:Teysa Karlov'); puts(H, 'op', 'Hill Giant', 3); H.put('op2:Craw Wurm', 'graveyard'); for (let i = 0; i < 3; i++) H.G('op').move(H.G('op').bf.find(o => o.def.name === 'Hill Giant'), 'graveyard');
+  g.you.life = 5; H.cast('me:Wrath of God');
+  check('5 life, two Corpse Augur triggers: still alive, lost at most 4', !g.eliminated && g.you.life >= 1, [g.you.life, H.log(/Corpse Augur|draws/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
