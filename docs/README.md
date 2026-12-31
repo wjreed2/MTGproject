@@ -45,6 +45,7 @@ This directory is the **persistent source of truth** for MTG Archive product con
 | [27-goldfish-sim.md](./27-goldfish-sim.md) | **v1 kernel, headless:** goldfish simulator that plays a deck from CardIR and reports turns to win; what it models, what it skips, how to review it |
 | [29-playtest-live-driver.md](./29-playtest-live-driver.md) | **v1, terminal + tests:** live-play driver for the playtest pod — a human plays one seat against three sim AI seats; ops / prompts / inward events, adapter interface, the CLI, known gaps |
 | [30-playtest-vs-ai.md](./30-playtest-vs-ai.md) | **v1, off unless configured:** Playtest vs AI — a deck against three engine-driven AI players on the tabletop app; the endpoint, the tabletop adapter, pacing, what the person is asked and when, env vars on both sides, running locally, removing it, known gaps |
+| [31-playtest-table.md](./31-playtest-table.md) | **v1:** Playtest Table — the same engine game at a table the Archive draws itself (no physics, no tabletop app); mats with lands at the back, combat by moving cards, the event log and stream, files, running it, known gaps |
 
 ## Related in-repo docs
 

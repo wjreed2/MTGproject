@@ -4692,6 +4692,18 @@ app.use('/api/playtest', playtestRouter({ db, requireAuth, baseUrl: appBaseUrl, 
     return _gameChangerCache.names;
   } }));
 
+// ── Playtest table ───────────────────────────────────────────────────────────
+// The Archive's own table for the same engine-run game (docs/31-playtest-table.md): playtable.html draws it, no
+// tabletop involved. On unless PLAYTABLE=off. The decks and the judged opponent pool are Playtest vs AI's.
+const { playtableRouter } = require(path.join(__dirname, 'lib', 'playtable', 'routes.js'));
+const { TableSessions: PlaytableSessions } = require(path.join(__dirname, 'lib', 'playtable', 'session.js'));
+const playtableSessions = new PlaytableSessions({ max: Math.max(1, parseInt(process.env.PLAYTABLE_MAX_SESSIONS || '4', 10) || 4), store: require('./lib/playtest/session').simUnreadStore(db) });
+app.use('/api/playtable', playtableRouter({ db, requireAuth, manager: playtableSessions,
+  gameChangers: async () => {
+    if (!_gameChangerCache || Date.now() - _gameChangerCache.fetchedAt >= GAME_CHANGER_CACHE_MS) _gameChangerCache = await fetchGameChangerIndexFromScryfall();
+    return _gameChangerCache.names;
+  } }));
+
 app.put('/api/decks', requireAuth, async (req, res) => {
   const decks = req.body;
   if (!Array.isArray(decks)) return res.status(400).json({ error: 'Expected array' });
@@ -13899,6 +13911,8 @@ async function start() {
   app.get('/d/:token', (req, res) => serveIndex(req, res));
   // Dev harness: verify client(canvas) vs server(sharp) pHash parity for the scanner.
   app.get('/scanner-phash-parity.html', (_req, res) => res.sendFile(path.join(__dirname, 'scanner-phash-parity.html')));
+  // the playtest table's page (docs/31-playtest-table.md); its endpoints ask for the sign-in
+  app.get('/playtable.html', (_req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(__dirname, 'playtable.html')); });
   // Dev/calibration only — Foundation Evaluation Lab (not a user-facing Hybrid mode).
   // Admin session required so it can be opened from the phone app / hosted URL without a desktop.
   function requireAdminPage(req, res, next) {

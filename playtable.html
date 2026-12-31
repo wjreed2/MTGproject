@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Playtest table · MTG Archive</title>
+<meta name="theme-color" content="#0d0904">
+<link rel="icon" type="image/svg+xml" href="/icons/icon-glyph.svg">
+<link rel="preconnect" href="https://cards.scryfall.io">
+<link rel="preconnect" href="https://svgs.scryfall.io">
+<link rel="stylesheet" href="/styles/main.css">
+<link rel="stylesheet" href="/styles/playtable.css">
+</head>
+<body class="glass-mode pt-body">
+<!-- The Archive's own playtest table (docs/31-playtest-table.md): a deck against one to three AI players, run by the
+     rules engine, drawn here as a table of playmats. js/playtable.js draws everything inside #ptApp. -->
+<div class="pt-app" id="ptApp">
+  <header class="pt-bar">
+    <button type="button" class="btn btn-ghost btn-sm pt-back" id="ptBack">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+      <span>Back to deck</span>
+    </button>
+    <div class="pt-title"><strong id="ptDeckName">Playtest table</strong><span id="ptVs"></span></div>
+    <div class="pt-phases" id="ptPhases" aria-label="Turn and step"></div>
+    <div class="pt-tools">
+      <div class="view-toggle pt-speed" id="ptSpeed" role="group" aria-label="Speed">
+        <button type="button" data-v="1.6" title="Slower animations">Slow</button>
+        <button type="button" data-v="1" class="active" title="Normal speed">Normal</button>
+        <button type="button" data-v="0.45" title="Faster animations">Fast</button>
+      </div>
+      <div class="pt-menu-wrap">
+        <button type="button" class="btn btn-outline btn-sm" id="ptStopsBtn" aria-haspopup="true" aria-expanded="false" title="Steps where the game stops for you even when you have nothing to play">Stops</button>
+        <div class="pt-menu" id="ptStopsMenu" hidden></div>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="ptAutoBtn" aria-pressed="false" title="Pass for me except at my stops">Auto-pass</button>
+      <button type="button" class="btn btn-danger btn-sm" id="ptConcede">Concede</button>
+    </div>
+  </header>
+
+  <main class="pt-table" id="ptTable">
+    <section class="pt-opps" id="ptOpps" aria-label="Opponents"></section>
+    <div class="pt-lane" id="ptLane" aria-label="Combat"><div class="pt-banner" id="ptBanner" hidden></div></div>
+    <section class="pt-mine" id="ptMine" aria-label="Your side"></section>
+    <div class="pt-handzone" id="ptHandZone" data-name="You" aria-label="Your hand"></div>
+  </main>
+
+  <aside class="pt-side">
+    <section class="pt-panel pt-stack" id="ptStackPanel">
+      <h2 class="pt-h">Stack</h2>
+      <div class="pt-stack-list" id="ptStack"><p class="pt-quiet">Empty</p></div>
+    </section>
+    <section class="pt-panel pt-log closed" id="ptLogPanel">
+      <button type="button" class="pt-log-head" id="ptLogToggle" aria-expanded="false" aria-controls="ptLog">
+        <span class="pt-h">Game log</span><span class="pt-log-last" id="ptLogLast"></span>
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div class="pt-log-list" id="ptLog" role="log" aria-live="off"></div>
+    </section>
+    <section class="pt-panel pt-prompt" id="ptPrompt" aria-live="polite"></section>
+  </aside>
+
+  <div class="pt-cards" id="ptCards"></div>
+  <div class="pt-fx" id="ptFx"></div>
+  <div class="pt-preview" id="ptPreview" hidden></div>
+  <div class="pt-pop" id="ptPop" hidden></div>
+  <div class="pt-sheet" id="ptSheet" hidden></div>
+  <div class="pt-cover" id="ptCover"></div>
+  <div class="pt-toast" id="ptToast" hidden></div>
+</div>
+<script src="/js/playtable.js"></script>
+</body>
+</html>
