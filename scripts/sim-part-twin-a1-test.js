@@ -2376,5 +2376,18 @@ row('Shamanic Revelation', () => {
   }
 });
 
+console.log('An opponent\'s creature spell that shares no colour with a creature we control is read (a837: Invoke Prejudice\'s cast trigger was a gap)');
+row('Invoke Prejudice', () => {
+  for (const nm of ['Craw Wurm', 'Air Elemental']) {
+    const H = table(['Invoke Prejudice', 'Air Elemental', 'Island x10'], ['Craw Wurm', 'Air Elemental', 'Plains x8']);
+    H.put('me:Invoke Prejudice'); H.put('me:Air Elemental');
+    H.cast('op:' + nm, { pool: nm === 'Craw Wurm' ? ['G', 'G', 'G', 'G', 'G', 'G'] : ['U', 'U', 'U', 'U', 'U'] });
+    const bf = H.bf('op').includes(nm);
+    if (nm === 'Craw Wurm') check('green Craw Wurm beside our blue Air Elemental: countered (no mana to pay 6)', !bf && H.z('op', 'graveyard').includes('Craw Wurm'), [H.bf('op'), H.z('op', 'graveyard')]);
+    else check('blue Air Elemental shares blue: resolves', bf, H.bf('op'));
+    check(nm + ': no gap', !H.skips().some(x => /Invoke Prejudice/.test(x)), H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
