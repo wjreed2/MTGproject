@@ -3002,7 +3002,12 @@ function makePilot(options) {
         // (a306 seed-77306 g100, a land played at 1 life beside our own Nissa, Leyline Tamer, "Landfall — Whenever a land you control
         // enters, draw a card", under an opponent's Scrawling Crawler, "Whenever an opponent draws a card, that player loses 1 life"):
         // our landfall's own draws pay the draw tolls
-        if (h === g) for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g); } }
+        if (h === g) for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g);
+        // (a583 g4, Flubs, the Fool: "Whenever you play a land …, draw a card if you have no cards in hand. Otherwise, discard a card"):
+        // our landfall's own discard, with a card still in hand once the land is played, pays the discard tolls
+        if (h === g && g.you.hand.filter(c => c && c.def && !c.def.isLand).length + Math.max(0, g.you.hand.filter(c => c && c.def && c.def.isLand).length - 1) > 0) for (const e of r.a.effects || []) {
+          const subs = e && e.op === 'branch' && /^otherwise$/i.test(String((e.condition && e.condition.text) || '').trim()) ? (e.sub || []) : e && !e.condition ? [e] : [];
+          for (const x of subs) if (x && x.op === 'discard' && !x.condition && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you') && !optional(r, x)) n += (+x.n.value || 0) * discardToll(g); } } }
     return n;
   };
   // the fixed damage or life loss a permanent's own dies trigger aims at an opponent (us, at worst) or at each player
@@ -3184,6 +3189,10 @@ function makePilot(options) {
       for (const o of h.bf) { if (o.phasedOut) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'discard' || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any') || (t.subject || {}).controller === 'you') continue;
           if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o }) === true; } catch (_) { ok = false; } if (!ok) continue; }
+          // (a583 g4, a land played at 2 life whose own Flubs, the Fool made us discard, under an opponent's Sangromancer, "Whenever an
+          // opponent discards a card, you may gain 3 life", beside its Enduring Tenacity, "Whenever you gain life, target opponent loses
+          // that much life"): their gain from our discard comes back at us (gainBack)
+          for (const e of r.a.effects || []) if (e && e.op === 'gain_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you')) { const gb = gainBack(h); n += (+e.n.value || 0) * gb.per + gb.fixed; }
           if (!/\bthat player\b/i.test(String(r.a.text || ''))) continue;
           for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed') n += (+e.n.value || 0) + (e.op === 'damage' ? dmgAmp(h, e, o, g) : 0); } } }
     return n;

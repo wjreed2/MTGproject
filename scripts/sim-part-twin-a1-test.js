@@ -1786,5 +1786,14 @@ row('Gleaming Splendor', () => {
     check(`at ${life} life: ${life === 1 ? 'held' : 'activated'}`, life === 1 ? !act && g.you.life === 1 : act, [g.you.life, act]);
   }
 });
+console.log('A land drop whose own landfall makes us discard pays an opponent\'s discard gain turned drain (a583 game 4: Flubs, the Fool\'s land at 2 life under Sangromancer and Enduring Tenacity, dead)');
+row('Flubs, the Fool', () => {
+  for (const life of [2, 10]) {
+    const { H, g, log } = turn(['Hill Giant', 'Flubs, the Fool', 'Craw Wurm', 'Forest x12'], ['Sangromancer', 'Enduring Tenacity', 'Swamp x8'], (H, g) => {
+      H.put('me:Flubs, the Fool'); H.put('me:Forest'); H.put('op:Sangromancer'); H.put('op:Enduring Tenacity'); H.put('me:Forest', 'hand'); H.put('me:Craw Wurm', 'hand'); g.you.life = life; });
+    const played = log.some(s => /play Forest/.test(s));
+    check(`at ${life} life: ${life === 2 ? 'held' : 'played'}`, life === 2 ? !played && g.you.life === 2 : played, [g.you.life, played]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
