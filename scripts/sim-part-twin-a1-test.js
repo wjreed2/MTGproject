@@ -2376,6 +2376,19 @@ row('Shamanic Revelation', () => {
   }
 });
 
+console.log('Below 1 life, no overload that bounces the permanent keeping us in the game (a837 game 61: Cyclonic Rift overloaded at 0 or less life bounced the opponents\' Abyssal Persecutors, and every player below 1 lost)');
+row('Cyclonic Rift', () => {
+  for (const life of [-2, 20]) {
+    const { H, log } = turn(['Cyclonic Rift', 'Craw Wurm x20'], ['Abyssal Persecutor', 'Serra Angel x3', 'Swamp x8'], (H, g) => {
+      puts(H, 'me', 'Island', 7); H.put('me:Cyclonic Rift', 'hand'); H.put('op:Abyssal Persecutor'); for (let i = 0; i < 3; i++) H.put('op:Serra Angel');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    });
+    const ov = log.some(l => /cast Cyclonic Rift/.test(l) && /overload/i.test(l)) || log.some(l => /return all|bounce all|returns? \d+ /i.test(l));
+    if (life < 0) check('at -2 life: no overload, the Persecutor kept, still in', H.bf('op').some(n => /Abyssal Persecutor/.test(n)) && !log.some(l => /is out/.test(l)), [log, H.bf('op')]);
+    else check('at 20 life: overloaded, the board bounced', !H.bf('op').some(n => /Abyssal Persecutor|Serra Angel/.test(n)), [log, H.bf('op')]);
+  }
+});
+
 console.log('Storm copies of a 1-damage spell spread past a creature the spell already kills (a895 game 31: Scattershot and both copies aimed at Wharf Infiltrator, two fizzled)');
 row('Scattershot', () => {
   const { H, log } = turn(['Scattershot', 'Ornithopter', 'Memnite', 'Craw Wurm x20'], ['Wharf Infiltrator', "Sythis, Harvest's Hand", 'Plains x8'], (H, g) => {

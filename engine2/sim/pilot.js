@@ -3211,20 +3211,23 @@ function makePilot(options) {
       if (rp) { const N = +rp[1], nl = g.you.library.filter(c => c !== obj && c.def && !c.def.isLand), hi = nl.filter(c => (+c.def.mv || 0) >= N).length;
         if (nl.length) { const q = hi / nl.length; n += q >= 1 ? nl.length : q <= 0 ? 1 : Math.min(nl.length, 1 + Math.ceil(Math.log(0.1) / Math.log(q))); } } }
     return n; };
-  const lethalSelfLoss0 = (g, obj) => {
+  const lethalSelfLoss0 = (g, obj, ov) => {
     const d = obj && obj.def; if (!d) return false;
     // (a305 game 65, Rout cast at 0 or less life beside every player's "can't lose" from an opponent's Abyssal Persecutor: it destroyed
     // the Persecutor and Arahbo lost with the rest): below 1 life, no sweeper that takes the permanent keeping us in the game
     if (g.table && (g._lifeReal != null ? g._lifeReal : g.you.life) <= 0 && !d.isPermanent) { let keep = null;   // (the real life: atWoundLife judges at 999 under a can't-lose)
       try { keep = g.table.cantLose(g, 'life total reached 0'); } catch (_) { keep = null; }
+      // (a837 game 61: Cyclonic Rift overloaded at -2 life, bouncing the opponent's Abyssal Persecutor that kept the table in the game):
+      // an overload (ov) is judged as the spell it becomes, its targets all of them (702.96b)
+      const es0 = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []), es = ov && g.overloadEffs ? g.overloadEffs(es0) : es0;
       if (keep && keep.zone === 'battlefield' && keep.def) { const h = keep.home || g;
-        const wipes = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).some(e => e && /^(?:destroy|exile|bounce|sacrifice_forced|tuck)$/.test(e.op) && e.target && e.target.object && e.target.object.all && (() => { try { return F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null, text: null }), keep, obj) !== false; } catch (_) { return false; } })());
+        const wipes = es.some(e => e && /^(?:destroy|exile|bounce|sacrifice_forced|tuck)$/.test(e.op) && e.target && e.target.object && e.target.object.all && (() => { try { return F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null, text: null }), keep, obj) !== false; } catch (_) { return false; } })());
         if (wipes) return true;
         // (a837 game 13: Daretti, Scrap Savant at -44 life under its own Platinum Angel cast Chain Reaction, "X damage to each creature, where
         // X is the number of creatures on the battlefield": the Angel died and Daretti lost): damage to each creature as much as the keeper's
         // toughness left
         if (h.isCreature(keep)) { const left = h.chars(keep).toughness - (keep.damage || 0);
-          const burns = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).some(e => { if (!e || e.op !== 'damage' || !e.target || !e.target.object || !e.target.object.all || !(e.target.object.types || []).includes('creature')) return false;
+          const burns = es.some(e => { if (!e || e.op !== 'damage' || !e.target || !e.target.object || !e.target.object.all || !(e.target.object.types || []).includes('creature')) return false;
             try { if (F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null, text: null }), keep, obj) === false) return false; const q = F.quantity(g, e.n, { src: obj, announcing: true }, 0); return Number.isFinite(q) && q >= left; } catch (_) { return false; } });
           if (burns && !h.hasKw(keep, 'indestructible')) return true; } } }
     // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
@@ -4035,7 +4038,7 @@ function makePilot(options) {
     if (g.you.life <= 0 && lifeSafe(g)) { const L0 = g.you.life; woundOn = true; g.you.life = 999; g._lifeReal = L0; try { return f(); } finally { g.you.life = L0; g._lifeReal = null; woundOn = false; } }
     const L = g.you.life, W = woundLife(g); if (W >= L) return f();
     woundOn = true; g.you.life = W; try { return f(); } finally { g.you.life = L; woundOn = false; } };
-  const lethalSelfLoss = (g, obj) => atWoundLife(g, () => lethalSelfLoss0(g, obj));
+  const lethalSelfLoss = (g, obj, ov) => atWoundLife(g, () => lethalSelfLoss0(g, obj, ov));
   const tollBlocks = (g, obj) => atWoundLife(g, () => tollBlocks0(g, obj));
   const lethalAfterPay = (g, obj, mode) => atWoundLife(g, () => lethalAfterPay0(g, obj, mode));
   const noPlainTarget = (g, obj) => {
@@ -4347,7 +4350,7 @@ function makePilot(options) {
     // the single-target mode only while that is still far off.
     // (a533 g29, Cyclonic Rift overloaded at 2 life into an opponent's Spellshock, "2 damage to that player": dead): the overload is a
     // cast like any other, held by the same life and toll gates as a cast from hand
-    const ovHeld = o => lethalSelfLoss(g, o) || lethalAfterPay(g, o, 'overload') || decksUs(g, o) || poisonCast(g, o) || endCast(g, o) || tollBlocks(g, o);
+    const ovHeld = o => lethalSelfLoss(g, o) || lethalSelfLoss(g, o, true) || lethalAfterPay(g, o, 'overload') || decksUs(g, o) || poisonCast(g, o) || endCast(g, o) || tollBlocks(g, o);
     for (const o of g.you.hand) {
       if (!overloads(o)) continue;
       if (ovHeld(o)) continue;
