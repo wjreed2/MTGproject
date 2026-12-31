@@ -2041,6 +2041,10 @@ function finishDef(def) {
       if (a.kind === 'static' && ix > 0 && /\byou gain life equal to that damage\.?$/i.test(String(a.text || '').trim()) && es.slice(0, ix).some(x => x && x.target && x.target.n_targets))
         a.effects = es.slice(0, ix).concat([{ op: 'branch', condition: { text: 'if this spell was kicked' }, sub: [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], text: 'that creature' } }, duration: 'eot', granted: { kind: 'triggered', event: 'deal_combat_damage' },
           sub: [{ op: 'gain_life', n: { kind: 'variable', formula: 'that much' }, target: { who: 'you' } }], text: 'Whenever that creature deals combat damage this turn, you gain that much life.' }] }], es.slice(ix + 1)); }
+    // (a355, Robot Domination: "Whenever one or more creature cards are put into your graveyard from anywhere, …" filed under dies): a card
+    // put into a graveyard from anywhere is the mill event's head (read/trigger_mill.js), not a creature dying
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'dies' && /^whenever one or more [a-z]+ cards are put into (?:your|an opponent's) graveyard from anywhere, /i.test(String(a.text || '').trim()))
+      a.trigger = Object.assign({}, a.trigger, { event: 'mill', subject: Object.assign({}, a.trigger.subject || {}, { text: undefined }) });
     // e3e415 (Seek): "Search target opponent's library for a card and exile it. You gain life equal to its mana value. Then that
     // player shuffles." filed as one search_library effect of the last sentence's words: the search (read/search_library.js reads the
     // first sentence), then the life (its mana value: the exiled card, ctx.last; as The Aesir Escape Valhalla's data has it)

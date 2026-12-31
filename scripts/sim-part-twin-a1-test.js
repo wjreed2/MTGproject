@@ -1504,5 +1504,16 @@ row("Lifestream's Blessing", () => {
     check(`${cr ? 'Hill Giant (3 power)' : 'no creature'}: ${cr ? 'cast, draws 3' : 'held'}`, cast === cr && (!cr || log.some(s => /draws 3/.test(s))), log.filter(s => /cast|draws/.test(s)));
   }
 });
+console.log('"Whenever one or more creature cards are put into your graveyard from anywhere" filed as a dies trigger hears a card from any zone (a355: Robot Domination, a "filter" gap)');
+row('Robot Domination', () => {
+  const H = table(['Grizzly Bears', 'Robot Domination', 'Craw Wurm', 'Hill Giant', 'Savannah Lions', 'Forest x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Robot Domination'); const w = H.put('me:Craw Wurm'); const hg = H.put('me:Hill Giant', 'hand');
+  const l0 = g.you.life; g.move(w, 'graveyard'); H.settle(); g.move(hg, 'graveyard'); H.settle(); g.move(H.find('me:Savannah Lions'), 'graveyard'); H.settle();
+  // the gap came from the pilot weighing a sacrifice outlet's draws (sacEngine → dieDraws)
+  const r = turn(['Grizzly Bears', 'Robot Domination', "Ashnod's Altar", 'Hill Giant', 'Forest x8'], null, (H2, g2) => { H2.put('me:Robot Domination'); H2.put("me:Ashnod's Altar"); H2.put('me:Hill Giant'); });
+  check("beside Ashnod's Altar and Hill Giant: the pilot's turn records no gap", r.H.skips().length === 0, r.H.skips());
+  check('a creature dying, one discarded, one milled: three triggers, 3 life lost, three Robot Villains, no gap', l0 - g.you.life === 3 && H.bf('me').filter(n => /Robot Villain/.test(n)).length === 3 && H.skips().length === 0, [l0 - g.you.life, H.bf('me'), H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
