@@ -1317,9 +1317,6 @@
     "Armed and Armored": [
      "the deck check never saw this work: Vehicles you control become artifact creatures until end of turn."
     ],
-    "Imperial Recovery Unit": [
-     "the deck check never saw this work: Whenever this Vehicle attacks, return target creature or Vehicle card with mana value 2 or less from your graveyard to your hand."
-    ],
     "Jace, Architect of Thought": [
      "the deck check never saw this work: You may cast those cards without paying their mana costs.",
      "the deck check never saw this work: −8: For each player, search that player's library for a nonland card and exile it, then that player shuffles."
