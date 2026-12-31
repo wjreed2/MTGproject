@@ -1910,5 +1910,18 @@ row('Roiling Vortex', () => {
     check(`at ${life} life: Lightning Bolt ${life === 3 ? 'not cast' : 'cast'}`, life === 3 ? !bolt && g.you.life === 3 : bolt, [life, g.you.life, H.log(/Bolt|cascade/, 6)]);
   }
 });
+console.log('A land\'s tapped-for-mana damage to us counts our own damage doublers (a641 game 21: Darksteel Plate equipped at 4 life under its own Manabarbs beside its own Furnace of Rath, two lands at 2 each, dead)');
+row('Furnace of Rath', () => {
+  for (const life of [4, 20]) {
+    const H = table(['Hill Giant', 'Darksteel Plate', 'Manabarbs', 'Furnace of Rath', 'Mountain x12'], ['Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.put('me:Manabarbs'); H.put('me:Furnace of Rath'); H.put('me:Darksteel Plate'); const c = H.put('me:Hill Giant'); c.sick = false;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; real.mainPhase(g); }, main2: () => {} });
+    const eq = H.log(/./, 99999).slice(n0).some(s => /activate Darksteel Plate/.test(s));
+    check(`at ${life} life: ${life === 4 ? 'not equipped' : 'equipped'}`, life === 4 ? !eq && g.you.life === 4 : eq, [life, g.you.life, eq]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

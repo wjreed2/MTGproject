@@ -3661,7 +3661,10 @@ function makePilot(options) {
         if (!(t.controller_scope === 'any' || (h !== g && t.controller_scope === 'opponent'))) continue;
         const sub = t.subject || {}; if (sub.types && sub.types.length && !sub.types.includes('land')) continue;
         if (h === g ? sub.controller === 'opp' : sub.controller === 'you') continue;
-        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt')) n += (+e.n.value || 0) + dmgAmp(h, e, o, g);
+        // (a641 g21, Darksteel Plate equipped at 4 life tapping two lands under its own Manabarbs beside its own Furnace of Rath: dead): our
+        // own source's damage to us, as Game#modDamage changes it
+        const ownAmp = e => { if (h !== g || e.op !== 'damage') return 0; const v = +e.n.value || 0; let m = v; try { m = g.modDamage(v, o, { to: g }); } catch (_) { m = v; } return m > v ? m - v : 0; };
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt')) n += (+e.n.value || 0) + dmgAmp(h, e, o, g) + ownAmp(e);
       } }
     return n;
   };
