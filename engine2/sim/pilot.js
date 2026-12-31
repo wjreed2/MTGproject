@@ -3360,6 +3360,18 @@ function makePilot(options) {
             if (mills.length) { const per = gyToll(g) + gyAnyToll(g); let fit = per > 0;
               if (fit) try { fit = castSubOk(h, r, o, obj, g); } catch (_) { fit = true; }
               if (fit) n += per * mills.reduce((k, e) => k + (+e.n.value || 0), 0); } }
+          // (p, mix835 g13: Thousand-Year Elixir cast at 1 life into an opponent's Taurean Mauler, "Whenever an opponent casts a spell, you may
+          // put a +1/+1 counter on this creature", beside their Casey Jones, Back Alley Brute, "Whenever you put one or more +1/+1 counters on
+          // a creature you control, Casey Jones deals that much damage to target opponent"; mix722 g4 / mix755 g16 the same with The Great
+          // Goblin): the counters the trigger puts on its own creature, at what that player's counter-placed triggers deal an opponent
+          if (h !== g) { const pc = (r.a.effects || []).filter(e => e && e.op === 'put_counter' && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.object && e.target.object.or_self && h.isCreature(o));
+            if (pc.length) { const k = pc.reduce((z, e) => z + (+e.n.value || 0), 0); let ping = 0;
+              for (const s2 of h.bf) { if (s2.phasedOut) continue;
+                for (const r2 of s2.def.triggers || []) { const t2 = r2.a && r2.a.trigger; if (!t2 || t2.event !== 'counter_placed' || t2.controller_scope !== 'you' || t2.condition || t2.once_each_turn) continue;
+                  let fit = true; const s0 = h.skip; h.skip = () => {}; try { fit = !t2.subject || F.matches(h, Object.assign({}, t2.subject, { zone: null }), o, s2) !== false; } catch (_) { fit = false; } finally { h.skip = s0; } if (!fit) continue;
+                  for (const e2 of r2.a.effects || []) { if (!e2 || (e2.op !== 'damage' && e2.op !== 'lose_life') || e2.condition || !e2.n || !e2.target || !/^(?:target_opponent|each_opponent|any)$/.test(String(e2.target.who || '')) || e2.target.object) continue;
+                    ping += e2.n.kind === 'fixed' ? +e2.n.value || 0 : /^(?:equal to )?that much$/i.test(String(e2.n.formula || '').trim()) ? k : 0; } } }
+              if (ping > 0) { let fit = true; try { fit = castSubOk(h, r, o, obj, g); } catch (_) { fit = true; } if (fit) n += ping; } } }
           // (a361 g9, a commander cast at 3 life into an opponent's Forced Fruition, "Whenever an opponent casts a spell, that player draws
           // seven cards", beside its Underworld Dreams): the cards the trigger draws the caster pay the draw tolls; more than the library holds
           // lose the game (704.5b)
@@ -5181,7 +5193,14 @@ function makePilot(options) {
         if (effs.length && effs.every(e => e.op === 'play_from_zone' && e.zone_from === 'hand' && (e.zone_to === 'stack' || /\bcast\b/i.test(String(e.text || a.text || ''))))) {
           const t = String((((effs[0].target || {}).object) || {}).text || '') + ' ' + String(a.text || '');
           const worth = h => { if (powerDamageNone.busy) return true; powerDamageNone.busy = true; try { return priority(g, h) > 0; } finally { powerDamageNone.busy = false; } };
-          if (!g.you.hand.some(h => h !== obj && !h.def.isLand && !(/\bnoncreature\b/i.test(t) && h.def.isCreature) && worth(h))) continue;
+          // (q mix838 g17, Lady Octopus, Inspired Inventor's "{T}: You may cast an artifact spell from your hand with mana value less than
+          // or equal to the number of ingenuity counters on Lady Octopus" tapped each turn with no artifact in hand): the kind of spell the
+          // words name, and a mana value cap they give (a number, or the counters of a kind on the source), narrow what it may cast
+          const km = /\bcast an? ((?:non)?[a-z]+(?: or (?:non)?[a-z]+)?) spell from your hand\b/i.exec(t), kinds = km ? km[1].toLowerCase().split(' or ').filter(k => k !== 'spell') : [];
+          const fitsKind = h => !kinds.length || kinds.some(k => /^non/.test(k) ? !(k === 'noncreature' ? h.def.isCreature : h.def.types && h.def.types.has(k.slice(3))) : (k === 'creature' ? h.def.isCreature : h.def.types && h.def.types.has(k)));
+          const capN = /\bwith (?:a )?mana value (\d+) or less\b/i.exec(t), capC = /\bwith mana value less than or equal to the number of ([+\-\w/]+) counters on\b/i.exec(t);
+          const cap = capN ? +capN[1] : capC ? (+((obj.counters || {})[capC[1].toLowerCase()]) || 0) : Infinity;
+          if (!g.you.hand.some(h => h !== obj && !h.def.isLand && !(/\bnoncreature\b/i.test(t) && h.def.isCreature) && fitsKind(h) && (+h.def.mv || 0) <= cap && worth(h))) continue;
         }
         // a212 game 12 (Walking Ballista cast for X=4 and shot four times at a player on 24 life until it died): a creature's own +1/+1
         // counters spent on fixed damage in our main phase only for a kill: a player those counters can finish, or a creature or
@@ -7006,8 +7025,13 @@ function makePilot(options) {
         const f = Object.assign({}, sacObj(xs[0]), { controller: null }, choice ? { text: null } : {}); return g.livingOpps().filter(p => p.game.bf.some(c => { try { return c.zone === 'battlefield' && !c.phasedOut && F.matches(p.game, f, c, ctx && ctx.src); } catch (_) { return true; } })).length; };
       // (r1 replay of a307 game 75: Cathartic Pyre's "Discard up to two cards, then draw that many cards" chosen on turn 2 with a hand of
       // lands and spells it would keep: nothing discarded, nothing drawn): a loot of "up to" cards with no card it would give up
-      const deadLoot = o => { const xs = [].concat(o).filter(Boolean); if (M.against || xs.length !== 2 || xs[0].op !== 'discard' || !(xs[0].target && xs[0].target.up_to && xs[0].target.who === 'you') || xs[1].op !== 'draw' || !/^that many/i.test(String((xs[1].n || {}).formula || ''))) return false;
-        let pk = null; try { pk = this.chooseDiscardUpTo ? this.chooseDiscardUpTo(g, +(xs[0].n || {}).value || 1, { src: ctx && ctx.src, only: c => c !== (ctx && ctx.src) }) : null; } catch (_) { pk = null; } return !!pk && !pk.length; };
+      // (q mix841 g3, Steal the Show's "Target player discards any number of cards, then draws that many cards" chosen over its 1 damage
+      // to an opponent's 1/1 with Chaos Warp in our graveyard, Cavern-Hoard Dragon our only other card): the rummage of our own hand,
+      // "any number" (the target ours: chooseDiscardUpTo), with no card we would give up, too
+      const deadLoot = o => { const xs = [].concat(o).filter(Boolean); if (M.against || xs.length !== 2 || xs[0].op !== 'discard' || xs[1].op !== 'draw' || !/^that many/i.test(String((xs[1].n || {}).formula || ''))) return false;
+        const any = /^any number\b/i.test(String((xs[0].n && xs[0].n.formula) || '').trim()) && !/\bat random\b/i.test(String(xs[0].text || ''));
+        if (!(xs[0].target && ((xs[0].target.up_to && xs[0].target.who === 'you') || (any && (xs[0].target.who === 'you' || xs[0].target.who === 'target_player'))))) return false;
+        let pk = null; try { pk = this.chooseDiscardUpTo ? this.chooseDiscardUpTo(g, any ? g.you.hand.length : +(xs[0].n || {}).value || 1, { src: ctx && ctx.src, only: c => c !== (ctx && ctx.src) }) : null; } catch (_) { pk = null; } return !!pk && !pk.length; };
       // (u mix384 g14: Federation Probe's "Target creature gets +1/+1 until end of turn" chosen over "Surveil 1" on turn 1, the Probe
       // itself its only creature, summoning sick): a pump until end of turn in a main phase of our own, with no creature of ours that
       // can still attack this turn, helps nothing
@@ -8729,6 +8753,18 @@ function makePilot(options) {
         if (!ce || !((ce.op === 'counter_spell' ? effects.counterLands(ce, item, g) : spellFits(ce.target && ce.target.object, spell, item, g)) || giftCounterFits(o.def, spell, item, g))) continue;   // (a counter's reading: read/counter_spell.js)
         if (ce.op === 'counter_spell' && taxPaid(ce, null, o.def)) continue;
         const info = handCast(g, o);
+        if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
+      }
+      // (p: Venser, Shaper Savant cast 37 times in mix5xx-7xx, never in answer to a spell; Mystic Snake, Spell Queller, Spellstutter
+      // Sprite) no counterspell in hand: a flash permanent whose own enters-trigger counters, exiles or bounces a target spell, from
+      // hand or the command zone, the cheapest
+      if (!best) for (const o of offTurnFlash(g)) {
+        const ce = selfEtbOf(o.def).find(e => e && !e.condition && (e.op === 'counter_spell' || ((e.op === 'exile' || e.op === 'bounce') && e.target && e.target.object && (e.target.object.types || []).some(t => String(t).toLowerCase() === 'spell'))));
+        if (!ce) continue;
+        const f = ce.target && ce.target.object ? Object.assign({}, ce.target.object, { types: (ce.target.object.types || []).filter(t => !/^(?:spell|permanent)$/i.test(String(t))) }) : null;
+        let fits = false; try { fits = ce.op === 'counter_spell' ? !!effects.counterLands(ce, item, g) : spellFits(f, spell, item, g); } catch (_) { fits = false; } if (!fits) continue;
+        if (ce.op === 'counter_spell' && taxPaid(ce, null, o.def)) continue;
+        const info = o.zone === 'command' ? g.castable(o, 'command') : handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
       // T326 cleave (Wash Away): the words in square brackets removed, a counter that lands where its printed words do not

@@ -8148,13 +8148,31 @@ class Game {
    *  Vault, "Whenever an artifact is put into a graveyard from the battlefield, you may have target opponent lose 1 life"): the fixed
    *  life other players' artifact-to-graveyard triggers can take from us when an artifact of ours sacrificed for mana goes there */
   artDrain(obj) {
-    const ty = obj && obj.def && obj.def.types; if (!this.table || !(ty && ty.has && ty.has('artifact'))) return 0;
-    let n = 0;
+    const ty = obj && obj.def && obj.def.types; if (!this.table) return 0;
+    // (p, mix825 g2 / mix146 g32: Treasures sacrificed for mana at 3 life under an opponent's Mayhem Devil, "Whenever a player sacrifices
+    // a permanent, this creature deals 1 damage to any target": out) another player's fixed ping on any player's sacrifice, aimed at us
+    // at worst (sacPing)
+    const sp = obj ? this.sacPing(obj) : 0;
+    if (!(ty && ty.has && ty.has('artifact'))) return sp;
+    let n = sp;
     for (const h of this.table.games) { if (h === this || h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
         for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn) continue;
           const sub = t.subject || {}; if (sub.or_self || sub.controller === 'you' || !(sub.types || []).includes('artifact')) continue;
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && /^(?:each_opponent|target_player|target_opponent|each_player|any|controller)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; } } }
+    return n;
+  }
+  /** The fixed damage or life loss other players' "whenever a player / an opponent sacrifices a permanent" triggers (event 'sacrifice',
+   *  read subject) can aim at this player when it sacrifices `obj`: "any target", "target opponent / player", "that player". */
+  sacPing(obj) {
+    if (!this.table || !obj || !obj.def) return 0; let n = 0;
+    for (const h of this.table.games) { if (h === this || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'sacrifice' || t.condition || t.once_each_turn) continue;
+          if (t.controller_scope !== 'any' && t.controller_scope !== 'opponent') continue;
+          const sub = t.subject || {}; if (sub.or_self || sub.controller === 'you') continue;
+          let fit = true; try { fit = F.matches(this, Object.assign({}, sub, { controller: null, zone: null }), obj, o) !== false; } catch (_) { fit = false; } if (!fit) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && /^(?:each_opponent|target_player|target_opponent|each_player|any|that)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; } } }
     return n;
   }
   /** The life a payment plan costs as Game#pay spends it: life paid, damage its sources deal (see _planSafe). */

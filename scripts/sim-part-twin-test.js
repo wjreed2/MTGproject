@@ -3794,5 +3794,14 @@ row('a trigger on another player\'s attack deals its damage to the defending pla
   check('the defending opponent takes 6, the attacker none', op2.you.life === L[2] - 6 && op.you.life === L[1] && g.you.life === L[0], [L, g.you.life, op.you.life, op2.you.life]);
 });
 
+row('a Treasure sacrificed for mana pays what an opponent\'s sacrifice trigger can deal us: at 1 life, Llanowar Elves with only a Treasure to pay, under the opponent\'s Mayhem Devil ("Whenever a player sacrifices a permanent, this creature deals 1 damage to any target"): not cast, alive; with no Devil, cast (mix825 g2, mix146 g32: Treasures sacrificed at low life into Mayhem Devil, out)', () => {
+  const { tokenDef } = require('../engine2/sim/cards');
+  for (const dev of [true, false]) {
+    const r = turn(['Llanowar Elves', 'Hill Giant x10'], [dev ? 'Mayhem Devil' : 'Island', 'Plains x8'], (H, g) => { g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      H.put('me:Llanowar Elves', 'hand'); g.createToken(tokenDef({ name: 'Treasure', types: 'Artifact', predefined: true })); if (dev) H.put('op:Mayhem Devil'); H.G('op2').eliminated = true; g.you.life = 1; });
+    check(dev ? 'Mayhem Devil: the Treasure kept, alive' : 'no Devil: Llanowar Elves cast with the Treasure', dev ? !did(r.log, /cast Llanowar Elves/) && r.g.you.life === 1 : did(r.log, /cast Llanowar Elves/), r.log.filter(x => /cast|sacrifice|trigger|out/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

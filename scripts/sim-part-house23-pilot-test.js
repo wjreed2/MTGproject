@@ -5152,6 +5152,45 @@ row('a cast from another zone whose cost pays our life is held when that is all 
     check(`${life} life: ${cast ? 'blitzed' : 'held'}`, did(r.log, /cast Tenacious Underdog/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|pays|out/.test(x)));
   }
 });
+row('a flash creature whose enters-trigger counters, bounces or exiles a target spell answers an opponent\'s spell like a counterspell: Mystic Snake and Venser, Shaper Savant with six lands up meet the opponent\'s Craw Wurm; Spell Queller ("exile target spell with mana value 4 or less") lets it resolve (Venser cast 37 times in mix5xx-7xx, never in response)', () => {
+  for (const [fc, ans] of [['Mystic Snake', true], ['Venser, Shaper Savant', true], ['Spell Queller', false]]) {
+    const H = mk({ me: [fc, 'Island x8', 'Forest x8'], op: ['Craw Wurm', 'Forest x10'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    for (const x of [g, op, H.G('op2')]) x.you.command.slice().forEach(c => x.move(c, 'exile'));
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); for (let i = 0; i < 3; i++) { H.put('me:Island'); H.put('me:Forest'); }
+    g.move(g.you.library.find(o => o.def.name === fc), 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    for (let i = 0; i < 8; i++) H.put('op:Forest'); const o = op.you.library.find(x => x.def.name === 'Craw Wurm'); op.move(o, 'hand'); H.t.active = op; op.phase = 'main1'; g.phase = 'main1';
+    const info = op.castable(o, 'hand'); H.t.running = true; op.cast(o, info, {}); H.t.running = false; H.t.run(); H.settle();
+    const wurm = op.bf.some(x => x.def.name === 'Craw Wurm'), mine = g.bf.some(x => x.def.name === fc);
+    check(ans ? `${fc}: cast in answer, the Wurm kept off the battlefield` : `${fc}: not cast, the Wurm resolves`, ans ? mine && !wurm : !mine && wurm, H.log(/cast|respond|counter|returns|exile/, 12));
+  }
+});
+row('a "you may cast a <kind> spell from your hand with mana value N or less" ability counts the kind and the cap: Lady Octopus, Inspired Inventor (one ingenuity counter after the draw) is not tapped with no artifact of mana value 1 or less in hand (Emry, Their Name Is Death); with two counters and Mind Stone in hand it casts an artifact free (q, mix838 g17: tapped every turn with no artifact in hand)', () => {
+  for (const two of [false, true]) {
+    const hand = ['Swamp', 'Steel Overseer', 'Vault of Whispers', 'Island', 'Emry, Lurker of the Loch', 'Their Name Is Death'].concat(two ? ['Mind Stone'] : []);
+    const { log } = turn(['Lady Octopus, Inspired Inventor', 'Island x20', 'Swamp x5', ...hand], ['Plains x8'], (H, g) => {
+      H.put('me:Island'); const l = H.put('me:Lady Octopus, Inspired Inventor'); l.sick = false; l.enteredTurn = -5; l.counters = Object.assign({}, l.counters, { ingenuity: two ? 1 : 0 });
+      for (const n of hand) g.move(g.you.library.find(o => nm(o) === n), 'hand'); });
+    const n = log.filter(x => /^\[1\] activate Lady Octopus/.test(x)).length;
+    check(two ? 'two counters, Mind Stone in hand: activated, an artifact cast free' : 'one counter, no artifact of mana value 1 or less: not activated', two ? n >= 1 && did(log, /without paying its mana cost/) : n === 0, log.filter(x => /Lady Octopus|cast|ingenuity/.test(x)).slice(0, 6));
+  }
+});
+row('a cast trigger of theirs that puts counters on their creature costs what their counter-placed triggers deal us: Grizzly Bears into Taurean Mauler ("Whenever an opponent casts a spell, you may put a +1/+1 counter on this creature") beside Casey Jones, Back Alley Brute ("… deals that much damage to target opponent") at 1 life, or The Great Goblin (2 damage) at 2 life: held, alive; Mauler alone at 1 life, cast (mix835 g13: Thousand-Year Elixir at 1 life, out; mix722 g4, mix755 g16)', () => {
+  for (const [en, life, cast] of [[['Taurean Mauler', 'Casey Jones, Back Alley Brute'], 1, false], [['Taurean Mauler', 'The Great Goblin'], 2, false], [['Taurean Mauler'], 1, true]]) {
+    const r = turn(['Grizzly Bears', 'Forest x10'], en.concat(['Plains x8']), (H, g) => { lands(H, 3, 'Forest'); H.put('me:Grizzly Bears', 'hand'); for (const e of en) H.put('op:' + e); H.G('op2').eliminated = true; g.you.life = life; });
+    check(`${en.join(' + ')} at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Grizzly Bears/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|trigger|out/.test(x)));
+  }
+});
+row('a "discards any number of cards, then draws that many" mode with no card we would give up is not chosen over a live mode: Steal the Show (Chaos Warp in our graveyard, an opponent\'s Imperial Recruiter) deals its 1 damage with only Cavern-Hoard Dragon in hand; with spare lands in hand it rummages (q, mix841 g3: mode 1 chosen, nothing discarded)', () => {
+  for (const flood of [false, true]) {
+    const hand = flood ? ['Mountain', 'Mountain', 'Forgotten Cave', 'Steal the Show'] : ['Cavern-Hoard Dragon', 'Steal the Show'];
+    const { log } = turn(['Mountain x12', 'Forgotten Cave', 'Chaos Warp', 'Cavern-Hoard Dragon', 'Steal the Show'], ['Imperial Recruiter', 'Plains x8'], (H, g) => {
+      lands(H, flood ? 8 : 5, 'Mountain'); H.put('op:Imperial Recruiter'); g.move(g.you.library.find(o => nm(o) === 'Chaos Warp'), 'graveyard');
+      for (const n of hand) g.move(g.you.library.find(o => nm(o) === n), 'hand'); });
+    const cast = did(log, /cast Steal the Show/), m2 = did(log, /1 damage to op's Imperial Recruiter/), m1 = did(log, /discards [1-9]/);
+    check(flood ? 'spare lands: the rummage mode' : 'only Cavern-Hoard Dragon: the damage mode', cast && (flood ? m1 : m2 && !did(log, /choosing mode 1 of 2/)), log.filter(x => /Steal the Show|mode|damage|discard/.test(x)).slice(0, 6));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
