@@ -1574,6 +1574,12 @@ row('Iron Man, Titan of Innovation', () => {
   }
 });
 
+console.log('Iron Man gives up the artifact whose step up the library holds, not the cheapest (a3668 game 67: Sol Ring and two Signets in play, the new Treasure given up five times, every search finding nothing)');
+row('Iron Man, the artifact sacrificed', () => {
+  const { log } = turn(['Hill Giant', 'Iron Man, Titan of Innovation', 'Island x20', 'Mind Stone', 'Sol Ring'], ['Plains x8'], (H) => { H.put('me:Iron Man, Titan of Innovation'); H.put('me:Sol Ring'); puts(H, 'me', 'Island', 3); });
+  check('Sol Ring sacrificed, Mind Stone found, Treasure kept', log.some(l => /sacrifice Sol Ring/.test(l)) && !log.some(l => /sacrifice Treasure/.test(l)) && log.some(l => /searches library: 1 card/.test(l)), log.filter(l => /Treasure|search|sacrifice/.test(l)));
+});
+
 console.log('Rites of Initiation is not cast when it would discard nothing (a3666 game 40: cast in the first main phase with only a new Snail token to attack: nothing discarded, the card lost)');
 row('Rites of Initiation', () => {
   for (const two of [false, true]) {

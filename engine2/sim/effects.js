@@ -25270,8 +25270,11 @@ function runList0(g, list, ctx) {
         // artifact it could give up, it keeps the artifact
         if (yes && !g.isHuman && !g.pilot.chooseMay && ka.act === 'sac' && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'search_library'
           && /\bartifact card with mana value equal to 1 plus the sacrificed artifact'?s mana value\b/i.test(String(e.sub[0].text || ''))) {
-          const mvs = new Set(g.bf.filter(o => o.zone === 'battlefield' && !(o.home && o.home !== g) && o.def.types.has('artifact') && !(ka.nonCreature && g.isCreature(o)) && o !== ctx.src).map(o => (o.def.mv || 0) + 1));
-          if (!g.you.library.some(c => c.def && c.def.types.has('artifact') && mvs.has(c.def.mv || 0))) yes = false;
+          // (a3668 game 67: Sol Ring and two Signets in play, the Treasure still the one given up, five searches finding nothing): only
+          // an artifact whose step up the library holds is offered
+          const lib = new Set(g.you.library.filter(c => c.def && c.def.types.has('artifact')).map(c => c.def.mv || 0));
+          const mvIn = new Set(KA.sacCands(g, ka, ctx.src).map(o => o.def.mv || 0).filter(m => lib.has(m + 1)));
+          if (!mvIn.size) yes = false; else ka = Object.assign({}, ka, { mvIn });
         }
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
