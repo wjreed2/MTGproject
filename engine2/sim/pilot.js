@@ -2712,6 +2712,16 @@ function makePilot(options) {
           if (h !== g) { const drs = (r.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && !optional(r, e) && (() => { try { const q = require('./read/draw').read(e, r.a, o.def); return !!q && q.who === 'that'; } catch (_) { return false; } })());
             if (drs.length) { let fit = true; try { fit = castSubOk(h, r, o, obj, g); } catch (_) { fit = true; }
               if (fit) { const k = drs.reduce((z, e) => z + (+e.n.value || 0), 0); let per = 0; try { per = drawToll(g); } catch (_) { per = 0; } n += k * per + (k > g.you.library.length ? g.you.life : 0); } } }
+          // (a363 g14, Talisman of Hierarchy cast at 1 life into an opponent's Gollum, Riddle Master, "Whenever an opponent casts a spell with
+          // mana value of the chosen quality, choose one that hasn't been chosen — … • Each opponent loses 2 life and you gain 2 life …"):
+          // a modal cast trigger's worst mode still open to its controller, a fixed loss to each opponent, that player or one they aim
+          if (!hits.length && h !== g) { const mods = (r.a.effects || []).filter(e => e && e.op === 'modal' && !e.condition && !(e.rd && e.rd.by) && !/\bunless\b/i.test(String(r.a.text || '')) && e.modes && Array.isArray(e.modes.options));
+            if (mods.length) { const hurt = x => x && (x.op === 'damage' || x.op === 'lose_life' || x.op === 'drain') && !x.condition && x.n && x.n.kind === 'fixed' && ((x.target && (x.target.who === 'each_opponent' || x.target.who === 'target_opponent' || (x.op === 'damage' && x.target.who === 'any')) && !(x.target.object && (x.target.object.types || []).length)) || (x.rd && (x.rd.player === 'evt' || x.rd.who === 'evt' || x.rd.who === 'that'))) ? +x.n.value || 0 : 0;
+              let worst = 0;
+              for (const e of mods) { let open = null; try { open = effects.legalModes(h, e, { src: o, rec: r, ability: r.a, abilityText: r.a.text }); } catch (_) { open = null; }
+                const idx = open || e.modes.options.map((_, i) => i);
+                for (const i of idx) worst = Math.max(worst, (e.modes.options[i] || []).reduce((z, x) => z + hurt(x), 0)); }
+              if (worst > 0) { let fit = true; try { fit = castSubOk(h, r, o, obj, g); } catch (_) { fit = true; } if (fit) n += worst; } } }
           if (!hits.length && h !== g) {
             const die = (r.a.effects || []).find(e => e && e.op === 'roll_die' && +e.sides > 0);
             if (die && (r.a.effects || []).some(e => e && e.op === 'damage' && e.n && /\bequal to the result\b/i.test(String(e.n.formula || '')) && /\bthat player\b/i.test(String(e.text || '')))) {

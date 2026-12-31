@@ -1533,5 +1533,15 @@ row('Forced Fruition', () => {
     check(`${life} life (1 to the draw step, 7 to the seven draws): ${life > 8 ? 'cast' : 'held'}`, cast === life > 8 && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|draws/.test(s))]);
   }
 });
+console.log('A modal cast trigger\'s still-open mode that drains each opponent weighs on our cast (a363 game 14: Talisman of Hierarchy cast at 1 life into an opponent\'s Gollum, Riddle Master set to even)');
+row('Gollum, Riddle Master', () => {
+  for (const [life, par, want] of [[2, 'even', false], [5, 'even', true], [2, 'odd', true]]) {
+    const { g, log } = turn(['Grizzly Bears', 'Talisman of Hierarchy', 'Plains x8', 'Hill Giant', 'Craw Wurm', 'Savannah Lions'], ['Gollum, Riddle Master', 'Swamp x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 2); H.put('me:Talisman of Hierarchy', 'hand'); const go = H.put('op:Gollum, Riddle Master'); go.chosenParity = par; g.you.life = life;
+    });
+    const cast = log.some(s => /cast Talisman of Hierarchy/.test(s));
+    check(`${life} life, Gollum set to ${par}: Talisman ${want ? 'cast' : 'held'}`, cast === want && g.you.life > 0, [g.you.life, log.filter(s => /cast|Gollum|life/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
