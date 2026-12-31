@@ -4963,6 +4963,20 @@ row('a reanimation whose own target is capped below the size a reanimator waits 
   }
 });
 
+row('a return of two target cards at once is worth it when the two together reach a reanimator\'s size: Victimize returns Unstoppable Slasher and Gifted Aetherborn (v, mix518 g13)', () => {
+  for (const two of [false, true]) {
+    const { log } = turn(['Victimize', 'Hill Giant', 'Unstoppable Slasher', 'Gifted Aetherborn', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put('me:Hill Giant').sick = false; H.put('me:Unstoppable Slasher', 'graveyard'); if (two) H.put('me:Gifted Aetherborn', 'graveyard'); g.move(g.you.library.find(o => nm(o) === 'Victimize'), 'hand'); });
+    check(two ? 'a 3-drop and a 2-drop in our graveyard: Victimize cast' : 'one creature card there: not cast', did(log, /cast Victimize/) === two, log.slice(0, 8));
+  }
+});
+
+row('a land\'s colour from a mana ability that makes nothing now is no colour: a Forest played over Three Tree City (no creature of a chosen type) with Llanowar Elves in hand and only Plains out (mix555 g11)', () => {
+  const r = turn(['Llanowar Elves', 'Plains x8', 'Forest x4', 'Three Tree City', 'Savannah Lions x4'], ['Island x8'], (H, g) => {
+    lands(H, 3, 'Plains');
+    for (const n of ['Llanowar Elves', 'Forest', 'Three Tree City']) g.move(g.you.library.find(o => nm(o) === n), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('Forest played, not the City', did(r.log, /play Forest/) && !did(r.log, /play Three Tree City/), r.log.filter(s => /play|cast/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

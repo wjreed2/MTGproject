@@ -27849,6 +27849,10 @@ function graveyardReady(g, list, ctx, min) {
     // graveyard, then cycled): …unless its own target is capped below that: no card it can take is ever bigger, so any that fits
     const mc = o.mv_cmp, cap = mc && +mc.n === +mc.n ? (mc.op === '<=' ? +mc.n : mc.op === '<' ? +mc.n - 1 : null) : null;
     const minE = cap != null && min && cap < min ? 0 : min;
+    // (v, mix518 g13: Victimize's "two target creature cards in your graveyard" held all game beside two 3-drops): a return of n
+    // target cards at once is worth the card when the n biggest that fit together reach that size
+    const nT = e.op === 'reanimate' && e.target && !e.target.up_to && +e.target.n_targets > 1 ? +e.target.n_targets : 0;
+    if (minE && nT) { const mvs = pool.filter(c => c !== src && F.matches(g, f, c, src)).map(c => c.def.mv || 0).sort((a, b) => b - a); return mvs.length >= nT && mvs.slice(0, nT).reduce((a, b) => a + b, 0) >= minE; }
     return pool.some(c => c !== src && F.matches(g, f, c, src) && (!minE || e.op !== 'reanimate' || c.def.mv >= minE));
   });
 }

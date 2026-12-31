@@ -8832,6 +8832,11 @@ class Game {
     for (const e of effs || []) {
       if (!e || e.op !== 'modal' || !e.modes || !Array.isArray(e.modes.options) || !e.modes.options.length) continue;
       if (/\bchoose up to\b|\bany number\b|\byour choice of\b/i.test(String(e.text || '') + ' ' + String(text || ''))) continue;      // no mode at all is a legal choice
+      // (v, mix587 g4: Sigurd, Jarl of Ravensthorpe's "Put a lore counter on target Saga you control or remove one from it" boasted
+      // with no Saga out): a choice made as it resolves whose every option is on the one target (effects.js: chosen through the
+      // first) needs that target now
+      { const rd = RMODAL.of(e, text || '', obj && obj.def);
+        if (rd && rd.at === 'resolve' && e.modes.options.every(o => [].concat(o).some(x => x && x.target && x.target.n_targets)) && !this.targetsAvailable([].concat(e.modes.options[0]), obj, { words: RMODAL.wordsOf ? RMODAL.wordsOf(e, 0) : '' })) return false; }
       const legal = effects.legalModes(this, e, { src: obj, abilityText: text || '', spell: false, asSpell: !!spell });
       if (legal && !legal.length) return false;
     }
@@ -11981,6 +11986,12 @@ class Game {
     // (a filter that reads X — "mana value X or less", X set by the cost (Fabrication Foundry) — is checked with its cost instead)
     // (trip3, Arachnus Spinner: a search of the graveyard whose target is the creature the found Aura enters on is not one)
     if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || (e.zone_from === 'graveyard' && !(e.rd && e.rd.whenDies) && !(e.op === 'search_library' && !e.target.object.zone))) && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
+    // (v, mix578 g15: Shelob, Dread Weaver's "{X}{1}{B}: Put target creature card with mana value X exiled with Shelob onto the battlefield"
+    // activated with nothing exiled with it): a target card it moves out of exile is one in an exile (Game#targetsAvailable), an {X} in
+    // the mana cost not chosen yet (filter.js _xOpen)
+    if ((a.effects || []).some(e => e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && e.target.object.zone === 'exile' && e.zone_from === 'exile' && RA.saysTarget(e))) {
+      const xo = this._xOpen; if (/\{x\}/i.test(String(c.mana || ''))) this._xOpen = this.available({ abilityOf: obj, rec });
+      try { if (!this.targetsAvailable(a.effects, obj, { words: a.text || '' })) return null; } finally { this._xOpen = xo; } }
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
     if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.exileSpell || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
       { // T15: an X chosen by the cost (energy, a discarded card's mana value) is the X the targets are checked with

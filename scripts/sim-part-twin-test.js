@@ -3704,5 +3704,24 @@ row('a target card moved out of exile is one in an exile: Sentinel of Lost Lore\
   }
 });
 
+row('a choice made as it resolves whose every option is on one target needs that target: Sigurd, Jarl of Ravensthorpe\'s boast only with a Saga of ours (v, mix587 g4)', () => {
+  for (const saga of [false, true]) {
+    const H = table(['Sigurd, Jarl of Ravensthorpe', 'Elspeth Conquers Death', 'Mountain x10']); const g = H.G('me');
+    const s = H.put('me:Sigurd, Jarl of Ravensthorpe'); if (saga) H.put('me:Elspeth Conquers Death');
+    const a = s.def.activated[0].a || s.def.activated[0];
+    check(saga ? 'Elspeth Conquers Death out: startable' : 'no Saga: not startable', g.modesStartable(a.effects, s, a.text) === saga, H.bf('me'));
+  }
+});
+
+row('an activated ability whose target card is moved out of exile needs one in an exile: Shelob, Dread Weaver\'s {X} return only with a creature exiled with it (v, mix578 g15)', () => {
+  for (const ex of [false, true]) {
+    const H = table(['Shelob, Dread Weaver', 'Gifted Aetherborn', 'Swamp x10']); const g = H.G('me');
+    const s = H.put('me:Shelob, Dread Weaver'); for (let i = 0; i < 4; i++) H.put('me:Swamp');
+    if (ex) { const c = H.put('me:Gifted Aetherborn', 'exile'); c.exiledWith = s; }
+    const rec = s.def.activated.find(r => /\{X\}/.test((r.a || r).text || ''));
+    check(ex ? 'Gifted Aetherborn exiled with it: activatable' : 'nothing in exile: not activatable', !!g.activatable(s, rec) === ex, g.you.exile.map(o => o.def.name));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

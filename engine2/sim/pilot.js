@@ -2850,8 +2850,13 @@ function makePilot(options) {
     // Swamp" counted as both colours): a land's mana ability that asks for a land type we don't control gives nothing now
     const condOk = r => { const m = /\bactivate only if you control an? ([a-z]+)\b/i.exec(String((r.a && r.a.text) || '')); if (!m) return true;
       try { return g.bf.some(x => x.zone === 'battlefield' && (x.home || g) === g && F.hasSub(g, x, m[1][0].toUpperCase() + m[1].slice(1).toLowerCase())); } catch (_) { return true; } };
-    const candColours = o => { const d = o.def; if (!d.manaAbilities.some(r => !condOk(r))) return colourSet(o);
-      const raw = d.intrinsicMana.concat(d.manaAbilities.filter(condOk).map(r => JSON.stringify(r.a.effects || []))).join(' ');
+    // (mix555 g11, Three Tree City, "{2}, {T}: Choose a color. Add an amount of mana of that color equal to the number of creatures you
+    // control of the chosen type", played over a Forest with no creature at all and three green spells in hand: read as every colour):
+    // a mana ability whose counted amount is nothing now gives no colour now
+    const live = (r, o) => { const e = ((r.a && r.a.effects) || []).find(x => x && x.op === 'add_mana'); if (!e || !e.n || e.n.kind === 'fixed') return true;
+      let k = null; try { k = F.quantity(g, e.n, { src: o }, null); } catch (_) { k = null; } return typeof k !== 'number' || k > 0; };
+    const candColours = o => { const d = o.def; if (!d.manaAbilities.some(r => !condOk(r) || !live(r, o))) return colourSet(o);
+      const raw = d.intrinsicMana.concat(d.manaAbilities.filter(r => condOk(r) && live(r, o)).map(r => JSON.stringify(r.a.effects || []))).join(' ');
       if (/any|chosen|commander/i.test(raw)) return new Set('WUBRG');
       return new Set((raw.match(/\b[WUBRG]\b|"mana":"[WUBRGC{}]+"/g) || []).join('').replace(/[^WUBRG]/g, '')); };
     // (mix306 g10, Caves of Koilos played over a Swamp with Tainted Field out and no Swamp: one mana, where the Swamp made two and paid
