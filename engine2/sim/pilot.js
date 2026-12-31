@@ -2077,6 +2077,29 @@ function makePilot(options) {
   // tw a29 game 30 (Plunge into Darkness at 5 life: "Pay any amount of life, then look at that many cards …" paying none): a
   // payment of any amount of our life that chooseLifeToPay leaves at 0; the steps after it ride on it (608.2c)
   const payAnyLife = e => !!(e && e.op === 'lose_life' && e.n && /^any amount of life$/i.test(String(e.n.formula || '')) && (!e.target || e.target.who === 'you'));
+  // the permanents of ours the mana plan for a spell sacrifices as it is used (Game#sources oneShot: Treasure, Eldrazi Scion, Lotus
+  // Petal): gone by the time it resolves, the spell is judged (deadNow) on the board without them
+  function sacManaDead(g, obj, d) {
+    if (!g.bf.some(o => o.zone === 'battlefield' && o !== obj && !o.isCommander)) return false;
+    let info = null; try { info = handCast(g, obj); } catch (_) { info = null; }
+    const cost = info && info.cost; if (!cost || !((cost.generic || 0) + ((cost.pips || []).length)) || !g.planPay) return false;
+    let gone = [];
+    try { const plan = g.planPay(cost), by = new Map(g.sources().map(s => [s.id, s]));
+      gone = plan && plan.tap ? [...new Set(plan.tap.map(id => by.get(id)).filter(s => s && s.oneShot && !s.handCard && s.obj && s.obj.zone === 'battlefield' && s.obj !== obj).map(s => s.obj))] : []; } catch (_) { gone = []; }
+    if (!gone.length) return false;
+    // each step dead as it is (deadNow), or a count of our own permanents (draw, life, tokens …) that counts only what the payment sacrifices
+    const ctx = { src: obj }, es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction');
+    const drops = e => { const n = e && e.n, of = n && n.kind === 'count' && n.of && typeof n.of === 'object' ? n.of : null;
+      if (!of || of.controller !== 'you' || of.text || (of.zone && of.zone !== 'battlefield')) return false;
+      let v = null; try { v = F.quantity(g, n, ctx, 1); } catch (_) { v = null; } if (!(v > 0)) return false;
+      let k = 0; try { k = gone.filter(o => F.matches(g, Object.assign({}, of, { controller: null }), o, obj)).length; } catch (_) { k = 0; }
+      return v - k <= 0; };
+    let dead = false;
+    // (and its Ferocious "You gain 4 life for each creature you control with power 4 or greater": a count of nothing now)
+    const none = e => { const n = e && e.n; if (!n || !(n.kind === 'count' || n.kind === 'variable')) return false; let v = null; try { v = F.quantity(g, n, ctx, 1); } catch (_) { v = null; } return v === 0; };
+    try { dead = es.length > 0 && es.some(drops) && es.every(e => drops(e) || none(e) || deadNow(g, [e], ctx)); } catch (_) { dead = false; }
+    return dead;
+  }
   function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); let prev = false;
     if (payAnyLife(xs[0]) && deadStep(g, xs[0], ctx, false)) return true;
     // (r16 game 84, Mob Rule: "Untap those creatures. They gain haste" ride on the gain of control before them)
@@ -2500,6 +2523,10 @@ function makePilot(options) {
       // every step of which does nothing on this board (deadNow; live, never the cached profile)
       // (a303 game 14, Call the Coppercoats: its Strive cost line is no step of the spell)
       if (!d.isPermanent && g.you && deadNow(g, spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction'), { src: obj })) return -1;
+      // (a835 game 19: Shamanic Revelation, "Draw a card for each creature you control", cast for five with four lands and an Eldrazi
+      // Scion, the only creature, sacrificed for the fifth mana: it drew nothing): a spell paid for only by sacrificing mana sources
+      // is judged on the board without them
+      if (!d.isPermanent && g.you && obj.zone === 'hand' && !g.isHuman && sacManaDead(g, obj, d)) return -1;
       if (!d.isPermanent && isInstant(d)) { const es = spellEffects(d);
         if (es.length && es[0].op === 'prevent_damage' && es.slice(1).every(e => e.op === 'prevent_damage' || /prevented this way/i.test(String((e.condition && e.condition.text) || e.text || '')))) return -1;
         if (es.length && es.every(e => e.target && e.target.object && /\b(?:attacking|blocking)\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')))) return -1; }

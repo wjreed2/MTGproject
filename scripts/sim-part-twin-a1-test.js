@@ -2363,5 +2363,18 @@ row('Invasion of Ikoria // Zilortha, Apex of Ikoria', () => {
   }
 });
 
+console.log('A spell paid for by sacrificing what it counts is judged without it (a835 game 19: Shamanic Revelation cast by sacrificing the only creature, an Eldrazi Scion, drew nothing)');
+row('Shamanic Revelation', () => {
+  for (const wurm of [false, true]) {
+    const { H, log } = turn(['Shamanic Revelation', 'From Beyond', 'Craw Wurm', 'Hill Giant x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 4); H.put('me:From Beyond'); if (wurm) H.put('me:Craw Wurm'); H.put('me:Shamanic Revelation', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Shamanic Revelation/.test(l));
+    if (wurm) check('beside Craw Wurm: cast (sacrificing the Scion), draws 1', cast && H.z('me', 'hand').filter(n => n === 'Hill Giant').length === 2, [log, H.z('me', 'hand')]);
+    else check('the Scion the only creature: held, the Scion kept', !cast && H.bf('me').includes('Eldrazi Scion'), [log, H.bf('me')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
