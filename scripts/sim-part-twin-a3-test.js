@@ -1498,5 +1498,16 @@ row('Merieke Ri Berit', () => {
   check('Merieke does not attack', !log.some(l => /attack with Merieke/.test(l)), log.filter(l => /attack|Merieke/.test(l)));
 });
 
+console.log('Displacer Kitten does not blink what our own spell on the stack aims at (a3650 game 80: a cipher copy of Stolen Identity aimed at Cloud of Faeries, the Cloud blinked, the copy fizzled twice)');
+row('Displacer Kitten, own spell\'s target', () => {
+  const H = mk({ me: ['Hill Giant', 'Displacer Kitten', 'Wall of Omens', 'Grizzly Bears', 'Giant Growth', 'Forest x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Displacer Kitten'); const w = H.put('me:Wall of Omens'); H.put('me:Grizzly Bears'); const gg = H.put('me:Giant Growth', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.t.active = g; g.phase = 'main1'; g.you.pool.push('G'); const n0 = H.log(/./, 99999).length;
+  g.cast(gg, g.castable(gg, 'hand'), { target: w }); H.settle();
+  const log = H.log(/./, 99999).slice(n0);
+  check('Wall of Omens not exiled; Giant Growth does not fizzle', !log.some(l => /exile Wall of Omens|Giant Growth fizzles/.test(l)), log.filter(l => !/Δ/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
