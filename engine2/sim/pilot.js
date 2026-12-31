@@ -996,7 +996,14 @@ function makePilot(options) {
   // (mix12: Black Sun's Zenith, "Put X -1/-1 counters on each creature", was judged a +1 spell and cast by a Hapatra deck into ten of
   // its own creatures for three tokens of theirs: -1/-1 counters on each creature are a mass shrink like -X/-X)
   const ctrShrink = x => x.op === 'put_counter' && x.counter_kind === '-1/-1' && !!x.n && (x.n.kind === 'x' || (x.n.kind === 'fixed' && +x.n.value >= 1)) && !(x.target && x.target.object && x.target.object.text);   // (not Misfortune's "each creature that player controls", one mode of an opponent's choice with its own damage)
-  const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
+  // (mix449 g9, Mythos of Snapdax held at 4-6 mana with no creature of ours against seven: "Each player chooses an artifact, a creature,
+  // an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest"): the sacrifice
+  // read/sacrifice_forced.js files as 'rest' with a keep of each kind, a creature among them, is a sweeper each player keeps one of
+  const keepEachRd = (d, x) => { if (!x || x.op !== 'sacrifice_forced' || x.condition || !x.target || x.target.who !== 'each_player') return null;
+    try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(x)) || null;
+      const rd = x.rd && x.rd.form ? x.rd : require('./read/sacrifice_forced').read(x, a, d, undefined);
+      return rd && rd.form === 'rest' && rd.f && rd.keep && (rd.keep.kinds || []).includes('creature') ? rd : null; } catch (_) { return null; } };
+  const sweepShape = d => spellEffects(d).some(x => keepEachRd(d, x)) || spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
     && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && (x.target.object.types || []).some(t => /creature|permanent/i.test(t))
     && (!x.target.object.zone || x.target.object.zone === 'battlefield') && (!x.zone_from || x.zone_from === 'battlefield'));   // (mix23 Crypt Incursion: "exile all creature cards from target player's graveyard" is no sweeper)
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
@@ -1009,7 +1016,7 @@ function makePilot(options) {
     const ch1 = r => r.a.trigger.event === 'saga_chapter' && /^lore_counter=1$/.test(String((r.a.trigger.condition || {}).metric || ''));
     const effs = only ? only : d.isPermanent ? d.triggers.filter(r => r.a.trigger && ((r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length) || ch1(r) || (ex('selfsweep') && r.a.trigger.event === 'saga_chapter'))).flatMap(r => r.a.effects || []) : spellEffects(d);
     const shrink = x => ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t < 0 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))));
-    const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t)) || (x.op === 'destroy' && x.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t)))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1')));
+    const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t)) || (x.op === 'destroy' && x.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t)))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1'))) || effs.find(x => keepEachRd(d, x));
     if (!e) return null;
     const oneSided = e.target.object.controller === 'opp';
     // mix437 g13 (Tragic Arrogance held eight turns with the opponents' boards three times ours: "For each player, you choose ... a
@@ -1017,7 +1024,7 @@ function makePilot(options) {
     // matching nothing): the sacrifice read/sacrifice_forced.js files as 'spared_rest' takes what its filter names, less the one
     // creature the caster keeps for each player (ours the best, an opponent's the least: chooseSpared)
     let spared = null;
-    if (e.op === 'sacrifice_forced') { try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(e)) || null; const rd = e.rd && e.rd.form ? e.rd : require('./read/sacrifice_forced').read(e, a, d, undefined); if (rd && rd.form === 'spared_rest' && rd.f) spared = rd; } catch (_) { spared = null; } }
+    if (e.op === 'sacrifice_forced') { try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(e)) || null; const rd = e.rd && e.rd.form ? e.rd : require('./read/sacrifice_forced').read(e, a, d, undefined); if (rd && rd.f && (rd.form === 'spared_rest' || (rd.form === 'rest' && keepEachRd(d, e)))) spared = rd; } catch (_) { spared = null; } }
     const f = spared ? Object.assign({}, spared.f, { all: null, controller: null, zone: null }) : Object.assign({}, e.target.object, { all: null, controller: null, zone: null });
     let n = null;
     if (e.op === 'damage') { if (x != null && e.n && e.n.kind === 'x') n = x; else { try { n = F.quantity(g, e.n, {}, null); } catch (_) { n = null; } } }
@@ -1048,7 +1055,7 @@ function makePilot(options) {
     // opponent holding one creature: nothing destroyed): each player keeps one, the one worth most of those it would lose
     const keepOne = /\beach player chooses an? (?:creature|nonland permanent|permanent) they control\b[^.]*\. destroy the rest\b/i.test(String(e.text || d.text || ''));
     const lost = game => { const vs = game.bf.map(o => dies(game, o) ? (things ? Math.max(1, Math.min(6, o.def.mv || 0)) : Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) + (game === g && o.isCommander ? 6 : 0)) : null).filter(v => v != null);
-      return vs.reduce((t, v) => t + v, 0) - (keepOne && vs.length ? Math.max(...vs) : 0) - (spared && !things && vs.length ? (game === g ? Math.max(...vs) : Math.min(...vs)) : 0); };
+      return vs.reduce((t, v) => t + v, 0) - (keepOne && vs.length ? Math.max(...vs) : 0) - (spared && !things && vs.length ? (game === g || spared.form === 'rest' ? Math.max(...vs) : Math.min(...vs)) : 0); };
     // A spell in our hand has left it by the time it resolves ("the number of cards in your hand": Nightmare Unmaking): out while counted.
     const hand = g.you.hand, at = d.isPermanent ? -1 : hand.findIndex(o => o.def === d), held = at >= 0 ? hand.splice(at, 1)[0] : null;
     try { return { mine: oneSided ? 0 : lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) }; }

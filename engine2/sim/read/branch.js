@@ -2461,6 +2461,15 @@ function parse(def) {
   for (const a of (def && def.abilities) || []) {
     const j = reflexSplit(a);
     if (j > 0 && !a.effects[j].rdReflex) { try { Object.defineProperty(a.effects[j], 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+    // (u mix452: Talion's Messenger's "draw a card, then discard a card. When you discard a card this way, put a +1/+1 counter on target
+    // Faerie you control", the data keeping "When you discard a card this way," in the counter's own words with no condition: with every
+    // Faerie under shroud the whole trigger was removed from the stack, its loot lost; Cait Sith, Fortune Teller's "When you exile a card
+    // this way" the same): such a step after the action it names (REFLEX_VERB) is that action's reflexive trigger (603.12), its target
+    // chosen once the action was done (not "When you play / cast a card this way", Fires of Mount Doom: later, if it is played)
+    for (let k = 1; k < (a.effects || []).length; k++) { const y = a.effects[k], p = a.effects[k - 1];
+      const m = y && !y.condition && y.op !== 'branch' && !y.rdReflex && /^when you (discard|exile|sacrifice|mill|reveal) (?:a card|one or more cards) this way,/.exec(lc(String(y.text || '')).trim());
+      const v = m && p && !p.condition && p.op !== 'branch' && REFLEX_VERB[p.op];
+      if (v && v.test(m[1]) && !a.effects.slice(0, k).some(x => x && x.rdReflex)) { try { Object.defineProperty(y, 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} } }
     // T34: "−2: Sacrifice a creature. When you do, <… any target …>" (Minsc & Boo) with the sacrifice filed as the ability's
     // cost: the effects from "When you do" on are the reflexive trigger (603.12), done once the creature was sacrificed
     // (rdReflex 'cost': effects.js runList reads ctx.sacrificed), their targets chosen then

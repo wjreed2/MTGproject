@@ -3535,5 +3535,22 @@ row('"that creature\'s controller may have target creature of their choice get -
   check('the Bears\' controller aimed it at Hill Giant, not at its own Bears', hg.zone !== 'battlefield' && b.zone === 'battlefield', H.log(/Death Match|targeting|gets/, 8));
 });
 
+row('a step whose own words begin "When you discard a card this way," after the discard is that discard\'s reflexive trigger: Talion\'s Messenger\'s loot is not lost when every Faerie has shroud (two Scions of Oona, mix452), and with one Scion the counter goes on it after the discard', () => {
+  for (const scions of [2, 1]) {
+    const H = mk({ me: ["Talion's Messenger", 'Scion of Oona x2', 'Mountain x5'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 5; i++) H.put('me:Island');
+    const t = H.put("me:Talion's Messenger"); t.enteredTurn = -5; const sc = []; for (let i = 0; i < scions; i++) { const o = H.put('me:Scion of Oona'); o.enteredTurn = -5; sc.push(o); }
+    for (let i = 0; i < 2; i++) g.move(g.you.library.find(o => o.def.name === 'Mountain'), 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => {}, main2: () => {} });
+    const log = H.log(/./, 99999).slice(n0);
+    check(scions + ' Scion(s): attacked with Talion\'s Messenger', did(log, /attack with Talion's Messenger/), log.slice(0, 8));
+    check(scions + ' Scion(s): the loot was done', did(log, /me discards/), log.filter(s => /Talion|discard|draws|legal target/.test(s)));
+    if (scions === 1) check('one Scion: the counter on the Scion, the one Faerie without shroud', ((sc[0].counters || {})['+1/+1'] || 0) === 1, log.filter(s => /Talion|targeting|counter/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

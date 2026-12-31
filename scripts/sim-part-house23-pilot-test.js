@@ -4656,6 +4656,16 @@ row('a rummage of our own hand ("discard any number / up to two cards, then draw
     check(sp + (spare ? ': three spare lands in hand: cast, and we discard and draw' : ': nothing to pitch: not cast'), spare ? cast && did(r.log, /me discards 3 cards/) && did(r.log, /me draws 3/) : !cast, r.log);
   }
 });
+row('a sweeper whose players each keep one permanent of each kind is weighed by what goes: Mythos of Snapdax cast into three Craw Wurms beside our Hill Giant, held into our four Giants beside one Wurm (mix449 g9)', () => {
+  const run = (giants, wurms) => turn(['Mythos of Snapdax', 'Plains x8', 'Mountain x8', 'Hill Giant x10'], ['Craw Wurm x3', 'Sol Ring x2', 'Island x8'], (H, g) => {
+    lands(H, 3, 'Plains'); lands(H, 3, 'Mountain'); for (let i = 0; i < giants; i++) { const o = H.put('me:Hill Giant'); o.sick = false; }
+    for (let i = 0; i < wurms; i++) H.put('op:Craw Wurm'); H.put('op:Sol Ring'); H.put('op:Sol Ring');
+    g.move(g.you.library.find(o => nm(o) === 'Mythos of Snapdax'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run(1, 3), b = run(4, 1);
+  check('cast into the three Wurms: two sacrificed, our Giant kept', did(a.log, /cast Mythos of Snapdax/) && a.H.G('op').you.battlefield.filter(o => nm(o) === 'Craw Wurm').length === 1 && a.H.G('me').you.battlefield.some(o => nm(o) === 'Hill Giant'), a.log.filter(s => /cast|sacrifice|keeps/.test(s)));
+  check('held into our four Giants', !did(b.log, /cast Mythos of Snapdax/), b.log.filter(s => /cast/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
