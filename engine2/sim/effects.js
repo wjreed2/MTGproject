@@ -25717,10 +25717,15 @@ function runList0(g, list, ctx) {
       const selfDraw = !opp && !selfHost && !selfEvt && !selfCast && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && ctx.evt.event === 'draw' && /^whenever a player draws a card\b/i.test(String(ctx.abilityText || '').trim()) && /\bthat player [^.]*\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
       // tw (Nether Void "Whenever a player casts a spell, counter it unless that player pays {3}"): this seat cast it: its own choice to pay
       const selfCtr = !opp && !selfHost && !selfEvt && !selfCast && !selfDraw && e.op === 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim()) && /\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || '')) && !!(ctx.evt.obj && ((ctx.evt.obj.home || g) === g));
-      if ((selfHost || selfEvt || selfCast || selfDraw || selfCtr) && tax.n != null) {
+      // tw (Breath of Dreams: 'Green creatures have "Cumulative upkeep {1}."', read as "sacrifice it unless its controller pays {1} for
+      // each age counter on it"): the granted upkeep trigger of this seat's own permanent: its controller is this seat (702.24a)
+      const selfCu = !opp && !selfHost && !selfEvt && !selfCast && !selfDraw && !selfCtr && e.op === 'sacrifice_forced' && ctx.src && ctx.src.zone === 'battlefield' && (ctx.src.home || g) === g && /^unless its controller pays (?:\{[^}]+\})+ for each age counter on it\.?$/i.test(String((e.condition && e.condition.text) || '').trim());
+      if (selfCu && tax.n != null) tax.n *= ((ctx.src.counters || {}).age || 0);
+      if ((selfHost || selfEvt || selfCast || selfDraw || selfCtr || selfCu) && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
-        // not paid: the effect happens
+        // not paid: the effect happens (selfCu: the granted words name no target: "it", the permanent itself)
+        if (selfCu) { g.note('    cumulative upkeep not paid'); g.sacrifice(ctx.src); ctx.prevDid = true; continue; }
         break taxBlk;
       }
       if (!opp && rtIt && rtIt.g === g) { g.note(`    ${cardName(ctx)}: the spell is mine; I don't pay to stop it`); }   // c5c34c (Divert aimed at my own spell: its controller is me)

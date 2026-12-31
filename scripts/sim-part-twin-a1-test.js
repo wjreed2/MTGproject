@@ -1837,5 +1837,13 @@ row('Pongify', () => {
     check(`at ${life} life: ${life === 3 ? 'held' : 'cast'}`, life === 3 ? !cast && g.you.life === 3 : cast, [g.you.life, log.filter(s => /Pongify|ward|life/.test(s)).slice(0, 5)]);
   }
 });
+console.log('A creature given "Cumulative upkeep {1}" by an opponent\'s enchantment is paid for by its controller, or sacrificed (a615 game 37: Wolfir Silverheart and Ohran Frostfang under Breath of Dreams took age counters and stayed, unpaid)');
+row('Breath of Dreams', () => {
+  for (const lands of [3, 0]) {
+    const { g, log } = turn(['Hill Giant', 'Grizzly Bears', 'Forest x12'], ['Breath of Dreams', 'Island x8'], (H, g) => { for (let i = 0; i < lands; i++) H.put('me:Forest'); const b = H.put('me:Grizzly Bears'); b.sick = false; b.counters = { age: 1 }; H.put('op:Breath of Dreams'); });
+    const bears = g.bf.find(o => o.def.name === 'Grizzly Bears');
+    check(`${lands} lands: ${lands ? 'pays {2}, kept' : 'sacrificed'}`, lands ? !!bears && log.some(s => /pays \{2\}/.test(s)) : !bears && log.some(s => /sacrifice Grizzly Bears/.test(s)), [lands, !!bears, log.slice(0, 6)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
