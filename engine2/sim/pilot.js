@@ -4478,7 +4478,11 @@ function makePilot(options) {
           // (mix221 g37, Agatha's Soul Cauldron's "Exile target card from a graveyard" activated at 1 life beside our own Ketramose, the New
           // Dawn): the fixed life our own exile triggers take from us for a card this ability exiles (exileToll, as a cast's)
           const exl = exilesIn(effs) ? exileToll(g) : 0;
-          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drewAll + gpc * toGy + eachDmg + backLoss + srch + gac * allGy + tokT + exl;
+          // (a819 g78, Loran of the Third Path's "You and target opponent each draw a card" at 2 life into that opponent's Niv-Mizzet,
+          // Parun, "Whenever you draw a card, Niv-Mizzet deals 1 damage to any target"): the target opponent's draw pings, the worst one's
+          const oppDr = effs.filter(e => e && e.op === 'draw' && !e.condition && e.target && e.target.who === 'target_opponent' && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0), 0);
+          const oppPing = oppDr > 0 && g.table ? oppDr * Math.max(0, ...g.table.games.filter(h => h !== g && !h.eliminated).map(h => { try { return theirDrawPing(h, g); } catch (_) { return 0; } })) : 0;
+          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drewAll + gpc * toGy + eachDmg + backLoss + srch + gac * allGy + tokT + exl + oppPing;
           // (a525 g20, Asmodeus the Archfiend's return of four cards at 6 life, its {B} paid with 2 life through K'rrik: dead): the life the
           // activation's own cost pays (Phyrexian mana, Game#activatable cost.life) comes off first
           // (a551 g6, Castle Locthwain at 5 life with three cards in hand, its {B} paid by Talisman of Indulgence's 1 damage): the damage

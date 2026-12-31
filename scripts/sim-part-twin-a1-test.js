@@ -2166,5 +2166,15 @@ row('Hour of Need', () => {
   check('held on an empty board, no gap', !cast && r.H.skips().length === 0, [cast, r.H.skips()]);
 });
 
+console.log('An activation that makes a target opponent draw counts that opponent\'s draw pings (a819 game 78: Loran of the Third Path at 2 life into Niv-Mizzet, Parun)');
+row('Loran of the Third Path', () => {
+  for (const life of [1, 20]) {
+    const r = turn(['Grizzly Bears', 'Loran of the Third Path', 'Island x30'], ['Niv-Mizzet, Parun', 'Island x30'], (H, g) => {
+      const lo = H.put('me:Loran of the Third Path'); lo.sick = false; lo.summoningSick = false; H.put('op:Niv-Mizzet, Parun'); g.you.life = life; H.settle(); }, ['Niv-Mizzet, Parun', 'Island x30']);
+    const act = r.log.some(l => /activate Loran of the Third Path/.test(l));
+    check('at ' + life + ' life: Loran ' + (life === 1 ? 'not ' : '') + 'activated, we live', act === (life !== 1) && r.g.you.life > 0, [act, r.g.you.life, r.log.filter(l => /Loran|Niv|life|draw/i.test(l)).slice(0, 8)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
