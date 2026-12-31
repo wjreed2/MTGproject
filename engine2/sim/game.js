@@ -1025,6 +1025,9 @@ class Game {
         // house B6 (Hierophant Bio-Titan): "As an additional cost to cast this spell, you may remove any number of +1/+1 counters …" kept
         // as a static too: the cost is def.additional's (read/cost.js sac_any; Game#sacAnyPicks pays it), no gap
         if (/\bas an additional cost to cast this spell\b/i.test(String(rec.a.text || '')) && (d.additional || []).some(x => { const r = RC.additional(x, d); return !!r && !r.unread && r.kind === 'sac_any'; })) continue;
+        // (a3634 game 18: Promising Stairs, "You win the game if there are eight or more different names among unlocked doors …", a gap
+        // at each cast): Game#staticWins checks it with the state-based actions
+        if (e.op === 'branch' && e.condition && (rec.a.effects || []).length === 1 && (e.sub || []).length === 1 && e.sub[0].op === 'win_game' && (require('./read/branch').read(e.condition) || {}).k) continue;
         if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static') && !(e.op === 'surveil' && e.rd && e.rd.form === 'more')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, /\bits colou?rs\b|\bin its mana cost\b/i.test((e.n && e.n.formula) || '') ? { src: obj, obj } : { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
@@ -3818,7 +3821,8 @@ class Game {
     for (const h of seats) for (const o of h.bf) {
       if (o.neutered || o.phasedOut || o.faceDown) continue;
       for (const m of RL.mods(o.def)) {
-        if (m.on !== on || (m.whose === 'you' && h !== this) || (m.whose === 'opps' && h === this) || (m.whose === 'enchanted' && o.enchantsPlayer !== this)) continue;
+        if (m.on !== on || (m.whose === 'you' && h !== this) || (m.whose === 'opps' && h === this)) continue;
+        if (m.whose === 'enchanted' && !(o.enchantsPlayer && (o.enchantsPlayer.game || o.enchantsPlayer) === this)) continue;   // (a3636 Selenia's Curse)
         if (m.spellOnly && info && info.link) continue;   // T326 (Rain of Gore): a spell's or an ability's gain, not lifelink's
         if (m.yourTurn && h.table && h.table.active !== h) continue;
         if (m.lifeAtMost != null && !(h.you.life <= m.lifeAtMost)) continue;
@@ -12360,6 +12364,7 @@ class Game {
     if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
     // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)
     let costExiled, sacWay, costToGy;   // (e3e415 costToGy: the exiled card the cost put into a graveyard, Jester's Scepter)
+    if (ex0 && ex0.exileTop && obj.costExiled && obj.costExiled.length) costExiled = obj.costExiled.slice();   // twin-a1 (a523, Phyrexian Devourer): "the exiled card's mana value" of a cost that exiled the top of the library (ctx.exiledWay)
     if (ex0 && ex0.gyExile && ex0.gyExile.oneOrMore) costExiled = costGyExiled;   // (c5 Corpseweft: "the number of cards exiled this way", ctx.exiledWay)
     if (ex && ex.exileOwn) {
       const live = ex.exileOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this), n = ex.exileOwn.n;

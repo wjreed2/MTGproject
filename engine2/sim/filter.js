@@ -57,6 +57,9 @@ function interpretText(text) {
   // creatures and planeswalkers they control"): the greatest (or tied) among that controller's creatures and planeswalkers
   eat(/^(?:they control )?with the greatest mana value among creatures and planeswalkers they control$/g, (g, o) => { const h = o.home || g, cp = x => h.isCreature(x) || x.def.types.has('planeswalker'); if (!cp(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
     return h.bf.filter(x => (x.home || h) === h && !x.phasedOut && cp(x)).every(x => mv(x) <= v); });
+  // (a3614 game 88: Urianger Augurelt's whole subject a gap: an eat further down took its words first; the whole phrase first)
+  eat(/^\s*a player plays a land from exile or casts a spell from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield' && o.enteredFrom === 'exile'));
+  eat(/^\s*a land you play or a spell you cast from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield'));   // (the land: Game#playLand's play_from_exile, read/trigger_cast_spell.js alias)
   // a384 (Shorecrasher Mimic: "Whenever you cast a spell that's both green and blue"): both colours (105.2)
   { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, bm = /^(?:that'?s )?both (white|blue|black|red|green) and (white|blue|black|red|green)$/.exec(rest.trim());
     if (bm) eat(/^.*$/g, (g, o) => { const cs = colsOf(o.home || g, o); return cs.includes(CW[bm[1]]) && cs.includes(CW[bm[2]]); }); }
@@ -781,8 +784,6 @@ function interpretText(text) {
   // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile", the cast part): a spell cast from exile
   // online 24 Dec (Rocco, Street Chef: "Whenever a player plays a land from exile or casts a spell from exile"): a spell cast from exile,
   // or a land that entered from exile (read/trigger_cast_spell.js pairs the land half with landfall)
-  eat(/^\s*a player plays a land from exile or casts a spell from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield' && o.enteredFrom === 'exile'));
-  eat(/^\s*a land you play or a spell you cast from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield'));   // (the land: Game#playLand's play_from_exile, read/trigger_cast_spell.js alias)
   // c5c34c (Body Launderer "when this creature dies, return another target non-Rogue creature card with equal or lesser power"): the card's
   // power at most the source's, as it last existed (a card in a graveyard: its printed power)
   eat(/\bwith equal or lesser power\b/g, (g, o, src) => { if (!src || !src.def) return false; const sp = src.zone === 'battlefield' ? (src.home || g).chars(src).power : (src.lki && src.lki.power != null ? src.lki.power : src.lastPower != null ? src.lastPower : src.def.basePower);
@@ -2473,6 +2474,11 @@ function carried(ctx, g0) {
     const fit = evs.filter(x => (!g || matches(x.obj.home || g, f, x.obj, ctx.src)) && !(non && (non[1] === 'land' ? x.obj.def.isLand : x.obj.def.types.has(non[1].toLowerCase()))));
     return Math.max(fit.length, 1);
   }
+  // a623 g42 (Rakshasa Vizier: "Whenever one or more cards are put into exile from your graveyard, put that many +1/+1 counters on
+  // this creature", after The Mimeoplasm exiled two): the cards of the leaves-your-graveyard batch (Game#move gyList) now in exile
+  if (ev && Array.isArray(ev.gyList) && tr && tr.event === 'leaves_graveyard' && /^whenever one or more cards are put into exile from your graveyard\b/i.test(String(rec.a.text || '').trim())) {
+    return Math.max(new Set(ev.gyList.filter(o => o && o.zone === 'exile')).size, 1);
+  }
   // c5 (The Ur-Sphinx "Whenever one or more Sphinxes you control attack, each player mills that many cards"): the attacking creatures
   // of yours the head names, as it resolves
   if (ev && tr && tr.event === 'attack' && ctx.src && /^whenever one or more [a-z ]+ you control attack\b/i.test(String(rec.a.text || '').trim())) {
@@ -3553,7 +3559,8 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_piles': return !!(ctx && ctx.pileTake);   // T326 (Boneyard Parley): effects.js runList separated them
     case 'searched_not_named': { const c = ctx && [].concat(ctx.last || [])[0]; if (!c || !c.def || !ctx.tpName) return false; return c.def.types.has(rd.type) && c.def.name !== ctx.tpName; }   // T326 (Sphinx Ambassador)
     // e3 (Grinning Totem, Elkin Lair): the card the permission is for is still in exile (played, it left)
-    case 'unplayed': { const c = ctx && [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def); return c ? c.zone === 'exile' : undefined; }
+    // (a3602 game 99, Elkin Lair: the upkeep's player had an empty hand, nothing exiled: no card unplayed, the delayed step does nothing)
+    case 'unplayed': { const c = ctx && [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def); return c ? c.zone === 'exile' : ctx && ctx.carried ? false : undefined; }
     case 'bid_won': if (ctx && ctx.announcing) return true; return ctx && ctx.bidWon != null ? !!ctx.bidWon : undefined;   // T326 (Mages' Contest: as it is cast, the counter's target is chosen, 601.2c)
     case 'secret_match': return ctx && ctx.secretMatch != null ? !!ctx.secretMatch : undefined;   // T326 (Expert-Level Safe)
     case 'self_dealt_pl': { const o = src || (ctx && ctx.src), ev = ctx && ctx.evt, v = ev && ev.victim; if (!o || !v) return undefined; const k = g.dmgKey(); return (o.dealtPlKey === k && o.dealtPl ? o.dealtPl.get(v.game || v) || 0 : 0) >= rd.n; }   // trip3 (Vessel of the All-Consuming)

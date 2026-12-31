@@ -1112,7 +1112,8 @@ function announce(g, list, ctx) {
         if (e && e.rdCond === 'next_draw') continue;   // T55: the replacement's targets are chosen as it applies, at the draw
         if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
           // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
-          if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const o = g.targetOpp(); (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
+          if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const w0 = g.tpTargeting; let o = null; g.tpTargeting = true; try { o = g.targetOpp(); } finally { g.tpTargeting = w0; }   // (twin-a1 a553 g2, Great Train Heist aimed at an opponent with The One Ring's protection: fizzled): a targetable one (702.11b, 702.16b)
+            (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
           continue;
         }
         if (e.op === 'modal' && e.modes && ['pay_or_top', 'reveal_hand_or_top', 'top_play_or_hand'].includes((RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def) || {}).form)) { ctx.announced.add(e); continue; }   // T115 / T190: chosen as it resolves, no modes
@@ -1665,6 +1666,12 @@ function chosenPlayer(g, e, ctx, ai) {
       if (os.length) deckPick = { opp: os[0] };
     }
     if (deckPick) pick = deckPick;
+    // twin-a1 (a523 g6, Tree of Perdition at toughness 33 aimed at the opponent at 8, who went to 33): "exchange target opponent's life
+    // total with this creature's toughness" names the opponent with the most life (the exchange costs them the most)
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && e.op === 'lose_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'aim') {
+      const top = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((x, y) => y.game.you.life - x.game.you.life)[0];
+      if (top) pick = { opp: top };
+    }
     // mix155 g40 (Sudden Impact and Gaze of Adamaro, "deals damage to target player equal to the number of cards in that player's
     // hand", both aimed at the opponent with the least life and no cards): a damage or life loss whose amount is counted on the
     // player it targets goes to an opponent it kills, else to the one it hits hardest
@@ -8021,6 +8028,9 @@ const OPS = {
       for (const o of ctx.last || []) { if (!o || o.zone !== 'battlefield' || !o.def.isAura) continue;
         if (!tp || tp.eliminated) { g.move(o, 'graveyard'); continue; }   // (303.4g: an Aura token with nothing it could enchant goes to the graveyard)
         o.enchantsPlayer = tp; if (g.table) g.table.curses = true; g.dirty(); g.note(`    ${o.def.name} enters attached to ${tp.name}`); } }
+    // a3636 (Selenia's Curse): an Aura token "attached to target opponent" enchants the opponent chosen as the ability went on the stack
+    if (rd.attachOpp && !rd.auraTp && made > 0) { const tp = ctx.tpPick && ctx.tpPick.get(e), P = tp && tp.opp && !tp.opp.dead && tp.opp.game && !tp.opp.game.eliminated ? tp.opp.game : null;
+      for (const o of ctx.last || []) if (o && o.isToken && o.def.isAura) { if (P) { o.enchantsPlayer = P; if (g.table) g.table.curses = true; g.note(`    ${o.def.name} enters attached to ${P.name}`); } } g.dirty(); }
     // e2 (Furygale Flocking, read/repeat_for_each.js attackEachOpp): each opponent's share attacks that player this turn if able
     if (rd.attackEachOpp && made > 0 && g.table) { const ops = g.livingOpps(), per = ops.length ? Math.max(1, Math.round(ctx.last.length / ops.length)) : 0;
       ctx.last.forEach((o, i) => { const p = ops[Math.min(ops.length - 1, Math.floor(i / per))]; if (p && p.game) o.attackAt = { game: p.game, key: g.table.turnId(), combat: null, by: cardName(ctx) }; }); }
@@ -19405,9 +19415,9 @@ function removal(g, e, ctx, act) {
   let did = false;
   for (const o of picks) {
     const ok = e.op === 'destroy' ? !g.hasKw(o, 'indestructible') : true;
-    g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}${ok ? '' : ' — it is indestructible'}`);
-    ctx.thatController = o.home; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g);
-    act(o, o.home); did = true;
+    g.note(`    ${e.op} ${g.isForeign(o) ? (o.home || g).name + "'s " : ''}${o.def.name}${ok ? '' : ' — it is indestructible'}`);   // (a3620: a blink's own pick, pilot chooseEnemyTargets)
+    ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g);
+    act(o, o.home || g); did = true;
   }
   if (did) T.settle();
   // tw a17 (Shredder's Technique redirected by Deflecting Swat onto an indestructible creature: "If an enchantment was destroyed this
@@ -25788,10 +25798,15 @@ function runList0(g, list, ctx) {
       const selfDraw = !opp && !selfHost && !selfEvt && !selfCast && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && ctx.evt.event === 'draw' && /^whenever a player draws a card\b/i.test(String(ctx.abilityText || '').trim()) && /\bthat player [^.]*\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
       // tw (Nether Void "Whenever a player casts a spell, counter it unless that player pays {3}"): this seat cast it: its own choice to pay
       const selfCtr = !opp && !selfHost && !selfEvt && !selfCast && !selfDraw && e.op === 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim()) && /\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || '')) && !!(ctx.evt.obj && ((ctx.evt.obj.home || g) === g));
-      if ((selfHost || selfEvt || selfCast || selfDraw || selfCtr) && tax.n != null) {
+      // tw (Breath of Dreams: 'Green creatures have "Cumulative upkeep {1}."', read as "sacrifice it unless its controller pays {1} for
+      // each age counter on it"): the granted upkeep trigger of this seat's own permanent: its controller is this seat (702.24a)
+      const selfCu = !opp && !selfHost && !selfEvt && !selfCast && !selfDraw && !selfCtr && e.op === 'sacrifice_forced' && ctx.src && ctx.src.zone === 'battlefield' && (ctx.src.home || g) === g && /^unless its controller pays (?:\{[^}]+\})+ for each age counter on it\.?$/i.test(String((e.condition && e.condition.text) || '').trim());
+      if (selfCu && tax.n != null) tax.n *= ((ctx.src.counters || {}).age || 0);
+      if ((selfHost || selfEvt || selfCast || selfDraw || selfCtr || selfCu) && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
-        // not paid: the effect happens
+        // not paid: the effect happens (selfCu: the granted words name no target: "it", the permanent itself)
+        if (selfCu) { g.note('    cumulative upkeep not paid'); g.sacrifice(ctx.src); ctx.prevDid = true; continue; }
         break taxBlk;
       }
       if (!opp && rtIt && rtIt.g === g) { g.note(`    ${cardName(ctx)}: the spell is mine; I don't pay to stop it`); }   // c5c34c (Divert aimed at my own spell: its controller is me)

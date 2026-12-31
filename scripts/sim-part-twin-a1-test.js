@@ -1631,5 +1631,253 @@ row('Birgi, God of Storytelling // Harnfel, Horn of Bounty', () => {
     check(`${life} life (2 to Kambal): Harnfel ${life > 2 ? 'cast' : 'held'}`, cast === (life > 2), log.filter(s => /cast|Kambal/.test(s)));
   }
 });
+console.log('An opponent\'s cast-trigger damage counted as it resolves ("equal to its power") is weighed after their damage doublers (a399 game 3: The One Ring cast at 2 life into Gleeful Arsonist, 1 power, doubled by Trance Kuja)');
+row('Gleeful Arsonist', () => {
+  for (const life of [3, 9]) {
+    const { g, log } = turn(['Grizzly Bears', 'The One Ring', 'Mountain x10', 'Hill Giant'], ['Gleeful Arsonist', 'Fiery Emancipation', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:The One Ring', 'hand'); H.put('op:Gleeful Arsonist'); H.put('op:Fiery Emancipation'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast The One Ring/.test(s));
+    check(`${life} life (1 power, tripled): The One Ring ${life > 3 ? 'cast' : 'held'}`, cast === (life > 3) && g.you.life > 0, [g.you.life, log.filter(s => /cast|Arsonist|damage/.test(s))]);
+  }
+});
+console.log('A modal spell whose other modes do nothing now is a ritual: its mana mode is cast only for what it buys (a503 game 4: Konstrari Charm cast for {C}{C}{C} on turn 3 with nothing to cast)');
+row('Konstrari Charm', () => {
+  const { log } = turn(['Grizzly Bears', 'Konstrari Charm', 'Forest x10', 'Mountain x5'], null, (H, g) => {
+    H.put('me:Forest'); H.put('me:Forest'); H.put('me:Mountain'); H.put('me:Konstrari Charm', 'hand');
+  });
+  check('no flier, no creature, nothing to buy: not cast', !log.some(s => /cast Konstrari Charm/.test(s)), log.filter(s => /cast|play/.test(s)));
+});
+console.log('While the creatures attacking us would deal all our life, a removal goes at one of them first (a509 game 1: Green Slime\'s destroy aimed at Traxos while U.S.S. Enterprise-D attacked us for lethal)');
+row('Green Slime', () => {
+  for (const life of [3, 20]) {
+    const H = table(['Grizzly Bears', 'Swamp x10'], ['Craw Wurm', 'Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const w = H.put('op:Craw Wurm'), hg = H.put('op:Hill Giant'); hg.attacking = true; o.attackPlan = new Map([[hg, { game: g }]]); g.you.life = life;
+    const pick = g.pilot.chooseEnemyTargets(g, [w, hg], 1, 'destroy')[0];
+    check(`${life} life, Hill Giant (3) attacking us: ${life <= 3 ? 'Hill Giant' : 'Craw Wurm'} destroyed`, pick === (life <= 3 ? hg : w), pick && pick.def.name);
+  }
+});
+console.log('A search of our library for a kind of card it holds none of finds nothing: not cast (a511 game 4: Steelshaper\'s Gift with no Equipment left in the library)');
+row("Steelshaper's Gift", () => {
+  for (const eq of [false, true]) {
+    const { log } = turn(['Grizzly Bears', "Steelshaper's Gift", 'Bonesplitter', 'Plains x10', 'Hill Giant'], null, (H, g) => {
+      puts(H, 'me', 'Plains', 3); H.put("me:Steelshaper's Gift", 'hand'); if (!eq) H.put('me:Bonesplitter', 'graveyard');
+    });
+    const cast = log.some(s => /cast Steelshaper's Gift/.test(s));
+    check(`${eq ? 'Bonesplitter in the library: cast, finds it' : 'no Equipment in the library: not cast'}`, cast === eq, log.filter(s => /cast|search/.test(s)));
+  }
+});
+console.log('A card exiled when no mana was spent to cast it is not cast for nothing (a517 game 33: Primeval Spawn cast for 0, exiled instead of entering)');
+row('Primeval Spawn', () => {
+  const H = table(['Grizzly Bears', 'Primeval Spawn', 'Forest x10', 'Hill Giant']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const ps = H.put('me:Primeval Spawn', 'hand'), hg = H.put('me:Hill Giant', 'hand');
+  check('a free cast of it is held, of Hill Giant not', g.pilot.freeCastGate(g, ps) === true && !g.pilot.freeCastGate(g, hg), [g.pilot.freeCastGate(g, ps), g.pilot.freeCastGate(g, hg)]);
+});
+console.log('"Exile the top card of your library: put X +1/+1 counters, where X is the exiled card\'s mana value" counts the card the cost exiled (a523 game 6: Phyrexian Devourer stayed 1/1 through 20 activations)');
+row('Phyrexian Devourer', () => {
+  const H = table(['Phyrexian Devourer', 'Hill Giant', 'Swamp x8']); const g = H.G('me');
+  const pd = H.put('me:Phyrexian Devourer'); pd.sick = false;
+  const lib = g.you.library, hg = lib.find(o => o.def.name === 'Hill Giant'); lib.splice(lib.indexOf(hg), 1); lib.unshift(hg);
+  const ok = H.activate('me:Phyrexian Devourer');
+  check('Hill Giant exiled (mana value 4): four +1/+1 counters', !!ok && hg.zone === 'exile' && (pd.counters || {})['+1/+1'] === 4, [ok, hg.zone, pd.counters, H.skips()]);
+});
+console.log('"Exchange target opponent\'s life total with this creature\'s toughness" names the opponent with the most life, not the one at the least (a523 game 6: Tree of Perdition at toughness 33 took an opponent at 8 up to 33)');
+row('Tree of Perdition', () => {
+  const { H, g } = turn(['Tree of Perdition', 'Swamp x12'], ['Plains x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Swamp'); const o = H.put('me:Tree of Perdition'); o.setT = 33; o.sick = false; g.dirty(); H.G('op').you.life = 8; H.G('op2').you.life = 39; });
+  check('the opponent at 39 goes to 33, the one at 8 stays', H.G('op').you.life === 8 && H.G('op2').you.life === 33, [H.G('op').you.life, H.G('op2').you.life]);
+});
+console.log('A return of the cards exiled with Asmodeus counts the life its {B} is paid with through K\'rrik (a525 game 20: at 6 life, paid 2, then lost 6 for the cards)');
+row('Asmodeus the Archfiend, life paid', () => {
+  for (const life of [6, 20]) {
+    const H = table(['Asmodeus the Archfiend', "K'rrik, Son of Yawgmoth", 'Swamp x12']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const a = H.put('me:Asmodeus the Archfiend'); H.put("me:K'rrik, Son of Yawgmoth");
+    for (let i = 0; i < 4; i++) { const c = g.you.library.find(o => o.def.name === 'Swamp'); g.move(c, 'exile'); c.exiledWith = a; c.faceDown = true; }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'library')); real.mainPhase(g); }, main2: () => {} });   // (main1 only: no lifelink from combat, no land drop)
+    const act = H.log(/./, 99999).slice(n0).some(s => /activate Asmodeus the Archfiend: \{B\}/.test(s));
+    check(`four under it at ${life} life, {B} paid with 2 life: ${life === 6 ? 'held' : 'returned'}`, life === 6 ? !act : act, [g.you.life, act]);
+  }
+});
+console.log('A land is not played at 2 life or less into an opponent\'s Polluted Bonds, "that player loses 2 life and you gain 2 life" (a531 game 20: a Forest played at 1 life, dead)');
+row('Polluted Bonds', () => {
+  for (const life of [1, 10]) {
+    const { H, g, log } = turn(['Grizzly Bears', 'Forest x12'], ['Polluted Bonds', 'Plains x8'], (H, g) => { H.put('op:Polluted Bonds'); H.put('me:Forest', 'hand'); g.you.life = life; });
+    const played = log.some(s => /play Forest/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'held' : 'played'}`, life === 1 ? !played && g.you.life === 1 : played, [g.you.life, played]);
+  }
+});
+console.log('An overloaded spell at 2 life meets an opponent\'s Spellshock, "2 damage to that player", like any other cast (a533 game 29: Cyclonic Rift overloaded at 2 life, dead)');
+row('Cyclonic Rift', () => {
+  for (const life of [2, 10]) {
+    const { H, g, log } = turn(['Cyclonic Rift', 'Island x12'], ['Spellshock', 'Hill Giant', 'Craw Wurm', 'Air Elemental', 'Grizzly Bears', 'Plains x8'], (H, g) => { for (let i = 0; i < 7; i++) H.put('me:Island'); for (const n of ['Spellshock', 'Hill Giant', 'Craw Wurm', 'Air Elemental', 'Grizzly Bears']) H.put('op:' + n); H.put('me:Cyclonic Rift', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Cyclonic Rift/.test(s));
+    check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [g.you.life, log.filter(s => /Cyclonic/.test(s))]);
+  }
+});
+console.log('A land drop into an opponent\'s Zo-Zu the Punisher counts that opponent\'s Torbran, Thane of Red Fell (a539 game 25: a land played at 4 life, Zo-Zu\'s 2 made 4, dead)');
+row('Zo-Zu the Punisher', () => {
+  for (const life of [4, 10]) {
+    const { H, g, log } = turn(['Grizzly Bears', 'Forest x12'], ['Zo-Zu the Punisher', 'Torbran, Thane of Red Fell', 'Mountain x8'], (H, g) => { H.put('op:Zo-Zu the Punisher'); H.put('op:Torbran, Thane of Red Fell'); H.put('me:Forest', 'hand'); g.you.life = life; });
+    const played = log.some(s => /play Forest/.test(s));
+    check(`at ${life} life: ${life === 4 ? 'held' : 'played'}`, life === 4 ? !played && g.you.life === 4 : played && g.you.life === 6, [g.you.life, played]);
+  }
+});
+console.log('A creature whose enters trigger must destroy an opponent\'s creature counts that opponent\'s dies drains (a541 game 9: Big Game Hunter at 1 life beside Funeral Room, dead)');
+row('Big Game Hunter', () => {
+  for (const [drain, life] of [['Zulaport Cutthroat', 1], ['Funeral Room // Awakening Hall', 1], ['Zulaport Cutthroat', 10]]) {
+    const { H, g, log } = turn(['Big Game Hunter', 'Swamp x12'], [drain, 'Craw Wurm', 'Plains x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Swamp'); H.put('op:' + drain); H.put('op:Craw Wurm'); H.put('me:Big Game Hunter', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Big Game Hunter/.test(s));
+    check(`${drain} at ${life} life: ${life === 1 ? 'held' : 'cast'}`, life === 1 ? !cast && g.you.life === 1 : cast && H.bf('op').every(n => !/Craw Wurm/.test(n)), [g.you.life, cast]);
+  }
+});
+console.log('"Draw a card, then you lose life equal to the number of cards in your hand" counts the damage its mana takes (a551 game 6: Castle Locthwain at 5 life, three cards in hand and Talisman of Indulgence\'s 1, dead)');
+row('Castle Locthwain', () => {
+  for (const life of [5, 9]) {
+    const H = table(['Hill Giant', 'Castle Locthwain', 'Talisman of Indulgence', 'Mind Stone', 'Craw Wurm', 'Air Elemental', 'Colossal Dreadmaw', 'Swamp x12']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Castle Locthwain', 'Talisman of Indulgence', 'Mind Stone', 'Swamp']) H.put('me:' + n);
+    for (const n of ['Craw Wurm', 'Air Elemental', 'Colossal Dreadmaw']) H.put('me:' + n, 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; g.you.hand.filter(o => o.def.isLand || !['Craw Wurm', 'Air Elemental', 'Colossal Dreadmaw'].includes(o.def.name)).forEach(o => g.move(o, 'library')); real.mainPhase(g); }, main2: () => {} });
+    const act = H.log(/./, 99999).slice(n0).some(s => /activate Castle Locthwain/.test(s));
+    check(`three in hand at ${life} life: ${life === 5 ? 'held' : 'activated'}`, life === 5 ? !act && g.you.life === 5 : act, [g.you.life, act]);
+  }
+});
+console.log('"Choose target opponent. Whenever a creature you control deals combat damage to that player this turn" names an opponent who can be targeted (a553 game 2: Great Train Heist aimed at an opponent under The One Ring\'s protection, fizzled)');
+row('Great Train Heist', () => {
+  const H = table(['Grizzly Bears', 'Great Train Heist', 'Mountain x12']); const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Mountain');
+  H.G('op').you.protected = true; H.G('op').you.life = 10;
+  g.pilot.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e); return { picks: [2], cost: { generic: cs[2].generic, pips: cs[2].pips.slice() } }; };
+  const n0 = H.log(/./, 99999).length;
+  const ok = H.cast('me:Great Train Heist');
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('the protected opponent passed over: aimed at the other, not fizzled', !!ok && log.some(s => /targeting op2$/.test(s)) && !log.some(s => /fizzles/.test(s)), log);
+});
+console.log('"Deals damage to each player equal to the number of lands they control" counts our own lands against our life (a559 game 15: Acidic Soil at 4 life with five lands, dead)');
+row('Acidic Soil', () => {
+  for (const life of [4, 10]) {
+    const { H, g, log } = turn(['Grizzly Bears', 'Acidic Soil', 'Mountain x12'], ['Plains x8'], (H, g) => { for (let i = 0; i < 5; i++) H.put('me:Mountain'); for (let i = 0; i < 6; i++) { H.put('op:Plains'); H.put('op2:Plains'); } H.put('me:Acidic Soil', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Acidic Soil/.test(s));
+    check(`five lands at ${life} life: ${life === 4 ? 'held' : 'cast'}`, life === 4 ? !cast && g.you.life === 4 : cast, [g.you.life, cast]);
+  }
+});
+console.log('"{0}: This creature gets -1/-0 and gains swampwalk until end of turn" is not activated again once it has swampwalk (a563 game 9: Viscid Lemures activated twenty times a turn, to -1 power)');
+row('Viscid Lemures', () => {
+  const { H, g, log } = turn(['Viscid Lemures', 'Swamp x12'], ['Swamp x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Viscid Lemures').sick = false; for (let i = 0; i < 3; i++) H.put('op:Swamp'); });
+  const n = log.filter(s => /activate Viscid Lemures/.test(s)).length;
+  check('activated at most once', n <= 1, [n, log.filter(s => /Viscid/.test(s)).slice(0, 6)]);
+});
+console.log('"Two target players each draw a card" counts our own draw\'s toll (a575 game 2: Gleaming Splendor at 1 life under an opponent\'s Orcish Bowmasters, dead)');
+row('Gleaming Splendor', () => {
+  for (const life of [1, 10]) {
+    const H = table(['Hill Giant', 'Gleaming Splendor', 'Plains x12'], ['Orcish Bowmasters', 'Swamp x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Gleaming Splendor'); for (let i = 0; i < 3; i++) H.put('me:Plains'); H.put('op:Orcish Bowmasters');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; g.you.hand.forEach(o => g.move(o, 'library')); real.mainPhase(g); }, main2: () => {} });
+    const act = H.log(/./, 99999).slice(n0).some(s => /activate Gleaming Splendor/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'held' : 'activated'}`, life === 1 ? !act && g.you.life === 1 : act, [g.you.life, act]);
+  }
+});
+console.log('A land drop whose own landfall makes us discard pays an opponent\'s discard gain turned drain (a583 game 4: Flubs, the Fool\'s land at 2 life under Sangromancer and Enduring Tenacity, dead)');
+row('Flubs, the Fool', () => {
+  for (const life of [2, 10]) {
+    const { H, g, log } = turn(['Hill Giant', 'Flubs, the Fool', 'Craw Wurm', 'Forest x12'], ['Sangromancer', 'Enduring Tenacity', 'Swamp x8'], (H, g) => {
+      H.put('me:Flubs, the Fool'); H.put('me:Forest'); H.put('op:Sangromancer'); H.put('op:Enduring Tenacity'); H.put('me:Forest', 'hand'); H.put('me:Craw Wurm', 'hand'); g.you.life = life; });
+    const played = log.some(s => /play Forest/.test(s));
+    check(`at ${life} life: ${life === 2 ? 'held' : 'played'}`, life === 2 ? !played && g.you.life === 2 : played, [g.you.life, played]);
+  }
+});
+console.log('A search-and-cast activation that cast nothing is not taken again that turn (a591 game 19: Sunforger re-equipped and activated 33 times, its searches finding only instants the AI holds back)');
+row('Sunforger', () => {
+  const { H, g, log } = turn(['Hill Giant', 'Sunforger', "Angel's Grace", 'Mountain x8', 'Plains x8'], ['Plains x8'], (H, g) => {
+    for (let i = 0; i < 5; i++) { H.put('me:Mountain'); H.put('me:Plains'); } const c = H.put('me:Hill Giant'); c.sick = false; H.put('me:Sunforger').attachedTo = c; g.dirty(); });
+  const n = log.filter(s => /activate Sunforger: \{R\}\{W\}/.test(s)).length;
+  check('the search-and-cast taken at most once', n <= 1, [n, log.filter(s => /Sunforger|Angel/.test(s)).slice(0, 8)]);
+});
+console.log('An unearth counts its own "enters from a graveyard" life loss (a593 game 25: Triarch Praetorian unearthed at 1 life, "you draw two cards and you lose 2 life", dead)');
+row('Triarch Praetorian', () => {
+  for (const life of [1, 10]) {
+    const { H, g, log } = turn(['Hill Giant', 'Triarch Praetorian', 'Swamp x12'], ['Plains x8'], (H, g) => { for (let i = 0; i < 6; i++) H.put('me:Swamp'); H.put('me:Triarch Praetorian', 'graveyard'); g.you.life = life; });
+    const un = log.some(s => /unearth of Triarch Praetorian/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'held' : 'unearthed'}`, life === 1 ? !un && g.you.life === 1 : un, [g.you.life, un]);
+  }
+});
+console.log('Spoils of the Vault names a card in our own library, not an opponent\'s (a597 game 23: it named an opponent\'s commander, revealed the whole library, 40 to -51)');
+row('Spoils of the Vault', () => {
+  const H = table(['Hill Giant', 'Spoils of the Vault', 'Craw Wurm', 'Swamp x12'], ['Air Elemental', 'Plains x8']); const g = H.G('me');
+  H.put('me:Swamp'); H.put('op:Air Elemental');
+  { const L = g.you.library; for (const nm of ['Craw Wurm', 'Hill Giant']) { const o = L.find(x => x.def.name === nm); if (o) { L.splice(L.indexOf(o), 1); L.splice(3, 0, o); } } }   // (near the top: the harness library is not shuffled)
+  const real = makePilot(); g.pilot.chooseCardName = real.chooseCardName;
+  const n0 = H.log(/./, 99999).length;
+  H.cast('me:Spoils of the Vault');
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), nm = (log.find(s => /chooses the name/.test(s)) || '').replace(/^.*chooses the name /, '');
+  check('a name from our own library, life not gone', !!nm && g.you.library.concat(g.you.hand, g.you.exile, g.you.graveyard, g.bf).some(o => o.def.name === nm && (o.home || g) === g) && g.you.life > 20, [nm, g.you.life]);
+});
+console.log('A search of our library pays an opponent\'s River Song, "put a +1/+1 counter on River Song. Then River Song deals damage to that player equal to its power" (a603 game 31: Hithlain Rope\'s land search at 3 life, 5 damage, dead)');
+row('River Song', () => {
+  for (const life of [3, 20]) {
+    const { H, g, log } = turn(['Hill Giant', 'Hithlain Rope', 'Swamp x12'], ['River Song', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Hithlain Rope'); const rs = H.put('op:River Song'); g.addCounter(rs, '+1/+1', 2); g.you.hand.forEach(o => g.move(o, 'library')); g.you.life = life; });
+    const act = log.some(s => /activate Hithlain Rope: \{1\}, \{T\}: Search/.test(s));
+    check(`at ${life} life: ${life === 3 ? 'held' : 'searched'}`, life === 3 ? !act && g.you.life === 3 : act, [g.you.life, act]);
+  }
+});
+console.log('A removal spell whose every target asks a ward life payment counts it with the cast tolls (a605 game 5: Pongify at 3 life on Valgavoth, "Ward—Pay 2 life", into Gleeful Arsonist, dead; here Spellshock)');
+row('Pongify', () => {
+  for (const life of [3, 10]) {
+    const { H, g, log } = turn(['Hill Giant', 'Pongify', 'Island x12'], ['Valgavoth, Harrower of Souls', 'Spellshock', 'Swamp x8'], (H, g) => { H.put('me:Island'); H.put('op:Valgavoth, Harrower of Souls'); H.put('op:Spellshock'); H.put('me:Pongify', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Pongify/.test(s));
+    check(`at ${life} life: ${life === 3 ? 'held' : 'cast'}`, life === 3 ? !cast && g.you.life === 3 : cast, [g.you.life, log.filter(s => /Pongify|ward|life/.test(s)).slice(0, 5)]);
+  }
+});
+console.log('A creature given "Cumulative upkeep {1}" by an opponent\'s enchantment is paid for by its controller, or sacrificed (a615 game 37: Wolfir Silverheart and Ohran Frostfang under Breath of Dreams took age counters and stayed, unpaid)');
+row('Breath of Dreams', () => {
+  for (const lands of [3, 0]) {
+    const { g, log } = turn(['Hill Giant', 'Grizzly Bears', 'Forest x12'], ['Breath of Dreams', 'Island x8'], (H, g) => { for (let i = 0; i < lands; i++) H.put('me:Forest'); const b = H.put('me:Grizzly Bears'); b.sick = false; b.counters = { age: 1 }; H.put('op:Breath of Dreams'); });
+    const bears = g.bf.find(o => o.def.name === 'Grizzly Bears');
+    check(`${lands} lands: ${lands ? 'pays {2}, kept' : 'sacrificed'}`, lands ? !!bears && log.some(s => /pays \{2\}/.test(s)) : !bears && log.some(s => /sacrifice Grizzly Bears/.test(s)), [lands, !!bears, log.slice(0, 6)]);
+  }
+});
+console.log('A spell that only puts a graveyard card on top of a library is cast once a turn (a617 game 18: Noxious Revival escaped ten times off Underworld Breach in one turn, 20 life paid)');
+row('Noxious Revival', () => {
+  const { g, log } = turn(['Hill Giant', 'Noxious Revival', 'Underworld Breach', 'Lightning Bolt', 'Grizzly Bears', 'Craw Wurm', 'Forest x20'], ['Plains x8'], (H, g) => {
+    for (let i = 0; i < 4; i++) H.put('me:Forest'); H.put('me:Underworld Breach'); H.put('me:Noxious Revival', 'graveyard'); for (let i = 0; i < 12; i++) H.put('me:Forest', 'graveyard');
+    H.put('me:Lightning Bolt', 'graveyard'); H.put('me:Grizzly Bears', 'graveyard'); H.put('me:Craw Wurm', 'graveyard'); });
+  const n = log.filter(s => /cast Noxious Revival/.test(s)).length;
+  check('cast at most once', n <= 1, [n, g.you.life]);
+});
+console.log('"Target creature an opponent controls deals damage equal to its power to that player": the opponent who controls it takes it (a621 game 91: Dong Zhou, the Tyrant\'s target dealt its 6 to Dong Zhou\'s own controller at 3 life, dead)');
+row('Dong Zhou, the Tyrant', () => {
+  const H = table(['Hill Giant', 'Dong Zhou, the Tyrant', 'Mountain x8'], ['Craw Wurm', 'Island x8']);
+  const w = H.put('op:Craw Wurm'); H.cast('me:Dong Zhou, the Tyrant', { aim: w });
+  check('Craw Wurm deals 6 to its controller, none to us', H.G('op').you.life === 34 && H.G('me').you.life === 40, H.life());
+});
+console.log('A cycling from the hand counts what its cost does to us: the lands it taps under an opponent\'s Manabarbs (a621 game 66: Ziatora\'s Proving Ground cycled for {3} at 1 life, dead)');
+row("Ziatora's Proving Ground", () => {
+  for (const life of [1, 10]) {
+    const H = table(['Hill Giant', "Ziatora's Proving Ground", 'Mountain x12'], ['Manabarbs', 'Island x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 6; i++) H.put('me:Mountain'); H.put('op:Manabarbs'); H.put("me:Ziatora's Proving Ground", 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; g.you.landsPlayed = 9; real.mainPhase(g); }, main2: () => {} });
+    const cyc = H.log(/./, 99999).slice(n0).some(s => /discard Ziatora's Proving Ground/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'kept' : 'cycled'}`, life === 1 ? !cyc && g.you.life === 1 : cyc, [life, g.you.life, cyc]);
+  }
+});
+console.log('"Whenever one or more cards are put into exile from your graveyard, put that many +1/+1 counters" counts the cards exiled together (a623 game 42: Rakshasa Vizier after The Mimeoplasm exiled two, a "counter amount: that many" gap)');
+row('Rakshasa Vizier', () => {
+  const H = table(['Hill Giant', 'Rakshasa Vizier', 'Swamp x8']); const g = H.G('me');
+  const v = H.put('me:Rakshasa Vizier'); const cs = [0, 1, 2].map(() => H.put('me:Swamp', 'graveyard'));
+  for (const o of cs) g.move(o, 'exile'); H.settle();
+  check('three +1/+1 counters, no gap', ((v.counters || {})['+1/+1'] || 0) === 3 && H.skips().length === 0, [v.counters, H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

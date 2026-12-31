@@ -1190,15 +1190,23 @@ row('Robot Domination', () => {
 
 console.log('A creature\'s own pump before combat waits for a creature the attack choice sends (a356 game 11: Steel Hellkite pumped five times, then did not attack)');
 row('Steel Hellkite, pump before combat', () => {
-  for (const big of [true, false]) {
-    const { H, log } = turn(['Hill Giant', 'Steel Hellkite', 'Island x30'], ['Plains x8', 'Shivan Dragon x2'], (H, g) => {
-      const hk = H.put('me:Steel Hellkite'); hk.sick = false; for (let i = 0; i < 8; i++) H.put('me:Island');
-      if (big) for (const s of ['op', 'op2']) for (let i = 0; i < 2; i++) { const d = H.put(s + ':Shivan Dragon'); d.sick = false; }
-    }, ['Plains x8', 'Shivan Dragon x2']);
+  // (house report: the row passed by rng luck; one extra draw before combat sent the unpumped 5/5 at the Dragons): every seed, with
+  // extra draws before combat, with and without mana to pump
+  const bad = [];
+  for (const seed of [1, 2, 3, 5, 8, 13]) for (const extra of [0, 1, 2]) for (const islands of [8, 0]) for (const big of [true, false]) {
+    const H = mk({ me: ['Hill Giant', 'Steel Hellkite', 'Island x30'], op: ['Plains x8', 'Shivan Dragon x2'], op2: ['Plains x8', 'Shivan Dragon x2'] }, { ai: true, cards, seed }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const hk = H.put('me:Steel Hellkite'); hk.sick = false; for (let i = 0; i < islands; i++) H.put('me:Island');
+    if (big) for (const s of ['op', 'op2']) for (let i = 0; i < 2; i++) { const d = H.put(s + ':Shivan Dragon'); d.sick = false; }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { for (let i = 0; i < extra; i++) g.rng(); real.mainPhase(g); for (let i = 0; i < extra; i++) g.rng(); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0);
     const pumps = log.filter(s => /activate Steel Hellkite: \{2\}/.test(s)).length, atk = log.some(s => /attack with Steel Hellkite/.test(s));
-    if (big) check('two Shivan Dragons at each opponent: no attack, at most one pump', !atk && pumps <= 1, [pumps, atk]);
-    else check('no blockers: pumped and attacked', atk && pumps >= 3, [pumps, atk]);
+    const ok = big ? !atk && pumps <= 1 : atk && (islands ? pumps >= 3 : true);
+    if (!ok) bad.push({ seed, extra, islands, big, pumps, atk });
   }
+  check('two untapped Shivan Dragons at each opponent: never an attack, at most one pump; no blockers: attacks (pumped with mana), on every seed', !bad.length, bad.slice(0, 4));
 });
 
 console.log('A granted "Cumulative upkeep {1}." is paid once for each age counter, or the creature is sacrificed; no gap (a358 game 38: Mana Chains on a Zendikon land, a gap each upkeep)');
@@ -1334,6 +1342,98 @@ row("Talara's Bane", () => {
   for (const h of [og, o2]) h.you.hand.slice().forEach(o => h.move(o, 'library')); H.put('op2:Avenger of Zendikar', 'hand'); og.you.life = 10;
   H.t.active = g; g.phase = 'main1'; H.cast("me:Talara's Bane"); H.settle();
   check('aimed at the hand with Avenger of Zendikar: discarded, 5 life', o2.you.graveyard.some(o => o.def.name === 'Avenger of Zendikar') && g.you.life === 45, [H.log(/revealed|discard|gains/, 9), g.you.life]);
+});
+
+console.log('Elkin Lair at the upkeep of a player with an empty hand: nothing exiled, nothing to put away; no gap (a3602 game 99: "condition" gap)');
+row('Elkin Lair, empty hand', () => {
+  const H = table(['Hill Giant', 'Elkin Lair', 'Mountain x10']); const og = H.G('op');
+  H.put('me:Elkin Lair'); og.you.hand.slice().forEach(o => og.move(o, 'library'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') og.pilot[k] = real[k];
+  og.pilot.mainPhase = () => {};
+  H.turn('op', {});
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('Elkin Lair: the upkeep player may play the card exiled from their own hand (a3602 game 99: twenty cards of the other players exiled and put into their graveyards, never played; a phantom copy in the Lair controller\'s exile)');
+row('Elkin Lair, the owner plays it', () => {
+  const H = table(['Hill Giant', 'Elkin Lair', 'Mountain x10'], ['Plains x8', 'Serra Angel']); const og = H.G('op');
+  H.put('me:Elkin Lair'); og.you.hand.slice().forEach(o => og.move(o, 'library')); og.you.command.slice().forEach(o => og.move(o, 'exile'));
+  puts(H, 'op', 'Plains', 5); const sa = H.put('op:Serra Angel', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') og.pilot[k] = real[k];
+  H.turn('op', { main1: () => real.mainPhase(og), main2: () => real.mainPhase(og) });
+  check('op casts Serra Angel from exile; nothing in my exile', sa.zone === 'battlefield' && !H.G('me').you.exile.some(o => o.def.name === 'Serra Angel'), [sa.zone, H.log(/Elkin|Serra/, 9)]);
+});
+
+console.log('A self pump paid with mana waits for blockers while an opponent has an untapped creature (a3604 game 22: Nirkana Revenant pumped nineteen times before combat, then chump-blocked)');
+row('Nirkana Revenant, pump after blockers', () => {
+  const r = turn(['Hill Giant', 'Nirkana Revenant', 'Swamp x20'], ['Plains x8', 'Serra Angel'], (H) => { puts(H, 'me', 'Swamp', 6); const nr = H.put('me:Nirkana Revenant'); nr.sick = false; H.put('op:Serra Angel'); });
+  const at = r.log.findIndex(l => /attack with Nirkana Revenant/.test(l)), acts = r.log.map((l, i) => /activate Nirkana Revenant/.test(l) ? i : -1).filter(i => i >= 0);
+  check('attacks; no pump before the attack, pumps after it', at >= 0 && acts.length > 0 && acts.every(i => i > at), [at, acts.length, acts[0]]);
+});
+
+console.log('"Target player sacrifices <a kind>" is chosen for a kind an opponent controls (a3614 game 56: Angrath\'s Rampage took "an artifact" on turn 2, no artifact anywhere, a Soul Warden out)');
+row("Angrath's Rampage", () => {
+  for (const [opp, mode, gone] of [['Soul Warden', 2, 'Soul Warden']]) {
+    const { H, log } = turn(["Angrath's Rampage", 'Swamp x10', 'Mountain x10'], [opp, 'Plains x8'], (H) => { H.put('me:Swamp'); H.put('me:Mountain'); H.put("me:Angrath's Rampage", 'hand'); H.put('op:' + opp); });
+    check(opp + ': mode ' + mode + ', the ' + gone + ' sacrificed', log.some(l => new RegExp('choosing mode ' + mode + ' of 3$').test(l)) && !H.bf('op').includes(gone), [log.filter(l => /Rampage|mode|sacrifice/.test(l)), H.bf('op')]);
+  }
+});
+
+console.log('"A land you play or a spell you cast from exile" is read whole, no gap (a3614 game 88: Urianger Augurelt\'s subject a gap ×16 from the pilot\'s cast weighing)');
+row('Urianger Augurelt', () => {
+  const H = table(['Urianger Augurelt', 'Grizzly Bears', 'Forest x20']); const g = H.G('me'), F = require('../engine2/sim/filter');
+  const u = H.put('me:Urianger Augurelt'), gb = H.put('me:Grizzly Bears', 'hand'), sub = u.def.triggers[0].a.trigger.subject;
+  const inHand = F.matches(g, sub, gb, u, gb); gb.castFrom = 'exile'; const fromEx = F.matches(g, sub, gb, u, gb);
+  check('a card from the hand: no; one cast from exile: yes; no gap', inHand === false && fromEx === true && !H.skips().length, [inHand, fromEx, H.skips()]);
+});
+
+console.log('A blink spell aimed at anyone takes what does not come back as it was (a token), else one of ours with an enters-trigger (a3620 game 24: Flicker of Fate at an opponent\'s tapped Ancient Gold Dragon, untapped it, 31 Faerie Dragon tokens beside it)');
+row('Flicker of Fate', () => {
+  for (const tok of [false, true]) {
+    const H = table(['Flicker of Fate', 'Wall of Omens', 'Plains x20'], ['Ancient Gold Dragon', 'Plains x8']); const g = H.G('me'), op = H.G('op');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Plains', 2); H.put('me:Wall of Omens'); H.put('me:Flicker of Fate', 'hand'); const d = H.put('op:Ancient Gold Dragon'); d.tapped = true;
+    if (tok) op.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Faerie Dragon', types: 'Creature — Faerie Dragon', pt: '1/1' }));
+    H.t.active = g; g.phase = 'main1'; H.cast('me:Flicker of Fate'); H.settle();
+    const aim = H.log(/targeting/, 6).join(' ');
+    if (tok) check('an opposing token: it is taken, the Dragon stays tapped', /Faerie Dragon/.test(aim) && d.tapped && !op.bf.some(o => o.isToken && o.def.name === 'Faerie Dragon'), [aim, d.tapped]);
+    else check('no opposing token: our Wall of Omens blinked, a card drawn; the Dragon stays tapped', /Wall of Omens/.test(aim) && d.tapped && /exile Wall of Omens/.test(H.log(/./, 12).join(' ')) && /Wall of Omens triggers \(etb\)$/.test(H.log(/./, 12).slice(-1)[0] || ''), [aim, d.tapped, H.log(/./, 12)]);
+  }
+});
+
+console.log('"You win the game if there are eight or more different names among unlocked doors" is no gap as the Room is cast (a3634 game 18: a "static branch" gap; Game#staticWins checks it)');
+row('Central Elevator // Promising Stairs', () => {
+  const H = table(['Central Elevator // Promising Stairs', 'Island x20']); const g = H.G('me');
+  puts(H, 'me', 'Island', 6); H.put('me:Central Elevator // Promising Stairs', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Central Elevator // Promising Stairs', { mode: 'back' }); H.settle();
+  check('cast as Promising Stairs: no gap, no win', H.log(/cast .*Promising Stairs/, 9).length > 0 && !H.skips().some(s => /Promising Stairs/.test(s)) && !g.over, [H.skips(), H.log(/Elevator|Stairs/, 6)]);
+});
+
+console.log('Selenia\'s Curse is made by Selenia\'s controller, attached to the target opponent, and doubles that player\'s life loss; no gap (a3636: "token ability: enchant player …" gap, the opponent made the token)');
+row('Selenia, the Cursed Heart', () => {
+  const H = table(['Selenia, the Cursed Heart', 'Mountain x20']); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const s = H.put('me:Selenia, the Cursed Heart'); H.t.active = g; g.phase = 'main1'; g.move(s, 'graveyard'); H.settle();
+  const c = g.bf.find(o => o.def.name === "Selenia's Curse"), P = c && c.enchantsPlayer, Q = P === op ? op2 : op;
+  const l0 = [P && P.you.life, Q.you.life]; if (P) P.loseLife(3); Q.loseLife(3);
+  check('ours, on an opponent; that player loses 6 for 3, the other 3; no gap', !!c && !!P && P !== g && P.you.life === l0[0] - 6 && Q.you.life === l0[1] - 3 && !H.skips().length, [!!c, P && P.name, P && P.you.life, Q.you.life, H.skips()]);
+});
+
+console.log('A search of our own a lock stops, its price to ignore not left over after the spell, is not cast (a3636 game 33: Shared Roots on turn 2 under an opponent\'s Leonin Arbiter, "can\'t search")');
+row('Shared Roots, Leonin Arbiter', () => {
+  for (const lands of [2, 4]) {
+    const { H, log } = turn(['Shared Roots', 'Forest x20'], ['Leonin Arbiter', 'Plains x8'], (H) => { puts(H, 'me', 'Forest', lands - 1); H.put('me:Shared Roots', 'hand'); H.put('op:Leonin Arbiter'); });
+    const cast = log.some(l => /cast Shared Roots/.test(l)), stopped = log.some(l => /can't search/.test(l));
+    if (lands === 2) check('two lands: not cast', !cast, log.filter(l => /Shared|search/.test(l)));
+    else check('four lands: cast, {2} paid to ignore the Arbiter, a land found', cast && !stopped && log.some(l => /pays \{2\} to ignore/.test(l)), log.filter(l => /Shared|search|pays/.test(l)));
+  }
+});
+
+console.log('Helm of the Host is equipped before the turn\'s spells take its {5} (a3646: cast four times, never equipped, 24 begin-combat triggers with nothing to copy)');
+row('Helm of the Host', () => {
+  const { log } = turn(['Helm of the Host', 'Serra Angel', 'Craw Wurm', 'Plains x10', 'Forest x10'], null, (H) => {
+    puts(H, 'me', 'Plains', 3); puts(H, 'me', 'Forest', 2); H.put('me:Helm of the Host'); H.put('me:Serra Angel'); H.put('me:Craw Wurm', 'hand'); });
+  const eq = log.findIndex(l => /activate Helm of the Host: Equip/.test(l)), cp = log.some(l => /create a token copy of Serra Angel/.test(l));
+  check('equipped to Serra Angel, a copy at combat', eq >= 0 && cp, log.filter(l => /Helm|cast|copy/.test(l)));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
