@@ -22,7 +22,10 @@ const FIX = path.join(ROOT, 'engine2', 'sim', 'fixtures');
 const args = process.argv.slice(2);
 const port = +(args[args.indexOf('--port') + 1] || 0) || +process.env.PORT || 3111;
 
-const fixtures = () => fs.readdirSync(FIX).filter(f => f.endsWith('.json')).map(f => Object.assign(JSON.parse(fs.readFileSync(path.join(FIX, f), 'utf8')), { slug: f.replace(/\.json$/, '') }));
+// PLAYTABLE_DECKS=<dir>: a folder of deck snapshots to play with in place of the fixtures (a deck's id is its file name)
+const FIXDIR = process.env.PLAYTABLE_DECKS || FIX;
+let cache = null;
+const fixtures = () => cache || (cache = fs.readdirSync(FIXDIR).filter(f => f.endsWith('.json')).slice(0, +process.env.PLAYTABLE_DECKS_MAX || 60).map(f => { try { return Object.assign(JSON.parse(fs.readFileSync(path.join(FIXDIR, f), 'utf8')), { slug: f.replace(/\.json$/, '') }); } catch (_) { return null; } }).filter(s => s && s.commander && s.cards.reduce((n, c) => n + (c.qty || 1), 0) >= 99));
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -35,9 +38,9 @@ app.use('/api/playtable', playtableRouter({
     const snap = fixtures().find(s => s.slug === deckId);
     return snap ? { id: deckId, name: snap.name || snap.commander, format: 'commander', commander: snap.commander, commander2: snap.commander2 || null, cards: snap.cards.map(c => ({ name: c.name, qty: c.qty || 1 })), printings: {}, snap } : null;
   },
-  snapshot: async (db, deck) => fixtures().find(s => s.commander === deck.commander),
+  snapshot: async (db, deck) => fixtures().find(s => s.commander === deck.commander && (s.name || s.commander) === deck.name) || fixtures().find(s => s.commander === deck.commander),
   choose: async (db, accountId, deckId, human, seed, o) => {
-    const pool = fixtures().filter(s => s.commander !== human.commander);
+    const pool = fixtures().filter(s => s.slug !== deckId);
     const picked = pickOpponents(human, pool, { seed: +process.env.PLAYTABLE_SEED || seed, count: Math.min(o.count, pool.length) });
     // three fixtures only: a third opponent is a second copy of one of them (a mirror seat is fine for looking at the table)
     while (picked.length < o.count && pool.length) picked.push(pool[picked.length % pool.length]);

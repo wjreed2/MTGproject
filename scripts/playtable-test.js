@@ -162,6 +162,35 @@ function reader(session, opts = {}) {
     r.stop();
   }
 
+  console.log('an engine that throws, or goes silent, stops the game cleanly');
+  {
+    let stopped = 0;
+    const boom = (cfg, ad) => ({ done: new Promise((_, rej) => setTimeout(() => { ad.emit({ seq: 1, type: 'say', seat: null, text: 'hello', weight: 0 }); rej(new Error('kaboom')); }, 10)), stop: () => { stopped++; }, unread: () => [] });
+    const s = new TableSession({ id: 'e1', accountId: 7, human: krenko, opponents: [sythis], seed: 1, run: boom });
+    s.start(); const r = reader(s, { silent: true });
+    await until(() => s.state === 'over', 3000);
+    const err = r.seen.find(e => e.t === 'error');
+    check('a throw becomes one error event the page can show', !!err && /stopped/.test(err.text) && !/kaboom/.test(err.text), r.seen.map(e => e.t));
+    check('…its worker is stopped at once', stopped === 1, stopped);
+    check('…and the game takes no more answers', !!s.act({ send: { type: 'concede' } }).error);
+    r.stop(); s.end('test');
+
+    let stopped2 = 0;
+    const silent = () => ({ done: new Promise(() => {}), stop: () => { stopped2++; }, unread: () => [] });
+    const q = new TableSession({ id: 'e2', accountId: 7, human: krenko, opponents: [sythis], seed: 1, run: silent, stallMs: 120 });
+    q.start(); const r2 = reader(q, { silent: true });
+    await until(() => q.state === 'over', 3000);
+    check('an engine silent too long is stopped with the same error event', r2.seen.some(e => e.t === 'error') && stopped2 === 1 && /no progress/.test(q.error || ''), q.error);
+    r2.stop(); q.end('test');
+
+    const waits = (cfg, ad) => { ad.ask({ id: 1, kind: 'yesno', seat: 0, text: '?', default: { yes: false } }); return { done: new Promise(() => {}), stop: () => {}, unread: () => [] }; };
+    const w = new TableSession({ id: 'e3', accountId: 7, human: krenko, opponents: [sythis], seed: 1, run: waits, stallMs: 120 });
+    w.start(); const r3 = reader(w, { silent: true });
+    await sleep(500);
+    check('a game waiting on the person is never called stalled', w.state === 'playing' && !r3.seen.some(e => e.t === 'error'));
+    r3.stop(); w.end('test');
+  }
+
   console.log('tables: one per account, a cap');
   {
     const m = new TableSessions({ max: 2, log: () => {} });

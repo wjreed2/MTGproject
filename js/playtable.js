@@ -990,7 +990,15 @@
       for (const k of ['pt-opt', 'pt-on', 'pt-aimed', 'pt-can']) el.classList.toggle(k, !!cl && cl.contains(k));
     }
   }
-  const isManaSource = c => isLand(c) || /\{T\}[^.]*?: Add /.test((info(c.name) || {}).text || '');
+  /**
+   * Whether a permanent has a mana ability of its own to tap for: a basic land type, or ": Add" in its own rules text.
+   * Reminder text and quoted text are not its own (a card that makes Treasures is no mana source), and a land with
+   * neither (a fetch land) is not one either.
+   */
+  const isManaSource = c => {
+    const own = String((info(c.name) || {}).text || '').replace(/\([^)]*\)/g, ' ').replace(/"[^"]*"/g, ' ').replace(/“[^”]*”/g, ' ');
+    return /\b(Plains|Island|Swamp|Mountain|Forest|Wastes)\b/.test(typeOf(c)) || /: Add /.test(own);
+  };
 
   function act(a, extra) { reply(Object.assign({ type: a.type, id: a.id }, extra || {})); }
   function endTurn() {
@@ -1325,7 +1333,7 @@
   }
 
   // for the page's own tests: feed events by hand (playtable.html?debug=1)
-  if (qs.get('debug')) window.__pt = { S, feed: ev => { queue.push(ev); return pump(); }, layout: () => layout() };
+  if (qs.get('debug')) window.__pt = { S, feed: ev => { queue.push(ev); return pump(); }, layout: () => layout(), reply: v => reply(v) };
 
   function boot() {
     try { const t = localStorage.getItem('mtg_theme') || 'dark'; const light = t === 'light' || (t === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches); if (light) document.documentElement.setAttribute('data-theme', 'light'); } catch (_) { /* dark */ }
