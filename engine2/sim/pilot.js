@@ -651,8 +651,16 @@ function makePilot(options) {
         try { return !!require('./read/trigger_cast_spell').spellFits(g, rc, o2, src, F); } catch (_) { return false; } } }
     try { return F.matches(g, sub, obj, src, obj) !== false; } catch (_) { return false; } };
   function castTriggers(g, obj) {
+    // (a866 game 5, Infernal Plunge, "As an additional cost to cast this spell, sacrifice a creature. Add {R}{R}{R}.", cast giving up
+    // Balmor, Battlemage Captain, our only creature, for nothing to spend the mana on: Balmor's "whenever you cast an instant or sorcery
+    // spell" was weighed as its payoff): the creature the spell's own sacrifice gives up is gone before the cast triggers
+    let gone = null;
+    { const sc = obj && obj.def && !obj.def.isPermanent && (obj.def.additional || []).find(ac => ac && ac.kind === 'sacrifice' && !ac.optional && ac.what && (ac.what.types || []).includes('creature') && (!ac.what.controller || ac.what.controller === 'you'));
+      if (sc && obj.zone !== 'stack' && g.pilot && g.pilot.chooseSacrifice) { const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o));
+        try { gone = cands.length ? (g.pilot.chooseSacrifice(g, cands, 1, obj) || [])[0] || null : null; } catch (_) { gone = null; } } }
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
+      if (gone && src === gone) continue;
       let sub = rec.a.trigger.subject;
       // T289: "… spell with a single target" / "that targets …" is the cast reader's (read/trigger_cast_spell.js targets), not a
       // filter word (filter.js would log it as a gap): judged by the spell's types here, by its targets as it is cast
@@ -922,6 +930,15 @@ function makePilot(options) {
     // declined the ward it could not pay, and the spell went to the graveyard doing nothing): a ward we can't pay past the spell's own
     // mana is no target for it
     if (o.home && o.home !== g && WARD.costFor(g, o, d.mv || 0) === null) return false;
+    // (a842 game 98: Fatal Push cast at an end step at Oracle of Mul Daya, mana value 4, no revolt: no target, nothing destroyed): a
+    // destroy that checks its target's mana value as it resolves (read/destroy.js rd.ifMv; effects.js aims it the same way), the revolt
+    // line's cap when its condition holds now
+    { let ifMv = null; try { const es = spellEffects(d), RDD = require('./read/destroy');
+        const rdOf = x => (x.rd && x.rd.form ? x.rd : RDD.read(x, null, d)) || {};
+        const first = es.find(x => x && x.op === 'destroy' && rdOf(x).ifMv && !rdOf(x).instead);
+        if (first) { ifMv = rdOf(first).ifMv;
+          for (const b of es) if (b && b.op === 'branch' && b.condition && F.condition(g, b.condition, { src: null }) === true) for (const x of b.sub || []) if (x && x.op === 'destroy' && rdOf(x).instead && rdOf(x).ifMv) ifMv = rdOf(x).ifMv; } } catch (_) { ifMv = null; }
+      if (ifMv && !F.matches(o.home || g, { mv_cmp: ifMv }, o, null)) return false; }
     return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && (g.hasKw(o, 'indestructible') || (o.def.mv || 0) > destroyMvCap(g, d, null)))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
       && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
   }
@@ -1711,6 +1728,7 @@ function makePilot(options) {
     const h = o.home || g;
     try { const mods = h.counterMods({ obj: o }, kind, g, {}); return mods.length > 0 && !(h.applyCounterMods({ obj: o }, kind, n, mods) > 0); } catch (_) { return false; }
   }
+  const live0 = ctx => Object.assign({}, ctx || {}, { announcing: true });
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
     // (u mix438 g8, Steal the Show cast for its mode "Target player discards any number of cards, then draws that many cards" with nothing
@@ -1757,6 +1775,33 @@ function makePilot(options) {
       if ((e.op === 'pump' || e.op === 'grant_keyword') && fa && !e.target.n_targets && fa.controller === 'you' && !fa.zone && String(fa.text || '').trim().toLowerCase() === 'attacking' && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true; }
     // (Oviya's "If you put an artifact onto the battlefield this way, …" after a put that does nothing: nothing either)
     if (prevDead && e.op === 'branch' && e.condition && /^if you put\b[^.]*\bthis way$/i.test(String(e.condition.text || '').trim())) return true;
+    // (a842 game 40, The Elderspell cast with no planeswalker on any battlefield: "Destroy any number of target planeswalkers. Choose a
+    // planeswalker you control. Put two loyalty counters on it for each planeswalker destroyed this way."): a removal of up to N / any
+    // number of targets with no opponent's permanent it can take aims at none; a step counted on what it removed "this way" counts none
+    if (REMOVES.has(e.op) && !e.condition && e.target && e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && g.table) {
+      const f = Object.assign({}, e.target.object, { controller: null }); let any = true;
+      try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) !== g && F.matches(o.home || g, f, o, ctx && ctx.src) !== false); } catch (_) { any = true; }
+      if (!any) return true; }
+    // (a846 game 22, Life's Legacy, "As an additional cost to cast this spell, sacrifice a creature. Draw cards equal to the sacrificed
+    // creature's power.", cast giving up Birds of Paradise, 0/1, for no card; the commander the only other creature): the spell's own
+    // additional sacrifice, the creature our chooser would give up, with no power
+    if (e.op === 'draw' && e.n && e.n.kind === 'variable' && /^the sacrificed creature's power$/i.test(String(e.n.formula || '').trim())) {
+      const src = ctx && ctx.src, d0 = src && src.def;
+      const add = d0 && !d0.isPermanent && src.zone !== 'battlefield' ? ((d0.additional || []).find(c => c && c.kind === 'sacrifice' && c.what && [].concat(c.what.types || []).includes('creature'))) : null;
+      if (add && g.pilot && g.pilot.chooseSacrifice) {
+        const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o));
+        let pick = null; try { pick = cands.length ? (g.pilot.chooseSacrifice(g, cands, 1, src) || [])[0] : null; } catch (_) { pick = null; }
+        if (pick && Math.max(0, g.chars(pick).power || 0) === 0) return true; } }
+    // (a854 game 35, Undercity Upheaval cast after its attack with no creature card in the graveyard: "Distribute X +1/+1 counters among
+    // any number of target creatures you control, where X is the number of creature cards in your graveyard as you cast this spell.
+    // Creatures you control gain vigilance until end of turn."): counters counted now as none; an attacker's keyword for our creatures
+    // until end of turn once our last combat is over
+    if (e.op === 'put_counter' && !e.condition && e.n && e.n.kind === 'count' && e.n.of && g.you) {
+      let q = null; try { q = F.quantity(g, e.n, live0(ctx), null); } catch (_) { q = null; }
+      if (q === 0) return true; }
+    if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:vigilance|menace|trample)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
+      && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0)) return true;
+    if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
     // tw a3684 game 32 (Oketra's Last Mercy cast on turn 3 at 40 life: "Your life total becomes equal to your starting life total. Lands
@@ -2648,9 +2693,16 @@ function makePilot(options) {
       // spend-only restriction rides along, and what the mana reaches has to fit it
       const spendOnly = effs.filter(e => e.op === 'restriction' && e.restriction_kind === 'spend_only' && e.target && e.target.object);
       const fitsSpend = o => spendOnly.every(r => { const ob = r.target.object; try { return F.matches(g, (ob.types || []).length ? Object.assign({}, ob, { text: null }) : ob, o, obj) !== false; } catch (_) { return true; } });
-      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e))) {
+      // (a852 game 24, Cabal Ritual cast with nothing left in hand to buy: "Add {B}{B}{B}. Threshold — Add {B}{B}{B}{B}{B} instead if there
+      // are seven or more cards in your graveyard."): a branch whose every step adds mana is the ritual's mana too (instead of the first
+      // when it says so, while its condition holds now)
+      const manaBr = e => e && e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x && x.op === 'add_mana') && !(e.else || []).length;
+      let manaEffs = effs.filter(e => e.op === 'add_mana');
+      for (const b of effs.filter(manaBr)) { let on = false; try { on = F.condition(g, b.condition, { src: obj }) === true; } catch (_) { on = false; }
+        if (on) manaEffs = b.sub.some(x => /^instead\b/i.test(String(x.text || '').trim())) ? b.sub.slice() : manaEffs.concat(b.sub); }
+      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e))) {
         let made = 0; const cols = new Set();
-        for (const e of effs.filter(x => x.op === 'add_mana')) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        for (const e of manaEffs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
@@ -6500,7 +6552,11 @@ function makePilot(options) {
       // commander last (Game#sacStatOf)
       const st = n === 1 && src && src.zone !== 'battlefield' && g.sacStatOf ? g.sacStatOf(src.def) : null;
       if (st) { const sv = o => g.sacStatVal(o, st); return cands.slice().sort((a, b) => ((a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0)) || (sv(b) - sv(a)) || (worth(a) - worth(b))).slice(0, n); }
-      return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
+      // (a836 game 44, Harrow under Leonin Arbiter: "As an additional cost, sacrifice a land" paid after the mana gave up an untapped
+      // Guildgate, the {2} to search then not there): of lands worth the same, a tapped one first (an untapped one still makes mana) —
+      // only for a spell being cast (not on the battlefield); a permanent's own sacrifice (Lotus Field's, Desolation's) keeps its order
+      const tapLast = (a, b) => (src && src.zone !== 'battlefield' && g.isLandObj && g.isLandObj(a) && g.isLandObj(b) ? (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) : 0);
+      return cands.slice().sort((a, b) => worth(a) - worth(b) || tapLast(a, b)).slice(0, n);
     },
     /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
     chooseUpTo(g, cands, n, to) {

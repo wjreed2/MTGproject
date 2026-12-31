@@ -7631,7 +7631,10 @@ const OPS = {
             for (const p of g.livingOpps()) { const c = cands.filter(o => (o.home || g) === p.game); if (c.length) out.push(...g.pilot.chooseEnemyTargets(g, c, 1, 'gain_control', () => c, !rd.upTo, !!rd.upTo).slice(0, 1)); }
             return out;
           }
-          const c = cands.filter(o => (o.home || g) !== g);
+          // (a838 game 13: Welcome to the Fold cast for its mana cost at Mycoloth, toughness over 2, "control does not change"): with
+          // "if its toughness is N or less" (rd.tghLe), the creatures that fit are the choice while there are any
+          const c1 = cands.filter(o => (o.home || g) !== g), tFit = o => ((o.home || g).chars(o).toughness || 0) <= rd.tghLe;
+          const c = rd.tghLe != null && !(src && src.castMode === 'madness') && c1.some(tFit) ? c1.filter(tFit) : c1;
           // T326 (The Super Hero Civil War, read/gain_control.js totalMv): "up to two target creatures with total mana value 6 or
           // less": each next target among those that still fit the total (601.2c)
           if (rd.totalMv != null) { const out = []; let left = rd.totalMv;
@@ -22660,6 +22663,10 @@ function castNow(g, e, ctx, rd, ff) {
       const mvEq = rd.mvEq ? mvCapOf({ mvCap: rd.mvEq }, ctx, g) : null;
       if (rd.mvEq && mvEq == null) return skip(g, ctx, 'cast from exile: X not known');
       let cands = (g.table ? g.table.games : [g]).filter(h => !rd.ownOnly || h === g).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && (!rd.types || rd.types.some(t => o.def.types.has(t))) && (mvEq == null || (o.def.mv || 0) === mvEq) && F.matches(h, ff, o, ctx.src)));
+      // (a842 game 32: Jeleva, Nephalia's Scourge cast an opponent's Extract from Darkness, then again from the stand-in Game#syncExiledWith
+      // had left in its own exile, the card then in its owner's graveyard and exile at once): a stand-in (o.stolen) is not a card of its
+      // own: the real card is the candidate, and one whose card has left exile is none
+      cands = cands.filter(o => !(o.stolen && o.stolen.held && o.stolen.card && (o.stolen.card.zone !== 'exile' || cands.includes(o.stolen.card))));
       if (!cands.length) return false;
       // T257: "choose one of them at random. You may cast it" (River Song's Diary): that one card only
       if (rd.random) { cands = [cands[Math.floor(g.rng() * cands.length)]]; if (cands[0].def.isLand) return false; }
@@ -27492,7 +27499,7 @@ function estimate(g, list, ctx) {
     // chosen, its 2/1 flier and two more held back by one Serra Angel; Icy Manipulator's "{1}, {T}: Tap target artifact, creature, or
     // land" never activated): tapping one target creature an opponent controls before our attack is declared, an untapped one of
     // theirs it could take and a creature of ours ready to attack, takes a blocker away
-    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle)
+    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle) && !(e.rd && e.rd.form === 'by')   // (a846 g23: Teferi, Who Slows the Sunset's tap is its untap's, read/tap.js)
       && ((e.target.object.types || []).includes('creature') || !(e.target.object.types || []).length) && g.foreignBf && g.table && g.table.active === g && !g.isHuman
       && (g.phase === 'main1' || (g.phase === 'combat' && g.combat && !(g.combat.attackers || []).length && !g.combat.declared))) {
       const f = Object.assign({}, e.target.object, { controller: null }), src = ctx && ctx.src;
