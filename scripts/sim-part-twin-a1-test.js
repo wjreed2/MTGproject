@@ -1767,5 +1767,11 @@ row('Acidic Soil', () => {
     check(`five lands at ${life} life: ${life === 4 ? 'held' : 'cast'}`, life === 4 ? !cast && g.you.life === 4 : cast, [g.you.life, cast]);
   }
 });
+console.log('"{0}: This creature gets -1/-0 and gains swampwalk until end of turn" is not activated again once it has swampwalk (a563 game 9: Viscid Lemures activated twenty times a turn, to -1 power)');
+row('Viscid Lemures', () => {
+  const { H, g, log } = turn(['Viscid Lemures', 'Swamp x12'], ['Swamp x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Viscid Lemures').sick = false; for (let i = 0; i < 3; i++) H.put('op:Swamp'); });
+  const n = log.filter(s => /activate Viscid Lemures/.test(s)).length;
+  check('activated at most once', n <= 1, [n, log.filter(s => /Viscid/.test(s)).slice(0, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
