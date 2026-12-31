@@ -2282,7 +2282,10 @@ function ownAmount(g, r, ctx) {
   // T101: "… among creatures you controlled as you cast this spell": the values Game#cast recorded (obj.castCreatures); a spell not
   // cast (a copy, put onto the stack) had none
   if (r.what === 'among' && r.among === 'creatures you controlled as you cast this spell') {
-    const L = (src && src.castCreatures) || [], vals = L.map(x => x[r.stat]).filter(x => x != null);
+    // (a353 g36, Lifestream's Blessing cast for six with no creature: the AI weighs it before casting): a card not yet cast, our creatures now
+    // (and weighed with no source: pilot profile's estimate) our creatures now
+    const h0 = (src && src.home) || g, now = () => h0.bf.filter(o => o !== src && !o.phasedOut && h0.isCreature(o)).map(o => { const ch = h0.chars(o); return { power: ch.power, toughness: ch.toughness }; });
+    const L = (src && src.castCreatures) || (!src || src.zone !== 'stack' ? now() : []), vals = L.map(x => x[r.stat]).filter(x => x != null);
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(0, ...vals)) : 0;
   }
   // T303 (read/amount.js tpAmong): "among creatures they control": the player the effect is about (ctx.tpNow); none: no value

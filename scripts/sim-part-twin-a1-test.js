@@ -1494,5 +1494,15 @@ row('Surgical Skullbomb', () => {
     check(`${life} life (1 to the Vortex's upkeep): Skullbomb held`, !log.some(s => /cast Surgical Skullbomb/.test(s)) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|Vortex/.test(s))]);
   }
 });
+console.log('"Draw X cards, where X is the greatest power among creatures you controlled as you cast this spell" is weighed by our creatures now (a353 game 36: Lifestream\'s Blessing cast for six with no creature, drew nothing)');
+row("Lifestream's Blessing", () => {
+  for (const cr of [false, true]) {
+    const { log } = turn(['Grizzly Bears', "Lifestream's Blessing", 'Craw Wurm', 'Forest x8', 'Hill Giant', 'Savannah Lions', 'Doomed Traveler'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 6); if (cr) H.put('me:Hill Giant'); H.put("me:Lifestream's Blessing", 'hand');
+    });
+    const cast = log.some(s => /cast Lifestream's Blessing/.test(s));
+    check(`${cr ? 'Hill Giant (3 power)' : 'no creature'}: ${cr ? 'cast, draws 3' : 'held'}`, cast === cr && (!cr || log.some(s => /draws 3/.test(s))), log.filter(s => /cast|draws/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

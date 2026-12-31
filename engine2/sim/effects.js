@@ -27302,7 +27302,9 @@ function estimate(g, list, ctx) {
         if (n === 0 && e.n && e.n.kind === 'count') break;
         // (mix207 g1: Return of the Wildspeaker's "Draw cards equal to the greatest power among non-Human creatures you control" cast with
         // only a Human: read/amount 'among', the greatest of a stat among permanents now, reads 0: it draws nothing)
-        if (n === 0 && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return !!r && r.what === 'among'; } catch (_) { return false; } })()) break;
+        // (a353 g36, Lifestream's Blessing: "Draw X cards, where X is the greatest power among creatures you controlled as you cast this
+        // spell", filed as an X with that formula, cast with no creature)
+        if (n === 0 && e.n && (e.n.kind === 'variable' || (e.n.kind === 'x' && e.n.formula)) && (() => { try { const r = require('./read/amount').read(e.n.kind === 'x' ? { kind: 'variable', formula: e.n.formula } : e.n); return !!r && r.what === 'among'; } catch (_) { return false; } })()) break;
         // (mix31 Dream Salvage, "draw cards equal to the number of cards target opponent discarded this turn", cast on turn one: the
         // amount is unknown until the opponent is chosen) the most any living opponent would give it; none: it draws nothing
         if (n == null && e.n && e.n.kind === 'variable' && g.table && g.opps) {
