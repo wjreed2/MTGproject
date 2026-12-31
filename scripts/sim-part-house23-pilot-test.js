@@ -5018,6 +5018,28 @@ row('an "attach all Equipment you control to ~" is not activated with every Equi
   }
 });
 
+row('a self-pump that takes away toughness is asked of the attack plan with that pump on: Charix, the Raging Isle (0/17, eight Islands) facing Savannah Lions, Gray Ogre and Hill Giant: each activation is followed by its attack (mix755 g13: pumped to 8/9, then 16/1, and stayed home two turns)', () => {
+  const H = mk({ me: ['Charix, the Raging Isle', 'Island x12'], op: ['Savannah Lions', 'Gray Ogre', 'Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 8, 'Island'); const c = H.put('me:Charix, the Raging Isle'); c.sick = false; c.enteredTurn = -5;
+  for (const n of ['Savannah Lions', 'Gray Ogre', 'Hill Giant']) H.put('op:' + n); H.G('op2').eliminated = true;
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = log.filter(x => /activate Charix/.test(x)).length;
+  check('activated, and it attacked', act >= 1 && did(log, /attack with .*Charix/), log);
+});
+row('a madness creature whose own enters-trigger must destroy one of ours is not cast by madness: Big Game Hunter discarded beside our Craw Wurm, only a Grizzly Bears across, goes to the graveyard; with their Hill Giant pumped to 4 power out it is cast and takes theirs (q, mix808 g8: cast by madness into our own Ultimate Green Goblin)', () => {
+  for (const theirs of [false, true]) {
+    const H = mk({ me: ['Big Game Hunter', 'Craw Wurm', 'Swamp x12'], op: ['Grizzly Bears', 'Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Swamp'); H.put('me:Craw Wurm'); H.put('op:Grizzly Bears'); if (theirs) { const hg = H.put('op:Hill Giant'); hg.counters = { '+1/+1': 1 }; }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const b = g.you.library.find(o => nm(o) === 'Big Game Hunter'); g.move(b, 'hand'); g.discard(b); H.settle();
+    const wurm = g.bf.some(o => nm(o) === 'Craw Wurm'), cast = g.bf.some(o => nm(o) === 'Big Game Hunter');
+    check(theirs ? 'their 4-power Hill Giant out: cast, Craw Wurm alive, Hill Giant gone' : 'only ours fits: not cast, in the graveyard, Craw Wurm alive', theirs ? cast && wurm && !H.G('op').bf.some(o => nm(o) === 'Hill Giant') : !cast && wurm && g.you.graveyard.some(o => nm(o) === 'Big Game Hunter'), [H.bf('me'), H.bf('op')]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
