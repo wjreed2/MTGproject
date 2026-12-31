@@ -1819,5 +1819,19 @@ row('Infernal Plunge', () => {
   check('Infernal Plunge kept, Balmor attacks', !log.some(l => /cast Infernal Plunge/.test(l)) && H.bf('me').some(n => /Balmor/.test(n)), log);
 });
 
+console.log('A ritual whose threshold line adds more mana instead is weighed as a ritual (a852 game 24: Cabal Ritual cast with nothing left in hand to spend it on)');
+row('Cabal Ritual', () => {
+  for (const [merchant, gy] of [[false, 7], [true, 4], [true, 7]]) {
+    const { log } = turn(['Cabal Ritual', 'Gray Merchant of Asphodel', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 1); H.put('me:Cabal Ritual', 'hand'); if (merchant) H.put('me:Gray Merchant of Asphodel', 'hand');
+      for (let i = 0; i < gy; i++) H.put('me:Swamp', 'graveyard');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const rit = log.some(l => /cast Cabal Ritual/.test(l)), gm = log.some(l => /cast Gray Merchant/.test(l));
+    if (!merchant) check('alone in hand: kept', !rit, log);
+    else if (gy < 7) check('Gray Merchant (5) and no threshold, two lands: three mana is not enough, kept', !rit && !gm, log);
+    else check('Gray Merchant and threshold: five mana, the Merchant cast', rit && gm, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2607,9 +2607,16 @@ function makePilot(options) {
       // spend-only restriction rides along, and what the mana reaches has to fit it
       const spendOnly = effs.filter(e => e.op === 'restriction' && e.restriction_kind === 'spend_only' && e.target && e.target.object);
       const fitsSpend = o => spendOnly.every(r => { const ob = r.target.object; try { return F.matches(g, (ob.types || []).length ? Object.assign({}, ob, { text: null }) : ob, o, obj) !== false; } catch (_) { return true; } });
-      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e))) {
+      // (a852 game 24, Cabal Ritual cast with nothing left in hand to buy: "Add {B}{B}{B}. Threshold — Add {B}{B}{B}{B}{B} instead if there
+      // are seven or more cards in your graveyard."): a branch whose every step adds mana is the ritual's mana too (instead of the first
+      // when it says so, while its condition holds now)
+      const manaBr = e => e && e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x && x.op === 'add_mana') && !(e.else || []).length;
+      let manaEffs = effs.filter(e => e.op === 'add_mana');
+      for (const b of effs.filter(manaBr)) { let on = false; try { on = F.condition(g, b.condition, { src: obj }) === true; } catch (_) { on = false; }
+        if (on) manaEffs = b.sub.some(x => /^instead\b/i.test(String(x.text || '').trim())) ? b.sub.slice() : manaEffs.concat(b.sub); }
+      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e))) {
         let made = 0; const cols = new Set();
-        for (const e of effs.filter(x => x.op === 'add_mana')) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        for (const e of manaEffs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
