@@ -1739,6 +1739,14 @@ function makePilot(options) {
       if ((e.op === 'pump' || e.op === 'grant_keyword') && fa && !e.target.n_targets && fa.controller === 'you' && !fa.zone && String(fa.text || '').trim().toLowerCase() === 'attacking' && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true; }
     // (Oviya's "If you put an artifact onto the battlefield this way, …" after a put that does nothing: nothing either)
     if (prevDead && e.op === 'branch' && e.condition && /^if you put\b[^.]*\bthis way$/i.test(String(e.condition.text || '').trim())) return true;
+    // (a842 game 40, The Elderspell cast with no planeswalker on any battlefield: "Destroy any number of target planeswalkers. Choose a
+    // planeswalker you control. Put two loyalty counters on it for each planeswalker destroyed this way."): a removal of up to N / any
+    // number of targets with no opponent's permanent it can take aims at none; a step counted on what it removed "this way" counts none
+    if (REMOVES.has(e.op) && !e.condition && e.target && e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && g.table) {
+      const f = Object.assign({}, e.target.object, { controller: null }); let any = true;
+      try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) !== g && F.matches(o.home || g, f, o, ctx && ctx.src) !== false); } catch (_) { any = true; }
+      if (!any) return true; }
+    if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
     // tw a3684 game 32 (Oketra's Last Mercy cast on turn 3 at 40 life: "Your life total becomes equal to your starting life total. Lands

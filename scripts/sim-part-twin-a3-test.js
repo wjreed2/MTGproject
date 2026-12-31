@@ -1743,5 +1743,17 @@ row('Harrow', () => {
   check('five lands: Harrow paid, {2} paid to ignore the Arbiter, two Forests found', log.some(l => /pays \{2\} to ignore Leonin Arbiter/.test(l)) && !log.some(l => /can't search/.test(l)) && g.bf.filter(o => o.def.isLand).length === 6, log.filter(l => /Harrow|sacrifice|search|Arbiter/.test(l)));
 });
 
+console.log('"Destroy any number of target planeswalkers" with none on any battlefield is not cast (a842 game 40: The Elderspell cast after a Wrath, "no planeswalker of yours to choose", nothing destroyed)');
+row('The Elderspell', () => {
+  for (const pw of [false, true]) {
+    const { H, log } = turn(['The Elderspell', 'Swamp x20'], ['Liliana Vess', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:The Elderspell', 'hand'); if (pw) H.put('op:Liliana Vess');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const cast = log.some(l => /cast The Elderspell/.test(l));
+    if (pw) check("op's Liliana Vess out: cast, Liliana destroyed", cast && !H.bf('op').includes('Liliana Vess'), log);
+    else check('no planeswalker anywhere: kept in hand', !cast, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
