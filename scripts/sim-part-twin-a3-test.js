@@ -1700,5 +1700,14 @@ row('Riku of Many Paths', () => {
   check('at 3 life under Underworld Dreams: Hill Giant cast, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.skips().length, [log, H.skips()]);
 });
 
+console.log('A defeated Siege whose back face a rule forbids casting (Arcane Laboratory, the Siege already the turn\'s spell) stays in exile with no gap (a411 game 2: Invasion of Theros)');
+row('Invasion of Theros', () => {
+  const H = table(['Invasion of Theros // Ephara, Ever-Sheltering', 'Arcane Laboratory', 'Plains x10']); const g = H.G('me');
+  H.put('me:Arcane Laboratory'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Invasion of Theros', { keepTurn: true });
+  const o = H.ref('me:Invasion of Theros').o; o.counters.defense = 0; g.siegeTrigger(o); H.settle();
+  check('exiled, Ephara not cast, a note and no gap', H.z('me', 'exile').some(n => /Invasion of Theros/.test(n)) && !H.bf('me').some(n => /Ephara/.test(n)) && H.log(/can't be cast: Arcane Laboratory/, 3).length > 0 && !H.skips().length, [H.bf('me'), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -4342,7 +4342,10 @@ class Game {
       this.move(o, 'exile');
       if (o.zone !== 'exile' || !o.def.backDef) return;
       const front = o.def; o.def = front.backDef;
-      let info = null; try { info = this.castable(o, 'free'); } finally { o.def = front; }
+      let info = null, why = null; try { info = this.castable(o, 'free'); if (!info && this.table) why = this.table.cantCastWhy(this, o); } finally { o.def = front; }
+      // (a411 game 2: Invasion of Theros defeated under its own controller's Arcane Laboratory, "Each player can't cast more than one spell
+      // each turn", the Siege already that turn's spell): a cast a rule forbids is not cast, and is no gap
+      if (!info && why) { this.note(`    ${front.backDef.name} can't be cast: ${why}`); return; }
       if (!info) { this.skip(front.name, 'a defeated Siege: its back face could not be cast'); return; }
       if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `cast ${front.backDef.name} (${front.name} transformed) without paying its mana cost`)) return;
       info.transformed = true; this.cast(o, info);
