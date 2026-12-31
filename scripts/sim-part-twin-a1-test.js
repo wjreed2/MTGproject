@@ -2147,5 +2147,16 @@ row('Bog Witch', () => {
   }
 });
 
+console.log('An "up to one target" return whose "you lose life equal to its mana value" would take all our life takes none (a815 game 47: Queen\'s Bay Paladin returned Voldaren Epicure at 1 life)');
+row("Queen's Bay Paladin", () => {
+  for (const life of [3, 1]) {
+    const H = table(['Grizzly Bears', "Queen's Bay Paladin", 'Voldaren Epicure', 'Swamp x30'], ['Plains x8']); const g = H.G('me');
+    H.put('me:Voldaren Epicure', 'graveyard'); g.you.life = life; H.settle();
+    H.cast("me:Queen's Bay Paladin", { pool: ['B', 'B', 'B', 'B', 'B'] }); H.settle();
+    const back = H.bf('me').some(n => /Voldaren Epicure/.test(n));
+    check('at ' + life + ' life: Voldaren Epicure ' + (life === 1 ? 'stays in the graveyard' : 'returns') + ', we live', back === (life !== 1) && g.you.life > 0 && !g.eliminated, [back, g.you.life, H.log(/Epicure|life|return/i, 6)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

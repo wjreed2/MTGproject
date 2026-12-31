@@ -2609,8 +2609,10 @@ function makePilot(options) {
    * opposing creature it may target; else null.
    */
   /** house33 (Devour in Shadow): "You lose life equal to that creature's toughness" after its target: the stat counted, else null. */
+  // (a815 g47, Queen's Bay Paladin's "return up to one target Vampire card from your graveyard … You lose life equal to its mana
+  // value" at 1 life on Voldaren Epicure): a trigger's loss too
   function selfLossStat(d) {
-    for (const r of [].concat(d.statics || [], d.activated || [])) for (const e of (r && r.a && r.a.effects) || [])
+    for (const r of [].concat(d.statics || [], d.activated || [], d.triggers || [])) for (const e of (r && r.a && r.a.effects) || [])
       if (e && e.op === 'lose_life' && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable') { const m = /^(?:equal to )?(?:that creature'?s|that card'?s|that permanent'?s|its) (power|toughness|mana value)$/i.exec(String(e.n.formula || '').trim()); if (m) return m[1].toLowerCase(); }
     return null;
   }
