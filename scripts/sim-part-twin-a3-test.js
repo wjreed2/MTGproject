@@ -1379,5 +1379,19 @@ row('Urianger Augurelt', () => {
   check('a card from the hand: no; one cast from exile: yes; no gap', inHand === false && fromEx === true && !H.skips().length, [inHand, fromEx, H.skips()]);
 });
 
+console.log('A blink spell aimed at anyone takes what does not come back as it was (a token), else one of ours with an enters-trigger (a3620 game 24: Flicker of Fate at an opponent\'s tapped Ancient Gold Dragon, untapped it, 31 Faerie Dragon tokens beside it)');
+row('Flicker of Fate', () => {
+  for (const tok of [false, true]) {
+    const H = table(['Flicker of Fate', 'Wall of Omens', 'Plains x20'], ['Ancient Gold Dragon', 'Plains x8']); const g = H.G('me'), op = H.G('op');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Plains', 2); H.put('me:Wall of Omens'); H.put('me:Flicker of Fate', 'hand'); const d = H.put('op:Ancient Gold Dragon'); d.tapped = true;
+    if (tok) op.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Faerie Dragon', types: 'Creature — Faerie Dragon', pt: '1/1' }));
+    H.t.active = g; g.phase = 'main1'; H.cast('me:Flicker of Fate'); H.settle();
+    const aim = H.log(/targeting/, 6).join(' ');
+    if (tok) check('an opposing token: it is taken, the Dragon stays tapped', /Faerie Dragon/.test(aim) && d.tapped && !op.bf.some(o => o.isToken && o.def.name === 'Faerie Dragon'), [aim, d.tapped]);
+    else check('no opposing token: our Wall of Omens blinked, a card drawn; the Dragon stays tapped', /Wall of Omens/.test(aim) && d.tapped && /exile Wall of Omens/.test(H.log(/./, 12).join(' ')) && /Wall of Omens triggers \(etb\)$/.test(H.log(/./, 12).slice(-1)[0] || ''), [aim, d.tapped, H.log(/./, 12)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

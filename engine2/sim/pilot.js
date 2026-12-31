@@ -7636,6 +7636,18 @@ function makePilot(options) {
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
       }
+      // a3620 game 24 (Flicker of Fate, "Exile target creature or enchantment, then return it to the battlefield under its owner's
+      // control", cast at an opponent's tapped Ancient Gold Dragon beside 31 Faerie Dragon tokens of theirs and our own Wall of Omens):
+      // a blink is removal only for what does not come back as it was: a token, one with counters or an Aura of its controller's, an
+      // attacker (out of combat); else one of ours with an enters-trigger worth having again, else as before
+      if (op === 'exile' && !g.isHuman && src && src.def && !src.def.isPermanent && blinkSpell(src.def)) {
+        const gone = cands.filter(o => o && o.def && !o.kind && (o.isToken || Object.values(o.counters || {}).some(v => v > 0) || (o.home || g).bf.some(a => a.attachedTo === o && (a.home || g) === (o.home || g) && a.def.isAura) || o.attacking));
+        if (gone.length) cands = gone;
+        else if (typeof legal === 'function') {
+          const mine = legal().filter(o => o && o.def && !o.kind && (o.home || g) === g && o.zone === 'battlefield' && o.blinkKey !== g.turnKey && etbValue(g, o) > 0).sort((a, b) => etbValue(g, b) - etbValue(g, a));
+          if (mine.length) return [mine[0]];
+        }
+      }
       let lead = null;
       if (ex('target') && g.table) { const ps = g.livingOpps(); lead = ps.length > 1 ? ps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game : null; }
       // Ward (702.21): a permanent whose ward we could not pay is a wasted target (last); one we can pay costs that much

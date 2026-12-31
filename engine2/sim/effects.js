@@ -19335,9 +19335,9 @@ function removal(g, e, ctx, act) {
   let did = false;
   for (const o of picks) {
     const ok = e.op === 'destroy' ? !g.hasKw(o, 'indestructible') : true;
-    g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}${ok ? '' : ' — it is indestructible'}`);
-    ctx.thatController = o.home; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g);
-    act(o, o.home); did = true;
+    g.note(`    ${e.op} ${g.isForeign(o) ? (o.home || g).name + "'s " : ''}${o.def.name}${ok ? '' : ' — it is indestructible'}`);   // (a3620: a blink's own pick, pilot chooseEnemyTargets)
+    ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g);
+    act(o, o.home || g); did = true;
   }
   if (did) T.settle();
   // tw a17 (Shredder's Technique redirected by Deflecting Swat onto an indestructible creature: "If an enchantment was destroyed this
