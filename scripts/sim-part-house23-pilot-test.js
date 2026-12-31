@@ -4580,6 +4580,29 @@ row('fabricate makes no Servo that the board\'s statics would kill as it enters:
     check(evincar ? 'under Evincar: a +1/+1 counter, no Servo' : 'no Evincar: a Servo', !!m && (evincar ? !servo && ((m.counters || {})['+1/+1'] || 0) === 1 : servo), r.log);
   }
 });
+row('a self-pump before our attack is tried on our own attack choice first: Shivan Dragon held home at 6 life against three Craw Wurms is not pumped; at 40 life it is pumped and attacks (mix425 g7 Rograkh, mix427 g20 Rosnakht)', () => {
+  for (const low of [true, false]) {
+    const r = turn(['Shivan Dragon', 'Mountain x20'], ['Craw Wurm', 'Craw Wurm', 'Craw Wurm', 'Plains x8'], (H, g) => { lands(H, 7, 'Mountain'); const o = H.put('me:Shivan Dragon'); o.sick = false; o.enteredTurn = -5; for (let i = 0; i < 3; i++) H.put('op:Craw Wurm'); if (low) g.you.life = 6; });
+    const pump = did(r.log, /activate Shivan Dragon/), atk = did(r.log, /attack with Shivan Dragon/);
+    check(low ? 'at 6 life: neither pumped nor attacking' : 'at 40 life: pumped and attacking', low ? !pump && !atk : pump && atk, r.log);
+  }
+});
+row('a spell that taps every creature target player controls is cast before our attack, at the opponent with a blocker: Sleep beside two ready Hill Giants, an opponent\'s Craw Wurm untapped (mix434 g3)', () => {
+  const { H, log } = turn(['Sleep', 'Island x8', 'Hill Giant x10'], ['Craw Wurm', 'Island x8'], (H, g) => {
+    lands(H, 5, 'Island'); for (let i = 0; i < 2; i++) { const o = H.put('me:Hill Giant'); o.sick = false; }
+    H.put('op:Craw Wurm'); g.move(g.you.library.find(o => nm(o) === 'Sleep'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const i = log.findIndex(s => /cast Sleep/.test(s)), j = log.findIndex(s => /attack with/.test(s));
+  check('cast at the Craw Wurm\'s controller, then both Giants hit that player', i >= 0 && j > i && H.G('op').you.life === 34, [log.filter(s => /cast|attack|tap/.test(s)), H.life()]);
+});
+row('a targeted doubling of counters counts our own counters and an opponent\'s harmful ones, not an opponent\'s +1/+1 counters: Vorel of the Hull Clade with only an opponent\'s Grizzly Bears holding counters, then with ours (mix436 g2)', () => {
+  for (const ours of [false, true]) {
+    const r = turn(['Vorel of the Hull Clade', 'Grizzly Bears', 'Forest x10', 'Island x10'], ['Grizzly Bears', 'Plains x8'], (H, g) => { lands(H, 3, 'Forest'); lands(H, 3, 'Island'); const v = H.put('me:Vorel of the Hull Clade'); v.sick = false; v.enteredTurn = -5;
+      const b = H.put((ours ? 'me' : 'op') + ':Grizzly Bears'); b.counters = { '+1/+1': 2 }; });
+    const act = did(r.log, /activate Vorel/);
+    check(ours ? 'our Bears with counters: activated' : 'only the opponent\'s Bears with counters: not activated', ours ? act : !act, r.log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

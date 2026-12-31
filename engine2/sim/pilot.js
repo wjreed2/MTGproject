@@ -1559,7 +1559,11 @@ function makePilot(options) {
     // (u mix242 g9: The Millennium Calendar's "{2}, {T}: Double the number of time counters on it" activated the turn it was cast, with
     // none; Vorel of the Hull Clade, Bristly Bill the same): doubling counters where none of that kind are, on anything it may reach
     { const dm = e.op === 'put_counter' && e.n && e.n.kind === 'variable' && /^double the number of (?:each kind of counter|([+\-\w/]+) counters)\b/i.exec(String(e.n.formula || '').trim());
-      if (dm && f) { const kind = dm[1] || null, has = o => Object.entries(o.counters || {}).some(([k, v]) => v > 0 && (!kind || k === kind));
+      // (u mix436 g2, Vorel of the Hull Clade's "Double the number of each kind of counter on target artifact, creature, or land" with
+      // counters only on an opponent's Grenzo: activated, nothing chosen): a targeted doubling counts our own permanents' counters and
+      // an opponent's harmful ones (COUNTERS_BAD), not an opponent's +1/+1 counters
+      if (dm && f) { const kind = dm[1] || null, tgt = !!(e.target && e.target.n_targets), mine = o => (o.home || g) === g;
+        const has = o => Object.entries(o.counters || {}).some(([k, v]) => v > 0 && (!kind || k === kind) && (!tgt || mine(o) || COUNTERS_BAD.has(k)));
         let any = true;
         try { if (f.or_self && !(f.types || []).length && !f.sub) any = !!(ctx && ctx.src && has(ctx.src));
           else { const ff = Object.assign({}, f, { controller: null, text: null, all: null }); any = all.some(h => (f.controller === 'you' ? h === g : f.controller === 'opp' ? h !== g : true) && h.bf.some(o => o.zone === 'battlefield' && has(o) && F.matches(h, ff, o, ctx && ctx.src))); } } catch (_) { any = true; }
@@ -1743,6 +1747,23 @@ function makePilot(options) {
       return false; }
     return false;
   }
+  // (u mix425 g7) would our own attack choice send this creature with the pump (fixed +p/+t, one keyword) on it? Tried as crewAttacks
+  // tries a crew: the pump put on as a modifier, the attackers chosen, everything put back. A pump this can't model is let through.
+  function pumpAttacks(g, obj, effs) {
+    if (!g.table || g._loopTurn === g.turnKey || !(api.chooseAttackers && api.chooseAttackers.own)) return true;
+    const mod = { p: 0, t: 0 }; let kws = 0;
+    for (const e of effs) {
+      if (e.op === 'pump') { if (!e.pump || e.n || !Number.isFinite(+e.pump.p) || !Number.isFinite(+e.pump.t)) return true; mod.p += +e.pump.p; mod.t += +e.pump.t; }
+      else { if (!e.keyword || kws++) return true; mod.kw = String(e.keyword).toLowerCase(); }
+    }
+    const plan = g.attackPlan, pulled = g._pulled, rng = g.rng, had = obj.mods;
+    let ok = true;
+    try {
+      obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty();
+      ok = (api.chooseAttackers(g) || []).includes(obj);
+    } catch (_) { ok = true; } finally { obj.mods = had; g.rng = rng; g.attackPlan = plan; g._pulled = pulled; g.dirty(); }
+    return ok;
+  }
   // tw a29 game 30 (Plunge into Darkness at 5 life: "Pay any amount of life, then look at that many cards …" paying none): a
   // payment of any amount of our life that chooseLifeToPay leaves at 0; the steps after it ride on it (608.2c)
   const payAnyLife = e => !!(e && e.op === 'lose_life' && e.n && /^any amount of life$/i.test(String(e.n.formula || '')) && (!e.target || e.target.who === 'you'));
@@ -1832,8 +1853,10 @@ function makePilot(options) {
    * in our first main phase: worth the damage our ready attackers then deal unblocked to an opponent with a creature that would block.
    * The most an opponent with blockers loses (at least 4), lethal first.
    */
+  // (mix434 g3, Sleep, "Tap all creatures target player controls. Those creatures don't untap during that player's next untap step", held
+  // three turns at seven mana: the same for the one opponent it is aimed at)
   const clearsBlock = e => !!(e && !e.condition && (e.op === 'tap' || (e.op === 'restriction' && e.restriction_kind === 'cant_block')) && e.target && e.target.object
-    && e.target.object.all && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature') && !e.target.object.zone);
+    && e.target.object.all && (e.target.object.controller === 'opp' || (e.target.who === 'target_player' && !e.target.object.controller)) && (e.target.object.types || []).includes('creature') && !e.target.object.zone);
   /**
    * mix417 g21 (Past in Flames, "Each instant and sorcery card in your graveyard gains flashback until end of turn", held at seven mana
    * with fourteen cards in the graveyard; mix408): a spell that gives our graveyard's instants and sorceries flashback this turn is worth
@@ -4330,6 +4353,12 @@ function makePilot(options) {
         // combat, is worth nothing on one that can't attack (unless it is haste it gains)
         if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
           && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || ''))) && !canAttack(g, obj)) continue;
+        // (u mix425 g7, Rograkh, Son of Rohgahh's "{R}: This creature gets +1/+0 until end of turn" activated eight times a game in the
+        // first main phase, then left home; Nirkana Revenant, Rosnakht, Steel Hellkite, Chameleon Colossus the same): a fixed pump or
+        // keyword only on the creature itself, before our attack, is tried on our own attack choice first (pumpAttacks, as crewAttacks
+        // tries a crew): a creature that still stays home is not pumped
+        if (effs.length && g.isCreature(obj) && g.phase === 'main1' && !obj.attacking && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
+          && !pumpAttacks(g, obj, effs)) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
