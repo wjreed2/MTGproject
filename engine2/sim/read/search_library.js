@@ -749,6 +749,9 @@ function read(e, a, def, done) {
   // chosen as it went on the stack (601.2c; rd.tpN of them), each searching their own library
   { const tp = /^each of them (?=(?:may )?searches )/.test(s) && /\bchoose (two|three|four) target players\. each of them (?:may )?searches\b/.exec(at);
     if (tp) { rd.tpN = numOf(tp[1]); s = s.replace(/^each of them /, 'target players '); } }
+  // "Any number of target players may each search their library for a basic land card, put it onto the battlefield under their
+  // control" (Turtle Tracks): the caster picks the players; only themself (an opponent's land is no gift to us): your own search
+  if (/^any number of target players may each search their library /.test(s)) s = s.replace(/^any number of target players may each search their library /, 'you may search your library ').replace(/ under their control\b/, ' under your control');
   // the sentence of another op that this effect continues ("Destroy target land. Its controller may search …"): only from the search on
   if (!/^(?:then )?(?:you |target players |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?search/.test(s)) {
     const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);

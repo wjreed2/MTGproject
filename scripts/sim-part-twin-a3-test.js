@@ -1214,5 +1214,14 @@ row('Mana Chains', () => {
   }
 });
 
+console.log('"Any number of target players may each search" is read: the caster fetches a basic land (a366 game 22: Turtle Tracks cast for 3, nothing happened)');
+row('Turtle Tracks', () => {
+  const H = table(['Hill Giant', 'Turtle Tracks', 'Forest x20']); const g = H.G('me'), og = H.G('op');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Turtle Tracks', 'hand');
+  const b = g.you.battlefield.length, ob = og.you.battlefield.length;
+  H.cast('me:Turtle Tracks'); H.settle();
+  check('one basic land for me, none for the opponent; no gap', g.you.battlefield.length === b + 1 && og.you.battlefield.length === ob && !H.skips().length, [g.you.battlefield.length - b, og.you.battlefield.length - ob, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
