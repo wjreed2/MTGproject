@@ -1607,5 +1607,24 @@ row("Nature's Rhythm", () => {
   }
 });
 
+console.log("Dragon's Approach searches only when it and four others named so are exiled from the graveyard (a3684 game 41: cast with no other in the graveyard, the spell itself exiled off the stack and a search made)");
+row("Dragon's Approach", () => {
+  for (const four of [false, true]) {
+    const { g, log } = turn(["Dragon's Approach x5", 'Shivan Dragon', 'Mountain x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Mountain', 2); const da = H.find ? null : null;
+      const all = g.you.library.filter(o => o.def.name === "Dragon's Approach"); g.move(all[0], 'hand'); if (four) for (const o of all.slice(1)) g.move(o, 'graveyard'); });
+    const sd = g.bf.some(o => o.def.name === 'Shivan Dragon'), inGy = g.you.graveyard.filter(o => o.def.name === "Dragon's Approach").length, ex = g.you.exile.filter(o => o.def.name === "Dragon's Approach").length;
+    check(four ? 'four in the graveyard: five exiled, Shivan Dragon found' : 'none other: no search, the spell in the graveyard', four ? sd && ex === 5 : !sd && inGy === 1 && ex === 0, [sd, inGy, ex, log.filter(l => /Dragon|search|exile/.test(l))]);
+  }
+});
+
+console.log("Oketra's Last Mercy is not cast at the starting life total or more (a3684 game 32: cast on turn 3 at 40 life: life 40, lands held tapped)");
+row("Oketra's Last Mercy", () => {
+  for (const life of [40, 12]) {
+    const { log } = turn(["Oketra's Last Mercy", 'Plains x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Plains', 3); g.you.life = life; H.put("me:Oketra's Last Mercy", 'hand'); });
+    const cast = log.some(l => /cast Oketra's Last Mercy/.test(l));
+    check(life === 40 ? 'at 40: not cast' : 'at 12: cast', life === 40 ? !cast : cast, log.filter(l => /Oketra|life/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

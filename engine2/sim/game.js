@@ -7733,7 +7733,7 @@ class Game {
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
         // T326: "{T}, Sacrifice this artifact: Add …" (a Treasure) is still tapped for mana (605.1b): the "tapped for mana" rules see it (sacSelf)
         const sacSelf = !!sac && !!cost.tap && !((sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || ''));
-        const opt0 = { abilText: rec.a.text || null, units, filter: units.length <= input + inputPips.length, sac: !!sac, sacSelf, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, fodder: fodFn, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
+        const opt0 = { abilText: rec.a.text || null, units, filter: units.length <= input + inputPips.length, sac: !!sac, sacSelf, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, discards: (discardOne || discardSac) ? 1 : 0, fodder: fodFn, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
         if (doublePool) opt0.doublePool = true;   // T342
@@ -7801,7 +7801,7 @@ class Game {
           const base = pick.units.find(u => u.length > 1);
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
-        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: (pick.life || 0) + ((bonus && bonus.pain) || 0), pain: (pick.painOpts ? pick.life : pick.pain || 0) + ((bonus && bonus.pain) || 0), hurts: bonus && bonus.pain && !bonus.painSrc ? [].concat(pick.hurts || [], [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: 'That land deals ' + bonus.pain + ' damage to you.' }]) : pick.hurts || null, hurts2: bonus && bonus.pain && bonus.painSrc ? { e: [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: bonus.painSrc.def.name + ' deals ' + bonus.pain + ' damage to you.' }], src: bonus.painSrc } : null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, fodder: pick.fodder || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
+        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: (pick.life || 0) + ((bonus && bonus.pain) || 0), pain: (pick.painOpts ? pick.life : pick.pain || 0) + ((bonus && bonus.pain) || 0), hurts: bonus && bonus.pain && !bonus.painSrc ? [].concat(pick.hurts || [], [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: 'That land deals ' + bonus.pain + ' damage to you.' }]) : pick.hurts || null, hurts2: bonus && bonus.pain && bonus.painSrc ? { e: [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: bonus.painSrc.def.name + ' deals ' + bonus.pain + ' damage to you.' }], src: bonus.painSrc } : null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, discards: pick.discards || 0, fodder: pick.fodder || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
           bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, grantNotC: !!pick.grantNotC, doublePool: !!pick.doublePool, abilText: pick.abilText || null };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
@@ -8008,7 +8008,8 @@ class Game {
     // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
     // (The person's seat chooses the sources in legal.js payPlan, and the colours as they are spent: not forced here.)
     if (spendOn && spendOn.def && !this.pilot.asksSpendColour && spentNeeds(spendOn.def).length) for (const c2 of costsFor(spendOn.def, cost)) { const q = this._planPay(c2, spendOn); if (q) return q; }
-    return this._planKeepBig(this._planSafe(cost, spendOn), cost, spendOn);
+    const q0 = this._planSafe(cost, spendOn), q = this._planKeepBig(q0, cost, spendOn);
+    return q !== q0 && this._discOver(q, spendOn) ? q0 : q;   // (a811 g32: a kept-big plan that uses more discard-for-mana sources than cards: the safe one)
   }
   /**
    * mix258 g19 (Chittering Dispatcher paid with the Mountain beside a Forest and Sol Ring, then Goblin Bombardment {1}{R} unpaid):
@@ -8084,7 +8085,7 @@ class Game {
   _planSafe(cost, spendOn) {
     const q0 = this._planPay(cost, spendOn), q = this._planStealSafe(this._planPoisonSafe(q0, cost, spendOn), cost, spendOn);
     if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return q;
-    const hurts = Game.hurtsSrc;
+    const hurts = s => Game.hurtsSrc(s) || (!!s && !!s.oneShot && this.artDrain(s.obj) > 0);   // (a801 g19: a Treasure under Disciple of the Vault)
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
     try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
   }
@@ -8143,6 +8144,19 @@ class Game {
       for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you') n += +e.n.value || 0; }
     return n;
   }
+  /** (a801 g19, Willie Lumpkin, Postman at 1 life equipping Blackblade Reforged off three Treasures under an opponent's Disciple of the
+   *  Vault, "Whenever an artifact is put into a graveyard from the battlefield, you may have target opponent lose 1 life"): the fixed
+   *  life other players' artifact-to-graveyard triggers can take from us when an artifact of ours sacrificed for mana goes there */
+  artDrain(obj) {
+    const ty = obj && obj.def && obj.def.types; if (!this.table || !(ty && ty.has && ty.has('artifact'))) return 0;
+    let n = 0;
+    for (const h of this.table.games) { if (h === this || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn) continue;
+          const sub = t.subject || {}; if (sub.or_self || sub.controller === 'you' || !(sub.types || []).includes('artifact')) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && /^(?:each_opponent|target_player|target_opponent|each_player|any|controller)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; } } }
+    return n;
+  }
   /** The life a payment plan costs as Game#pay spends it: life paid, damage its sources deal (see _planSafe). */
   planHurt(plan, src) {
     const byId = new Map((src || []).map(s => [s.id, s])); let n = 0;
@@ -8154,13 +8168,32 @@ class Game {
     const amp = (v, o) => { if (!(v > 0) || !o) return v; let m = v; try { m = this.modDamage(v, o, { to: this }); } catch (_) { m = v; } return m >= 0 ? m : v; };
     for (const id of plan.tap || []) { const s = byId.get(id); if (!s) continue;
       n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj) + Game.riderLoss(s);   // (house46: City of Brass)
+      if (s.oneShot && s.obj) n += this.artDrain(s.obj);
       if (s.painOpts) { const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; n += amp(dmg(o.hurts) || o.pain || 1, s.obj); } } }
     return n;
   }
+  /** (a811 g32, Guardian of New Benalia paid with Skirge Familiar's "Discard a card: Add {B}" and Bog Witch's "{B}, {T}, Discard a
+   *  card: Add {B}{B}{B}" beside one other card in hand): a payment plans no more discard-for-mana sources than the cards in hand
+   *  beside the spell, the extra ones left out */
   _planPay(cost, spendOn) {
-    const src = this.sourcesFor(spendOn || null);
+    const src = this.sourcesFor(spendOn || null), q = this._planPay1(cost, spendOn, src);
+    const drop = this._discOver(q, spendOn, src); if (!drop) return q;
+    const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = x => keep.call(this, x).filter(s => !drop.has(s.id));
+    try { return this._planPay1(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
+  }
+  /** The discard-for-mana sources of plan q beyond the cards in hand beside the spell (a Set of their ids), or null (_planPay) */
+  _discOver(q, spendOn, src) {
+    if (!q || !q.tap || !q.tap.length) return null;
+    src = src || this.sourcesFor(spendOn || null); if (!src.some(s => s && s.discards)) return null;
+    const byId = new Map(src.map(s => [s.id, s]));
+    const ds = q.tap.filter(id => { const a = q.alt && q.alt.get(id), s = a || byId.get(id); return !!(s && s.discards); }); if (!ds.length) return null;
+    const sp = spendOn && (spendOn.def ? spendOn : null), spare = this.you.hand.filter(o => o !== sp && o !== this._payFor).length;
+    return ds.length <= spare ? null : new Set(ds.slice(spare));
+  }
+  _planPay1(cost, spendOn, src0) {
+    const src = src0 || this.sourcesFor(spendOn || null);
     // house C26 (Conversion Apparatus: "{T}, Pay {E}{E}{E}: Add three mana" is the source's first ability, as it makes the most):
     // a payment its free ability ("{T}: Add {C}") covers is made with that one, the energy or counters kept
     const frugal = src.map(s => (s && s.extra && !s.oneShot && s.alts ? s.alts.find(a => a && !a.extra && !a.oneShot && !a.life && !a.input) || s : s));
@@ -12275,7 +12308,7 @@ class Game {
       ? this._planLinked(cost, srcs.filter(s => s.obj !== obj), aOn) : null;
     if (!plan) plan = this._planLinked(cost, srcs, aOn);
     // (house46: Kinnan, Bonder Prodigy's ability activated at 1 life off City of Brass): an ability's payment is kept safe as a spell's is (_planSafe)
-    if (plan && plan.tap && !this.isHuman && !(this.lifeFrozen && this.lifeFrozen()) && this.planHurt(plan, srcs) >= this.hurtLife()) plan = this._planLinked(cost, srcs.filter(x => !Game.hurtsSrc(x)), aOn);
+    if (plan && plan.tap && !this.isHuman && !(this.lifeFrozen && this.lifeFrozen()) && this.planHurt(plan, srcs) >= this.hurtLife()) plan = this._planLinked(cost, srcs.filter(x => !Game.hurtsSrc(x) && !(x && x.oneShot && this.artDrain(x.obj) > 0)), aOn);
     // Waterbend: artifacts and creatures may be tapped to help, each paying for {1}.
     if (!plan && rd.waterbend && cost.generic > 0) {
       const help = this.waterHelpers(obj);

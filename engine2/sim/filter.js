@@ -55,6 +55,12 @@ function interpretText(text) {
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // twin (Padishah Emperor Shaddam IV: "target creature with the greatest power among creatures your opponents control"): the
   // greatest (or tied for it) among the creatures of the source's controller's opponents
+  // (twin-a1 a821, Sarkhan's Unsealing: "Whenever you cast a creature spell with power 4, 5, or 6", a gap): a list of powers, the
+  // spell's as it is cast (its printed power off the battlefield)
+  eat(/\bwith power (\d+), (\d+),? or (\d+)\b/g, (g, o) => { const m = /\bwith power (\d+), (\d+),? or (\d+)\b/.exec(key); if (!m) return false;
+    let p = 0; try { p = o.zone === 'battlefield' ? (o.home || g).chars(o).power : (o.def.basePower != null ? +o.def.basePower : 0); } catch (_) { p = 0; } return [+m[1], +m[2], +m[3]].includes(p || 0); });
+  // (twin-a1 a733, Kozilek's Unsealing: "Whenever you cast a spell with mana value 4, 5, or 6", a gap): a list of mana values
+  eat(/\bwith mana value (\d+), (\d+),? or (\d+)\b/g, (g, o) => { const m = /\bwith mana value (\d+), (\d+),? or (\d+)\b/.exec(key); return !!m && [+m[1], +m[2], +m[3]].includes(o.def.mv || 0); });
   eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
     return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
   // a382 (Riveteers Charm: "Target opponent sacrifices a creature or planeswalker they control with the greatest mana value among
@@ -4553,6 +4559,9 @@ function condition(g, cond, ctx) {
   // (read/trigger_damage.js, its head) heard exactly that already
   { const t0 = lc(String(cond.text || '').trim()).replace(/[.,]$/, '').replace(/;\s*you may$/, ''), tr = ctx && ctx.triggerRec, TDMG = require('./read/trigger_damage');
     if (tr && tr.a && tr.a.trigger && TDMG.EVENTS.has(tr.a.trigger.event) && /^deals? (?:combat )?damage to [a-z ]+$/.test(t0)) { const h = TDMG.headOf(String(tr.a.text || '')); if (h && h.endsWith(t0)) return true; } }
+  // (twin-a1 a409, Bolshack Dragon: "While attacking, this creature gets +10/+0 for each …", a static condition gap): the source
+  // is attacking
+  if (/^while attacking$/i.test(String(cond.text || '').trim().replace(/[.,]$/, ''))) return !!(src && src.zone === 'battlefield' && src.attacking);
   // T326 (Moonshadow): a trigger's "while this creature has a -1/-1 counter on it" (read/trigger_leave.js): the same test as its "if"
   { const wc = /^while ((?:this creature|~) has an? [+-]\d\/[+-]\d counter on it)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
