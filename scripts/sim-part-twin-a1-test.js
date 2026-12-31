@@ -1795,5 +1795,12 @@ row('Flubs, the Fool', () => {
     check(`at ${life} life: ${life === 2 ? 'held' : 'played'}`, life === 2 ? !played && g.you.life === 2 : played, [g.you.life, played]);
   }
 });
+console.log('A search-and-cast activation that cast nothing is not taken again that turn (a591 game 19: Sunforger re-equipped and activated 33 times, its searches finding only instants the AI holds back)');
+row('Sunforger', () => {
+  const { H, g, log } = turn(['Hill Giant', 'Sunforger', "Angel's Grace", 'Mountain x8', 'Plains x8'], ['Plains x8'], (H, g) => {
+    for (let i = 0; i < 5; i++) { H.put('me:Mountain'); H.put('me:Plains'); } const c = H.put('me:Hill Giant'); c.sick = false; H.put('me:Sunforger').attachedTo = c; g.dirty(); });
+  const n = log.filter(s => /activate Sunforger: \{R\}\{W\}/.test(s)).length;
+  check('the search-and-cast taken at most once', n <= 1, [n, log.filter(s => /Sunforger|Angel/.test(s)).slice(0, 8)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

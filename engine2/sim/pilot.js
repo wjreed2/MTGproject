@@ -5106,8 +5106,13 @@ function makePilot(options) {
         acts.sort((a, b) => b.v - a.v);
         const a0 = acts[0];
         if (a0.rec.a.effects && a0.rec.a.effects.length && a0.rec.a.effects.every(e => e.op === 'untap')) untapUses(g, a0.obj, a0.rec, true);
-        const sig0 = boardSigPaid(g, a0.obj), pool0 = (g.you.pool || []).length, loose0 = boardSigLoose(g);
+        const sig0 = boardSigPaid(g, a0.obj), pool0 = (g.you.pool || []).length, loose0 = boardSigLoose(g), cast0 = g.you.spellsThisTurn || 0;
         g.activate(a0.obj, a0.rec, a0.info);
+        // (a591 g19, Sunforger's "{R}{W}, Unattach this Equipment: Search your library for a red or white instant card … and cast it
+        // without paying its mana cost" re-equipped and activated 33 times, each search casting nothing): a search-and-cast that cast
+        // nothing does nothing again this turn, whatever its cost moved
+        if (!g.over && /\bsearch your library for\b[^.]*\bcard\b[^]*\bcast (?:it|that card) without paying its mana cost\b/i.test(String((a0.rec.a && a0.rec.a.text) || '')) && (g.you.spellsThisTurn || 0) <= cast0) {
+          if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); continue; }
         { if (!g._actN || g._actN.key !== g.turnKey) g._actN = { key: g.turnKey, m: new Map() }; const k = actK(a0); g._actN.m.set(k, (g._actN.m.get(k) || 0) + 1); }
         const loose1 = g.over ? null : boardSigLoose(g);
         if (!g.over && ((boardSigPaid(g, a0.obj) === sig0 && (g.you.pool || []).length <= pool0) || (loose1.s === loose0.s && loose1.mana <= loose0.mana && (g.you.pool || []).length <= pool0))) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); }
