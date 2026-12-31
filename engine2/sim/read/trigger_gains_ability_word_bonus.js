@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // P53 trigger:gains_ability_word_bonus. The card data files under this one event every trigger head it had no event for
 // (vocab.js: "ability-word style" triggers): you commit a crime, you expend 4, the Ring tempts you, you roll a die, players
 // finish voting, you discover, you forage, you give a gift, you complete a dungeon, an exhaust ability, a Vehicle becomes
@@ -29,7 +30,7 @@ function read(rec) {
   const t = String(a.text || '').trim();
   if (tr.rdAwb && tr.rdAwb._k === t) return tr.rdAwb;
   let rd;
-  const h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
+  const h = lc(t).replace(MN.HEAD, MN.cut);
   if (/^whenever you roll a die,/.test(h)) rd = { hear: 'die_roll' };
   else if (/^whenever you give a gift,/.test(h)) rd = { hear: 'gives_gift' };
   else if (/^whenever you forage,/.test(h)) rd = { hear: 'forages' };

@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // T326 (Stangg, Echo Warrior): the token made first ("create <Name>, a … token") then "for each aura and equipment attached to ~, create a
 // token that's a copy of it attached to <Name>"
 const SAC_AURA = /\bsacrifice an aura attached to [^.]+\. when you sacrifice an aura this way, for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature\./;
@@ -45,7 +46,7 @@ function wordsOf(e, a) {
   if (own) return own;
   const ss = lc(a && a.text).replace(/\([^)]*\)/g, '').split(/(?<=\.)\s+|\n/).map(s => s.replace(/\.$/, '').trim())
     .map(s => s.replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove)\b/.test(m) ? '' : m))
-      .replace(/^[a-z' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of)\b[^,]*, (?:if [^,]*, )?/, '').trim())
+      .replace(MN.HEAD, MN.cut).replace(/^(?:when|whenever|at the beginning of)\b[^,]*, (?:if [^,]*, )?/, '').trim())
     ;
   // twin (Furygale Flocking cast in a game: the spell's words are the whole card): a cost line ("This spell costs {1} less to cast for
   // each instant and sorcery card in your graveyard") is no repeat's sentence

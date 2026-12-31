@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // P31e trigger:searches_library. "Whenever an opponent searches their library" (701.23): read once into
 // rec.a.trigger.rdSrch; Game#_emit decides from it only. The event: OPS.search_library emits searches_library on the
 // searching player; other seats hear it forwarded as an opponent's.
@@ -10,7 +11,7 @@ function read(rec) {
   if (!tr) return { unread: '(no trigger)' };
   const key = String(rec.a.text || '');
   if (tr.rdSrch && tr.rdSrch.key === key) return tr.rdSrch;
-  const l = lc(key.split('\n')[0]).replace(/^[a-z' ]+ — /, '');
+  const l = lc(key.split('\n')[0]).replace(MN.HEAD, MN.cut);
   const m = /^whenever (an opponent|a player|you) search(?:es)? (?:their|your) library,/.exec(l);
   // T326: a spell's "when you search your library this way, …" (Prishe's Wanderings): a reflexive trigger of its own search
   // (603.12): OPS.search_library queues it; never heard as an event

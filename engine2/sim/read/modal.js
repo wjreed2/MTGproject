@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part `modal` (700.2): every effect the data files as op 'modal', read ONCE from the ability's words as the
 // card is loaded. The handler (effects.js OPS.modal), the announce step (effects.js announce), legalModes, Game#castable
 // (escalate) and both choosers (pilot.chooseModes, live/human.js chooseModes) read these fields only.
@@ -479,7 +480,7 @@ function readAll(e, text, def) {
   // one of the two as it resolves (each opponent in turn order), "that player" / "they" in the options being that player
   if (!ws && n === 2) {
     // (Sycorax Commander: the whole trigger's words, an ability word and the trigger head before the choice)
-    const vw = lc(et || text).trim().replace(/^(?:[a-z' ]+ — )?(?:when|whenever) [^,—]+, (?=(?:each opponent|that player|defending player) faces a villainous choice — )/, '');
+    const vw = lc(et || text).trim().replace(MN.head(/(?:when|whenever) [^,—]+, (?=(?:each opponent|that player|defending player) faces a villainous choice — )/), '');
     // c5c34c (Hunted by The Family): "Choose up to four target creatures you don't control. For each of them, that creature's controller
     // faces a villainous choice — That creature becomes …, or you create a token that's a copy of it.": each target's controller faces
     // it, "that creature" / "it" that target (effects.js faces 'each_target'); the becomes step read with its own words (read/change_type.js)

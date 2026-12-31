@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part sacrifice_forced (P16, 9 Dec): every wording decision about an effect that makes a player sacrifice is
 // made here, once, when the card is loaded. The handler (effects.js OPS.sacrifice_forced and the sacrifice cases of runList)
 // reads only the fields written under `e.rd`. (Sacrifice as a COST is not this part: activated abilities' costs are P11,
@@ -92,11 +93,13 @@ function clausesOf(at) {
   const out = [];
   for (let s of sents) {
     // an activation cost ("Sacrifice a creature: …") is not this part's; take only what follows the colon
-    if (/^[^"]*?:\s/.test(s) && !/^[a-z' ]+ — /.test(s)) s = s.replace(/^[^"]*?:\s+/, '');
+    // (u mix409 g6, Dathon and Picard at El-Adrel: "• Shaka, When the Walls Fell — Each opponent sacrifices …": a mode's name may hold a
+    // comma: read/mode_name.js)
+    if (/^[^"]*?:\s/.test(s) && MN.strip(s) === s) s = s.replace(/^[^"]*?:\s+/, '');
     if (!/\bsacrific/.test(s)) continue;
     // a mode's or ability's name before its dash; (a337 g12, Dathon and Picard at El-Adrel: "• Shaka, When the Walls Fell — Each opponent
     // sacrifices …"): a name with a comma in it too
-    s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[a-z' ]+ — /, '').replace(/^([a-z'][a-z', -]*?) — /, (m, x) => /\bsacrific/.test(x) ? m : '').trim();
+    s = MN.strip(s.replace(/^[ivx]+(?:, [ivx]+)* — /, '')).replace(/^([a-z'][a-z', -]*?) — /, (m, x) => /\bsacrific/.test(x) ? m : '').trim();
     out.push(s);
   }
   return out;
@@ -421,7 +424,7 @@ function classify(e, rd, w0, at, def, a) {
   // you pay {1}."): the ability belongs to the permanent that has it, so "this creature" is that permanent (its source)
   { const qm = /\b(?:ha(?:s|ve)|gains?) "(.+?)"?\.?$/.exec(w); if (qm && /\bsacrific/.test(qm[1]) && !/\bsacrific/.test(w.slice(0, qm.index))) { w = qm[1].replace(/"$/, '').replace(/\.$/, ''); rd.granted = w; } }
   // a die-roll row ("1—9 | …") or an ability word ("Antimagic Cone — …")
-  w = w.replace(/^\d+(?:—\d+)? \| /, '').replace(/^[a-z' ]+ — /, '');
+  w = w.replace(/^\d+(?:—\d+)? \| /, '').replace(MN.HEAD, MN.cut);
   // "Choose an opponent. That player sacrifices …" (Myrkul's Edict): the chosen opponent is "that player"
   w = w.replace(/^choose an opponent\. (?=that player )/, '');
   // "Choose target creature that player controls. The player sacrifices that creature" (Ashling, Vaevictis, Star Athlete): the

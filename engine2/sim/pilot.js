@@ -36,6 +36,12 @@ const COPIES_BACK = /\bits controller creates (?:a|an|two|three|\d+) tokens? tha
 const copiesBack = d => !!d && COPIES_BACK.test(String(d.text || ''));
 /** Our creature for such a spell: not a token or a legend (the copies would die to the legend rule), with an enters or dies
  *  trigger worth having twice; null when there is none. `cands` null: any of ours. */
+/** Whether an ability's effect text (after its cost) is about the source itself: "This creature …", "~ …", its name or first name. */
+function selfSubject(text, obj) {
+  const t = String(text || '').replace(/^[^:"]*:\s*/, '').trim(), nm = String((obj && obj.def && obj.def.name) || '').split(' // ')[0];
+  if (/^(?:this (?:creature|permanent|artifact|land)|~)(?=\s|$)/i.test(t)) return true;
+  return !!nm && [nm, nm.split(',')[0]].some(n => n && t.toLowerCase().startsWith(n.toLowerCase() + ' '));
+}
 function copyBackPick(g, cands) {
   const worth = o => (o.def.triggers || []).reduce((s, r) => s + (r.a && r.a.trigger && /^(?:etb|dies)$/.test(r.a.trigger.event || '') ? Math.max(0, effects.estimate(g, r.a.effects || [], {})) : 0), 0);
   const own = (cands || g.bf).filter(o => o.zone === 'battlefield' && !g.isForeign(o) && g.isCreature(o) && !o.isToken && !o.def.isLegendary && !g.hasKw(o, 'shroud') && !g.hasKw(o, 'indestructible') && worth(o) > 0);
@@ -282,6 +288,15 @@ function evokeAimless(g, o) {
   // legal target"): one whose every enters-effect removes a target permanent, with none of an opponent's it could take
   return !!g.table && etb.length > 0 && etb.every(e => e && REMOVAL_OPS.has(e.op) && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.zone && !e.target.object.controller && (!e.zone_from || e.zone_from === 'battlefield')) && !removalHits(g, etb, o);
 }
+// a310 game 20 (Solitude evoked on turn 2, Selfless Spirit pitched, "exile up to one other target creature" with only an opponent's
+// Sol Ring and Lightning Greaves out): a permanent of an opponent's is prey for an evoked enters-effect only when one of its removal or
+// damage effects that names a kind of permanent (a creature) could take it; a counter, or one naming no kind, keeps the old reading
+function evokePrey(g, etb, o, x) {
+  const rem = etb.filter(e => e && (REMOVAL_OPS.has(e.op) || e.op === 'damage'));
+  if (etb.some(e => e && e.op === 'counter_spell') || !rem.length) return true;
+  return rem.some(e => { const f = e.target && e.target.object; if (!f || !(f.types || []).length || f.all) return true;
+    try { return F.matches(x.home || g, Object.assign({}, f, { controller: null, other: null }), x, o); } catch (_) { return true; } });
+}
 function pitchCast(g, o) {
   if (!o || o.zone !== 'hand' || !o.def || !(o.def.alternative || []).length) return null;
   if (o.def.isPermanent && (o.def.alternative || []).some(a => a.name === 'evoke') && evokeAimless(g, o)) return null;
@@ -293,7 +308,7 @@ function pitchCast(g, o) {
   // something, with a nonland permanent of an opponent's in play
   if (o.def.isPermanent && (o.def.alternative || []).some(a => a.name === 'evoke' && /\bexile an? [^.]*\bcard from your hand\b/i.test(String(a.cost || a.text || '')))) {
     const etb = (o.def.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb').flatMap(r => r.a.effects || []);
-    if (!(g.foreignBf && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && !x.def.isLand))) return null;
+    if (!(g.foreignBf && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && !x.def.isLand && evokePrey(g, etb, o, x)))) return null;
   }
   const life = sb.parts.filter(p => p.kind === 'life').reduce((n, p) => n + p.n, 0);
   if (life && g.you.life - life <= 5) return null;
@@ -301,12 +316,18 @@ function pitchCast(g, o) {
   if (!info) return null;
   const used = new Set(), substPay = [];
   const keep = c => (c.isCommander ? 100 : 0) + (c.def.isLand ? (g.bf.filter(x => x.def.isLand).length < 5 ? 6 : 1) : 2 + (c.def.mv || 0)) + (c.isToken ? -3 : 0);
+  // a318 game 2 (Flare of Fortitude cast in answer to Despark at Liesa, Forgotten Archangel by sacrificing Liesa herself): a spell that
+  // shields our permanents (hexproof, indestructible, shroud, protection for all of them) is not paid for by sacrificing one an
+  // opponent's spell or ability on the stack aims at, the one it would shield
+  const SHIELD = /^(?:hexproof|indestructible|shroud|protection)\b/i;
+  const shields = (o.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).some(e => e && e.op === 'grant_keyword' && SHIELD.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you');
+  const shielded = new Set(shields && g.table ? g.table.stack.filter(it => it && it.g !== g && it.ctx && it.ctx.picked).flatMap(it => [...it.ctx.picked.values()].flat()).filter(x => x && !x.kind) : []);
   for (const part of sb.parts) {
     if (part.kind === 'life') continue;
     if (part.kind === 'reveal_hand') { substPay.push({ part, objs: [o] }); continue; }   // T326 (Land Grant): the hand shown as it is cast
     // T29: an opponent gains the life (Invigorate): the one least worth worrying about, the lowest life
     if (part.kind === 'opp_gain') { const ps = L.substCands(g, o, part); if (part.each) { substPay.push({ part, objs: ps }); continue; } if (!ps.length) return null; substPay.push({ part, objs: [ps.slice().sort((x, y) => x.game.you.life - y.game.you.life)[0]] }); continue; }
-    const cands = L.substCands(g, o, part).filter(c => !used.has(c)).sort((x, y) => keep(x) - keep(y));
+    const cands = L.substCands(g, o, part).filter(c => !used.has(c) && !(part.kind === 'sacrifice' && shielded.has(c))).sort((x, y) => keep(x) - keep(y));
     if (cands.length < part.n) return null;
     const objs = part.mvX ? cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, part.n) : cands.slice(0, part.n);   // (T326, the Shoals: X is its mana value, the biggest)
     for (const c of objs) used.add(c);
@@ -314,6 +335,15 @@ function pitchCast(g, o) {
     if (part.mvX) info.x = objs[0].def.mv || 0;
   }
   return Object.assign(info, { substPay, substText: sb.text });
+}
+// a398 game 41 (Lightning Greaves equipped to Tellah, Great Sage with an opponent's Horobi, Death's Wail out: "Whenever a creature
+// becomes the target of a spell or ability, destroy that creature", our commander destroyed twice): a creature of ours that dies the
+// moment it is targeted is no host for our own aura, equipment or pump
+const DOOM_TGT = /^whenever a creature becomes the target of a spell or ability, (?:destroy|exile) (?:that creature|it)\b/i;
+function targetDoomed(g, o) {
+  if (!g || !o || !(o.home || g).isCreature(o)) return false;
+  const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+  return gs.some(h => h.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered && (x.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && DOOM_TGT.test(String(r.a.text || '').trim()))));
 }
 function makePilot(options) {
   const opt = Object.assign({ interaction: 'hold', planLinks: null }, options);
@@ -350,23 +380,43 @@ function makePilot(options) {
       if (def.isCreature) v += 1 + Math.max(0, def.basePower || 0) / 2;
       if (def.manaAbilities.length || (def.manaBonus || []).some(sp => !sp.freeze) || def.manaMult > 1) v += 2;
     } else {
-      const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom));
+      // (mix440 g20, Power of Persuasion held all game: "Choose target creature an opponent controls, then roll a d20. 1—9 | Return it
+      // to its owner's hand. 10—19 | … top or bottom of their library. 20 | Gain control of it …", worth 0 by estimate): a spell whose
+      // every step is a row of its own die roll, a row aimed at an opponent's permanent, is removal as a plain one is
+      // (mix447 g18, Welcome to the Fold held five turns at 9-12 mana: "Gain control of target creature if its toughness is 2 or less. If this
+      // spell's madness cost was paid, instead …", both steps branches): a row on the target's own size ("if its …", "if that creature …")
+      // is that too, its filter carrying the size (enemyTargetValue)
+      const rowOn = e => /^d20_(?:roll|row)$/.test(String(e.condition.metric || '')) || /^if (?:its|it|that creature)\b/i.test(String(e.condition.text || '').trim());
+      const rollRows = es => es.length > 0 && es.every(e => e && e.op === 'branch' && e.condition && (e.sub || []).length) && es.some(e => rowOn(e) && e.sub.some(effects.isPhantom));
+      const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom) || rollRows(rec.a.effects || []));
       // (house C4, Blue Sun's Zenith held 30 rounds: a spell with {X} in its cost is judged at an X of three, never at an unknown X)
       for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, def.cost && def.cost.x ? { phantomList, x: 3, estDef: def } : { phantomList, estDef: def });   // (estDef: mix27, the spell weighed, for chooseSacAny)
       // (mix256 g7, Toph holding Earthbending Lesson, "Earthbend 4", for eight turns with lands to spare: its estimate was 0): an earthbend
       // makes a land of ours a hasty creature of that many +1/+1 counters, worth what such a creature is
       for (const rec of def.statics) for (const e of rec.a.effects || []) if (e && e.rdEb && g.bf && g.bf.some(o => o.def.isLand && !o.phasedOut)) v += 1 + Math.max(1, +e.rdEb.n || 2) / 2;
-      if (v < -10) p.sweeper = true;
+      // (Council's Judgment, held in all 29 games it sat in: "each player votes for a nonland permanent you don't control. Exile each
+      // permanent with the most votes", filed as an exile of all of theirs whose words match none, a sweeper of nothing): a vote's
+      // removal takes one thing of theirs, the one our vote picks (enemyTargetValue)
+      if (def.statics.some(rec => (rec.a.effects || []).some(votedOf))) { p.needsOpposingTarget = true; v = 0; }
+      else if (v < -10) p.sweeper = true;
       else if (ex('sweep3') && g.table && sweepShape(def)) p.sweeper = true;                // All Is Dust, a mass -X/-X
       // An edict ("each opponent sacrifices a creature"), however the data nests it: cast at what the opponents would lose.
       else if (ex('edict') && isEdict(def)) { p.needsOpposingTarget = true; v = 0; }
       // "Target creature gets -5/-5 until end of turn" (Dismember): removal, not a pump of our own.
       else if (ex('shrink') && shrinkSpell(def)) { p.needsOpposingTarget = true; v = 0; }
+      else if (v <= 0 && def.statics.some(rec => (rec.a.effects || []).some(biteOf))) { p.needsOpposingTarget = true; v = 0; }   // a bite at an opponent's creature: removal (enemyTargetValue)
+      else if (v <= 0 && def.statics.some(rec => (rec.a.effects || []).some(e => burnOf(e) && !e.condition))) { p.needsOpposingTarget = true; v = 0; }   // burn at a creature or planeswalker only: removal (enemyTargetValue)
       // A spell that must target something only an opponent could own has no legal target.
       // (mix219 g2, Lathril holding Casualties of War from turn 2 to 12: "choose one or more", every mode a "destroy target …"): a modal
       // spell whose every option must target something only an opponent could own, worth nothing by estimate, is that too
       // (u mix287 g7: Golgari Charm, "destroy target enchantment" beside a -1/-1 to all and a regeneration, worth nothing by estimate once
       // the shrink of our own creatures is: one option of that kind is enough)
+      // (mix416 g9, Stunning Shot, "Put two +1/+1 counters on up to one target creature you control. Tap up to one target creature an
+      // opponent controls and put a stun counter on it", held ten turns beside Monastery Mentor): a spell whose opponents' part is "up to
+      // one" and whose own part is worth something is weighed by that part, not as removal
+      else if (phantomList && (() => { const es = def.statics.flatMap(rec => rec.a.effects || []), ph = es.filter(effects.isPhantom), own = es.filter(e => e && !effects.isPhantom(e));
+        if (!own.length || !ph.every(e => e.target && e.target.up_to) || own.some(e => e.op === 'modal' || e.op === 'branch')) return false;
+        const w = effects.estimate(g, own, { estDef: def }); if (!(w > 0)) return false; v = w; return true; })()) { /* weighed by its own part */ }
       else if (phantomList || (v <= 0 && def.statics.some(rec => (rec.a.effects || []).some(e => e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.some(o => [].concat(o).some(effects.isPhantom)))))) { p.needsOpposingTarget = true; v = 0; }
       // (Cathartic Pyre, "Choose one — deals 3 damage to target creature or planeswalker … • Discard up to two cards, then draw that many":
       // its removal mode weighs nothing in the estimate, so with no spare land to rummage the spell read as dead): a choose-one spell
@@ -423,6 +473,9 @@ function makePilot(options) {
         if (who && who !== 'you' && who !== 'each_player' && who !== 'controller') continue;
         let n = F.quantity(g, e.n, { src: src || null }, 1);
         if (n == null || !Number.isFinite(n)) n = 1;
+        // (m-putdeck follow-up: Regal Force's "draw a card for each green creature you control" counted 6 with six Elves out, 7 once it is
+        // in): a count of our permanents, for a card not yet on the battlefield, counts the card itself when it fits (ownCountAfter)
+        if (src && src.zone !== 'battlefield' && ev === 'etb' && e.n && e.n.kind === 'count' && e.n.of && !e.n.of.zone && e.n.of.controller === 'you') { let m = 0; try { m = ownCountAfter(g, e.n.of, src); } catch (_) { m = 0; } if (m > n) n = m; }
         if (ev === 'end_step' || ev === 'upkeep' || ev === 'draw_step' || ev === 'turn_begins' || ev === 'begin_combat' || ev === 'draw' || ev === 'attack' || ev === 'you_attack') out.turn += n;
         else if (ev === 'deal_combat_damage' && !(tr.subject && tr.subject.or_self && !tr.subject.types)) out.hit += n;   // any creature of yours, not just itself
         else if (ev === 'deal_combat_damage') out.turn += n;
@@ -433,6 +486,18 @@ function makePilot(options) {
       }
     }
     return out;
+  }
+  // (mix326 g21, Gylwain's deck decked by Composer of Spring's puts under a Rite of Harmony emblem, "Whenever a creature or
+  // enchantment you control enters, draw a card", and Eidolon of Blossoms): the mandatory draws a permanent of ours entering sets off
+  // through our other permanents' and our emblems' enters-triggers, by the trigger's own types (not its own enters-trigger)
+  function entryDrawsOf(g, o) {
+    const srcs = g.bf.concat((g.emblems || []).filter(em => em && em.obj && em.obj.def && (!g.emblemLive || g.emblemLive(em))).map(em => em.obj));
+    const ts = [...(o.def.types || [])].map(x => String(x).toLowerCase()); let n = 0;
+    for (const src of srcs) for (const r of (src.def && src.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.controller_scope === 'opponent' || t.condition) continue;
+      const sub = t.subject || {}; if (sub.controller === 'opp' || (sub.or_self && !(sub.types || []).length && !src.emblem)) continue;   // (an emblem's subject: its words, every permanent of ours counted)
+      if ((sub.types || []).length && !sub.types.some(x => ts.includes(String(x).toLowerCase()) || x === 'permanent')) continue;
+      for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && !optional(r, e) && (!e.target || !e.target.who || /^(?:you|controller)$/.test(e.target.who))) n += e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1; }
+    return n * (g.rules().drawMult || 1);
   }
   function forcedDraws(g) {
     const out = { turn: 1, hit: 0, chain: 0, etb: 0 };       // the draw step
@@ -563,6 +628,9 @@ function makePilot(options) {
   // Ring: recast for what it gives back)
   const ownBounceFine = (g, o, src) => o !== src && !o.isToken && !o.isCommander && (rebuyWorth(g, o, src) > 0
     || (g.isLandObj(o) && g.you.landsPlayed < g.landPlays())
+    // (mix412 g23, Kor Skyfisher held at five Plains, its land drop made, a Plains in hand): a land (tapped first) with four or more
+    // lands out and a land card in hand to play again next turn
+    || (g.isLandObj(o) && landsInPlay(g) >= 4 && g.you.hand.some(h => h !== src && h.def && h.def.isLand))
     || (!g.isLandObj(o) && !g.isCreature(o) && (o.def.manaAbilities || []).length > 0 && (o.def.mv || 0) <= 1 && !g.bf.some(a => a.attachedTo === o)));
   // "{1}{G}: You may return another creature you control to its owner's hand" (Temur Sabertooth): worth the best creature
   // it would return (none worth it: 0, and the ability is not used just to decline it)
@@ -753,6 +821,27 @@ function makePilot(options) {
       && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
   }
   /** Flash permanents we could cast outside our own turn: in hand, and our commander in the command zone. */
+  // A flash permanent of ours (hand or command zone) whose own enters-trigger destroys / exiles / deals enough damage to an opponent's
+  // creature (attacking only, with `attacking`) of threat `need` or more there now: { obj, info } to cast it, else null
+  function flashEtbKill(g, need, attacking) {
+    if (!g.table) return null;
+    for (const o of offTurnFlash(g)) {
+      const etb = selfEtbOf(o.def).filter(e => e && (REMOVAL_OPS.has(e.op) || e.op === 'damage') && !e.condition && e.target && e.target.n_targets && e.target.object && e.target.object.controller !== 'you' && !e.target.object.all);
+      if (!etb.length || (attacking && !etb.some(e => /\battacking\b/i.test(String(e.target.object.text || ''))))) continue;
+      let best = 0;
+      for (const e of etb) { const f = Object.assign({}, e.target.object, { controller: null }); let dmg = Infinity;
+        if (e.op === 'damage') { try { dmg = F.quantity(g, e.n, { src: o }, 0) || 0; } catch (_) { dmg = 0; } }
+        for (const x of g.foreignBf()) { const h = x.home || g; if (x.phasedOut || !h.isCreature(x) || h.hasKw(x, 'hexproof') || h.hasKw(x, 'shroud')) continue;
+          let ok = false; try { ok = F.matches(h, f, x, o) !== false; } catch (_) { ok = false; } if (!ok) continue;
+          if (e.op === 'damage' && (dmg < h.chars(x).toughness - (x.damage || 0) || h.hasKw(x, 'indestructible'))) continue;
+          if (e.op === 'destroy' && h.hasKw(x, 'indestructible')) continue;
+          best = Math.max(best, threat(g, x)); } }
+      if (best < need) continue;
+      const info = o.zone === 'command' ? g.castable(o, 'command') : handCast(g, o);
+      if (info) return { obj: o, info };
+    }
+    return null;
+  }
   function offTurnFlash(g) {
     return g.you.hand.concat(g.you.command.filter(x => x.isCommander)).filter(o => o.def && o.def.isPermanent && !o.def.isLand && RKWp.hasFlash(o.def));
   }
@@ -920,26 +1009,71 @@ function makePilot(options) {
   // (mix12: Black Sun's Zenith, "Put X -1/-1 counters on each creature", was judged a +1 spell and cast by a Hapatra deck into ten of
   // its own creatures for three tokens of theirs: -1/-1 counters on each creature are a mass shrink like -X/-X)
   const ctrShrink = x => x.op === 'put_counter' && x.counter_kind === '-1/-1' && !!x.n && (x.n.kind === 'x' || (x.n.kind === 'fixed' && +x.n.value >= 1)) && !(x.target && x.target.object && x.target.object.text);   // (not Misfortune's "each creature that player controls", one mode of an opponent's choice with its own damage)
-  const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
-    && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && (x.target.object.types || []).some(t => /creature|permanent/i.test(t))
+  // (mix449 g9, Mythos of Snapdax held at 4-6 mana with no creature of ours against seven: "Each player chooses an artifact, a creature,
+  // an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest"): the sacrifice
+  // read/sacrifice_forced.js files as 'rest' with a keep of each kind, a creature among them, is a sweeper each player keeps one of
+  const keepEachRd = (d, x) => { if (!x || x.op !== 'sacrifice_forced' || x.condition || !x.target || x.target.who !== 'each_player') return null;
+    try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(x)) || null;
+      const rd = x.rd && x.rd.form ? x.rd : require('./read/sacrifice_forced').read(x, a, d, undefined);
+      return rd && rd.form === 'rest' && rd.f && rd.keep && (rd.keep.kinds || []).includes('creature') ? rd : null; } catch (_) { return null; } };
+  // (mix471 g21, Slaughter the Strong held three turns at 8 mana by a board of walls and 1/1s facing a 28/28 trampler: "Each player
+  // chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control", a
+  // branch on its words around the sacrifice): read/sacrifice_forced.js files it as 'rest' with a keep of total power; each player
+  // keeps the best set under that power (chooseKeepPower) and loses the rest
+  const keepPowerRd = x => { const subs = x && x.op === 'branch' && !x.target && x.condition && x.condition.rd && x.condition.rd.k === 'text' ? (x.sub || []) : [x];
+    for (const y of subs) { if (!y || y.op !== 'sacrifice_forced' || y.condition || !y.target || y.target.who !== 'each_player') continue;
+      const rd = y.rd; if (rd && rd.form === 'rest' && rd.keep && Number.isFinite(+rd.keep.power) && rd.keep.power !== null && rd.f && (rd.f.types || []).includes('creature')) return rd; }
+    return null; };
+  // (mix456 g20, Spectral Deluge held at five Islands, "Return each creature your opponents control with toughness X or less …"; Ruinous
+  // Ultimatum, "Destroy all nonland permanents your opponents control", held in all 146 snapshots it sat in): a one-sided mass bounce or
+  // tuck is a sweeper too, and so is one whose kind is only in its words ("nonland permanents": no types)
+  const sweepShape = d => spellEffects(d).some(x => keepEachRd(d, x) || keepPowerRd(x)) || spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (/^(bounce|tuck)$/.test(x.op) && x.target && x.target.object && x.target.object.controller === 'opp') || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
+    && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && ((x.target.object.types || []).some(t => /creature|permanent/i.test(t)) || (!(x.target.object.types || []).length && x.target.object.controller === 'opp' && /\bpermanents?\b/i.test(String(x.target.object.text || ''))))
     && (!x.target.object.zone || x.target.object.zone === 'battlefield') && (!x.zone_from || x.zone_from === 'battlefield'));   // (mix23 Crypt Incursion: "exile all creature cards from target player's graveyard" is no sweeper)
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
-  function sweepToll(g, d, only) {
+  function sweepToll(g, d, only, x) {
     // A spell's own effects, or (Massacre Wurm) what a permanent does as it enters; `only`: one mode's effects (modalTolls).
-    const effs = only ? only : d.isPermanent ? d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []) : spellEffects(d);
+    // (Also a Saga's chapters, One Ring to Rule Them All: it sweeps a turn after it is cast. `x`: the X a "deals X damage to each
+    // creature" would be cast for.)
+    // (a310 game 61: a Saga's chapter I, Hidetsugu Consumes All's "Destroy each nonland permanent with mana value 1 or less", is what it
+    // does as it enters too)
+    const ch1 = r => r.a.trigger.event === 'saga_chapter' && /^lore_counter=1$/.test(String((r.a.trigger.condition || {}).metric || ''));
+    const effs = only ? only : d.isPermanent ? d.triggers.filter(r => r.a.trigger && ((r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length) || ch1(r) || (ex('selfsweep') && r.a.trigger.event === 'saga_chapter'))).flatMap(r => r.a.effects || []) : spellEffects(d);
     const shrink = x => ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t < 0 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))));
-    const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t)) || (x.op === 'destroy' && x.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t)))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1')));
+    const kp = !d.isPermanent && effs.map(keepPowerRd).find(Boolean);
+    if (kp) { const lostK = game => { const cs = game.bf.filter(o => o.zone === 'battlefield' && (o.home || game) === game && game.isCreature(o)); let keep; try { keep = new Set(api.chooseKeepPower(game, cs, +kp.keep.power) || []); } catch (_) { keep = new Set(); }
+        return cs.filter(o => !keep.has(o)).reduce((t, o) => t + Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) + (game === g && o.isCommander ? 6 : 0), 0); };
+      return { mine: lostK(g), theirs: g.opps.filter(x => !x.dead && x.game).reduce((t, x) => t + lostK(x.game), 0) }; }
+    const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t)) || (x.op === 'destroy' && x.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t)))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1'))) || effs.find(x => keepEachRd(d, x));
     if (!e) return null;
-    const oneSided = e.target.object.controller === 'opp';
-    const f = Object.assign({}, e.target.object, { all: null, controller: null, zone: null });
+    const eo = e.target.object || {};   // (a keep-one-of-each sacrifice targets players, with no object)
+    const oneSided = eo.controller === 'opp';
+    // mix437 g13 (Tragic Arrogance held eight turns with the opponents' boards three times ours: "For each player, you choose ... a
+    // creature ... Then each player sacrifices all other nonland permanents they control", toll 0 / 0, its "not chosen" words
+    // matching nothing): the sacrifice read/sacrifice_forced.js files as 'spared_rest' takes what its filter names, less the one
+    // creature the caster keeps for each player (ours the best, an opponent's the least: chooseSpared)
+    let spared = null;
+    if (e.op === 'sacrifice_forced') { try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(e)) || null; const rd = e.rd && e.rd.form ? e.rd : require('./read/sacrifice_forced').read(e, a, d, undefined); if (rd && rd.f && (rd.form === 'spared_rest' || (rd.form === 'rest' && keepEachRd(d, e)))) spared = rd; } catch (_) { spared = null; } }
+    const f = spared ? Object.assign({}, spared.f, { all: null, controller: null, zone: null }) : Object.assign({}, eo, { all: null, controller: null, zone: null });
+    // (mix471 g21, Expel the Interlopers held from turn 1 to turn 8 into a 28/28 and a 10/10 Hydra, toll 0 / 0; Fell the Mighty the same,
+    // mix460 g12): "with power greater than or equal to the chosen number" and "with power greater than target creature's power" match
+    // nothing without a source. The number chooseNumber picks as it resolves (read from "choose a number between A and B"), or the aim
+    // chooseCreatures picks for 'power_floor', and every creature above it
+    const cast0 = d.isPermanent ? null : g.you.hand.find(o => o.def === d) || null;
+    let cut = null, cn = null;
+    if (cast0 && /\bthe chosen number\b/i.test(String(f.text || ''))) { const m = /\bchoose a number between (\d+) and (\d+)\b/i.exec(String(d.text || '')); if (m) { try { cn = +api.chooseNumber(g, cast0, +m[1], +m[2]); } catch (_) { cn = null; } if (!Number.isFinite(cn)) cn = null; } }
+    if (e.op === 'destroy' && e.rd && e.rd.form === 'power_floor' && !e.rd.below && g.foreignBf) {
+      const legal = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      let aim = null; try { aim = (api.chooseCreatures(g, legal, 1, 'power_floor', { src: cast0 }) || [])[0] || null; } catch (_) { aim = null; }
+      if (aim) cut = (aim.home || g).chars(aim).power; }
     let n = null;
-    if (e.op === 'damage') { try { n = F.quantity(g, e.n, {}, null); } catch (_) { n = null; } }
+    if (e.op === 'damage') { if (x != null && e.n && e.n.kind === 'x') n = x; else { try { n = F.quantity(g, e.n, {}, null); } catch (_) { n = null; } } }
     if (shrink(e)) { let k = null; if (e.n && e.n.kind !== 'x') { try { k = F.quantity(g, e.n, {}, null); } catch (_) { k = null; } } n = e.pump ? -e.pump.t * (e.n ? (k == null ? 1 : k) : 1) : (e.n && e.n.kind === 'x' ? null : k); }
     // house C40 (Austere Command: both creature modes, twice, with the artifact and enchantment modes never weighed): a mode
     // that destroys all artifacts or all enchantments has a toll too (each one its mana value, at least 1, at most 6)
     // (tw, Cleansing Meditation "Destroy all enchantments" cast with none on the battlefield at 99: the whole boards were its toll):
     // a plain spell's too, not only a mode's
-    const things = (e.target.object.types || []).length > 0 && e.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t));
+    const things = (eo.types || []).length > 0 && eo.types.every(t => /^(?:artifact|enchantment)$/i.test(t));
     // house C8 (Sunblast Angel, "destroy all tapped creatures", cast by tapping the caster's own Giada for mana): an untapped
     // creature of ours whose mana the spell needs (our other untapped sources fall short of its mana value) is tapped by then
     let dorks = null;
@@ -947,7 +1081,7 @@ function makePilot(options) {
     const dies = (game, o) => {
       if (things) { let h2; try { h2 = !game.isCreature(o) && F.matches(g, f, o, null); } catch (_) { h2 = false; } return !!h2 && !game.chars(o).keywords.has('indestructible'); }
       if (!game.isCreature(o)) return false;
-      let hit; try { hit = F.matches(g, game === g && tapsFor(o) ? Object.assign({}, f, { tapped: null }) : f, o, null); } catch (_) { hit = true; }   // (the caster's view, as it resolves: "the number of cards in your hand" is ours)
+      let hit; try { hit = cut != null ? game.chars(o).power > cut : F.matches(g, game === g && tapsFor(o) ? Object.assign({}, f, { tapped: null }) : f, o, cn != null ? cast0 : null); } catch (_) { hit = true; }   // (the caster's view, as it resolves: "the number of cards in your hand" is ours)
       if (!hit) return false;
       const c = game.chars(o);
       // tw r13 game 40 (Blasphemous Act cast into Lyra Dawnbringer and Avacyn, Angel of Hope alone): lethal damage destroys (704.5g),
@@ -961,11 +1095,12 @@ function makePilot(options) {
     // opponent holding one creature: nothing destroyed): each player keeps one, the one worth most of those it would lose
     const keepOne = /\beach player chooses an? (?:creature|nonland permanent|permanent) they control\b[^.]*\. destroy the rest\b/i.test(String(e.text || d.text || ''));
     const lost = game => { const vs = game.bf.map(o => dies(game, o) ? (things ? Math.max(1, Math.min(6, o.def.mv || 0)) : Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) + (game === g && o.isCommander ? 6 : 0)) : null).filter(v => v != null);
-      return vs.reduce((t, v) => t + v, 0) - (keepOne && vs.length ? Math.max(...vs) : 0); };
+      return vs.reduce((t, v) => t + v, 0) - (keepOne && vs.length ? Math.max(...vs) : 0) - (spared && !things && vs.length ? (game === g || spared.form === 'rest' ? Math.max(...vs) : Math.min(...vs)) : 0); };
     // A spell in our hand has left it by the time it resolves ("the number of cards in your hand": Nightmare Unmaking): out while counted.
     const hand = g.you.hand, at = d.isPermanent ? -1 : hand.findIndex(o => o.def === d), held = at >= 0 ? hand.splice(at, 1)[0] : null;
+    const had = cast0 && Object.prototype.hasOwnProperty.call(cast0, "chosenNumber"), was = cast0 ? cast0.chosenNumber : undefined; if (cn != null) cast0.chosenNumber = cn;
     try { return { mine: oneSided ? 0 : lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) }; }
-    finally { if (held) hand.splice(at, 0, held); }
+    finally { if (held) hand.splice(at, 0, held); if (cn != null) { if (had) cast0.chosenNumber = was; else delete cast0.chosenNumber; } }
   }
   // A modal spell with a mode that sweeps (Perplexing Test, Austere Command): estimate() scores a mass removal that also hits
   // our side -50 and a modal spell by its best mode, so such a spell was never a sweeper and never cast. Each sweeping mode's
@@ -976,6 +1111,39 @@ function makePilot(options) {
     if (!m) return null;
     const ts = m.modes.options.map((o, i) => { const t = sweepToll(g, d, [].concat(o)); return t && { i, mine: t.mine, theirs: t.theirs }; }).filter(Boolean);
     return ts.length ? ts.sort((a, b) => (b.theirs - 2 * b.mine) - (a.theirs - 2 * a.mine)) : null;
+  }
+  // "Deals X damage to each creature" (Spiteful Banditry): the X, up to what we can pay, that costs the opponents the most for the
+  // least of ours — never simply all the mana we have. 0: no X is worth it, and the card waits.
+  // (Not an X that also reaches players — Earthquake is a finisher as well, and is left to take all the mana.)
+  const xSweeper = d => { if (d._xSweep != null) return ex('sweepx') && d._xSweep;
+    const effs = flat(d.isPermanent ? d.triggers.flatMap(r => r.a.effects || []) : spellEffects(d)), xs = effs.filter(e => e.n && e.n.kind === 'x');
+    const board = e => e.op === 'damage' && e.target && e.target.object && e.target.object.all && e.target.object.controller !== 'opp' && e.target.object.controller !== 'you' && (e.target.object.types || []).length > 0 && e.target.object.types.every(t => /^creature$/i.test(t));
+    // (Nor one whose creatures depend on a choice made as it resolves — Sudden Demise's "of the chosen color": what it will hit
+    // is not known while X is being paid, so it is not sized here.)
+    const chosen = effs.some(e => e.op === 'choose') || xs.some(e => /\bchosen\b/i.test(String((e.target && e.target.object && e.target.object.text) || '')));
+    d._xSweep = !!(d.cost && d.cost.x) && xs.length > 0 && xs.every(board) && !chosen && !/\beach (?:player|opponent)\b|\bany target\b/i.test(d.text || '');
+    return ex('sweepx') && d._xSweep; };
+  function sweepX(g, d, max) {
+    let best = 0, bv = 0;
+    for (let x = 1; x <= max; x++) { const t = sweepToll(g, d, null, x); if (!t) return max; const v = t.theirs - 2 * t.mine; if (v > bv) { bv = v; best = x; } }
+    return best;
+  }
+  // A Saga of ours with a chapter still to come that destroys creatures: what it will kill is not cast into it.
+  const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6 };
+  function doomedBySaga(g, obj) {
+    if (!ex('selfsweep') || !obj.def.isCreature) return false;
+    for (const s of g.bf) {
+      if (!s.def.subtypes || !s.def.subtypes.includes('Saga')) continue;
+      const lore = (s.counters || {}).lore || 0;
+      for (const r of s.def.triggers) {
+        if (!r.a.trigger || r.a.trigger.event !== 'saga_chapter' || !((ROMAN[String((r.a.trigger.condition || {}).text || '').trim().toLowerCase()] || 0) > lore)) continue;
+        for (const e of r.a.effects || []) {
+          if (!/^(destroy|exile)$/.test(e.op) || !e.target || !e.target.object || !e.target.object.all || e.target.object.controller === 'opp' || !(e.target.object.types || []).some(t => /creature|permanent/i.test(t))) continue;
+          try { if (F.matches(g, Object.assign({}, e.target.object, { all: null, controller: null, zone: null }), obj, null)) return true; } catch (_) { /* unread filter: not counted */ }
+        }
+      }
+    }
+    return false;
   }
   // Would this spell's opposing-target effects find something worth a card?
   const flat = list => (list || []).flatMap(e => (e.op === 'modal' && e.modes ? (e.modes.options || []).flatMap(flat) : e.op === 'branch' ? flat(e.sub) : [e]));
@@ -995,10 +1163,23 @@ function makePilot(options) {
     if (k && (src && src.kicked != null ? src.kicked > 0 : kc && g.available() >= (def.mv || 0) + +kc[1])) cap = Math.max(cap, +k[1]);
     return cap;
   }
+  // (mix443 g17 Lithomantic Barrage, held nine turns; Flame Slash cast in 1 game of 39, Chandra's Outrage in none of 7): a fixed amount of
+  // damage to one target creature or planeswalker, never a player, was worth nothing by estimate (its +1.5 is for spells that can hit a
+  // player) and was held all game: it is removal of what that much damage kills
+  const burnOf = e => !!(e && e.op === 'damage' && e.n && e.n.kind === 'fixed' && +e.n.value > 0 && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.zone
+    && e.target.object.controller !== 'you' && (e.target.object.types || []).length && e.target.object.types.every(t => t === 'creature' || t === 'planeswalker') && (!e.rd || !e.rd.from || e.rd.from === 'self'));
+  const votedOf = e => !!(e && (e.op === 'exile' || e.op === 'destroy') && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'opp' && /\bwith the most votes\b/i.test(String(e.target.object.text || '')));
+  // (Punishing Punch, "Target creature you control deals damage equal to twice its power to target creature an opponent controls", held
+  // in all 35 games it sat in: its amount read as no stat): twice the power is a bite too, of double the damage
+  const biteTwice = e => !!(e && e.rd && e.rd.amount == null && e.n && e.n.kind === 'variable' && /^(?:equal to )?twice its power$/i.test(String(e.n.formula || '').trim()));
+  const biteOf = e => !!(e && e.op === 'damage' && !e.condition && e.rd && e.rd.from === 'aim_own' && ((e.rd.amount === 'stat' && e.rd.stat === 'power') || biteTwice(e)) && e.target && e.target.object && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature'));
   function enemyTargetValue(g, def) {
     const mvCap = destroyMvCap(g, def, null);
     let best = 0;
-    for (const rec of def.statics) for (const e of (ex('edict') ? flat(rec.a.effects) : rec.a.effects || [])) {
+    // (Welcome to the Fold: "If this spell's madness cost was paid, instead …" weighed a cast from hand at any creature): a row only a
+    // madness cast takes is not this cast's
+    const unpaid = l => (l || []).filter(e => !(e && e.op === 'branch' && e.condition && /\bmadness cost was paid\b/i.test(String(e.condition.text || ''))));
+    for (const rec of def.statics) for (const e of (ex('edict') ? flat(unpaid(rec.a.effects)) : rec.a.effects || [])) {
       // An edict: each opponent gives up the creature they value least, so it is worth the sum of those.
       const who = e.target && e.target.who;
       if (ex('edict') && e.op === 'sacrifice_forced' && (who === 'each_opponent' || who === 'target_opponent' || who === 'target_player' || who === 'each_player')) {
@@ -1008,6 +1189,8 @@ function makePilot(options) {
         // battlefield this turn", none yet): an edict of a counted number that counts nothing now takes nothing
         if (e.n && e.n.kind !== 'fixed') { let n = null; try { n = F.quantity(g, e.n, { src: null, announcing: true }, 1); } catch (_) { n = null; } if (n === 0) continue; }
         const sup = ex('edictmax') && /\bwith the (?:greatest|highest) (?:mana value|power)\b/i.test((e.target.object && e.target.object.text) || '');
+        // (the skill switched off, these words are worth nothing, as they were before filter.js read them: a382 Riveteers Charm)
+        if (!sup && /\bwith the (?:greatest|highest) (?:mana value|power)\b/i.test((e.target.object && e.target.object.text) || '')) continue;
         const f = Object.assign({ types: ['creature'] }, e.target.object, { controller: null }, sup ? { text: null } : {});
         const per = g.livingOpps().map(p => { const cs = p.game.bf.filter(o => F.matches(p.game, f, o, null)); return cs.length ? (sup ? Math.max(...cs.map(o => threat(g, o))) : Math.min(...cs.map(o => threat(g, o)))) + 2 : 0; });
         const mine = who === 'each_player' ? g.bf.filter(o => F.matches(g, f, o, null)).length : 0;
@@ -1015,7 +1198,29 @@ function makePilot(options) {
         continue;
       }
       if (ex('shrink') && shrinkOf(e) > 0) { for (const o of g.foreignBf()) if (g.isCreature(o) && shrinkKills(g, e, o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null)) best = Math.max(best, threat(g, o)); continue; }
-      if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'tap') continue;
+      // (mix404, Common Goal held whole games: "One or two target creatures you control each deal damage equal to their power to target
+      // creature an opponent controls", worth nothing by estimate): a bite (read/damage rd.from 'aim_own', the power of ours) is worth
+      // the opponent's creature our strongest one, or two, would kill
+      if (biteOf(e)) { const ps = g.bf.filter(o => (o.home || g) === g && g.isCreature(o) && !o.phasedOut).map(o => Math.max(0, g.chars(o).power || 0)).sort((a, b) => b - a);
+        const dmg = ps.slice(0, Math.max(1, (e.rd.fromAim && e.rd.fromAim.n) || 1)).reduce((a, b) => a + b, 0) * (biteTwice(e) ? 2 : 1), f = Object.assign({}, e.target && e.target.object, { controller: null });
+        if (dmg > 0) for (const o of g.foreignBf()) { const h = o.home || g; if (!h.isCreature(o) || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud') || g.hasKw(o, 'indestructible')) continue; let ok = false; try { ok = F.matches(g, f, o, null) !== false; } catch (_) { ok = false; }
+          if (ok && h.chars(o).toughness - (o.damage || 0) <= dmg) best = Math.max(best, threat(g, o)); }
+        continue; }
+      // (mix443 g17, Tranquilize, "Tap target creature an opponent controls and put three stun counters on it", held nine turns into a
+      // 6/6 and Syr Konrad): a tap that stuns its target two or more untaps is removal for those turns, not a tap for one combat
+      const lock = e.op === 'tap' && (rec.a.effects || []).some(x => x && x !== e && x.op === 'put_counter' && x.counter_kind === 'stun' && x.n && x.n.kind === 'fixed' && +x.n.value >= 2);
+      if (votedOf(e)) { const f = Object.assign({}, e.target.object, { all: null, controller: null, text: null });
+        for (const o of g.foreignBf()) { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || o.def.isLand) continue; let ok = false; try { ok = F.matches(h, f, o, null) !== false; } catch (_) { ok = false; }
+          if (ok && !(e.op === 'destroy' && h.chars(o).keywords.has('indestructible'))) best = Math.max(best, threat(g, o)); }
+        continue; }
+      if (burnOf(e)) { const n = +e.n.value, f = Object.assign({}, e.target.object, { controller: null });
+        const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
+        for (const o of g.foreignBf()) { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud') || prot(o)) continue;
+          let ok = false; try { ok = F.matches(h, f, o, null) !== false; } catch (_) { ok = false; } if (!ok) continue;
+          const dies = h.isCreature(o) ? !h.chars(o).keywords.has('indestructible') && h.chars(o).toughness - (o.damage || 0) <= n : o.def.types && o.def.types.has('planeswalker') && ((o.counters || {}).loyalty || 0) <= n;
+          if (dies) best = Math.max(best, threat(g, o)); }
+        continue; }
+      if (!effects.isPhantom(e) || e.op === 'counter_spell' || (e.op === 'tap' && !lock)) continue;
       if (e.op === 'fight' && !g.bf.some(o => g.isCreature(o))) continue;
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
       // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
@@ -1126,6 +1331,11 @@ function makePilot(options) {
     return (d._digs = v);
   }
   /** Haste for the host on the go-off turn: a haste-granting permanent in play, or one in hand (Swiftfoot Boots, Lightning Greaves). */
+  // Myriad equipment (Blade of Selves): the copies are worth what the host does on entering, and copies of a legend die to the
+  // legend rule — so the best host is a nonlegendary creature with an enters-trigger of its own (Nazgûl).
+  const grantsMyriad = d => d._grMyriad != null ? d._grMyriad : (d._grMyriad = (d.statics || []).some(r => (r.a.effects || []).some(e => e.op === 'grant_keyword' && /^myriad$/i.test(e.keyword || ''))));
+  const ownEtb = d => (d.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self);
+  const myriadHost = (g, o) => ex('myriadhost') && !!o && g.isCreature(o) && !o.isToken && !o.def.isLegendary && ownEtb(o.def);
   const grantsHaste = d => d._grHaste != null ? d._grHaste : (d._grHaste = (d.statics || []).some(r => (r.a.effects || []).some(e => e.op === 'grant_keyword' && /^haste$/i.test(e.keyword || ''))));
   const hasteSource = g => g.bf.find(o => !g.isCreature(o) && grantsHaste(o.def)) || g.you.hand.find(o => !o.def.isLand && !o.def.isCreature && grantsHaste(o.def)) || null;
   /**
@@ -1292,7 +1502,7 @@ function makePilot(options) {
    */
   // (a303 game 38, Traverse the Outlands "up to X basic land cards, where X is the greatest power among creatures you control" with
   // no creature: search_library too)
-  const DEAD_MAG = new Set(['damage', 'draw', 'gain_life', 'lose_life', 'drain', 'mill', 'add_mana', 'search_library']);
+  const DEAD_MAG = new Set(['damage', 'draw', 'gain_life', 'lose_life', 'drain', 'mill', 'add_mana', 'search_library', 'proliferate']);   // (u mix374 g17: Tromell, Seymour's Butler's "Proliferate X times" with X 0)
   // The mandatory draws a "return all <kind> cards from your graveyard to the battlefield" spell sets off: each enters trigger that draws
   // (of our permanents, and of the cards it returns), once for each returned card it sees enter
   function massReturnDraws(g, d) {
@@ -1318,15 +1528,68 @@ function makePilot(options) {
   // sending no creature (deadStep, from hand; chooseModes, as the spell resolves)
   function teamPumpIdle(g, e) {
     const f = e && e.target && e.target.object;
-    if (!(e && e.op === 'pump' && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && e.pump && +e.pump.p > 0 && g.table && g.table.active === g)) return false;
+    // (a310 game 37, Overwhelming Stampede in main 2 after Legolas's hit: "creatures you control gain trample and get +X/+X": an X pump,
+    // and a combat keyword, the same)
+    const boost = e && ((e.op === 'pump' && ((e.pump && +e.pump.p > 0) || (!e.pump && e.n && e.n.kind === 'variable')))
+      || (e.op === 'grant_keyword' && /^(?:trample|flying|menace|haste|first strike|double strike|deathtouch|lifelink|vigilance|intimidate|fear|shadow|horsemanship|skulk)$/i.test(String(e.keyword || ''))));
+    if (!(boost && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && g.table && g.table.active === g)) return false;
     if (/^(?:main2|end)$/.test(String(g.phase))) return true;
     if (g.phase === 'main1') { const ap = g.attackPlan, wp = g.walkerPlan; let list = null;
       try { list = expertAttack(g); } catch (_) { list = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
       if (list && !list.length) return true; }
     return false;
   }
+  /** A put_counter's counters that never reach `o`: a ban on it (Table#counterBanWhy: Solemnity) or a modifier that takes the amount
+   *  to 0 (Vorinclex, Monstrous Raider's half, rounded down: one counter is none). A fixed amount (else 1) is weighed. */
+  function counterLost(g, o, e) {
+    const kind = e.counter_kind || '+1/+1';
+    if (g.table && g.table.counterBanWhy && g.table.counterBanWhy(o, kind)) return true;
+    const n = e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1;
+    if (!(n > 0) || !g.counterMods || !g.applyCounterMods) return false;
+    const h = o.home || g;
+    try { const mods = h.counterMods({ obj: o }, kind, g, {}); return mods.length > 0 && !(h.applyCounterMods({ obj: o }, kind, n, mods) > 0); } catch (_) { return false; }
+  }
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
+    // (u mix438 g8, Steal the Show cast for its mode "Target player discards any number of cards, then draws that many cards" with nothing
+    // in hand to pitch; Cathartic Pyre, Tersa Lightshatter, Greasewrench Goblin, Daretti's +2 the same words): a rummage of our own hand,
+    // any number or up to N, does nothing when our own pick of what to discard as it resolves (chooseDiscardUpTo) is none; the "that
+    // many" draw after a step that does nothing draws none
+    if (e.op === 'discard' && e.target && (e.target.who === 'you' || e.target.who === 'target_player') && (e.target.up_to || /^any number\b/i.test(String((e.n && e.n.formula) || '').trim())) && !g.isHuman && g.you && g.pilot && g.pilot.chooseDiscardUpTo) {
+      const src = ctx && ctx.src, n = e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : g.you.hand.length;
+      let ps = [1]; try { ps = g.pilot.chooseDiscardUpTo(g, n, { src, only: o => o !== src }) || []; } catch (_) { ps = [1]; }
+      if (!ps.length) return true; }
+    if (prevDead && e.op === 'draw' && /^that many(?: cards)?$/i.test(String((e.n && e.n.formula) || '').trim())) return true;
+    // (u, 28 Dec open item: Abandoned Air Temple's "Put a +1/+1 counter on each creature you control" activated under an opponent's
+    // Vorinclex, Monstrous Raider, every counter halved to none): a counter on the source itself that it can't get, or that a
+    // halving takes to 0
+    if (e.op === 'put_counter' && e.target && e.target.object && e.target.object.or_self && !e.target.object.all && !e.target.n_targets && ctx && ctx.src && ctx.src.zone === 'battlefield' && counterLost(g, ctx.src, e)) return true;
+    // (u mix339 g23, 23 activations in mix330-401: The Face of Boe's "{T}: You may cast a spell with suspend from your hand. If you do, pay
+    // its suspend cost" activated with no such card in hand, or none whose suspend cost we can pay): a cast of a suspend card from hand
+    // (read/play_from_zone.js pool 'hand_suspend') with none to cast
+    if (e.op === 'play_from_zone' && e.rd && e.rd.form === 'cast_now' && e.rd.pool === 'hand_suspend') {
+      const sc = o => { const k = g.hasSuspend && g.hasSuspend(o) ? RKWp.kw(o.def, 'suspend') : null; return k && !k.unread && k.param !== 'x' && k.cost ? k.cost : null; };
+      let any = true; try { any = g.you.hand.some(o => !o.def.isLand && sc(o) && g.planPay(parseCost(sc(o)))); } catch (_) { any = true; }
+      if (!any) return true; }
+    // (u mix350 g15: Oviya, Automech Artisan's "{G}, {T}: You may put a creature or Vehicle card from your hand onto the battlefield"
+    // activated with no such card in hand): a put from our hand with no card of its kind there (read/play_from_zone.js pool 'hand')
+    if (e.op === 'play_from_zone' && e.rd && e.rd.form === 'put' && e.rd.pool === 'hand' && !e.rd.thatCard && e.zone_from === 'hand') {
+      const fo = e.target && e.target.object ? Object.assign({}, e.target.object, { zone: null, controller: null }) : null;
+      let any = true; try { any = g.you.hand.some(o => (fo ? F.matches(g, fo, o, ctx && ctx.src) : o.def.isPermanent) && !(e.rd.sharesTapped)); } catch (_) { any = true; }
+      if (!any && !e.rd.sharesTapped) return true; }
+    // (its "If you do, pay its suspend cost rather than its mana cost", filed as a cost_reduction step after it: nothing either)
+    if (prevDead && e.op === 'cost_reduction' && /^if you do\b/i.test(String(e.text || '').trim())) return true;
+    // (u mix405 g15, Unleash Fury's "Double the power of target creature until end of turn" cast on Rograkh, Son of Rohgahh 0/1, our only
+    // creature): a doubling of one creature's power, with no creature of ours above 0 power, gives nothing (read/pump.js rd.double)
+    if (e.op === 'pump' && e.target && e.target.n_targets) { let rdP = null; try { rdP = require('./read/pump').of(e, (ctx && ctx.abilityText) || ''); } catch (_) { rdP = null; }
+      if (rdP && rdP.double && rdP.double.scope === 'one' && rdP.double.power && !rdP.double.toughness && !g.bf.some(o => (o.home || g) === g && !o.phasedOut && g.isCreature(o) && g.chars(o).power > 0)) return true; }
+    // (u mix398 g21, Suki, Kyoshi Captain's "{3}{W}: Attacking Warriors you control gain double strike until end of turn" activated in
+    // the main phase, Jazal Goldmane's and Castle Embereth-like team pumps the same): a pump or keyword for each attacking creature of
+    // ours, with none attacking (the data's object: the words "attacking", no "all")
+    { const fa = e.target && e.target.object;
+      if ((e.op === 'pump' || e.op === 'grant_keyword') && fa && !e.target.n_targets && fa.controller === 'you' && !fa.zone && String(fa.text || '').trim().toLowerCase() === 'attacking' && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true; }
+    // (Oviya's "If you put an artifact onto the battlefield this way, …" after a put that does nothing: nothing either)
+    if (prevDead && e.op === 'branch' && e.condition && /^if you put\b[^.]*\bthis way$/i.test(String(e.condition.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
     // (a381 g20, Final Parting cast and Oriq Loremage's "{T}: Search your library for a card …" activated three turns running under an
@@ -1376,6 +1639,10 @@ function makePilot(options) {
     // tw r8 game 292 (Corpse Dance, "… That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
     // with nothing returned): a step about the object the dead step before it would have made or moved does nothing either
     if (prevDead && ((e.rd && (e.rd.lastRef || e.rd.anaphor)) || /^(?:that (?:creature|card|permanent|token)|it|they|those (?:creatures|cards|permanents|tokens))\b|^exile (?:it|them|that (?:creature|card|permanent|token))\b/i.test(String(e.text || '').trim()))) return true;
+    // (u mix418 g23, Chief Montgomery Scott's "{6}, {T}: You may put a creature or Spacecraft card from your hand onto the battlefield. It
+    // enters with X additional +1/+1 counters …" activated with an empty hand, 4 activations): counters on the card the dead step
+    // before would have moved (read/put_counter.js onto 'last') go nowhere either
+    if (prevDead && e.op === 'put_counter' && e.rd && e.rd.onto === 'last') return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
     if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token'].includes(e.op)
@@ -1449,7 +1716,11 @@ function makePilot(options) {
     // (u mix242 g9: The Millennium Calendar's "{2}, {T}: Double the number of time counters on it" activated the turn it was cast, with
     // none; Vorel of the Hull Clade, Bristly Bill the same): doubling counters where none of that kind are, on anything it may reach
     { const dm = e.op === 'put_counter' && e.n && e.n.kind === 'variable' && /^double the number of (?:each kind of counter|([+\-\w/]+) counters)\b/i.exec(String(e.n.formula || '').trim());
-      if (dm && f) { const kind = dm[1] || null, has = o => Object.entries(o.counters || {}).some(([k, v]) => v > 0 && (!kind || k === kind));
+      // (u mix436 g2, Vorel of the Hull Clade's "Double the number of each kind of counter on target artifact, creature, or land" with
+      // counters only on an opponent's Grenzo: activated, nothing chosen): a targeted doubling counts our own permanents' counters and
+      // an opponent's harmful ones (COUNTERS_BAD), not an opponent's +1/+1 counters
+      if (dm && f) { const kind = dm[1] || null, tgt = !!(e.target && e.target.n_targets), mine = o => (o.home || g) === g;
+        const has = o => Object.entries(o.counters || {}).some(([k, v]) => v > 0 && (!kind || k === kind) && (!tgt || mine(o) || COUNTERS_BAD.has(k)));
         let any = true;
         try { if (f.or_self && !(f.types || []).length && !f.sub) any = !!(ctx && ctx.src && has(ctx.src));
           else { const ff = Object.assign({}, f, { controller: null, text: null, all: null }); any = all.some(h => (f.controller === 'you' ? h === g : f.controller === 'opp' ? h !== g : true) && h.bf.some(o => o.zone === 'battlefield' && has(o) && F.matches(h, ff, o, ctx && ctx.src))); } } catch (_) { any = true; }
@@ -1488,9 +1759,14 @@ function makePilot(options) {
       // counter none of them can get (Table#counterBanWhy) is none
       // tw r9 game 176 (Goro-Goro and Satoru's "{1}{R}: Creatures you control gain haste until end of turn." activated again, a Treasure
       // spent, with every creature already hasty): a keyword each of them already has is no gain
-      const ban = o => (e.op === 'put_counter' && !!(g.table && g.table.counterBanWhy && g.table.counterBanWhy(o, e.counter_kind || '+1/+1')))
+      const ban = o => (e.op === 'put_counter' && counterLost(g, o, e))
         || (e.op === 'grant_keyword' && /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|indestructible|hexproof|shroud)$/i.test(String(e.keyword || '')) && g.hasKw(o, String(e.keyword).toLowerCase()));
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src) && !ban(o)); } catch (_) { any = true; }
+      if (!any) return true; }
+    // a388 game 18 (Visions of Dominance, "Put a +1/+1 counter on target creature, then double …", cast under Solemnity): a targeted
+    // counter no creature on the battlefield can get is none (Table#counterBanWhy)
+    if (e.op === 'put_counter' && e.target && e.target.n_targets && f && !f.all && !f.zone && (f.types || []).length === 1 && f.types[0] === 'creature' && g.table && g.table.counterBanWhy) {
+      let any = true; try { any = g.bf.concat(g.foreignBf ? g.foreignBf() : []).some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o) && !g.table.counterBanWhy(o, e.counter_kind || '+1/+1')); } catch (_) { any = true; }
       if (!any) return true; }
     // tw r15 game 74 (Armed and Armored cast on turn 2 with no Vehicle, Dwarf or Equipment: "Choose a Dwarf you control. Attach any
     // number of Equipment you control to it."): a choice or an attachment among our own permanents with none of them there
@@ -1642,6 +1918,23 @@ function makePilot(options) {
       return false; }
     return false;
   }
+  // (u mix425 g7) would our own attack choice send this creature with the pump (fixed +p/+t, one keyword) on it? Tried as crewAttacks
+  // tries a crew: the pump put on as a modifier, the attackers chosen, everything put back. A pump this can't model is let through.
+  function pumpAttacks(g, obj, effs) {
+    if (!g.table || g._loopTurn === g.turnKey || !(api.chooseAttackers && api.chooseAttackers.own)) return true;
+    const mod = { p: 0, t: 0 }; let kws = 0;
+    for (const e of effs) {
+      if (e.op === 'pump') { if (!e.pump || e.n || !Number.isFinite(+e.pump.p) || !Number.isFinite(+e.pump.t)) return true; mod.p += +e.pump.p; mod.t += +e.pump.t; }
+      else { if (!e.keyword || kws++) return true; mod.kw = String(e.keyword).toLowerCase(); }
+    }
+    const plan = g.attackPlan, pulled = g._pulled, rng = g.rng, had = obj.mods;
+    let ok = true;
+    try {
+      obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty();
+      ok = (api.chooseAttackers(g) || []).includes(obj);
+    } catch (_) { ok = true; } finally { obj.mods = had; g.rng = rng; g.attackPlan = plan; g._pulled = pulled; g.dirty(); }
+    return ok;
+  }
   // tw a29 game 30 (Plunge into Darkness at 5 life: "Pay any amount of life, then look at that many cards …" paying none): a
   // payment of any amount of our life that chooseLifeToPay leaves at 0; the steps after it ride on it (608.2c)
   const payAnyLife = e => !!(e && e.op === 'lose_life' && e.n && /^any amount of life$/i.test(String(e.n.formula || '')) && (!e.target || e.target.who === 'you'));
@@ -1725,6 +2018,50 @@ function makePilot(options) {
     }
     return true;
   }
+  /**
+   * mix410 g15 (Cone of Cold, "Roll a d20. 1—9 | Tap all creatures your opponents control …", held nine turns at nine mana beside
+   * Heidar and Rimewind Cryomancer): a spell whose every outcome taps every creature our opponents control (or says they can't block),
+   * in our first main phase: worth the damage our ready attackers then deal unblocked to an opponent with a creature that would block.
+   * The most an opponent with blockers loses (at least 4), lethal first.
+   */
+  // (mix434 g3, Sleep, "Tap all creatures target player controls. Those creatures don't untap during that player's next untap step", held
+  // three turns at seven mana: the same for the one opponent it is aimed at)
+  const clearsBlock = e => !!(e && !e.condition && (e.op === 'tap' || (e.op === 'restriction' && e.restriction_kind === 'cant_block')) && e.target && e.target.object
+    && e.target.object.all && (e.target.object.controller === 'opp' || (e.target.who === 'target_player' && !e.target.object.controller)) && (e.target.object.types || []).includes('creature') && !e.target.object.zone);
+  /**
+   * mix417 g21 (Past in Flames, "Each instant and sorcery card in your graveyard gains flashback until end of turn", held at seven mana
+   * with fourteen cards in the graveyard; mix408): a spell that gives our graveyard's instants and sorceries flashback this turn is worth
+   * the ones the mana left after it would cast, the best first (by their estimate): two or more, or one worth a card
+   */
+  const fbGrantOf = d => !d.isPermanent && spellEffects(d).some(e => e && e.op === 'grant_keyword' && /^flashback$/i.test(String(e.keyword || '')) && e.duration === 'eot'
+    && e.target && e.target.object && e.target.object.zone === 'graveyard' && (e.target.object.types || []).some(t => t === 'instant' || t === 'sorcery') && (!e.target.who || e.target.who === 'you'));
+  let fbDepth = 0;
+  function flashGrantWorth(g, obj) {
+    const d = obj.def; if (!d || fbDepth || !g.table || !fbGrantOf(d) || !g.sorceryTime || !g.sorceryTime()) return 0;
+    const own = obj.zone === 'graveyard' ? (((d.alternative || []).find(a => a.name === 'flashback') || {}).mv || 5) : (+d.mv || 0);
+    let left = g.available() - own; if (left <= 0) return 0;
+    fbDepth++;
+    try {
+      const cands = g.you.graveyard.filter(o => o !== obj && o.def && !o.def.isPermanent && (o.def.types.has('instant') || o.def.types.has('sorcery')) && !(o.def.cost && o.def.cost.x) && !fbGrantOf(o.def))
+        .map(o => ({ o, pr: (() => { try { return effects.estimate(g, spellEffects(o.def), { src: o, estDef: o.def }); } catch (_) { return 0; } })(), mv: +o.def.mv || 0 })).filter(c => c.pr > 0 && c.mv <= left).sort((a, b) => b.pr - a.pr);
+      let k = 0, sum = 0;
+      for (const c of cands) { if (c.mv > left) continue; left -= c.mv; k++; sum += c.pr; }
+      if (k >= 2 || (k === 1 && sum >= 6)) return Math.min(90, 40 + 8 * k + 2 * sum);
+      return 0;
+    } finally { fbDepth--; }
+  }
+  function clearBlockersWorth(g, obj) {
+    const d = obj.def; if (!d || d.isPermanent || !g.table || g.table.active !== g || g.phase !== 'main1') return 0;
+    const effs = spellEffects(d); if (!effs.length) return 0;
+    const outcomes = effs.length === 1 && effs[0].op === 'roll_die' && effs[0].modes && (effs[0].modes.options || []).length ? effs[0].modes.options : [effs];
+    if (!outcomes.every(o => (o || []).some(clearsBlock))) return 0;
+    const ready = g.bf.filter(o => g.isCreature(o) && !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender') && g.combatPower(o) > 0);
+    const P = ready.reduce((n, o) => n + g.combatPower(o), 0); if (P < 4) return 0;
+    let best = 0;
+    for (const p of g.livingOpps()) { const h = p.game; if (!h || !h.bf.some(o => h.isCreature(o) && !o.tapped)) continue;
+      const life = h.you.life; if (P >= life) return 96; best = Math.max(best, Math.min(P, life)); }
+    return best >= 4 ? Math.min(85, 40 + 3 * best) : 0;
+  }
   function priority(g, obj) {
     if (!obj.def.isLand && attackLockHold(g)) return -1;
     // twin a132 (Duty Beyond Death cast at an end step sacrificing our only creature): a spell whose additional cost sacrifices a creature
@@ -1732,6 +2069,31 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // a330 game 37 (Magnetic Theft, "Attach target Equipment to target creature", cast with our only Equipment already on our only
+    // creature: nothing moved): only with an Equipment and a creature of ours it is not on
+    if (!obj.def.isPermanent && /^attach target equipment to target creature\.(?: \(control of the equipment doesn't change\.\))?$/i.test(String(obj.def.text || '').trim())) {
+      const eqs = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isEquipment);
+      const mine = g.bf.filter(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o));
+      if (!eqs.some(w => mine.some(c => w.attachedTo !== c))) return -1;
+    }
+    // a326 game 38 (Unstable Footing cast unkicked for {R}, "Damage can't be prevented this turn", with nothing anywhere that prevents
+    // damage): a spell that only stops prevention (and does more when kicked) is cast kicked, or with something that prevents damage out
+    if (!obj.def.isPermanent && g.table) { const es = spellEffects(obj.def);
+      if (es.length && es.some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'unprev') && es.every(e => e && ((e.op === 'restriction' && e.rd && e.rd.form === 'unprev') || (e.op === 'branch' && e.condition && /\bkicked\b/i.test(String(e.condition.text || '')))))) {
+        const prev = g.table.games.some(h => !h.eliminated && h.bf.some(o => /\bprevent\b/i.test(String(o.def.text || '')) || (o.home || h).hasKw(o, 'protection')));
+        if (!prev) { let info = null; try { info = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { info = null; } if (!info || !(info.kicks > 0)) return -1; } } }
+    // a328 game 25, a318 game 25 (Turnabout cast in our own main phase with all our mana, "tap all untapped permanents of the chosen type
+    // target player controls", at an opponent's one Mox Opal, untapped again at their next untap step): in our own turn only to tap an
+    // opponent's creatures out of the way of an attack of ours
+    if (!obj.def.isPermanent && g.table && g.table.active === g && /\btap all untapped permanents of the chosen type target player controls\b/i.test(String(obj.def.text || ''))) {
+      const atk = g.bf.some(o => (o.home || g) === g && g.isCreature(o) && !o.tapped && canAttack(g, o));
+      const walls = g.livingOpps().some(p => p.game && p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped && !o.phasedOut).length >= 2);
+      if (g.phase !== 'main1' || !atk || !walls) return -1;
+    }
+    // tw a322 game 35 (Heal the Scars, "Regenerate target creature. You gain life equal to that creature's toughness.", cast in a main
+    // phase with no creature of ours: no target taken, nothing regenerated, no life): a spell that regenerates a target creature of
+    // ours (effects.js: the AI's shield goes on its own) is held with none
+    if (!obj.def.isPermanent && spellEffects(obj.def).some(e => e && e.op === 'regenerate' && e.target && e.target.n_targets) && !g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o))) return -1;
     // tw a187 g8 (Eventide's Shadow: "Remove any number of counters from among permanents on the battlefield. You draw cards and lose
     // life equal to the number of counters removed this way" cast for 5 with only our own +1/+1 counters and an opponent's -1/-1
     // counter there: it removed none): only with two or more counters the AI would take off (pilot.chooseCountersToRemove)
@@ -1770,6 +2132,8 @@ function makePilot(options) {
     // a4: a permanent whose own upkeep trigger hurts us (upkeepToll): not cast with nothing to feed it and a big part of our life to pay
     const ut = obj.zone !== 'battlefield' ? upkeepToll(g, obj) : null; if (ut === -1) return -1;
     let v0 = priority0(g, obj); const l = lesson(obj);
+    { const cb = clearBlockersWorth(g, obj); if (cb > 0 && cb > v0) v0 = cb; }
+    { const fw = flashGrantWorth(g, obj); if (fw > 0 && fw > v0) v0 = fw; }
     if (ut > 0 && v0 > 0) v0 = Math.max(1, v0 - ut);
     if (v0 > 0 && comboPlan(g) && obj.def.isCreature && comboPlan(g).tribe && obj.def.subLc.includes(comboPlan(g).tribe) && altLine(g) === 'wide') v0 += 15;
     if (v0 > 0 && g.you && g.you.hand.includes(obj)) { const pw = pairWant(g, obj.def); if (pw) v0 += pw >= 300 ? 20 : 6; }
@@ -1843,9 +2207,17 @@ function makePilot(options) {
     if (ex('sweepmode') && g.table) { const ts = modalTolls(g, d); if (ts) { const v = sweepNow(g, ts[0].mine, ts[0].theirs); if (v > 0) return v; } }
     if (ex('sweep3') && g.table && d.isPermanent && d.triggers.length) {
       // A creature that sweeps as it enters (Massacre Wurm): right now when it would take a real bite out of the table.
-      const toll = sweepToll(g, d);
+      const xs = xSweeper(d) ? sweepX(g, d, Math.floor((g.available(obj) - d.cost.generic - d.cost.pips.length) / d.cost.x)) : null;
+      if (xs === 0) return -1;
+      const toll = sweepToll(g, d, null, xs == null ? undefined : xs);
       if (toll && toll.theirs >= 2 * toll.mine + 9) return 97;
+      // …and never when it costs us more than it costs them (our own board into One Ring to Rule Them All's second chapter).
+      if (ex('selfsweep') && toll && toll.mine > 0 && toll.theirs < 2 * toll.mine) return -1;
+      // a310 game 61 (Hidetsugu Consumes All cast by the Tom Bombadil deck: chapter I destroyed fifteen tokens of its own, none of
+      // theirs): a permanent whose enters-sweep costs us clearly more than the opponents is not cast
+      if (toll && toll.mine > toll.theirs + 3) return -1;
     }
+    if (g.table && d.isCreature && doomedBySaga(g, obj)) return -1;
     // tw a28 game 113 (Insult // Injury cast on turn 3 with no creature: "if a source you control would deal damage this turn, it
     // deals double that damage instead" with nothing to deal any): a spell that doubles our damage this turn is cast in our first
     // main phase with a creature of ours that can attack
@@ -1855,7 +2227,8 @@ function makePilot(options) {
     // turn's own combat): "untap all creatures that attacked this turn" with an additional combat is cast once a creature of ours
     // has attacked this turn
     // (a308 game 80: Overpowering Attack, "Untap all creatures you control that attacked this turn", cast before combat the same way)
-    if (!d.isPermanent && g.table && /\buntap all creatures (?:you control )?that attacked this turn\b/i.test(String(d.text || '')) && /\badditional combat phase\b/i.test(String(d.text || ''))
+    // (World at War, "At the beginning of that combat, untap all creatures that attacked this turn": the untap waits for its combat)
+    if (!d.isPermanent && g.table && /\buntap all creatures (?:you control )?that attacked this turn\b/i.test(String(d.text || '')) && !/\bat the beginning of that combat, untap all creatures that attacked this turn\b/i.test(String(d.text || '')) && /\badditional combat phase\b/i.test(String(d.text || ''))
       && !g.bf.some(o => (o.home || g) === g && g.isCreature(o) && o.attackedKey === g.turnKey)) return -1;
     // house C21 (Minds Aglow cast on turn 1 with nothing left to pay: a card and a mana for no draw): join forces (Game#joinForces)
     // pays what is left after the spell, so it is cast with at least two mana to spare
@@ -1975,7 +2348,7 @@ function makePilot(options) {
         if (es.length && es[0].op === 'prevent_damage' && es.slice(1).every(e => e.op === 'prevent_damage' || /prevented this way/i.test(String((e.condition && e.condition.text) || e.text || '')))) return -1;
         if (es.length && es.every(e => e.target && e.target.object && /\b(?:attacking|blocking)\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')))) return -1; }
       // "When this enters, return a creature you control to its owner's hand" with nothing else out only returns itself (Whitemane Lion).
-      if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.up_to && !e.target.object.other && !(e.rd && e.rd.may)) && !g.bf.some(o => g.isCreature(o))) return 0;
+      if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.up_to && !e.target.object.other && !(e.rd && e.rd.may) && (e.target.object.types || []).every(t => t === 'creature')) && !g.bf.some(o => g.isCreature(o))) return 0;   // (mix412 g23: Kor Skyfisher's "a permanent you control" is no creature-only return)
       // a212 game 1 (Kor Skyfisher cast twice to return itself, beside a tapped Sol Ring and an Oblivion Ring holding a commander): an
       // enters-trigger that must return a permanent of ours, with none it would take ahead of itself (ownBounceFine), is two mana for nothing
       { const be = selfEtb.find(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all && !e.target.up_to && !(e.rd && e.rd.may) && !e.condition);   // (mix362 g13, Miles O'Brien's "return up to one other target …": a choice, not a cost)
@@ -1983,6 +2356,10 @@ function makePilot(options) {
           let ok = true; try { ok = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, f, o, obj) && ownBounceFine(g, o, obj)); } catch (_) { ok = true; }
           if (!ok) return 0; } }
     }
+    // a330 game 53 (Rain of Filth, "Until end of turn, lands you control gain 'Sacrifice this land: Add {B}.'", cast with an empty hand
+    // and no commander to cast): a spell whose only use is mana from our lands later this turn is held with nothing to spend it on
+    if (!d.isPermanent && g.you && /^until end of turn, lands you control gain "sacrifice this land: add \{[wubrgc]\}\."$/i.test(String(d.text || '').trim())
+      && !g.you.hand.some(o => o !== obj && !o.def.isLand) && !(g.commander && g.commander.zone === 'command')) return -1;
     // A ritual is cast for what its mana buys: something in hand (or the commander) that it brings within reach.
     if (ex('ritual') && !d.isPermanent && g.you && !g._ritual && !castTriggers(g, obj)) {
       // (a503 g4, Konstrari Charm cast on turn 3 for its "Add {C}{C}{C}." with no flier to shoot and no creature to grow, then nothing cast):
@@ -2031,6 +2408,16 @@ function makePilot(options) {
     }
     // A spell that only helps its target, with no creature of our own it could target: held (never a gift to an opponent).
     if (g.table && helpsItsTarget(d) && !g.bf.some(o => (o.home || g) === g && g.isCreature(o) && effects.legalTarget(g, o, { src: obj }))) return -1;
+    // (u mix472 g21: Reckless Charge, "Target creature gets +3/+0 and gains haste until end of turn", cast from hand and again from
+    // flashback on Quicksilver, Brash Blur, which then stayed home): a sorcery-speed pump of one target creature, on our own turn, is
+    // cast only before our combat on a creature of ours that, pumped, would attack (pumpAttacks, as the self-pumps)
+    if (g.table && g.table.active === g && !d.isPermanent && !isInstant(d) && !castTriggers(g, obj)) {
+      const es = spellEffects(d);
+      if (es.length && es.every(e => e && (e.op === 'pump' || e.op === 'grant_keyword') && e.target && e.target.n_targets === 1 && !(e.target.object || {}).all)) {
+        if (g.phase !== 'main1') return -1;
+        const mine = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o) && !o.tapped && effects.legalTarget(g, o, { src: obj }));
+        let any = false; for (const o of mine) { const hs = es.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || ''))); if ((!o.sick || hs || g.hasKw(o, 'haste')) && pumpAttacks(g, o, es)) { any = true; break; } }
+        if (!any) return -1; } }
     // Kalamax copies the first instant each turn only while tapped: instants wait until it has attacked.
     if (g.table && g.phase === 'main1' && d.types.has('instant') && g.bf.some(o => !o.tapped && !o.sick && g.isCreature(o) && o.def.triggers.some(r => /your first instant spell each turn, if [^.]* is tapped/i.test(r.a.text || '')))) return -1;
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
@@ -2093,7 +2480,12 @@ function makePilot(options) {
     }
     if (d.isAura && shutsDown(d)) { if (!g.table) return -1; const t = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')); return t.some(o => threat(g, o) >= 5) ? 45 : -1; }
     if (d.isAura && !shutsDown(d) && hurtsHost(d) && g.enchantHosts && !g.enchantHosts(obj).some(o => (o.home || g) !== g)) return -1;   // T293: only our own to hurt
-    if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
+    // mix437 g18 (Ghoulish Impetus held seven turns with no creature of ours, the opponents' out): a goad Aura goes on an opponent's
+    // creature (chooseAuraTarget), so having none of our own is no reason to hold it
+    // (mix474 g22, Control Magic held from turn 5 with no creature of ours and six of the opponents' out): an Aura that takes control of
+    // what it enchants (def.rdSteal) goes on an opponent's creature too; held only when there is none it can enchant
+    if (d.isAura && d.rdSteal && wantsHost(d) && !g.bf.some(o => g.isCreature(o)) && g.enchantHosts && !g.enchantHosts(obj).some(o => (o.home || g) !== g)) return -1;
+    if (d.isAura && wantsHost(d) && !d.goadsHost && !d.rdSteal && !g.bf.some(o => g.isCreature(o))) return -1;
     // (a211 g20: Strong Back, "Enchanted creature gets +2/+2 for each Aura and Equipment attached to it", went on an opponent's Child
     // of Alara: our only creature was shrouded by Lightning Greaves) an Aura that only pumps its host, with no host of ours to enchant
     if (d.isAura && wantsHost(d) && !shutsDown(d) && !hurtsHost(d) && !d.rdSteal && !d.goadsHost && g.enchantHosts && RKWp.enchantOf(d)
@@ -2168,6 +2560,9 @@ function makePilot(options) {
    */
   const hurtsHost = d => {
     if (!d.isAura || shutsDown(d) || d.rdSteal) return !!(d.isAura && shutsDown(d));
+    // (mix476 g13, Animate Dead held at five mana over Gray Merchant and Mikaeus in our graveyard: its "enchanted creature gets -1/-0"
+    // read as harm, so it waited for an opponent's creature card): an Aura that enchants a creature card in a graveyard returns it
+    if ((RKWp.enchantOf(d) || {}).card) return false;
     const tx = String(d.text || '').replace(/\([^)]*\)/g, '');
     if (/^enchant [^\n]*\byou control\b/im.test(tx) || /\byou control enchanted\b/i.test(tx)) return false;
     const pt = /\benchanted (?:creature|permanent) gets ([+-]\d+)\/([+-]?\d+)(?! for each)/i.exec(tx);
@@ -2321,7 +2716,11 @@ function makePilot(options) {
       const backs = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
       if (!backs.length) return false;
       backs.sort((a, b) => priority(g, a) - priority(g, b));
-      if (landsInPlay(g) >= 6 && priority(g, backs[0]) > 0) return false;
+      // (mix416 g14, Witch Enchanter held thirteen turns at twelve lands, its land back never played: the Slivers ahead of it took the
+      // mana each turn): the front is kept only while it is among what this turn's mana would cast, the spells ahead of it not filling it
+      if (landsInPlay(g) >= 6) { const pb = priority(g, backs[0]);
+        if (pb > 0) { const ahead = g.you.hand.filter(o => o !== backs[0] && !o.def.isLand && o.def.cost && priority(g, o) >= pb);
+          if (ahead.reduce((n, o) => n + (+o.def.mv || 0), 0) < g.available()) return false; } }
       g.playLand(backs[0], { back: true });
       return true;
     }
@@ -2337,9 +2736,9 @@ function makePilot(options) {
     if (g.commander && g.commander.zone === 'command') wanted.push({ cost: Object.assign({}, g.commander.def.cost, { mv: g.commander.def.mv + 2 * g.you.commanderCasts }), pr: P.commander });
     // (mix318 g16, Massimo, the Magician {U}{R}{W} with two Islands and Clifftop Retreat out: an Island played over the Mountain, as
     // the colours were all "had"): the coloured pips are matched to distinct mana units, one each, not to a set of colours
-    const haveUnits = []; { const seen = new Set(); let src = []; try { src = g.sources(); } catch (_) { src = []; }
-      for (const s of src) { if (!s.obj || (s.obj.home || g) !== g || !g.bf.includes(s.obj)) continue; seen.add(s.obj); for (const u of s.units || []) haveUnits.push(String(u).replace(/[^WUBRG]/g, '')); }
-      for (const o of g.bf) if ((o.def.isLand || o.def.manaAbilities.length) && !seen.has(o)) haveUnits.push([...colourSet(o)].join('')); }
+    const haveUnits = [], haveObjs = [], seen = new Set(); { let src = []; try { src = g.sources(); } catch (_) { src = []; }
+      for (const s of src) { if (!s.obj || (s.obj.home || g) !== g || !g.bf.includes(s.obj)) continue; seen.add(s.obj); for (const u of s.units || []) { haveUnits.push(String(u).replace(/[^WUBRG]/g, '')); haveObjs.push(s.obj); } }
+      for (const o of g.bf) if ((o.def.isLand || o.def.manaAbilities.length) && !seen.has(o)) { haveUnits.push([...colourSet(o)].join('')); haveObjs.push(o); } }
     const payable = (cost, units) => {
       const need = (cost.pips || []).filter(p => !(p === 'C' || /[^WUBRG]/.test(p)));
       if (!need.length) return true;
@@ -2353,7 +2752,18 @@ function makePilot(options) {
     // needs more mana put in than we have adds nothing this turn, as a tapped land; and (mix319 g1, Coffers on the first turn, one mana
     // on the second) nothing next turn either: it waits behind the other lands
     const fedOnly = o => { const d = o.def; if (!d.isLand || d.intrinsicMana.length || !d.manaAbilities.length) return false;
-      const ins = d.manaAbilities.map(r => parseCostMv(((r.a && r.a.cost) || {}).mana)); return ins.every(k => k > 0) && Math.min(...ins) > avail; };
+      // (mix409 g22, Temple of the False God, "{T}: Add {C}{C}. Activate only if you control five or more lands", played as the second
+      // land over Rogue's Passage): a mana ability whose data asks for more lands than we will have with it out gives nothing yet
+      const short = r => { const m = /^lands_controlled>=(\d+)$/.exec(String((((r.a && r.a.effects) || [])[0] || {}).condition ? (r.a.effects[0].condition.metric || '') : '').replace(/\s+/g, '')); return !!m && landsInPlay(g) + 1 < +m[1]; };
+      if (d.manaAbilities.every(short)) return true;
+      const ins = d.manaAbilities.map(r => parseCostMv(((r.a && r.a.cost) || {}).mana)); if (!ins.every(k => k > 0)) return false;
+      if (Math.min(...ins) > avail) return true;
+      // (mix409 g22, Cabal Coffers, "{2}, {T}: Add {B} for each Swamp you control", played over a Swamp with one Swamp and Bojuka Bog
+      // out, Black Market Connections in hand): one that makes no more than it takes adds nothing either
+      const outs = d.manaAbilities.map(r => { const e = ((r.a && r.a.effects) || []).find(x => x && x.op === 'add_mana'); if (!e || !e.n || e.n.kind === 'fixed') return null;
+        let k = null; try { k = F.quantity(g, e.n, { src: o }, null); } catch (_) { k = null; } if (typeof k !== 'number') return null;
+        return k * Math.max(1, (String(e.mana || '').match(/[WUBRGC]/g) || []).length); });
+      return outs.every((k, i) => k != null && k <= ins[i]); };
     // (mix358 g12, Tainted Field played over a Swamp with no Swamp out: its "{T}: Add {W} or {B}. Activate only if you control a
     // Swamp" counted as both colours): a land's mana ability that asks for a land type we don't control gives nothing now
     const condOk = r => { const m = /\bactivate only if you control an? ([a-z]+)\b/i.exec(String((r.a && r.a.text) || '')); if (!m) return true;
@@ -2362,18 +2772,28 @@ function makePilot(options) {
       const raw = d.intrinsicMana.concat(d.manaAbilities.filter(condOk).map(r => JSON.stringify(r.a.effects || []))).join(' ');
       if (/any|chosen|commander/i.test(raw)) return new Set('WUBRG');
       return new Set((raw.match(/\b[WUBRG]\b|"mana":"[WUBRGC{}]+"/g) || []).join('').replace(/[^WUBRG]/g, '')); };
+    // (mix306 g10, Caves of Koilos played over a Swamp with Tainted Field out and no Swamp: one mana, where the Swamp made two and paid
+    // the two-drop): an untapped land of ours whose every mana ability asks for a land type we don't control, the candidate having it,
+    // adds its mana this turn too
+    // (Tainted Field's "{T}: Add {C}" beside it: the same unit, its colours added; a land with no other mana ability: one more unit)
+    const enabled = o => g.bf.filter(x => x !== o && x.zone === 'battlefield' && (x.home || g) === g && x.def.isLand && !x.tapped && !x.def.intrinsicMana.length
+      && x.def.manaAbilities.some(r => !condOk(r) && (m => !!m && (o.def.subLc || []).includes(m[1].toLowerCase()))(/\bactivate only if you control an? ([a-z]+)\b/i.exec(String((r.a && r.a.text) || '')))));
     const landScore = o => {
-      const cols = haveUnits.concat([[...candColours(o)].join('')]), up = tapped(o) || fedOnly(o) ? 0 : 1;
+      const on = enabled(o), solo = on.filter(x => !seen.has(x)), up = tapped(o) || fedOnly(o) ? 0 : 1, more = avail + solo.length;
+      const cols = haveUnits.map((u, i) => on.includes(haveObjs[i]) ? u + [...colourSet(haveObjs[i])].join('') : u).concat([[...candColours(o)].join('')]);
       let now = 0, fixes = 0;
       for (const w of wanted) {
         const ok = payable(w.cost, cols);
         if (ok && !payable(w.cost, haveUnits)) fixes++;
-        if (up && ok && w.cost.mv <= avail + 1 && (w.cost.mv === avail + 1 || !payable(w.cost, haveUnits))) now = Math.max(now, w.pr);
+        if (up && ok && w.cost.mv <= more + 1 && (w.cost.mv === more + 1 || w.cost.mv > avail + 1 || !payable(w.cost, haveUnits))) now = Math.max(now, w.pr);
       }
       return { now, fixes, up, n: candColours(o).size };
     };
     // A bounce land with no other land out only returns itself: play something else first.
-    if (landsInPlay(g) < 3) { const rest = lands.filter(o => !/when this land enters, sacrifice (two|three) lands/i.test(o.def.text || '')); if (rest.length) lands = rest; else if (lands.every(o => o.zone === 'hand')) return false; }
+    // (mix404 g24, Lotus Field, "When this land enters, sacrifice two lands", held six turns at two Islands with no other land): with as
+    // many other lands as it takes, it eats those, not itself: two lands' mana become its three
+    if (landsInPlay(g) < 3) { const eats = o => { const m = /when this land enters, sacrifice (two|three) lands/i.exec(o.def.text || ''); return m && landsInPlay(g) < (m[1].toLowerCase() === 'two' ? 2 : 3); };
+      const rest = lands.filter(o => !eats(o)); if (rest.length) { const plain = rest.filter(o => !/when this land enters, sacrifice (two|three) lands/i.test(o.def.text || '')); lands = plain.length ? plain : rest; } else if (lands.every(o => o.zone === 'hand')) return false; }
     if (landsInPlay(g) === 0) { const rest = lands.filter(o => !/return a land you control to its owner'?s hand/i.test(o.def.text || '')); if (rest.length) lands = rest; else if (lands.every(o => o.zone === 'hand')) return false; }
     const scored = new Map(lands.map(o => [o, ex('land') ? landScore(o) : { now: 0, fixes: 0, up: tapped(o) ? 0 : 1, n: colourSet(o).size }]));
     const anyNow = [...scored.values()].some(v => v.now > 0);
@@ -2478,7 +2898,12 @@ function makePilot(options) {
   const deadOnArrival = (g, obj) => {
     const d = obj.def;
     if (!d.isCreature || !(d.baseToughness > 0) || /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) return false;
-    try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); return !!c && c.toughness <= 0; } catch (_) { return false; }
+    let dead = false; try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); dead = !!c && c.toughness <= 0; } catch (_) { return false; }
+    // mix401 g16 (Solemn Simulacrum held with 18 mana under Night of Souls' Betrayal and Ascendant Evincar, 0/0): a creature whose own
+    // enters or dies trigger does something other than make tokens (a land, a card) still does it while dying on arrival (its
+    // tokens, Farmer Cotton's Halflings, would die the same way)
+    return dead && !(d.triggers || []).some(r => { const t = r.a && r.a.trigger; return t && (t.event === 'etb' || t.event === 'dies') && t.subject && t.subject.or_self && !(t.subject.types || []).length && !t.condition
+      && (r.a.effects || []).some(e => e && e.op && e.op !== 'create_token'); });
   };
   // house27 (Tip the Scales, "Sacrifice a creature. When you do, all creatures get -X/-X …", cast with no creature of ours): a spell that
   // opens with a sacrifice of ours and whose other steps all hang on it ("when you do", "the sacrificed creature") does nothing
@@ -2904,7 +3329,9 @@ function makePilot(options) {
   const dieDraws = (g, o2) => g.bf.reduce((k, src) => src.phasedOut || src.neutered ? k : k + (src.def.triggers || []).reduce((q, r) => { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn || t.controller_scope === 'opponent') return q;
     const sub = t.subject || {}; if (sub.or_self && !(sub.types || []).length && src !== o2) return q;
     const dr = (r.a.effects || []).reduce((z, x) => z + (x && x.op === 'draw' && !x.condition && !optional(r, x) && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0); if (!dr) return q;
-    let fit = src === o2 && !!sub.or_self; if (!fit) try { fit = F.matches(g, Object.assign({}, sub, { zone: null }), o2, src, o2) === true; } catch (_) { fit = false; }
+    // (a348 game 26, Robot Domination: "creature cards put into your graveyard from anywhere": a card of ours, never a token)
+    const anyGy = /^creature cards? (?:is |are )?put into your graveyard from anywhere$/.test(String(sub.text || '')); if (anyGy && o2.isToken) return q;
+    let fit = src === o2 && !!sub.or_self; if (!fit) try { fit = F.matches(g, Object.assign({}, sub, { zone: null }, anyGy ? { text: null } : {}), o2, src, o2) === true; } catch (_) { fit = false; }
     return fit ? q + dr : q; }, 0), 0);
   // house42 (Putrefy at 1 life into an opponent's Poison-Tip Archer, "Whenever another creature dies, each opponent loses 1 life"):
   // what one creature of theirs dying costs us, from other players' dies triggers whose words take it (Blood Artist's drain may aim at us)
@@ -3576,7 +4003,9 @@ function makePilot(options) {
       // house C50 (Jeska's Will: the exiled Gelectrode left to expire while seven mana went on cards from hand): a card in exile
       // whose permission ends with this turn goes before the cards that will still be in hand next turn
       const lastChance = mode === 'exile' && !obj.playWhile && Number.isFinite(obj.playableUntil) && obj.playableUntil === g.turnSeq;
-      out.push({ obj, info, pr: lastChance ? pr + 30 : pr });
+      // (mix417 g21: Past in Flames' flashback lasts this turn only, the cards it reached cast after the spells in hand that keep)
+      const fbToday = mode === 'flashback' && obj.fbGrant != null && obj.fbGrant === (g.table ? g.table.turnId() : g.turnKey) && !obj.def.alternative.some(a => a.name === 'flashback');
+      out.push({ obj, info, pr: lastChance || fbToday ? pr + 30 : pr });
     };
     const overloads = o => ex('overload') && g.table && o.def.alternative.some(a => a.name === 'overload');
     for (const o of g.you.hand) if (!o.def.isLand && !overloads(o)) add(o, 'hand');
@@ -3613,7 +4042,9 @@ function makePilot(options) {
       // exile overload not taken (not worth it, or not payable: mix336, Mizzix's Mastery and Damn with five lands) is cast for its one
       // target, as any removal is; a bounce (Cyclonic Rift) keeps waiting
       if (info && (theirs >= 24 || hits >= 3) && (!both || theirs >= 2 * mine + 10) && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 });
-      else if (gone || (!info && landsInPlay(g) < 5)) add(o, 'hand');
+      // (u, 28 Dec open item: Spectacular Showdown held all game, its overload affordable and not worth it, its one-target spell never
+      // offered): only a bounce overload keeps waiting for the board worth clearing; any other is cast for its one target meanwhile
+      else if (gone || !spellEffects(o.def).some(e => e && e.op === 'bounce' && e.target && e.target.object === f0) || (!info && landsInPlay(g) < 5)) add(o, 'hand');
     }
     // Alternative costs, when the card cannot be cast the ordinary way right now: evoke for the enters-effect,
     // dash and blitz for a hasty attack, spectacle when it applies, suspend for later.
@@ -3625,6 +4056,9 @@ function makePilot(options) {
         // Foretell what cannot be cast now, with mana left after the second main phase: cheaper on a later turn.
         if (a.name === 'foretell' && ex('foretell') && g.phase === 'main2' && priority(g, o) > 0) { const info = g.castable(o, 'foretell_exile'); if (info) out.push({ obj: o, info, pr: 2 }); continue; }
         if (!ALT.has(a.name)) continue;
+        // (u mix339 g23: Arc Blade suspended for {2}{R} with The Face of Boe untapped, which casts it now for that cost): not suspended
+        // while an untapped ability of ours casts a suspend card from hand for its suspend cost (read/play_from_zone.js 'hand_suspend')
+        if (a.name === 'suspend' && g.bf.some(x => (x.home || g) === g && !x.tapped && x.zone === 'battlefield' && (x.def.activated || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'play_from_zone' && e.rd && e.rd.pool === 'hand_suspend')) && !(g.isCreature(x) && x.sick && !g.hasKw(x, 'haste')))) continue;
         if (a.name === 'suspend') { if (g.table && (counterEffect(o.def) || protection(o.def))) continue; const info = g.castable(o, 'suspend'); if (info) out.push({ obj: o, info, pr: 30 }); continue; }
         if ((a.name === 'dash' || a.name === 'blitz') && g.phase !== 'main1') continue;
         const pr = priority(g, o); if (pr <= 0) continue;
@@ -3635,7 +4069,7 @@ function makePilot(options) {
         // something, with a permanent of an opponent's worth it (threat 6 or more) in play
         if (a.name === 'evoke' && /\bexile an? [^.]*\bcard from your hand\b/i.test(String(a.text || a.cost || ''))) {
           const etb = (o.def.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb').flatMap(r => r.a.effects || []);
-          if (!(g.table && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && threat(g, x) >= 6))) continue;
+          if (!(g.table && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && threat(g, x) >= 6 && evokePrey(g, etb, o, x)))) continue;
         }
         const info = g.castable(o, a.name); if (!info) continue;
         if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
@@ -4165,11 +4599,51 @@ function makePilot(options) {
         const isAttach = effs.some(e => e.op === 'attach');
         const hasteHost = isAttach && comboPlan(g) && grantsHaste(obj.def) && g.bf.find(o => isHost(g, o.def) && o.sick && o !== obj.attachedTo && (comboState(g).own || comboState(g).missing).length === 0);
         const clamp = isAttach && ex('clamp') && clampHosts(g, obj).length > 0 && !(obj.attachedTo && clampHosts(g, obj).includes(obj.attachedTo));
-        if (isAttach && obj.attachedTo && !hasteHost && !clamp) continue;
+        // A myriad equipment on a host whose copies do nothing moves once a host worth copying is there.
+        const myriadMove = isAttach && obj.attachedTo && grantsMyriad(obj.def) && !myriadHost(g, obj.attachedTo) && g.bf.some(o => o !== obj.attachedTo && myriadHost(g, o));
+        if (isAttach && obj.attachedTo && !hasteHost && !clamp && !myriadMove) continue;
+        if (isAttach && g.table && g.bf.some(o => g.isCreature(o) && targetDoomed(g, o)) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && o !== obj && !targetDoomed(g, o))) continue;
         // …and it stays off a creature it would only weaken: it waits for a token.
         if (isAttach && !obj.attachedTo && !hasteHost && ex('clamp') && clampPays(g, obj) && !clampHosts(g, obj).length) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
         if (!effs.length) continue;
+        // (u mix375 g10, 50 activations in the mix logs, every one resolving as nothing: Forge of Heroes' "Choose target commander that
+        // entered this turn" with none; Sanctum of Eternity's "Return target commander you own" the same): a target the data files by its
+        // words alone, a commander, with no permanent on any battlefield those words fit (602.2b: no legal target, no activation)
+        if (g.targetsAvailable && effs.some(e => e.target && e.target.n_targets && !e.target.up_to && e.target.object && !(e.target.object.types || []).length && !(e.target.object.sub || []).length && !e.target.object.zone && /\btarget commanders?\b/i.test(String(e.target.object.text || ''))) && !g.targetsAvailable(effs, obj, { words: (rec.a && rec.a.text) || '' })) continue;
+        // (u mix301 g15, 188 activations in the mix logs that did nothing: Goblin Welder's "Choose target artifact a player controls and
+        // target artifact card in that player's graveyard" with an artifact on one player's battlefield and the card in another's
+        // graveyard, or no swap worth making): the pair effects.js 'swap' would choose, none, nothing happens
+        { const sw = effs.flatMap(e => (e && e.op === 'branch' ? e.sub || [] : [e])).find(e => e && e.op === 'sacrifice_forced');
+          let rdS = null; if (sw) { try { rdS = sw.rd && sw.rd.form ? sw.rd : require('./read/sacrifice_forced').read(sw, rec.a || null, obj.def, undefined); } catch (_) { rdS = null; } }
+          if (rdS && rdS.form === 'swap') {
+            const ty = rdS.type, PT = new Set(['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle']), seats = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+            const permOk = o => o.zone === 'battlefield' && !o.phasedOut && (ty === 'permanent' || F.matches(o.home || g, { types: [ty] }, o, obj));
+            const cardOk = c => (ty === 'permanent' ? [...c.def.types].some(t => PT.has(t)) : c.def.types.has(ty));
+            const cardsOf = o => ((o.home || g).you.graveyard || []).filter(cardOk);
+            const perms = seats.flatMap(h => h.bf.filter(o => permOk(o) && effects.legalTarget(g, o, { src: obj }) && cardsOf(o).length));
+            if (!perms.length || !(g.pilot.chooseSwapPair ? g.pilot.chooseSwapPair(g, perms, cardsOf, obj) || [] : []).length) continue; } }
+        // (u mix307 g10, 41 activations in the mix logs that did nothing: Scroll Rack's "Exile any number of cards from your hand face down.
+        // Put that many cards from the top of your library into your hand" with our hand empty): a step that takes any number of cards
+        // from our hand, the rest counted on it, with no card there
+        if (effs[0] && effs[0].zone_from === 'hand' && (effs[0].op === 'exile' || effs[0].op === 'tuck' || effs[0].op === 'discard') && effs[0].n && effs[0].n.kind === 'variable' && /^any number of cards$/i.test(String(effs[0].n.formula || '').trim()) && !g.you.hand.some(h => h !== obj)) continue;
+        // (u mix402-409, Captain Sisay's "{T}: Search your library for a legendary card, reveal that card, put it into your hand" with no
+        // legendary card left, 15 activations finding nothing; Marvin, Murderous Mimic copying it, 7 more): an ability that only searches
+        // our own library, with no card there its words fit (landLeftFor: a player knows their own deck list), does nothing
+        if (effs.some(e => e && e.op === 'search_library') && effs.every(e => e && (e.op === 'shuffle' || (e.op === 'search_library' && (!e.zone_from || e.zone_from === 'library') && (!e.target || !e.target.who || e.target.who === 'you') && !e.condition))) && effs.filter(e => e.op === 'search_library').every(e => !landLeftFor(g, e, obj))) continue;
+        // (u mix401 g8, Emry, Lurker of the Loch's "{T}: Choose target artifact card in your graveyard. You may cast that card this turn"
+        // aimed at Nettlecyst after the turn's mana went on a commander, four turns running; 259 of 551 aimed Emry activations in the mix
+        // logs never cast their card): a permission to cast a target card from a graveyard this turn (read/play_from_zone.js gy_target),
+        // with no such card the mana left after the ability's own cost pays for, does nothing
+        if (effs.length === 1 && effs[0].op === 'play_from_zone' && effs[0].zone_from === 'graveyard' && effs[0].target && effs[0].target.n_targets) {
+          let rdG = null; try { rdG = effs[0].rd && effs[0].rd.form ? effs[0].rd : require('./read/play_from_zone').read(effs[0], rec.a || null, obj.def); } catch (_) { rdG = null; }
+          if (rdG && rdG.form === 'gy_target' && rdG.verb !== 'play' && !rdG.free) {
+            const pips = String((rec.a && rec.a.cost && rec.a.cost.mana) || '').match(/\{[^}]*\}/g) || [];
+            const left = g.available() - pips.reduce((n, q) => n + (/^\{\d+\}$/.test(q) ? +q.slice(1, -1) : /^\{x\}$/i.test(q) ? 0 : 1), 0);
+            const fo = Object.assign({}, effs[0].target.object || {}, { zone: null, controller: null });
+            const gys = rdG.anyGy && g.table ? g.table.games.filter(h => !h.eliminated).map(h => h.you.graveyard) : [g.you.graveyard];
+            let fits = true; try { fits = gys.flat().some(c => c !== obj && !c.def.isLand && F.matches(g, fo, c, obj) && (c.def.mv || 0) <= left); } catch (_) { fits = true; }
+            if (!fits) continue; } }
         // (u mix194 g18, 44 activations in 8 games: Essence Bottle's "{T}, Remove all elixir counters from this artifact: You gain 2 life
         // for each elixir counter removed this way" with none; Sage of Hours' "For each five counters removed this way, take an extra turn"
         // with four): an ability counted only on the counters its cost removes from the source, with too few there, does nothing
@@ -4186,13 +4660,18 @@ function makePilot(options) {
         // ("If this creature has no +1/+1 counters on it"): nothing happens (an unread condition, null, is left to the rest)
         if (effs.length === 1 && effs[0].op !== 'branch' && effs[0].condition) { let cv = null; try { cv = F.condition(g, effs[0].condition, { src: obj }); } catch (_) { cv = null; } if (cv === false) continue; }
         // tw a34 game 169 (Shalai, Voice of Plenty under Solemnity): an ability that only puts counters, none of which can be put (deadNow)
-        if (effs.every(e => e.op === 'put_counter' || (e.op === 'grant_keyword' && e.target && e.target.object && e.target.object.all)) && g.you && deadNow(g, effs, { src: obj })) continue;   // (tw r9 game 176: Goro-Goro and Satoru's mass haste, all of them hasty already)
+        // (u mix423 g17, Guinan, Ancient Advisor's "{1}, {T}: Put a +1/+1 counter on each creature you control that entered this turn. If you
+        // put two or more +1/+1 counters on creatures this way, draw a card" with none entered, 6 activations a game): a branch after
+        // them that rides on what they did (deadNow judges it) is no reason either
+        if (effs.every((e, i) => e.op === 'put_counter' || (e.op === 'grant_keyword' && e.target && e.target.object && e.target.object.all) || (i > 0 && e.op === 'branch')) && g.you && deadNow(g, effs, { src: obj })) continue;   // (tw r9 game 176: Goro-Goro and Satoru's mass haste, all of them hasty already)
         // (u: Cloudspire Coordinator, Maturation Chamber: an ability that only makes tokens, none now (deadNow); Kilnmouth Dragon's "{T}:
         // This creature deals damage equal to the number of +1/+1 counters on it to any target" with none: one that only deals, draws,
         // gains or drains an amount that is 0 now)
         if (effs.every(e => e.op === 'create_token' || (DEAD_MAG.has(e.op) && e.op !== 'add_mana')) && g.you && deadNow(g, effs, { src: obj })) continue;
         if (effs[0] && effs[0].op === 'search_library' && g.you && deadNow(g, effs, { src: obj })) continue;   // (a381 g20: Oriq Loremage under Ashiok, Dream Render)
-        if (effs.length >= 2 && effs[0].op === 'draw' && effs[1].op === 'discard' && effs.every(e => e.op === 'draw' || e.op === 'discard' || e.op === 'put_counter') && g.you && deadNow(g, effs, { src: obj })) continue;   // (connive X at 0: Spymaster's Vault)
+        if (effs.length >= 2 && effs[0].op === 'draw' && effs[1].op === 'discard' && effs.every(e => e.op === 'draw' || e.op === 'discard' || e.op === 'put_counter') && g.you && deadNow(g, effs, { src: obj })) continue;
+        if (effs.length && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && e.target.object && String(e.target.object.text || '').trim().toLowerCase() === 'attacking') && g.you && deadNow(g, effs, { src: obj })) continue;   // (u mix398 g21: Suki, Kyoshi Captain before combat)
+        if (effs[0] && effs[0].op === 'play_from_zone' && effs[0].rd && (effs[0].rd.pool === 'hand_suspend' || (effs[0].rd.pool === 'hand' && effs[0].rd.form === 'put')) && g.you && deadNow(g, effs, { src: obj })) continue;   // (u mix339 g23: The Face of Boe with no suspend card it can cast)   // (connive X at 0: Spymaster's Vault)
         // (u mix222 g18 and 114 more in the mix logs: Nesting Grounds' "Move a counter from target permanent you control onto a second
         // target permanent" aimed at a Plains with nothing on it; Goldberry, River-Daughter the same): a move of counters from a target
         // when nothing it may take them from has a counter moves nothing
@@ -4269,8 +4748,24 @@ function makePilot(options) {
         // (u mix328 g24: Azula, Ruthless Firebender, back from the graveyard that turn, summoning sick, pumped "Until end of turn, Azula
         // gets +1/+1 … and gains menace" with the mana, then not attacking): a pump or keyword only on the creature itself, before our
         // combat, is worth nothing on one that can't attack (unless it is haste it gains)
-        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
+        // (a310 game 48: Nirkana Revenant's "{B}: This creature gets +1/+1 until end of turn", read with no target at all, pumped sixteen
+        // times the turn it was cast): a pump with no target whose text names the source itself ("This creature", its name) too
+        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))
           && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || ''))) && !canAttack(g, obj)) continue;
+        // (u mix465 g9: Charix, the Raging Isle's "{3}: Charix gets +X/-X until end of turn, where X is the number of Islands you
+        // control" activated twice, 4/18 to 24/-2, dead; Hermitic Nautilus, Flowstone Hellion the same on a probe): a pump of the creature
+        // itself that takes away toughness is not activated when what it leaves is lethal (toughness at or under its damage)
+        if (effs.length && g.isCreature(obj) && obj.zone === 'battlefield') { let dt = 0;
+          for (const e of effs) { if (!e || e.op !== 'pump' || !((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all))) continue;
+            if (e.pump && Number.isFinite(+e.pump.t)) dt += +e.pump.t;
+            else if (e.n && /\+X\/-X\b/.test(String(e.text || a.text || ''))) { let q = 0; try { q = F.quantity(g, e.n, { src: obj }, 0); } catch (_) { q = 0; } if (Number.isFinite(q) && q > 0) dt -= q; } }
+          if (dt < 0 && g.chars(obj).toughness + dt <= (obj.damage || 0)) continue; }
+        // (u mix425 g7, Rograkh, Son of Rohgahh's "{R}: This creature gets +1/+0 until end of turn" activated eight times a game in the
+        // first main phase, then left home; Nirkana Revenant, Rosnakht, Steel Hellkite, Chameleon Colossus the same): a fixed pump or
+        // keyword only on the creature itself, before our attack, is tried on our own attack choice first (pumpAttacks, as crewAttacks
+        // tries a crew): a creature that still stays home is not pumped
+        if (effs.length && g.isCreature(obj) && g.phase === 'main1' && !obj.attacking && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
+          && !pumpAttacks(g, obj, effs)) continue;
         // (a302 game 47 / a303 game 18, Inkmoth Nexus: "{1}: This land becomes a 1/1 … creature with flying and infect until end of
         // turn" activated twice a turn, after combat, the turn it was played, or paid for by tapping itself, and it never attacked):
         // a noncreature permanent that makes itself a creature until end of turn, on our own turn, does so to attack: once, before
@@ -4282,9 +4777,20 @@ function makePilot(options) {
             const others = g.bf.filter(o => o !== obj && o.zone === 'battlefield' && g.isLandObj(o) && !o.tapped).length;
             if (g.isCreature(obj) || g.phase !== 'main1' || obj.tapped || c.tap || (obj.sick && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || '')))) || others < mana) continue;
           } }
+        // a384 game 15 (Agility Bobblehead: "Up to X target creatures you control each gain haste …", the one creature under Lightning
+        // Greaves): with no creature of ours it could target, the activation does nothing (up to zero targets)
+        if (/^[^:]*:\s*up to (?:x|\w+) target creatures? you control\b/i.test(String(a.text || '')) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && effects.legalTarget(g, o, { src: obj }))) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
+        // a312 game 35 (Prosperous Partnership's "Tap three untapped creatures you control: Create a Treasure token" nineteen times in
+        // the first main phase, 57 creatures tapped, no attack at an opponent on 5 life): before our combat, a cost that taps other
+        // creatures of ours the attack choice would send waits for the second main phase
+        if (info.tapOther && g.table && g.table.active === g && g.phase === 'main1' && a.kind !== 'mana') {
+          const tapped = [].concat(info.tapOther).filter(o => o && o !== obj && g.isCreature(o) && canAttack(g, o));
+          if (tapped.length) { const ap = g.attackPlan, wp = g.walkerPlan; let plan = null;
+            try { plan = expertAttack(g); } catch (_) { plan = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+            if (plan && tapped.some(o => plan.includes(o))) continue; } }
         // (a306 seed-77306 g24, Moltensteel Dragon, "{R/P}: This creature gets +1/+0 until end of turn", pumped fourteen times from 30
         // life to 2 with no mana, for a hit that killed nobody): a pump's Phyrexian pips paid in life (choosePhyrexian: all life from
         // 20 up, else what the mana left cannot cover: the cost's life) only while that leaves 20 life or more
@@ -4332,6 +4838,38 @@ function makePilot(options) {
           let dead = false; try { const opps = g.livingOpps(), left = g.available() - (info.cost.generic || 0) - (info.cost.pips || []).length;
             dead = opps.length > 0 && opps.every(p => { const t = g.table.attackTax(g, p.game); return t > 0 && t > left; }); } catch (_) { dead = false; }
           if (dead) continue; }
+        // (a356 game 11: Steel Hellkite's "{2}: This creature gets +1/+0 until end of turn" five times before combat, then only Master of
+        // Etherium attacked): a pump of the creature itself before our combat only on one the attack choice sends; after it (the second
+        // main phase, no further combat) never
+        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0) && effs.every(e => e.op === 'pump' && e.duration === 'eot' && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))) continue;
+        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && g.phase === 'main1' && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))
+          && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || '')))) {
+          // (u-105 row on the merge: Charix, the Raging Isle, 0/17, "+X/-X … where X is the number of Islands you control", never in the
+          // plan unpumped): the plan is asked as it is first (as before: the same draws of the game's rng); only for a creature with no
+          // power now, which no plan sends unpumped, is it asked again with this activation's pump on it (a fixed pump or an +X/-X read
+          // off its count, one keyword; the rng held at 0.5 so no draw is taken)
+          const ap = g.attackPlan, wp = g.walkerPlan; let plan = null;
+          try { plan = expertAttack(g); } catch (_) { plan = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+          if (plan && !plan.includes(obj) && !(Math.max(0, g.combatPower ? g.combatPower(obj) : g.chars(obj).power) > 0)) {
+            const mod = { p: 0, t: 0 }; let kws = 0;
+            for (const e of effs) {
+              if (e.op === 'pump') { if (e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)) { mod.p += +e.pump.p; mod.t += +e.pump.t; }
+                else if (e.n && /\+X\/-X\b/.test(String(e.text || a.text || ''))) { let q = 0; try { q = F.quantity(g, e.n, { src: obj }, 0); } catch (_) { q = 0; } if (Number.isFinite(q) && q > 0) { mod.p += q; mod.t -= q; } } }
+              else if (e.keyword && !kws++) mod.kw = String(e.keyword).toLowerCase(); }
+            if (mod.p > 0) { const had = obj.mods, rng = g.rng, pulled = g._pulled;
+              try { obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { obj.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); } } }
+          if (plan && !plan.includes(obj)) continue; }
+        // (u mix475 g19: Dwarven Provisioner's "{3}{W}: Creatures you control get +1/+1 until end of turn" before combat, then no attack;
+        // Castle Embereth mix466 g14 the same): a fixed pump of all our creatures, on our own turn before combat, only when the attack
+        // plan, asked with that pump on each of them, sends one; after combat (no further combat) never
+        if (effs.length && g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && effs.every(e => e && e.op === 'pump' && e.duration === 'eot' && e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)
+          && ((e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you' && (e.target.object.types || []).includes('creature') && !(e.target.object.text || '').trim()) || (!e.target && /^creatures you control get [+-]\d+\/[+-]\d+ until end of turn\.?$/i.test(String(e.text || '').trim()))))) {
+          if (g.phase === 'main2' && !(g.extraCombats > 0)) continue;
+          const mod = { p: effs.reduce((k, e) => k + +e.pump.p, 0), t: effs.reduce((k, e) => k + +e.pump.t, 0) };
+          const ours = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (o.home || g) === g), had = new Map(ours.map(o => [o, o.mods]));
+          const ap = g.attackPlan, wp = g.walkerPlan, rng = g.rng, pulled = g._pulled; let plan = null;
+          try { for (const o of ours) o.mods = (o.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { for (const [o, m] of had) o.mods = m; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); }
+          if (plan && !plan.length) continue; }
         // tw a186 g2 (Yue, the Moon Spirit: "Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana
         // cost" activated with only Fierce Guardianship, nothing to counter, and Mox Diamond, no land to discard): a cast from hand only
         // with a card there worth casting now
@@ -4353,6 +4891,9 @@ function makePilot(options) {
             if (!kill) continue;
           }
         }
+        // a326 game 83 (Hermit Druid activated the turn our own Yawgmoth's Will exiled what would go to our graveyard: no basic land left,
+        // 87 cards exiled, decked out the next draw): an ability that mills our own library is left while those cards would be exiled instead
+        if (effs.some(e => e && e.op === 'mill' && e.target && e.target.who === 'you' && (e.zone_to || 'graveyard') === 'graveyard') && g.you.library.length && g.gyExiled && g.gyExiled(g.you.library[0])) continue;
         // a306 game 83 (Stuffy Doll, "{T}: This creature deals 1 damage to itself", tapped after Jace, its chosen player, had lost): damage to
         // itself is worth only what its "whenever this is dealt damage, it deals that much damage to the chosen player" does, so none
         // once that player has left the game
@@ -5434,6 +5975,7 @@ function makePilot(options) {
       // would leave too few cards for the turns ahead stays in hand
       if (to !== 'battlefield' || !g.you || !picks.some(o => o && o.zone === 'hand')) return picks;
       let f = null; try { f = forcedDraws(g); } catch (_) { return picks; }
+      const entryDraws = o => entryDrawsOf(g, o);
       let drawn = 0; const keep = [];
       for (const o of picks) {
         if (!o || !o.def || o.zone !== 'hand') { keep.push(o); continue; }
@@ -5442,7 +5984,8 @@ function makePilot(options) {
         // takes all our life stays in hand
         { let L = 0; try { L = etbLoss(g, o); } catch (_) { L = 0; } if (L > 0 && L >= g.you.life && !lossMoot(g)) continue; }
         let own = 0; try { own = (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self) ? forcedDrawsOf(g, o.def, o).chain : 0; } catch (_) { own = 0; }
-        const extra = own + (o.def.isCreature ? f.etb : 0);
+        let other = 0; try { other = entryDraws(o); } catch (_) { other = o.def.isCreature ? f.etb : 0; }
+        const extra = own + other;
         if (extra > 0 && g.you.library.length - drawn - extra < 2 * f.turn + 1) continue;
         drawn += extra; keep.push(o);
       }
@@ -5464,6 +6007,7 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
+      if (/^(?:attach|pump|counters)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && targetDoomed(g, o))) { cands = cands.filter(o => g.isForeign(o) || !targetDoomed(g, o)); if (!cands.length) return []; }
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
       if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
       if (/^stat_(?:power|toughness)$/.test(purpose || '')) { const st = o => (o.home || g).chars(o)[purpose.slice(5)] || 0; return cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0)).slice(0, n); }
@@ -5514,6 +6058,7 @@ function makePilot(options) {
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
         if (purpose === 'attach' && ctx && ctx.src && grantsHaste(ctx.src.def) && comboPlan(g) && isHost(g, o.def) && o.sick) return 2000;
+        if (purpose === 'attach' && ctx && ctx.src && grantsMyriad(ctx.src.def) && myriadHost(g, o)) return 1000 + (canAttack(g, o) ? 100 : 0) + etbValue(g, o) + g.chars(o).power;
         // Skullclamp: on a creature it kills at once (a spare token), for the cards.
         if (purpose === 'attach' && ctx && ctx.src && ex('clamp') && clampHosts(g, ctx.src).includes(o)) return 3000 - keepVal(g, o);
         // house C41 / C63 (Rev's deathtouch and Théoden's double strike given to a creature at home while others attacked): once
@@ -5638,13 +6183,20 @@ function makePilot(options) {
         // (T326 The Master, Formed Anew: exiled with the counter its own "enter as a copy of a creature card in exile with a <kind> counter"
         // names: it comes back as that creature (Game#_entered k.exCtr), so a good creature of ours is worth it)
         const cloneBack = info.op === 'exile' && info.src && !info.src.isToken && (info.src.def.replacements || []).some(r => { const k = RULES.classifyReplacement(r); return !!(k && k.kind === 'clone' && k.exCtr); });
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : etbValue(g, o) + fed(o) + joins(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
+        // (mix364 g11, Ephemerate's cast set off Displacer Kitten, which blinked Crescent Island Temple with an empty library beside
+        // Eidolon of Blossoms, "Whenever an enchantment you control enters, draw a card": out at once): a blink whose return sets off
+        // more mandatory draws (its own enters-trigger, our others' by type, our emblems') than the library holds beyond the next draw
+        // step is not taken
+        const decks = o => { if (info.op !== 'exile' || !g.you || !g.you.library) return false; let n = 0, f = null;
+          try { f = forcedDraws(g); n = entryDrawsOf(g, o) + ((o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self) ? forcedDrawsOf(g, o.def, o).chain : 0); } catch (_) { return false; }
+          return n > 0 && g.you.library.length - n < 1 + (f ? f.turn : 1); };
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {
           // (house C64, Emiel the Blessed on an Orc Army token: a token exiled or returned to hand is simply gone, so of our own
           // permanents a token is the last one a required blink or bounce takes)
-          const cost = o => (info.op === 'bounce' && ownBounceFine(g, o, info.src) ? -20 : 0) + (o === info.src && info.op === 'bounce' ? -5 : 0) + (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);   // (a212 game 1: ownBounceFine ahead of the source)
+          const cost = o => (info.op === 'bounce' && ownBounceFine(g, o, info.src) ? -20 : 0) + (info.op === 'bounce' && g.isLandObj(o) && !o.tapped ? 0.5 : 0) + (o === info.src && info.op === 'bounce' ? -5 : 0) + (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);   // (a212 game 1: ownBounceFine ahead of the source)
           picks = cands.slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
         }
       }
@@ -5848,7 +6400,7 @@ function makePilot(options) {
     chooseWearers(g, cands, n, info) { const c = cands.filter(o => (o.home || g) === g);
       // T103 anyNumber (chosen as it resolves, onto info.host): onto its own creature, every Equipment and every Aura that is
       // not on an opponent's permanent (a Pacifism it controls stays where it is); onto anything else, nothing.
-      if (info && info.anyNumber) { const h = info.host; if (!h || h.you || (h.home || g) !== g || !g.isCreature(h)) return []; return c.filter(o => o.def.isEquipment || !o.attachedTo || (o.attachedTo.home || g) === g); } const free = c.filter(o => !o.attachedTo).concat(c.filter(o => o.attachedTo)); return free.slice(0, n === Infinity ? free.length : n); },
+      if (info && info.anyNumber) { const h = info.host; if (!h || h.you || (h.home || g) !== g || !g.isCreature(h)) return []; return c.filter(o => o.def.isEquipment || !o.attachedTo || (o.attachedTo.home || g) === g); } const free = c.filter(o => !o.attachedTo).concat(cands.filter(o => (o.home || g) !== g && o.def.isEquipment), c.filter(o => o.attachedTo));   /* (a330 game 37, Magnetic Theft: an opponent's Equipment before ours already worn) */ return free.slice(0, n === Infinity ? free.length : n); },
     // P25c: players tied for a rule ("the player with the lowest life total … you choose one of them", Loxodon Peacekeeper)
     // gain control of o: keep it if you are among them, else the opponent with the most life
     chooseTiedPlayer(g, seats) { return seats.includes(g) ? g : seats.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
@@ -6070,6 +6622,8 @@ function makePilot(options) {
       // house81 game 76 (Ertai Resurrected's "Destroy another target creature or planeswalker. Its controller draws a card." chosen,
       // of "choose up to one", with no creature or planeswalker of an opponent's left): a mode that opens with removal of one target
       // permanent any player controls, when no opponent's permanent fits it, would take one of ours
+      // (mix384 g1, Will of the Mardu with both modes free: "deals damage to target creature" taken onto our own creature with no
+      // opponent's creature left: damage to one target permanent counts as removal here)
       const deadRemoval = o => { const x = [].concat(o)[0]; if (M.against || !x || !(REMOVAL_OPS.has(x.op) || (x.op === 'damage' && x.target && x.target.object && (x.target.object.types || []).length && !/\b(?:player|opponent|any target)\b/i.test(String(x.text || '')))) || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || (x.zone_from && x.zone_from !== 'battlefield') || !g.foreignBf) return false;
         const f = Object.assign({}, x.target.object, { controller: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && F.matches(p.home || g, f, p, ctx && ctx.src) && effects.legalTarget(g, p, { src: ctx && ctx.src }); } catch (_) { return true; } }); };
       // tw a210 game 16 (Jeska's Will: "Add {R} for each card in target opponent's hand" chosen over "Exile the top three cards of your
@@ -6108,7 +6662,20 @@ function makePilot(options) {
       const idlePump = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || g.table.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !xs.length) return false;
         if (!xs.every(x => x.op === 'pump' && x.target && x.target.n_targets && x.target.object && (x.target.object.types || []).includes('creature') && !x.target.object.all && x.pump && +x.pump.p >= 0 && +x.pump.t >= 0)) return false;
         return g.phase === 'main2' || !g.bf.some(c => (c.home || g) === g && c.zone === 'battlefield' && !c.phasedOut && g.isCreature(c) && canAttack(g, c)); };
-      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || deadRemoval(o) || deadMana(o) || deadSac(o) || deadLoot(o) || idlePump(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) + edictHits(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // (u mix372 g17: Venser, Corpse Puppet's "If you don't control a creature named The Hollow Sentinel, create The Hollow Sentinel …"
+      // chosen three times with the Sentinel in play, over flying and lifelink for it): a mode that is only a branch whose condition is
+      // false now does nothing
+      const falseBranch = o => { const xs = [].concat(o).filter(Boolean); if (M.against || xs.length !== 1 || xs[0].op !== 'branch' || !xs[0].condition || xs[0].else) return false; try { return F.condition(g, xs[0].condition, ctx) === false; } catch (_) { return false; } };
+      // tw a318 game 42 (Hullbreaker Horror's "Return target spell you don't control to its owner's hand" chosen as our own Pact of
+      // Negation was cast at Hour of Revelation, the only spell: Hour back in its caster's hand, the Pact fizzled, over bouncing a
+      // creature of theirs): a mode aimed at a spell is worth nothing when each opponent's spell on the stack is one our own
+      // counterspell already takes
+      const takenSpell = o => { const x = [].concat(o)[0]; if (M.against || !g.table || !x || !x.target || !x.target.object || !(x.target.object.types || []).includes('spell')) return false;
+        const ours = g.table.stack.filter(it => it && it.kind === 'spell' && it.g === g && it.obj && it.obj.zone === 'stack' && counterEffect(it.obj.def) && it.ctx && it.ctx.picked);
+        const taken = t => ours.some(it => [...it.ctx.picked.values()].some(v => [].concat(v || []).some(x => x && (x === t || x === t.obj || x.obj === t.obj))));   // (a spell's target is its stack item)
+        const theirs = g.table.stack.filter(it => it && it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack');
+        return theirs.length > 0 && theirs.every(taken); };
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || takenSpell(o) || deadRemoval(o) || deadMana(o) || deadSac(o) || deadLoot(o) || idlePump(o) || falseBranch(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) + edictHits(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       // a308 game 87 (Riveteers Confluence: "You may put a land card from your hand or graveyard onto the battlefield tapped" chosen three
@@ -6171,12 +6738,22 @@ function makePilot(options) {
      * "As this enters, choose a color." Protection: the colour most of the other players' nonland
      * permanents are; anything else (Caged Sun, Heraldic Banner): the colour most of our deck is.
      */
-    /** The Ring tempts you: the creature that attacks best — evasive and hard to block — is the Ring-bearer. */
+    /**
+     * The Ring tempts you: the Ring-bearer is the creature the Ring helps most. It can't be blocked by anything with more
+     * power, so a small creature slips past the big blockers, and one with deathtouch kills whatever small thing does block —
+     * a Nazgûl rather than a 7/6 that the Ring adds nothing to. Ties go to evasion, to power, and to the bearer we have.
+     * First of all, a creature whose own text rewards it for being the Ring-bearer (Sauron, the Necromancer keeps his tokens).
+     */
+    /** X for a spell being cast, at most `max`: a sweeper sized to the table (0 = do not cast it now); anything else takes all of it. */
+    chooseCastX(g, obj, max) { return g.table && xSweeper(obj.def) ? sweepX(g, obj.def, max) : max; },
     chooseRingBearer(g, cands) {
-      let best = null, bv = -1;
+      const help = ex('ringhelp'), theirs = help && g.table ? g.foreignBf().filter(o => (o.home || g).isCreature(o)) : [];
+      let best = null, bv = -1e9;
       for (const o of cands) {
-        const ch = g.chars(o);
-        const v = Math.max(0, ch.power) + (ch.keywords.has('flying') || ch.keywords.has('menace') || ch.keywords.has('trample') ? 2 : 0) + (o === g.ringBearer ? 0.5 : 0) + (o.def.isCreature && !o.isToken ? 0.5 : 0);
+        const ch = g.chars(o), p = Math.max(0, ch.power);
+        const evade = (ch.keywords.has('flying') || ch.keywords.has('menace') || ch.keywords.has('trample') ? 2 : 0) + (o === g.ringBearer ? 0.5 : 0) + (o.def.isCreature && !o.isToken ? 0.5 : 0);
+        const past = theirs.length ? theirs.filter(x => (x.home || g).chars(x).power > p).length / theirs.length : 1;
+        const v = !help ? p + evade : 6 * past + (ch.keywords.has('deathtouch') ? 4.5 : 0) + Math.min(p, 4) * 0.5 + evade + (/\bis your ring-bearer\b/i.test(o.def.text || '') ? 100 : 0);
         if (v > bv) { bv = v; best = o; }
       }
       return best;
@@ -6377,6 +6954,14 @@ function makePilot(options) {
     orderTriggers(g, queue) {
       const by = new Map(); queue.forEach((q, i) => { if (q && q.rec && q.rec.renownN != null && q.src) { const l = by.get(q.src) || []; l.push(i); by.set(q.src, l); } });
       for (const ix of by.values()) if (ix.length > 1) { const qs = ix.map(i => queue[i]).sort((a, b) => a.rec.renownN - b.rec.renownN); ix.forEach((i, k) => { queue[i] = qs[k]; }); }   // the last put on the stack resolves first
+      // (u mix463 g20 twice, mix464 g11: Tibor and Lumia's two cast triggers off one blue-red spell, "target creature gains flying" and
+      // "deals 1 damage to each creature without flying": the damage resolved first and killed Tibor, the flying target, and the
+      // flying trigger fizzled): a sweep of creatures among our triggers goes on the stack first (resolves last) while another of them
+      // grants or pumps a target creature, so what that one saves is saved first
+      const effsOf = q => (q && q.rec && q.rec.a && q.rec.a.effects) || [];
+      const sweeps = q => effsOf(q).some(e => e && (e.op === 'damage' || e.op === 'destroy' || (e.op === 'pump' && e.rd && e.rd.shrink)) && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature'));
+      const boosts = q => effsOf(q).some(e => e && (e.op === 'grant_keyword' || e.op === 'pump' || e.op === 'add_counters') && e.target && e.target.n_targets && !(e.target.object || {}).all);
+      if (queue.length > 1 && queue.some(sweeps) && queue.some(q => !sweeps(q) && boosts(q))) { const sw = queue.filter(sweeps), rest = queue.filter(q => !sweeps(q)); queue.length = 0; queue.push(...sw, ...rest); }
     },
     chooseColor(g, obj, ctx) {
       // T326 (Selective Obliteration): the colour that keeps the most of its own (nonland, by mana value) of what is only that colour
@@ -6557,7 +7142,14 @@ function makePilot(options) {
       return out;
     },
     /** Hinder: "on your choice of the top or bottom of its owner's library" — an opponent's card to the bottom, ours on top. */
-    tuckOnTop(g, obj, owner) { return owner === g; },
+    /** Rebound (702.88a): the free cast at our upkeep, lost if declined (a403, a328: World at War, Prey's Vengeance, Invisible Force Field
+     *  left in exile): what priority wants, or a pump / protection spell with a creature of ours to take it. */
+    reboundCast(g, obj) {
+      if (priority(g, obj) > 0) return true;
+      const d = obj.def;
+      return !!((trickOf(d, g) || protection(d)) && g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o)));
+    },
+    tuckOnTop(g, obj, owner, o) { return owner === g && !(o && o.hurt && (g.you.life <= o.hurt + 6 || (obj.isToken))); },   // (Clash of Elements: the top costs o.hurt damage)
     /** "Tap or untap target permanent" (Twiddle, Derevi): tap another player's untapped permanent, untap one of our own tapped ones. */
     chooseTapOrUntap(g, o, ctx) { const mine = !g.isForeign(o); return mine ? (o.tapped ? 'untap' : 'tap') : (o.tapped ? 'untap' : 'tap'); },
     chooseStackSpell(g, items) {
@@ -6690,6 +7282,14 @@ function makePilot(options) {
     chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
     chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
     chooseOptional(g, ctx, may, e) {
+      // (u mix466 g10: Hikari, Twilight Guardian's "Whenever you cast a Spirit or Arcane spell, you may exile Hikari. If you do, return it
+      // … at the beginning of the next end step" taken while the Arcane spell, Hundred-Talon Strike, was aimed at Hikari: the spell
+      // fizzled and Hikari missed the attack): an optional exile of the source itself is declined while a spell or ability of ours
+      // on the stack targets it (an opponent's aimed at it is the reason to take it)
+      { const src = ctx && ctx.src;
+        if (src && e && e.op === 'exile' && e.target && e.target.object && e.target.object.or_self && !e.target.n_targets && src.zone === 'battlefield' && g.table && Array.isArray(g.table.stack)
+          && g.table.stack.some(it => it && it.g === g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).includes(src)))
+          && !g.table.stack.some(it => it && it.g !== g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).includes(src)))) return false; }
       // mix55 (Mister Negative at 46 life: "you may exchange life totals with target opponent" with one at 7, then drew 39 and decked):
       // a life exchange with a target opponent is taken only when an opponent it may name has more life than ours
       if (e && [].concat(e, e.sub || []).some(x => x && x.op === 'gain_life' && x.rd && x.rd.form === 'exchange' && x.rd.with === 'aim') && g.table) {
@@ -6896,6 +7496,10 @@ function makePilot(options) {
      */
     chooseFabricate(g, src, n) {
       if (!g.isCreature(src)) return 'tokens';
+      // (u mix425 g18, Marionette Apprentice under an opponent's Ascendant Evincar: its Servo died as it entered, 0/0): a 1/1 Servo that
+      // our board's statics leave at toughness 0 or less is nothing; the counters are kept
+      { let dead = false; try { const C = require('./cards'), sh = g.newObj(C.tokenDef({ name: 'Servo', types: 'Artifact Creature — Servo', pt: '1/1', colors: [] }), 'gone'); sh.isToken = true; sh.zone = 'battlefield'; const c = g.chars(sh); dead = !!c && c.toughness <= 0; } catch (_) { dead = false; }
+        if (dead) return 'counters'; }
       const kws = ['flying', 'trample', 'menace', 'shadow', 'horsemanship', 'fear', 'intimidate', 'unblockable', 'lifelink', 'double strike', 'infect', 'toxic'];
       return kws.some(k => g.hasKw(src, k)) || src.cantBeBlocked || /\bthis creature can'?t be blocked\b/i.test(src.def.text || '') ? 'counters' : 'tokens';
     },
@@ -6940,7 +7544,16 @@ function makePilot(options) {
      * after, then other opponents, at least `spec.min`. Divided damage is split as they are chosen (effects.js lethalFirst).
      */
     chooseDamageTargets(g, ctx, spec) {
-      const cs0 = spec.cands || [], per = spec.amount != null ? spec.amount : 0, out = [];
+      const cs0 = spec.cands || [], out = [];
+      let per = spec.amount != null ? spec.amount : 0;
+      // (a322 game 91, a310 game 46: Walking Ballista cast for X=13, all thirteen counters shot at an opponent on 50 life, their 1/1s
+      // left): a creature's own +1/+1 counters spent on damage to one target in our main phase (abilityOptions lets them go only for
+      // a kill) aim at a creature of an opponent's that one shot kills, when they can't finish a player
+      if (spec.amount == null && spec.n === 1 && !spec.divided && ctx && ctx.activated && ctx.src && ctx.removedCounters && g.table && g.table.active === g && /^main[12]$/.test(String(g.phase || ''))) {
+        const m = /^remove (?:a|one) \+1\/\+1 counter from (?:this creature|it)[^:]*: (?:it|this creature) deals (\d+) damage to any target\.?$/i.exec(String(ctx.abilityText || '').trim());
+        if (m) { const d = +m[1], shots = (((ctx.src.counters || {})['+1/+1'] || 0) + 1) * d;
+          if (!g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= shots)) per = d; }
+      }
       // (u mix329 g4: Olivia's Attendants' "{2}{R}: This creature deals 1 damage to any target" aimed at the opponent behind Gisela, Blade
       // of Goldnight, "Prevent all damage that would be dealt to you and permanents you control", with another opponent open): a target
       // all of this damage to would be prevented by a shield that does nothing else (prevent.js full, or a standing one's peek) is
@@ -6956,7 +7569,11 @@ function makePilot(options) {
       const cs = cs0.some(p => !p.self && !walled(p)) ? cs0.filter(p => !walled(p)) : cs0;
       const pw = o => { const h = o.home || g; return h.isCreature(o) ? h.chars(o).power : (o.counters || {}).loyalty || 0; };
       const need = o => { const h = o.home || g; return h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || (o.counters || {}).defense || 1); };
-      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => pw(b.obj) - pw(a.obj));
+      // (a312 game 8, a314 games 3 and 6: Captain America's "damage … divided as you choose among one, two, or three targets" copied by
+      // Illusionist's Bracers, the copy at the same creature, the ability then fizzling): a copy's targets (g.spreadTargets, those the
+      // original aims at) come after the others
+      const spread = g.spreadTargets, sp = o => (spread && spread.has(o) ? 1 : 0);
+      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
       let left = per;
       for (const p of theirs) { if (out.length >= spec.n) break; const k = spec.divided ? need(p.obj) : per; if ((spec.divided ? left - k >= 0 : need(p.obj) <= per) && out.length < spec.n) { out.push(p); if (spec.divided) left -= k; } }
       const opp = g.targetOpp && g.targetOpp(), players = cs.filter(p => p.opp);
@@ -7879,6 +8496,11 @@ function makePilot(options) {
           // (a311 game 21, Anhelo, the Painter sacrificed for Flare of Duplication to copy its own Blasphemous Act, "13 damage to each
           // creature"): a copy of a sweeper that only hits every permanent of a kind takes nothing the spell itself doesn't
           const sweepOnly = (() => { const es = spellEffects(top.obj.def).filter(e => e && !/^(?:cost_reduction|cost_increase)$/.test(e.op)); return es.length > 0 && es.every(e => /^(?:destroy|damage|exile|bounce|tuck)$/.test(e.op) && e.target && e.target.object && e.target.object.all && !(e.rd && e.rd.each && e.rd.each.players)); })();
+          // (a312 game 23: Reverberate cast on our own Taunt from the Rampart, "Goad all creatures you don't control. Until your next turn,
+          // those creatures can't block": the copy goaded the same nineteen creatures again): a spell that only sets a state on all of
+          // a kind (goad, a restriction, a keyword, tapped) does nothing more a second time
+          const IDEM = new Set(['goad', 'restriction', 'grant_keyword', 'tap']), effT = spellEffects(top.obj.def);
+          if (effT.length && effT.every(e => e && IDEM.has(e.op) && !e.condition && e.target && e.target.object && e.target.object.all && !e.target.n_targets)) return null;
           if (st >= 4 && !sweepOnly) for (const o of g.you.hand) {
             if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
             const info = handCast(g, o);
@@ -8145,7 +8767,10 @@ function makePilot(options) {
       if (w.kind === 'attack') {
         const plan = ag.attackPlan;
         const mine = (ag.combat ? ag.combat.attackers : []).filter(a => a.zone === 'battlefield' && plan && plan.get(a) && plan.get(a).game === g);
-        if (!mine.length) return null;
+        // (mix405 g16 / mix407 g5, Saavik, Stoic Student: "Flash. When Saavik enters, she deals X damage to target attacking or blocking
+        // creature an opponent controls", never cast from the command zone: no attack came at us): a flash permanent whose own
+        // enters-trigger removes an attacking creature comes down at an attack on another player too, when it takes one worth it
+        if (!mine.length) { const fl = flashEtbKill(g, 5, true); return fl; }
         const pw = a => { const c = ag.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
         const lethal = mine.reduce((n, a) => n + pw(a), 0) >= g.you.life;
         // Kill the attacker that matters.
@@ -8153,6 +8778,18 @@ function makePilot(options) {
           if (!(lethal || pw(a) >= 5 || (a.isCommander && pw(a) >= 3))) continue;
           const r = removalFor(g, a);
           if (r) return Object.assign(r, { target: a });
+        }
+        // (a340 game 35: Solitude evoked at 2 life after a lethal attack, its enters exile aimed at a creature that was not attacking):
+        // a flash permanent whose own enters-trigger removes a creature, aimed at the attacker that matters (etbWant, Table#run)
+        for (const a of mine.slice().sort((x, y) => pw(y) - pw(x))) {
+          if (!(lethal || pw(a) >= 5 || (a.isCommander && pw(a) >= 3))) continue;
+          if (ag.hasKw(a, 'hexproof') || ag.hasKw(a, 'shroud')) continue;
+          for (const o of offTurnFlash(g)) {
+            const etb = selfEtbOf(o.def);
+            if (!etb.some(e => e && (e.op === 'exile' || e.op === 'destroy' || e.op === 'bounce') && e.target && e.target.object && (e.target.object.types || []).includes('creature') && e.target.object.controller !== 'you' && F.matches(g, Object.assign({}, e.target.object, { controller: null }), a, o))) continue;
+            const info = o.zone === 'command' ? g.castable(o, 'command') : handCast(g, o);
+            if (info) return { obj: o, info, etbWant: a };
+          }
         }
         // A flash creature, when it makes a good blocker.
         for (const o of g.you.hand) {
@@ -8205,6 +8842,10 @@ function makePilot(options) {
         if (info && (!best || threat(g, target) > best.v)) best = { obj: o, info, target, v: threat(g, target) };
       }
       if (best) return best;
+      // (mix405 g1, Red Guardian, Super-Soldier: "Flash. When Red Guardian enters, destroy target creature an opponent controls that dealt
+      // damage this turn", never cast in nine rounds): at any other player's end step, a flash permanent whose own enters-trigger
+      // removes a creature of theirs worth it that is there now
+      { const fl = flashEtbKill(g, w.next ? 3 : 5, false); if (fl) return fl; }   // (it leaves a body too: a lower bar than a removal spell's)
       if (w.next) for (const o of offTurnFlash(g)) {   // (mix303 g9: a flash commander too)
         if (priority(g, o) <= 0) continue;
         const info = o.zone === 'command' ? g.castable(o, 'command') : handCast(g, o);

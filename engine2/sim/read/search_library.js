@@ -284,6 +284,10 @@ function searchWords(s, rd, e) {
   let orKw = null;
   { const om = /^(for (?:a|an) [a-z' -]+? card) or a card with ([a-z]+)\b/.exec(rest);
     if (om && FIND_KW.has(om[2])) { orKw = [om[2]]; rest = om[1] + rest.slice(om[0].length); } }
+  // a340 game 7 (Captain Kirk, Boldly Going): "a basic land card or a card named Starship Enterprise": that kind, or that name (find.orName)
+  let orName = null;
+  { const on = /^(for (?:a|an) [a-z' -]+? card) or a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b| and put\b)/.exec(rest);
+    if (on) { orName = on[2].trim(); rest = on[1] + rest.slice(on[0].length); } }
   rest = rest.replace(/^(for (?:a|an|one) [a-z ,'-]*?)cards? or (?:an? )?(?=(?:[a-z'-]+ ){0,3}cards?\b)/, '$1or ');
   // "up to two basic land cards and/or Gate cards" (Circuitous Route, Map the Frontier): either kind, any mix
   rest = rest.replace(/^(for (?:up to )?(?:two|three) [a-z ]*?)cards and\/or ([a-z]+) cards\b/, '$1or $2 cards');
@@ -322,6 +326,7 @@ function searchWords(s, rd, e) {
   if (rd._byNameOnly) { delete rd._byNameOnly; if (!find.nameOf && !find.sameName) { rd.unread = 'search zones: ' + zoneW; return rd; } }
   if (each) find.each = each;
   if (orKw) find.orKw = orKw;
+  if (orName) find.orName = orName;
   if (manaAlt) { find.alts = manaAlt.alts; desc.any = false; }
   if (desc.any && !find.sameName && !find.nameOf && !find.kw && !find.mvIn && !find.statOr && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.diffPowers && !find.shareColour && !find.notSelf && !find.shareSac) find.any = true;
   rd.find = find;
@@ -744,6 +749,9 @@ function read(e, a, def, done) {
   // chosen as it went on the stack (601.2c; rd.tpN of them), each searching their own library
   { const tp = /^each of them (?=(?:may )?searches )/.test(s) && /\bchoose (two|three|four) target players\. each of them (?:may )?searches\b/.exec(at);
     if (tp) { rd.tpN = numOf(tp[1]); s = s.replace(/^each of them /, 'target players '); } }
+  // "Any number of target players may each search their library for a basic land card, put it onto the battlefield under their
+  // control" (Turtle Tracks): the caster picks the players; only themself (an opponent's land is no gift to us): your own search
+  if (/^any number of target players may each search their library /.test(s)) s = s.replace(/^any number of target players may each search their library /, 'you may search your library ').replace(/ under their control\b/, ' under your control');
   // the sentence of another op that this effect continues ("Destroy target land. Its controller may search …"): only from the search on
   if (!/^(?:then )?(?:you |target players |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?search/.test(s)) {
     const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);
@@ -1047,6 +1055,7 @@ function fits(find, d, env) {
   if (!find || (find.any && !find.kw)) return true;   // (c5 Coralhelm Chronicler: "a card with a kicker ability", any card with that keyword)
   const hasKw = k => { const [n, p] = k.split(':'); const kws = d.keywords || new Map(); return p ? kws.has(n) && lc(kws.get(n)) === p : kws.has(n); };
   if (find.any) return find.kw.some(hasKw);
+  if (find.orName && lc(d.name) === find.orName) return true;   // (the named card, whatever its kind)
   if (find.alts && !find.alts.some(a => altFits(a, d)) && !(find.orKw && find.orKw.some(hasKw))) return false;
   if (find.mv) { const n = env.mv; if (n == null) return false; const v = d.mv || 0; if (find.mv.op === '<=' ? v > n : find.mv.op === '<' ? v >= n : find.mv.op === '>=' ? v < n : find.mv.op === '>' ? v <= n : v !== n) return false; }   // ('>': trip3 Lukka, read/reveal.js ref 'exiled')
   // (u mix285 g15: Renowned Weaponsmith's "a card named Heart-Piercer Bow or Vial of Dragonfire" found nothing with Vial of Dragonfire in

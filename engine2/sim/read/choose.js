@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // The choose part (P48): what "choose a color / a creature type / a card name / a number / an opponent / a card type" says,
 // read ONCE from the card's words into plain fields. Two places hold a choice:
 //
@@ -215,7 +216,7 @@ function readWords(w, e, a, def) {
   // read/replacement.js day) makes it day; the data's choose is that
   // t326 (Jace, Multiverse Architect): "<name> can be your commander." filed as a choice: a deck-building rule, nothing in play (as
   // read/restriction.js DECK_RULE)
-  if (a && (!a.kind || a.kind === 'static') && def && def.name && w === lc(def.name).split(' // ')[0] + ' can be your commander') return { form: 'by', by: 'deck_rule' };
+  if (a && (!a.kind || a.kind === 'static') && def && def.name && (w === lc(def.name).split(' // ')[0] + ' can be your commander' || (w === 'can be your commander' && lc(String(a.text || '')).replace(/\.$/, '').trim() === lc(def.name).split(' // ')[0] + ' can be your commander'))) return { form: 'by', by: 'deck_rule' };   // (a403 Sifa Grent: the data's words without the name)
   // online b44 / mix17 (Graham O'Brien, Nyssa of Traken): the data's words for Doctor's companion (702.124m: a deck-building rule; run.js pairs them)
   if (a && (!a.kind || a.kind === 'static') && def && def.keywords && def.keywords.has && def.keywords.has("doctor's companion") && /^(?:you can have two commanders if the other is the doctor|doctor'?s companion: may be a second commander alongside a time lord doctor)\.?$/.test(w)) return { form: 'by', by: 'deck_rule' };
   if (/^it becomes day(?: as (?:this [a-z]+|~) enters)?$/.test(w) && a && a.kind === 'replacement' && /^if it'?s neither day nor night, it becomes day as (?:this [a-z]+|~) enters\.?$/.test(String(a.text || '').toLowerCase().trim())) return { form: 'by', by: 'replacement' };
@@ -454,7 +455,7 @@ function readWords(w, e, a, def) {
   // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
   // T326 (Triarch Stalker): "Targeting Relay — At the beginning of combat on your turn, choose an opponent." with "… attacking the last
   // chosen player …": kept on the permanent, each choice replacing the last (obj.chosenPlayer, filter.js)
-  if (/^(?:[a-z' ]+ — )?at the beginning of combat on your turn, choose an opponent$/.test(t) && a && a.kind === 'triggered' && ((def && def.abilities) || []).some(b => b && b !== a && /\bthe last chosen player\b/i.test(String(b.text || '')))) return { form: 'player', kind: 'opponent', keep: true, secret: false };
+  if (MN.head(/at the beginning of combat on your turn, choose an opponent$/).test(t) && a && a.kind === 'triggered' && ((def && def.abilities) || []).some(b => b && b !== a && /\bthe last chosen player\b/i.test(String(b.text || '')))) return { form: 'player', kind: 'opponent', keep: true, secret: false };
   { const s = /^(?:then )?(?:you may )?(secretly )?choose (.+)$/.exec(t); const r = s ? phrase(s[2]) : null;
     // T344: "When this creature enters, secretly choose an opponent." (Stalking Leonin): the permanent keeps the player for its
     // other abilities ("the chosen player", "Reveal the player you chose"), chosen as the trigger resolves (608.2d, not a target)

@@ -115,8 +115,15 @@ function turnWhen(once, h, raw) {
   // T259: a "when you next cast …" head the cast trigger reader cannot read (a source's own power or name: the delayed trigger's
   // source is not the card) stays words: the delayed trigger would only record a gap as it is made
   if (once && event === 'cast_spell') { const h2 = require('./trigger_cast_spell').readHead(head + ', x.', null); if (!h2 || h2.unread || (h2.mvVsPower && !(powerSrc && h2.mvVsPower === '<=')) || h2.srcAttacking || (h2.adj && h2.adj.sharesSrc)) return null; }
-  return Object.assign({ k: 'turn_when', event, head, once }, powerSrc ? { powerSrc: true } : {});
+  // (m / u mix326 g21, Rite of Harmony: "Whenever a creature or enchantment you control enters this turn" made with the placeholder
+  // subject {or_self}: the kinds in its head are the subject's, for what reads the trigger's subject (effects.js turnWhen))
+  let subject = null;
+  if (event === 'etb') { const sm = /^(?:a|an|another|one or more) ([a-z ]+?) (?:(you control) )?enters?$/.exec(h);
+    const ws = sm ? sm[1].replace(/s$/, '').split(/,? or |, /).map(w => w.trim().replace(/s$/, '')) : [];
+    if (ws.length && ws.every(w => TURN_ETB_TYPES.has(w))) subject = Object.assign({ types: ws }, sm[2] ? { controller: 'you' } : {}, /^another /.test(h) ? { other: true } : {}); }
+  return Object.assign({ k: 'turn_when', event, head, once }, powerSrc ? { powerSrc: true } : {}, subject ? { subject } : {});
 }
+const TURN_ETB_TYPES = new Set(['creature', 'enchantment', 'artifact', 'land', 'planeswalker', 'permanent', 'battle']);
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 // T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
@@ -2454,6 +2461,15 @@ function parse(def) {
   for (const a of (def && def.abilities) || []) {
     const j = reflexSplit(a);
     if (j > 0 && !a.effects[j].rdReflex) { try { Object.defineProperty(a.effects[j], 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+    // (u mix452: Talion's Messenger's "draw a card, then discard a card. When you discard a card this way, put a +1/+1 counter on target
+    // Faerie you control", the data keeping "When you discard a card this way," in the counter's own words with no condition: with every
+    // Faerie under shroud the whole trigger was removed from the stack, its loot lost; Cait Sith, Fortune Teller's "When you exile a card
+    // this way" the same): such a step after the action it names (REFLEX_VERB) is that action's reflexive trigger (603.12), its target
+    // chosen once the action was done (not "When you play / cast a card this way", Fires of Mount Doom: later, if it is played)
+    for (let k = 1; k < (a.effects || []).length; k++) { const y = a.effects[k], p = a.effects[k - 1];
+      const m = y && !y.condition && y.op !== 'branch' && !y.rdReflex && /^when you (discard|exile|sacrifice|mill|reveal) (?:a card|one or more cards) this way,/.exec(lc(String(y.text || '')).trim());
+      const v = m && p && !p.condition && p.op !== 'branch' && REFLEX_VERB[p.op];
+      if (v && v.test(m[1]) && !a.effects.slice(0, k).some(x => x && x.rdReflex)) { try { Object.defineProperty(y, 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} } }
     // T34: "−2: Sacrifice a creature. When you do, <… any target …>" (Minsc & Boo) with the sacrifice filed as the ability's
     // cost: the effects from "When you do" on are the reflexive trigger (603.12), done once the creature was sacrificed
     // (rdReflex 'cost': effects.js runList reads ctx.sacrificed), their targets chosen then

@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part regenerate (P22, 9 Dec): which permanent gets a regeneration shield (701.19), read once when the card
 // is loaded. effects.js OPS.regenerate reads only `e.rd`:
 //
@@ -49,7 +50,7 @@ function read(e, a, def) {
   // "Regenerate Eron." (Eron the Relentless): the card's short name is ~
   const fix = x => x.replace(/^~ (?=target |another |each |all |enchanted |equipped |that |it$|them$)/, 'regenerate ').replace(/^regenerate (.+?)(\.?)$/, (m0, w, dot) => (short && w === short ? 'regenerate ~' + dot : m0));   // a card named Regenerate
   const ss = PD.sentencesOf((a && a.text) || e.text || '', def).map(fix).flatMap(x => x.split(/(?:, then | and (?=regenerate))/)).map(x => x.replace(/\.$/, '').replace(/^then /, '').replace(/^you may /, '').replace(/^if you do, /, '').trim())
-    .map(x => x.replace(/^(?:[a-z' ]+ — )?if [^,]+, also (?=regenerate\b)/, ''));   // P53: "Spell mastery — If …, also regenerate each other creature you control" (Dark Dabbling)
+    .map(x => x.replace(MN.head(/if [^,]+, also (?=regenerate\b)/), ''));   // P53: "Spell mastery — If …, also regenerate each other creature you control" (Dark Dabbling)
   const own = fix(PD.norm(e.text, def).replace(/\.$/, '').trim());
   const mine = ss.filter(x => /^regenerate\b/.test(x));
   const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'regenerate');

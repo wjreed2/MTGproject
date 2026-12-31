@@ -46,13 +46,24 @@ const textCache = new Map();
 function interpretText(text) {
   const key = lc(text).trim();
   if (textCache.has(key)) return textCache.get(key);
-  let rest = key;
+  let rest = key; const rest0 = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // twin (Padishah Emperor Shaddam IV: "target creature with the greatest power among creatures your opponents control"): the
   // greatest (or tied for it) among the creatures of the source's controller's opponents
   eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
     return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
+  // a382 (Riveteers Charm: "Target opponent sacrifices a creature or planeswalker they control with the greatest mana value among
+  // creatures and planeswalkers they control"): the greatest (or tied) among that controller's creatures and planeswalkers
+  eat(/^(?:they control )?with the greatest mana value among creatures and planeswalkers they control$/g, (g, o) => { const h = o.home || g, cp = x => h.isCreature(x) || x.def.types.has('planeswalker'); if (!cp(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
+    return h.bf.filter(x => (x.home || h) === h && !x.phasedOut && cp(x)).every(x => mv(x) <= v); });
+  // a384 (Shorecrasher Mimic: "Whenever you cast a spell that's both green and blue"): both colours (105.2)
+  { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, bm = /^(?:that'?s )?both (white|blue|black|red|green) and (white|blue|black|red|green)$/.exec(rest.trim());
+    if (bm) eat(/^.*$/g, (g, o) => { const cs = colsOf(o.home || g, o); return cs.includes(CW[bm[1]]) && cs.includes(CW[bm[2]]); }); }
+  // a310 game 85 (Gix's Command: "Each opponent sacrifices a creature with the greatest power among creatures they control", a gap):
+  // the creature's own controller's greatest (or tied for it): each player's sacrifice among their own creatures
+  eat(/^(?:with )?the greatest (power|toughness) among creatures (?:they control|that player controls)$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false;
+    const k = /toughness/.test(rest0) ? 'toughness' : 'power', v = h.chars(o)[k]; return h.bf.filter(y => (y.home || h) === h && h.isCreature(y)).every(y => h.chars(y)[k] <= v); });
   // b56 (The Muckslinger Gang: "Creature spells you control and creature cards you own in any zone other than the battlefield or the
   // stack get +3/+3"): never a permanent (the battlefield's are its other line's)
   eat(/^creature spells you control and creature cards you own in any zone other than the battlefield or the stack$/g, (g, o) => o.zone !== 'battlefield');
@@ -110,6 +121,14 @@ function interpretText(text) {
   // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
   // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more
   eat(/^\s*it \(the entering creature\)\s*$/g, (g, o, src, ref) => !ref || o === ref);
+  // (u mix422 g13, Gorbag of Minas Morgul: "Whenever a Goblin or Orc you control deals combat damage to a player, you may sacrifice it":
+  // the data's gloss "it — the Goblin or Orc that dealt the damage", a gap each time): the creature the trigger is about, the same way
+  eat(/^\s*it — the [a-z ]+? that dealt (?:the |combat )?damage\s*$/g, (g, o, src, ref) => !ref || o === ref);
+  // (u mix441-444, King Solomon's Frogs: "for each opponent, up to one target permanent that player controls", a gap 27 to 42 times a
+  // game; Tri-Sentinel, Haytham Kenway and the like the same words): the reader picks one per opponent (read/exile.js eachOpp); as a
+  // filter, the words say an opponent's permanent of that kind
+  eat(/^\s*for each opponent, (?:up to one )?target (?:(?:nonland |nontoken )?(?:creature|permanent|artifact|enchantment|planeswalker|land)(?: or (?:creature|permanent|artifact|enchantment|planeswalker|land))?) that (?:player|opponent) controls\b/g,
+    (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; return h !== me; });
   // (e3 Detention Vortex: "enchanted permanent's activated abilities": the ban's subject is the enchanted permanent; read/restriction.js reads the ban)
   eat(/(?<=\benchanted (?:permanent|creature|artifact|land))'s activated abilities$/g, null);
   // e3 (City in a Bottle, Golgothian Sylex, Apocalypse Chime): "with a name originally printed in the <set> expansion": a name first printed
@@ -268,8 +287,9 @@ function interpretText(text) {
     // "with no counters on it / them" (Heartless Act, Damning Verdict): no counter of any kind (122)
     eat(/\bwith no counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0));
     // "with total power and toughness 5 or less" (Cut Down): its power plus its toughness, now
-    { const tm = /\bwith total power and toughness (\d+) or (less|greater)\b/.exec(rest);
-      if (tm) { const n = +tm[1], less = tm[2] === 'less'; eat(/\bwith total power and toughness \d+ or (?:less|greater)\b/g, (g, o) => { const ch = (o.home || g).chars(o), t = ch.power + ch.toughness; return less ? t <= n : t >= n; }); } }
+    // (a316: Meek Attack's "a creature card with total power and toughness 5 or less", read without its "with", a gap)
+    { const tm = /(?:\bwith |^)total power and toughness (\d+) or (less|greater)\b/.exec(rest);
+      if (tm) { const n = +tm[1], less = tm[2] === 'less'; eat(/(?:\bwith |^)total power and toughness \d+ or (?:less|greater)\b/g, (g, o) => { const ch = (o.home || g).chars(o), t = ch.power + ch.toughness; return less ? t <= n : t >= n; }); } }
     // "permanents attached to creatures", "Auras attached to a land" (End Hostilities, Pyramids, Savaen Elves): attached to a
     // permanent of that type (301.5, 303.4)
     { const am = /\battached to (?:an? )?(creature|land|artifact|permanent)s?\b/.exec(rest);
@@ -404,6 +424,9 @@ function interpretText(text) {
   eat(/\bin (?:their|that player'?s) hand\b/g, (g, o) => o.zone === 'hand');   // e3 (Inquisition): the hand counted is that player's (quantity's count-of branch picks the player)
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
+  // a336 (Secret Tunnel: "Two target creatures you control that share a creature type"): each target one that shares a creature type
+  // with another creature its controller has (the pair itself is not compared: each is read alone)
+  eat(/^that share a creature type$/g, (g, o) => sharesType(o.home || g, o, false));
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   // T326 (Mistform Warchief: "Creature spells you cast that share a creature type with this creature cost {1} less"): the object
   // and the source (src: the permanent whose static it is) have a creature type in common, the source's as it is now (its
@@ -939,6 +962,24 @@ function interpretText(text) {
   // for it) among every creature on the battlefield (a permanent's mana value is its card's, 202.3)
   eat(/^with the greatest mana value$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
     return (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).every(hh => hh.bf.filter(x => hh.isCreature(x)).every(x => mv(x) <= v)); });
+  // (u mix416 g2, Riveteers Charm's "Target opponent sacrifices a creature or planeswalker they control with the greatest mana value
+  // among creatures and planeswalkers they control", a gap each time the words were matched; Soul Shatter, Flare of Malice, Break Under
+  // Pressure, End of the Hunt, Blot Out the same): the greatest (or least) among that permanent's controller's own permanents of those kinds
+  { const PL = { creatures: 'creature', planeswalkers: 'planeswalker', artifacts: 'artifact', enchantments: 'enchantment', lands: 'land', permanents: 'permanent', battles: 'battle' };
+    const KS = '(?:creatures|planeswalkers|artifacts|enchantments|lands|permanents|battles)';
+    const src0 = '^(?:(?:an? )?(?:creature|planeswalker|artifact|enchantment|land|permanent) )?(?:with )?the (greatest|highest|least|lowest) (mana value|power|toughness) among (' + KS + '(?:(?:,|,? and|,? or) ' + KS + ')*)(?: (?:they control|that player controls|its controller controls))?$';   // (their "they control" may be eaten before)
+    // (the whole words name whose: "they control" / "that player controls", that permanent's controller; not "you don't control", all
+    // of the others' together)
+    const m = new RegExp(src0.replace(')?$', ')$')).exec(key) && new RegExp(src0).exec(rest.trim());
+    if (m) {
+      const ks = m[3].split(/,? (?:and|or) |, /).map(w => PL[w.trim()]).filter(Boolean), most = m[1] === 'greatest' || m[1] === 'highest';
+      eat(new RegExp(src0.replace('^', '^\\s*').replace('$', '\\s*$'), 'g'), (g, o) => {
+        const h = o.home || g;
+        const kind = x => ks.some(k => (k === 'permanent' ? !!x.def.isPermanent : k === 'creature' ? h.isCreature(x) : x.def.types.has(k)));
+        const val = x => (m[2] === 'mana value' ? (x.def.mv || 0) : m[2] === 'power' ? h.chars(x).power : h.chars(x).toughness);
+        if (o.zone !== 'battlefield' || !kind(o)) return false;
+        const v = val(o);
+        return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (x.home || h) === h && kind(x)).every(x => (most ? val(x) <= v : val(x) >= v)); }); } }
   eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
   eat(/\bwith lesser power\b(?! than\b)/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant
@@ -996,6 +1037,11 @@ function interpretText(text) {
   eat(/^each creature returned this way$/g, (g, o) => { const T = g.table || g, rc = T.runCtx; return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^each of the created [a-z' -]+ tokens$/g, (g, o) => { const T = g.table || g, rc = T.runCtx; return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^each of them$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; if (ev && Array.isArray(ev.records) && ev.records.length) return ev.records.some(r => r.src === o); return !!(rc && rc.last && rc.last.includes(o)); });
+  // tw a318 (Triton Tactics' "tap each creature that was blocked by one of those creatures this turn", read by an Isochron Scepter's
+  // castable check, a gap at each seat): the attackers the running spell's targets blocked this turn (table.js blockedThisTurn; the
+  // tap itself is effects.js tap 'blocked_by_those')
+  eat(/^each creature that was blocked by one of those creatures this turn$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, tid = g.table ? g.table.turnId() : g.turnKey;
+    const those = (rc && rc.aimed) || []; return those.some(b => b && b.blockedThisTurn && b.blockedThisTurn.turn === tid && (b.blockedThisTurn.atts || []).includes(o)); });
   eat(/^those creatures targeted by the spell$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; return !!(ev && ev.obj && (ev.targets || []).includes(o)); });
   eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
@@ -1639,7 +1685,7 @@ function quantity(g, n, ctx, dflt) {
   // {C}": nothing before it in the ability; "that much" is the counters its cost removed (Game#activate ctx.removedCounters)
   else if (rda.what === 'carry' && !rda.step && ctx && ctx.activated && ctx.amount == null && ctx.removedCounters != null && /^remove one or more [^:]*\bcounters\b[^:]*:[^.]*\bthat much\b/i.test(String(ctx.abilityText || ''))) v = ctx.removedCounters;   // (T263: with a wrapper too, "an additional {B} for each …" plus 1)
   else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
-  else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : ctx && ctx.src && ctx.src.zone === 'battlefield' ? 0 : null;   // "half X", "twice X": X as paid (a permanent not cast: 0, 107.3m)
+  else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : ctx && ctx.src && (ctx.src.zone === 'battlefield' || ctx.src.isToken) ? 0 : null;   // "half X", "twice X": X as paid (a permanent not cast: 0, 107.3m; a312 game 32: a token copy of The Master of Keys gone by the legend rule too)
   else v = quantity0(g, rda.base ?Object.assign({}, n, { kind: 'variable', formula: rda.base }) : n, ctx, rda.base ? null : dflt);   // the wrapped words alone
   if (v == null && rda.what === 'carry') v = carried(ctx, g);
   // c5c34c (Arcee, Acrobatic Coupe): "Whenever you cast a spell that targets one or more creatures or Vehicles you control, put that many
@@ -1989,7 +2035,10 @@ function ownAmount(g, r, ctx) {
     else if (r.of === 'died' || thatEvt) o = ctx && ctx.evt && ctx.evt.obj;
     else if (r.of === 'exiledWay') { const L = ctx && (ctx.exiledWay || ctx.exiled); if (!L || !L.length) return 0; o = L[L.length - 1]; }
     else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0]));
-      if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
+      if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } }
+      // (a403: Joven and Chandler, "whenever an artifact is put into a graveyard from the battlefield, put … equal to that artifact's mana
+      // value"): with nothing the ability took or targeted, the trigger's own object
+      if (!o && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def) o = ctx.evt.obj; }
     if (!o || !o.def) return null;
     if (r.stat === 'mv') return mvNow(o);
     if (o.zone === 'battlefield') { const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat]); }
@@ -2194,7 +2243,13 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
     if (r.count === 'oppMaxDrawn') return Math.max(0, ...g.livingOpps().map(p => (p.game && p.game.you.drawnThisTurn) || 0));   // trip3 (Thought Sponge)
-    if (r.count === 'drewWho') return ctx && ctx.drewWhoWay ? new Set(ctx.drewWhoWay.filter(h => !r.opp || h !== g)).size : 0;   // T299 (Cut a Deal)
+    if (r.count === 'drewWho') {   // T299 (Cut a Deal)
+      if (ctx && ctx.drewWhoWay) return new Set(ctx.drewWhoWay.filter(h => !r.opp || h !== g)).size;
+      // (mix401 g2, Cut a Deal held at 0 cards in hand for turns: "each opponent draws a card, then you draw a card for each opponent who
+      // drew a card this way" weighed before the draw, the count 0): announced, the players living who would draw (opponents, or all)
+      if (ctx && ctx.announcing && g.table) { const hs = g.table.games.filter(h => !h.eliminated); return r.opp ? hs.filter(h => h !== g).length : hs.length; }
+      return 0;
+    }
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
     if (r.count === 'gyWayKind') { const rec = (ctx && (ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')))) || []; const k = r.kind; const T = ['land', 'creature', 'artifact', 'enchantment', 'permanent'];   // t326 (Volcanic Eruption)
       return rec.filter(o => o && o.def && o.zone === 'graveyard' && (k === 'permanent' ? true : T.includes(k) ? o.def.types.has(k) : (o.def.subLc || []).includes(k))).length; }
@@ -3566,7 +3621,8 @@ function evalRd(g, rd, ctx, src) {
     case 'kw_repeat': return true;   // b63 (Kathril): the branch itself checks each keyword (effects.js branch kw_repeat)
     case 'lki_nonland_creature': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; if (o.zone === 'battlefield') { const h = o.home || g; return !!h.isCreature(o) && !((h.chars(o).types || o.def.types).has('land')); } const v = o.lki; if (!v) return undefined; return !!v.creature && !v.land; }   // b48 (Princess Yue)
     case 'self_prepared': { if (!src || src.zone !== 'battlefield') return false; return rd.neg ? !src.prepared : !!src.prepared; }   // twin (722.3)
-    case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
+    // (a380 game 8: Claim Jumper blinked by Cloudshift, back before Leader's Talent's "if it had a counter on it": as it left, 603.10a)
+    case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? (ctx && ctx.evt && ctx.evt.obj === o && ctx.evt.to ? o.lki : null) : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) { if (o.zone === 'battlefield') return (o.home || g).chars(o).power !== o.def.basePower; return o.lastPower != null ? o.lastPower !== o.def.basePower : false; } return v.power !== o.def.basePower; }   // (c5c34c Jason Bright: no last-known record (it never was changed on the battlefield): its printed power)   // TLV.snapshot
     case 'nc_hurt_now': { const k = g.table ? g.table.turnId() : g.turnKey; return g.table ? g.livingOpps().some(p => p.game && p.game.ncHurtKey === k) : undefined; }   // twin a122 (Grim Repriser; Game#noteDealt)
     case 'nc_hurt_last': return g.table ? g.livingOpps().some(p => p.game && !!p.game.ncHurtLast) : undefined;   // tw a19 (Command the Stage; Table#_beginTurn)
@@ -5030,4 +5086,6 @@ function hasName(g, o, nm) { return !!(o && o.def && nm) && (o.def.name === nm |
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
 /** Are an object's words in the data only the source's own name for itself ("this creature", "~")? (a4 mix242 Necrosynthesis) */
 function selfWords(f) { return !!f && f.text != null && /^(?:this (?:creature|permanent|artifact|enchantment|land|planeswalker)|~)$/i.test(String(f.text).trim()); }
-module.exports = { selfWords, enteredNow, origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };
+// (u mix418 g3, Abigale: effects.js ownTargets) an object named only "that <noun>": a pointer back at an earlier step's object
+function thatWords(f) { return !!f && f.text != null && /^that (?:creature|permanent|artifact|land|planeswalker)$/i.test(String(f.text).trim()); }
+module.exports = { selfWords, thatWords, enteredNow, origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };

@@ -1189,7 +1189,9 @@ class Table {
           if (!ctx) continue;
           if (this.loopShortcut(g, q)) break;
           // 603.3d: a triggered ability that needs a target and has no legal one is removed from the stack (P36)
-          effects.announce(g, q.rec.a.effects, ctx);
+          { const ew = q.src && q.src.etbWant && q.rec.a.trigger && q.rec.a.trigger.event === 'etb' ? q.src.etbWant : null; if (ew) q.src.etbWant = null;
+            const w0 = g.wantTarget; if (ew && ew.zone === 'battlefield') g.wantTarget = ew;
+            try { effects.announce(g, q.rec.a.effects, ctx); } finally { if (ew) g.wantTarget = w0; } }
           // (only when nothing was chosen: the announce step is the judge of what it could pick)
           if (!(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.tpPick && ctx.tpPick.size) && !(ctx.anyPick && ctx.anyPick.size) && !ctx.aim && g.targetsAvailable && !g.targetsAvailable(q.rec.a.effects || [], q.src)) { g.note(`    ${q.src.def.name}'s trigger has no legal target: removed from the stack`); continue; }
           g.becameTargets(g.aimedBy(ctx), null, ctx);
@@ -1272,6 +1274,7 @@ class Table {
           const top = this.stack[this.stack.length - 1];
           v.note(top ? `responds to ${top.g === v ? 'their own' : top.g.name + "'s"} ${top.kind === 'spell' ? top.obj.def.name : top.label + (top.trigger ? ' trigger' : ' ability')}:`
             : this.step === 'attackers' ? `after ${this.active.name} declares attackers:` : this.step === 'blockers' ? 'after blockers are declared:' : this.step === 'end' ? `at the end of ${this.active === v ? 'their own' : this.active.name + "'s"} turn:` : 'at instant speed:');
+          if (act.etbWant && act.obj) act.obj.etbWant = act.etbWant;   // (pilot instantAction: what its enters-trigger is aimed at)
           if (act.rec && act.hand) v.activateFromHand(act.obj, act.rec, act.info); else if (act.rec) v.activate(act.obj, act.rec, act.info); else v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
           this.holder = v; acted = true;
           break;

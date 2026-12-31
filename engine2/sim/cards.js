@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./read/mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // engine2/sim — turn a CardIR (+ oracle row) into a CardDef the kernel can run.
 // Pure. Tolerant of the LLM-extracted IR's inconsistencies ("R" vs "{R}", "creature" vs
 // "Creature — Goblin"); anything it cannot normalise is left for the kernel to skip + log.
@@ -82,6 +83,31 @@ const KEYWORDS_SPELLED = new Map([
   ['transfigure', 'activated'],   // T326 (Fleshwrither): 702.71a, the data's "Transfigure {cost}" record (sacrifice it; search for the same mana value)
 ]);
 /** Does the card data spell keyword `k` out as an ability of its own (KEYWORDS_SPELLED)? */
+// The kind of a lone "target <kind>" in an effect's words, for a target the data filed without an object (cards.js load walk):
+// "Target creature gets +2/+2" -> { types: ['creature'] }; "target creature or planeswalker you control" -> both, yours. Null for
+// two targets, "any target", players, spells and cards in zones (those carry their own reading).
+const NOOBJ_KINDS = new Set(['creature', 'permanent', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle']);
+// "Return target <card> from <a> graveyard …" with one "target" in the words: one target card (cards.js load walk, a count the data left out)
+function noCountTarget(text) { const t = String(text || '').toLowerCase(); return (t.match(/\btarget\b/g) || []).length === 1 && /^return target [a-z ,'-]*?cards? (?:with [^.]*? )?from (?:your|a|an opponent's) graveyard\b/.test(t); }
+// "put a creature or Vehicle card from your hand onto the battlefield" -> { types: ['creature', 'vehicle'] } (filter.js matches a subtype
+// filed among the types as that subtype, any of them); null when a word is neither a card type nor a subtype
+const HAND_PUT_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent']);
+function handPutKinds(text) {
+  const m = /^(?:you may )?put an? ([a-z]+(?:(?:,| or|, or) [a-z]+)*) card from your hand onto the battlefield\.?$/.exec(String(text || '').toLowerCase().trim());
+  if (!m) return null;
+  const ws = m[1].split(/,? or |, /).map(w => w.trim()).filter(Boolean), isSub = require('./read/filter').isSub;
+  if (!ws.length || !ws.every(w => HAND_PUT_TYPES.has(w) || isSub(w))) return null;
+  return { types: ws };
+}
+function noObjectTarget(text) {
+  const t = String(text || '').toLowerCase();
+  if ((t.match(/\btarget\b/g) || []).length !== 1 || /\bany target\b|\btarget (?:player|opponent|spell|card)\b|\bor player\b/.test(t)) return null;
+  const m = /\btarget ([a-z]+)(?:(?:,| or| and\/or) ([a-z]+))?(?:'s)?(?: (you control|an opponent controls|you don't control))?\b/.exec(t);
+  if (!m || !NOOBJ_KINDS.has(m[1]) || (m[2] && !NOOBJ_KINDS.has(m[2])) || /^ (?:card|spell)s?\b/.test(t.slice(m.index + m[0].length))) return null;
+  const ob = { types: [m[1]].concat(m[2] ? [m[2]] : []) };
+  if (m[3] === 'you control') ob.controller = 'you'; else if (m[3]) ob.controller = 'opp';
+  return ob;
+}
 function keywordSpelled(def, k) {
   const kind = KEYWORDS_SPELLED.get(k), re = new RegExp('^\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
   const faces = [def].concat(def.backDef || [], def.frontDef || []);
@@ -1698,6 +1724,15 @@ function castOptions(def, entry) {
     // the data's object (sub Hero, other) has no "all" and no words; the words say each. Finneas, Ace Archer's "on each other creature
     // you control that's a token or a Rabbit" the same)
     if (f && !f.all && !e.target.n_targets && e.op === 'put_counter' && /\bcounters? on each (?!of\b)/i.test(String(e.text || '')) && !/\btarget\b|\bthis way\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
+    // (u mix389 g12: Tifa's Limit Break, "Target creature gets +2/+2", cast with no creature on the battlefield: the data's target has
+    // no object, so any target, a player too, looked legal (601.2c). One "target <kind>" in the words, not "any target": that kind)
+    if (e.target && e.target.n_targets && !e.target.object && (e.target.who === 'any' || !e.target.who)) { const ob = noObjectTarget(e.text); if (ob) e.target = Object.assign({}, e.target, { object: ob }); }
+    // (u mix303 g12 and two more: Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your graveyard
+    // to the battlefield tapped" chosen with no such card: the data's target has no count, so none was needed (601.2c))
+    // (u mix350 g15: Oviya, Automech Artisan's "You may put a creature or Vehicle card from your hand onto the battlefield" put a Forest
+    // onto the battlefield: the data's put from hand has no object, its kinds only in the words): the kinds of those words
+    if (e.op === 'play_from_zone' && e.zone_from === 'hand' && e.zone_to === 'battlefield' && !(e.target && e.target.object)) { const ob = handPutKinds(e.text); if (ob) e.target = Object.assign({}, e.target || { who: 'you' }, { object: ob }); }
+    if ((e.op === 'reanimate' || e.op === 'return_from_gy') && e.target && !e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && !e.target.object.all && noCountTarget(e.text)) e.target = Object.assign({}, e.target, { n_targets: 1 });
     walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o);
   } })((r.a && r.a.effects) || []);
   // "Choose one. If you control a commander as you cast this spell, you may choose both instead." (Jeska's Will): the data
@@ -1852,7 +1887,9 @@ const copyFace = d => (d && (d.bestowed || d.becameAura) && d.formBase ? d.formB
 // Changeling: every creature type. Any subtype word that is not a land, artifact, enchantment or spell type counts.
 const NON_CREATURE_SUBS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'desert', 'gate', 'cave', 'sphere', 'lair', 'locus', 'mine', 'tower', 'power-plant', 'urza\'s', 'town',
   'equipment', 'vehicle', 'treasure', 'food', 'clue', 'blood', 'gold', 'map', 'powerstone', 'incubator', 'fortification', 'contraption', 'attraction', 'junk', 'spacecraft',
-  'aura', 'saga', 'class', 'curse', 'shrine', 'cartouche', 'role', 'room', 'case', 'rune', 'background', 'shard', 'arcane', 'trap', 'adventure', 'lesson', 'omen', 'siege']);
+  'aura', 'saga', 'class', 'curse', 'shrine', 'cartouche', 'role', 'room', 'case', 'rune', 'background', 'shard', 'arcane', 'trap', 'adventure', 'lesson', 'omen', 'siege',
+  // card types and supertypes are never creature types (a changeling is no instant: Maestros Ascendancy's "instant or sorcery")
+  'instant', 'sorcery', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred', 'tribal', 'legendary', 'basic', 'snow', 'world']);
 class EveryType extends Array {
   static get [Symbol.species]() { return Array; }
   includes(x) { return Array.prototype.includes.call(this, x) || (typeof x === 'string' && !NON_CREATURE_SUBS.has(x)); }
@@ -1909,6 +1946,9 @@ function finishDef(def) {
     const a0 = def.abilities.find(a => a && a.kind === 'static' && /^sacrifice any number of lands\. /i.test(String(a.text || '')));
     if (a0 && !(a0.effects || []).some(e => e && e.op === 'sacrifice_forced')) { a0.effects = [{ op: 'sacrifice_forced', text: 'Sacrifice any number of lands.', target: { who: 'you', object: { types: ['land'], controller: 'you' } } }].concat(a0.effects || []); def.additional = []; }
   }
+  // a370 game 10 (Omnipresence): "You may cast spells with mana value less than or equal to the number of creatures you control from
+  // your hand without paying their mana costs" filed as a play_from_zone with a condition: Omniscience up to a count (read/cost.js omni)
+  for (const a of def.abilities || []) if (a && a.kind === 'static' && /^you may cast spells with mana value less than or equal to the number of creatures you control from your hand without paying their mana costs\.?$/i.test(String(a.text || '').trim())) a.effects = [{ op: 'cost_reduction', text: a.text }];
   // trip3 (Rhuk, Hexgold Nabber): "Whenever an equipped creature you control other than ~ attacks or dies, …" filed as an attack trigger
   // only: its dies half, the same ability as its own record (read/trigger_attack.js pair 'dies'; read/trigger_leave.js pair 'attack')
   for (const a of def.abilities.slice()) {
@@ -2175,7 +2215,7 @@ function finishDef(def) {
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
     // trip3 (Shinryu, Transcendent Rival): "When the chosen player loses the game, …" filed as a state trigger: the player_lost event
     // (Table#eliminate) of the player the permanent chose (obj.chosenPlayer; Game#_emit who 'chosen')
-    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && /^(?:[a-z' ]+ — )?when the chosen player loses the game, /i.test(String(a.text || '').trim()) && (def.abilities || []).some(b => b && b !== a && /\bchoose an opponent\b/i.test(String(b.text || '')))) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'chosen' };
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && MN.head(/when the chosen player loses the game, /, 'i').test(String(a.text || '').trim()) && (def.abilities || []).some(b => b && b !== a && /\bchoose an opponent\b/i.test(String(b.text || '')))) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'chosen' };
     // a306 g36 (Miss Highwater): "Whenever ~ deals combat damage to a player who doesn't have a contract counter, they may discard their
     // hand. If they do, they draw seven cards and get a contract counter. For as long as they have a contract counter, when they lose the
     // game, for each artifact and creature they controlled, create a token that's a copy of it.": one step (effects.js contract_wheel);
@@ -2984,7 +3024,7 @@ function keywordTriggers(def) {
       const t = e.text, tg = { who: 'any', object: Object.assign({ types: ['permanent'] }, /\bor suspended card\b/i.test(t) ? { orSusp: true } : {}), n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
     // e2 (Arcade Gannon): "Once during each of your turns, you may cast an artifact or Human spell from your graveyard with mana value
     // less than or equal to …" filed as a modal of one permission per kind: the one standing permission (read/play_from_zone.js)
-    if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).every(x => x && x.op === 'play_from_zone')) && /^(?:[a-z' ]+ — )?once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)+ spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.a.text || '').trim())) {
+    if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).every(x => x && x.op === 'play_from_zone')) && MN.head(/once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)+ spell from your graveyard with mana value less than or equal to [^.]+\.?$/, 'i').test(String(r.a.text || '').trim())) {
       for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'play_from_zone', zone_from: 'graveyard', target: { who: 'you' }, text: String(r.a.text).trim() }); }
     // e2 (Jhoira's Timebug): "If that permanent or card has a time counter on it, you may remove a time counter from it or put another
     // time counter on it." filed as a branch on a two-mode modal: one put_counter (read/put_counter.js 'time_one')

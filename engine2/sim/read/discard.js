@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part discard (P18, 9 Dec): every wording decision about an effect that makes a player discard is made here,
 // once, when the card is loaded. The handler (effects.js OPS.discard) reads only the fields written under `e.rd`. (Discard as
 // a COST is not this part: activated abilities' costs are P11, additional and alternative costs P32. Connive, recruit and
@@ -233,7 +234,7 @@ function classify(e, rd, w0, at, def, a) {
   // to a player, draw a card, then discard a card."): the ability belongs to the permanent that has it
   { const qm = /\b(?:ha(?:s|ve)|gains?) "(.+?)"?\.?$/.exec(w); if (qm && /\bdiscard/.test(qm[1])) { w = qm[1].replace(/"$/, '').replace(/\.$/, ''); if (/^[^"]*?:\s/.test(w)) w = w.replace(/^[^"]*?:\s+/, ''); rd.granted = w; } }
   // a die-roll row or an ability word
-  w = w.replace(/^\d+(?:—\d+)? \| /, '').replace(/^[a-z' ]+ — /, '');
+  w = w.replace(/^\d+(?:—\d+)? \| /, '').replace(MN.HEAD, MN.cut);
   // a trigger head left in the clause ("when this creature enters, each opponent discards a card")
   w = w.replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '');
   // a draw before it in the same sentence (the data holds the draw as its own effect): "draw two cards, then discard a card"
