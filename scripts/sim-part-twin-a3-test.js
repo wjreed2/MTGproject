@@ -1509,5 +1509,12 @@ row('Displacer Kitten, own spell\'s target', () => {
   check('Wall of Omens not exiled; Giant Growth does not fizzle', !log.some(l => /exile Wall of Omens|Giant Growth fizzles/.test(l)), log.filter(l => !/Δ/.test(l)));
 });
 
+console.log('Steal the Show\'s rummage is aimed at us and pitches the spare land it was chosen for (a3652 game 78: aimed at an opponent with no hand, nothing discarded)');
+row('Steal the Show, rummage', () => {
+  const { log, g } = turn(['Hill Giant', 'Steal the Show', 'Craw Wurm', 'Mountain x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Mountain', 4); H.put('me:Steal the Show', 'hand'); H.put('me:Craw Wurm', 'hand'); H.put('me:Mountain', 'hand'); H.put('me:Mountain', 'hand'); });
+  // (hand: Craw Wurm, the turn's draw and the rummage's draw)
+  check('cast; we discard a Mountain and draw one', log.some(l => /cast Steal the Show/.test(l)) && log.some(l => /me discards Mountain/.test(l)) && g.you.hand.length === 3, [log.filter(l => /Steal|discard|draw/.test(l)), g.you.hand.map(o => o.def.name)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

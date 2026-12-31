@@ -5161,7 +5161,14 @@ function makePilot(options) {
     /** "Discard up to two cards, then draw that many" / "discard any number of cards": only cards it would not miss (P18). */
     chooseDiscardUpTo(g, n, opts) {
       const only = opts && opts.only;
-      const cheap = g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+      const cheap = g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b));
+      // tw a3652 game 78 (Steal the Show's "Target player discards any number of cards, then draws that many", chosen for the spare land
+      // in hand, effects.estimate, then nothing discarded): the lands beyond the six a hand wants in play go too
+      { const inPlay = g.bf.filter(o => o.def.isLand && !g.isForeign(o)).length, src = opts && opts.src;
+        const lands = g.you.hand.filter(o => o !== src && o.def.isLand && (!only || only(o)) && !cheap.includes(o)).sort((a, b) => keepValue(g, a) - keepValue(g, b));
+        const spare = Math.max(0, lands.length + cheap.filter(o => o.def.isLand).length - Math.max(0, 6 - inPlay)) - cheap.filter(o => o.def.isLand).length;
+        if (spare > 0) cheap.push(...lands.slice(0, spare)); }
+      cheap.splice(n);
       const pay = discardWayPick(g, opts && opts.src, only);
       return pay && !cheap.some(o => o === pay) ? [pay].concat(cheap).slice(0, n) : cheap;
     },
