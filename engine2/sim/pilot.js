@@ -1373,6 +1373,12 @@ function makePilot(options) {
     if (!e || !g || !g.bf) return false;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
+    // tw a3666 game 40 (Rites of Initiation cast in the first main phase with only a new Snail token: "Discard any number of cards at
+    // random. Creatures you control get +1/+0 … for each card discarded this way", none discarded): our discard of any number at
+    // random that chooseRandomDiscardN would make none, and what it counts
+    if (e.op === 'discard' && e.target && e.target.who === 'you' && e.n && e.n.kind === 'variable' && /^any number of cards$/i.test(String(e.n.formula || '').trim()) && /\bat random\b/i.test(String(e.text || '')) && g.pilot && g.pilot.chooseRandomDiscardN) {
+      let k = 1; try { k = g.pilot.chooseRandomDiscardN(g, Math.max(1, g.you.hand.length - 1), ctx && ctx.src) | 0; } catch (_) { k = 1; } if (k <= 0) return true; }
+    if (prevDead && e.op === 'pump' && e.n && e.n.kind === 'variable' && /\bdiscarded this way$/i.test(String(e.n.formula || '').trim())) return true;
     // tw a408 game 41 (Self-Destruct, "Target creature you control deals X damage to any other target and X damage to itself, where X is
     // its power", cast with only PuPu UFO, a 0/4): damage dealt by a creature of ours, by its power, with none of ours that has power
     if (e.op === 'damage' && e.rd && ((e.rd.from === 'aim_own' && e.rd.fromAim && e.rd.fromAim.mine) || (e.rd.from === 'prev' && e.rd.ownQual && prevDead)) && !e.rd.amount && /\bwhere x is its power\b/i.test(String((e.n && e.n.formula) || ''))

@@ -1574,5 +1574,14 @@ row('Iron Man, Titan of Innovation', () => {
   }
 });
 
+console.log('Rites of Initiation is not cast when it would discard nothing (a3666 game 40: cast in the first main phase with only a new Snail token to attack: nothing discarded, the card lost)');
+row('Rites of Initiation', () => {
+  for (const two of [false, true]) {
+    const { log } = turn(['Rites of Initiation', 'Hill Giant', 'Gray Ogre', 'Divination', 'Mountain x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Mountain', 2); H.put('me:Hill Giant').sick = false; if (two) H.put('me:Gray Ogre').sick = false; H.put('me:Divination', 'hand'); H.put('me:Rites of Initiation', 'hand'); });
+    const cast = log.some(l => /cast Rites of Initiation/.test(l));
+    check(two ? 'two attackers: cast' : 'one attacker: not cast', two ? cast : !cast, log.filter(l => /Rites|discard/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
