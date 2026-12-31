@@ -26433,6 +26433,19 @@ function runList0(g, list, ctx) {
         if (objs.length) later(g, ctx, 'combat', () => objs.forEach((o, i) => { if (o.zone === 'battlefield' && (o.bfEntries || 0) === at[i]) { (o.home || g).sacrifice(o); g.note(`    ${o.def.name} is sacrificed (end of combat)`); } }));
         ctx.prevDid = objs.length > 0; continue;
       }
+      // a358 game 38 (Mana Chains: 'Enchanted creature has "Cumulative upkeep {1}."', its reminder filed as an age counter and "sacrifices
+      // it unless they pay its upkeep cost {1} for each age counter on it"): the creature's controller pays that cost once for each age
+      // counter (702.24a; the AI while it is two mana or less, as for a printed cumulative upkeep), else sacrifices it
+      if (r === null && e.op === 'sacrifice_forced' && /^unless they pay its upkeep cost ((?:\{[0-9a-z/]+\})+) for each age counter on it$/i.test(String(e.condition.text || '').trim())) {
+        if (ctx.announcing) continue;
+        const s = ctx.src, h = s && (s.home || g); if (!s || s.zone !== 'battlefield' || !h) { ctx.prevDid = false; continue; }
+        const each = parseCost(/((?:\{[0-9a-z/]+\})+)/i.exec(e.condition.text)[1].toUpperCase()), age = (s.counters || {}).age || 0;
+        const total = { generic: each.generic * age, pips: [], mv: (each.mv || 0) * age }; for (let i = 0; i < age; i++) total.pips.push(...each.pips);
+        let plan = total.generic + total.pips.length === 0 ? true : (h.isHuman || h.pilot.chooseMayPay || total.generic + total.pips.length <= 2) ? (h.livePlan ? h.livePlan(total, null) : h.planPay(total)) : null;
+        if (plan && plan !== true && h.pilot.chooseMayPay && !h.pilot.chooseMayPay(h, { src: s }, { mana: (total.generic ? '{' + total.generic + '}' : '') + total.pips.map(x => '{' + x + '}').join('') + ' (cumulative upkeep)' })) plan = null;
+        if (plan) { if (plan !== true) h.pay(plan); h.note(`    pay cumulative upkeep (${total.generic + total.pips.length}) for ${s.def.name}`); ctx.prevDid = false; continue; }
+        h.note('    cumulative upkeep not paid'); h.sacrifice(s); ctx.prevDid = true; continue;
+      }
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
     }

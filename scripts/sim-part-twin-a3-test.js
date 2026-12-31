@@ -1201,5 +1201,18 @@ row('Steel Hellkite, pump before combat', () => {
   }
 });
 
+console.log('A granted "Cumulative upkeep {1}." is paid once for each age counter, or the creature is sacrificed; no gap (a358 game 38: Mana Chains on a Zendikon land, a gap each upkeep)');
+row('Mana Chains', () => {
+  for (const lands of [3, 0]) {
+    const H = mk({ me: ['Hill Giant', 'Island x20'], op: ['Plains x8', 'Mana Chains', 'Shivan Dragon'], op2: ['Plains x8'] }, { ai: true, cards }); const og = H.G('op');
+    const sd = H.put('op:Shivan Dragon'); for (let i = 0; i < lands; i++) H.put('op:Plains');
+    const ch = og.you.library.find(o => o.def.name === 'Mana Chains') || og.you.hand.find(o => o.def.name === 'Mana Chains');
+    og.move(ch, 'battlefield'); ch.attachedTo = sd; og.dirty(); H.settle();
+    H.turn('me', {}); H.turn('op', {}); H.turn('op2', {}); H.turn('me', {}); H.turn('op', {});
+    if (lands) check('with mana: paid twice ({1}, then {2}); it stays; no gap', H.log(/pay cumulative upkeep/, 9).length === 2 && sd.zone === 'battlefield' && !H.skips().length, [H.log(/cumulative/, 9), H.skips()]);
+    else check('no mana: not paid, sacrificed; no gap', sd.zone === 'graveyard' && !H.skips().length, [sd.zone, H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
