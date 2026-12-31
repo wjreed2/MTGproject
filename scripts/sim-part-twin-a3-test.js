@@ -1845,5 +1845,17 @@ row("Anzrag's Rampage", () => {
   check('back in hand at the next end step', !!hg && hg.zone === 'hand', hg && hg.zone);
 });
 
+console.log('A cast trigger that only adds mana is no payoff for a ritual (a888 game 30: Seething Song cast under Birgi, God of Storytelling with nothing it could buy)');
+row('Seething Song', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Seething Song', 'Birgi, God of Storytelling // Harnfel, Horn of Bounty', 'Shivan Dragon', 'Mountain x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Birgi, God of Storytelling // Harnfel, Horn of Bounty'); H.put('me:Seething Song', 'hand'); if (giant) H.put('me:Shivan Dragon', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const ss = log.some(l => /cast Seething Song/.test(l));
+    if (!giant) check('alone in hand under Birgi: kept', !ss, log);
+    else check('with Shivan Dragon: cast, so the Dragon is cast too', log.some(l => /cast Shivan Dragon/.test(l)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

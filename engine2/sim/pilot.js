@@ -661,6 +661,9 @@ function makePilot(options) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
       if (gone && src === gone) continue;
+      // (a888 game 30: Seething Song cast under Birgi, God of Storytelling, "Whenever you cast a spell, add {R}. Until end of turn, you
+      // don't lose this mana as steps and phases end.", with nothing it could buy): a trigger that only adds mana is no payoff of its own
+      if ((rec.a.effects || []).length && rec.a.effects.every(e => e && (e.op === 'add_mana' || (e.op === 'restriction' && e.restriction_kind === 'mana_persists')))) continue;
       let sub = rec.a.trigger.subject;
       // T289: "… spell with a single target" / "that targets …" is the cast reader's (read/trigger_cast_spell.js targets), not a
       // filter word (filter.js would log it as a gap): judged by the spell's types here, by its targets as it is cast
