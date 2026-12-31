@@ -3586,5 +3586,27 @@ row('Kirri, Talented Sprout: other Plants and Treefolk of ours get +2/+0', () =>
   check('the Treefolk +2, the Bears not', g.chars(t).power === p0 + 2 && g.chars(b).power === 2, [p0, g.chars(t).power, g.chars(b).power]);
 });
 
+
+// card lock (31 Dec, twin push: the deck games no longer showed these work; each played by name at a table)
+row('Battered Golem: untapped when an artifact enters', () => {
+  const H = table(['Battered Golem', 'Ornithopter', 'Island x20']);
+  const b = H.put('me:Battered Golem'); b.tapped = true; H.put('me:Ornithopter');
+  check('untapped by the Ornithopter entering', !b.tapped, H.log(/Golem|untap/, 4));
+});
+row('Tide of War: a block flips a coin; won, the blocker is sacrificed; lost, the blocked attacker', () => {
+  const seen = new Set();
+  for (let s = 0; s < 6 && seen.size < 2; s++) {
+    const H = table(['Tide of War', 'Craw Wurm', 'Forest x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    H.put('me:Tide of War'); const w = H.put('me:Craw Wurm'); w.sick = false; const gb = H.put('op:Grizzly Bears');
+    for (let i = 0; i < s; i++) g.rng();
+    H.turn('me', { attack: [['me:Craw Wurm', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Craw Wurm' } } });
+    const log = H.log(/./, 99999), won = did(log, /coin flip: won/), lost = did(log, /coin flip: lost/);
+    if (won) { seen.add('won'); check(`seed ${s} won: the Bears sacrificed, the Wurm kept`, gb.zone !== 'battlefield' && w.zone === 'battlefield', [gb.zone, w.zone]); }
+    if (lost) { seen.add('lost'); check(`seed ${s} lost: the Wurm sacrificed`, w.zone !== 'battlefield', w.zone); }
+    if (!won && !lost) check(`seed ${s}: the block flips a coin`, false, H.log(/Tide|flip|block/i, 6));
+  }
+  check('both outcomes seen', seen.size === 2, [...seen]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

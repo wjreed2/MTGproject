@@ -1,6 +1,8 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
+    "Battered Golem": { "test": "scripts/sim-part-twin-test.js", "why": "twin 31 Dec (push card lock, edhrec-magda-outlaws): played by name (tapped, untapped by an Ornithopter entering); the deck game shifted and no longer had an artifact enter while the Golem was tapped" },
+    "Tide of War": { "test": "scripts/sim-part-twin-test.js", "why": "twin 31 Dec (push card lock, edhrec-krark-coinflip): played by name (a block flips a coin: won, the blocker sacrificed; lost, the blocked attacker); the deck game shifted and no longer had a block with Tide of War out" },
     "The Gaffer": { "test": "scripts/sim-part-twin-test.js", "why": "twin 30 Dec (push card lock, weak-samwise-food): played by name (a card at the end step after 3 life gained this turn, none without); the deck game shifted and no longer gained 3 in a turn with The Gaffer out" },
     "Kirri, Talented Sprout": { "test": "scripts/sim-part-twin-test.js", "why": "twin 30 Dec (push card lock, precon-yuma-deserts): played by name (another Treefolk of ours +2/+0, a Bear not); the deck game shifted and no longer had another Plant or Treefolk beside Kirri" },
     "Misdirection": { "test": "scripts/sim-part-twin-test.js", "why": "twin 30 Dec (push card lock, yuriko-ninjas): played by name (the opponent's Lightning Bolt at us moved to another target); the deck game no longer casts it since a retarget spell waits for a single-target spell on the stack (601.2c)" },
