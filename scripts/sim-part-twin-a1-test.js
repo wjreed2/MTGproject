@@ -1675,5 +1675,13 @@ row('Primeval Spawn', () => {
   const ps = H.put('me:Primeval Spawn', 'hand'), hg = H.put('me:Hill Giant', 'hand');
   check('a free cast of it is held, of Hill Giant not', g.pilot.freeCastGate(g, ps) === true && !g.pilot.freeCastGate(g, hg), [g.pilot.freeCastGate(g, ps), g.pilot.freeCastGate(g, hg)]);
 });
+console.log('"Exile the top card of your library: put X +1/+1 counters, where X is the exiled card\'s mana value" counts the card the cost exiled (a523 game 6: Phyrexian Devourer stayed 1/1 through 20 activations)');
+row('Phyrexian Devourer', () => {
+  const H = table(['Phyrexian Devourer', 'Hill Giant', 'Swamp x8']); const g = H.G('me');
+  const pd = H.put('me:Phyrexian Devourer'); pd.sick = false;
+  const lib = g.you.library, hg = lib.find(o => o.def.name === 'Hill Giant'); lib.splice(lib.indexOf(hg), 1); lib.unshift(hg);
+  const ok = H.activate('me:Phyrexian Devourer');
+  check('Hill Giant exiled (mana value 4): four +1/+1 counters', !!ok && hg.zone === 'exile' && (pd.counters || {})['+1/+1'] === 4, [ok, hg.zone, pd.counters, H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
