@@ -2389,5 +2389,17 @@ row('Invoke Prejudice', () => {
   }
 });
 
+console.log('"Untap target creature. It gets +2/+2" is a combat trick; a kicked-only cast trigger needs the kicker paid (a837 game 19: Gift of Growth cast unkicked in main 1 on a summoning-sick Hallar, the Firefletcher)');
+row('Gift of Growth', () => {
+  for (const lands of [3, 5]) {
+    const { H, log } = turn(['Gift of Growth', 'Hallar, the Firefletcher', 'Hill Giant x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', lands); H.put('me:Hallar, the Firefletcher'); H.put('me:Gift of Growth', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const ci = log.findIndex(l => /cast Gift of Growth/.test(l)), ai = log.findIndex(l => /attack with/.test(l));
+    if (lands === 3) check('3 lands (no kicker): held for combat, not cast before the attack', ai >= 0 && (ci < 0 || ci > ai), log);
+    else check('5 lands: cast kicked before combat (Hallar\'s trigger: 1 to each opponent)', ci >= 0 && /kicked/.test(log[ci]) && (ai < 0 || ci < ai) && H.G('op2').you.life <= 39, [log, H.life()]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

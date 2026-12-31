@@ -615,6 +615,9 @@ function makePilot(options) {
       // c5c34c (The Twelfth Doctor "whenever you copy a spell"; Lullmage Mentor "whenever a spell or ability you control counters a spell",
       // the cast reader's alias): not set off by a cast
       if (rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch) continue;
+      // (a837 game 19: Hallar, the Firefletcher's "Whenever you cast a spell, if that spell was kicked" set off, as the pilot saw it, by
+      // Gift of Growth cast unkicked in a first main phase): a kicked-only trigger fires only if this cast pays the kicker
+      if (/^if (?:that|the|it) spell was kicked$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) { let info = null; try { info = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { info = null; } if (!(info && info.kicks > 0)) continue; }
       // tw r12 game 13 (Zada, Hedron Grinder's "Whenever you cast an instant or sorcery spell that targets only Zada" counted as the
       // payoff for Mana Geyser and Battle Hymn, cast with nothing to spend their mana on): a trigger on what a spell targets is not
       // set off by a spell with no target
@@ -955,9 +958,13 @@ function makePilot(options) {
         if (pw.every(Boolean) && pw.some(x => x.t === null || x.t < 0)) { to1 = true; es = [Object.assign({}, arms[0], { pump: { p: Math.min(...pw.map(x => x.p)), t: -1 } })]; }
       }
       if (!es.some(e => effects.isPhantom(e) || e.op === 'damage' || e.op === 'counter_spell' || (ex('shrink') && shrinkOf(e) > 0))) {
-        let p = 0, t = 0, single = false, per = null; const kws = [];
+        let p = 0, t = 0, single = false, per = null, prevF = null; const kws = [];
         for (const e of es) {
-          const f = e.target && e.target.object;
+          // (a837 game 19: Gift of Growth, "Untap target creature. It gets +2/+2 until end of turn", cast in a first main phase on
+          // Hallar, just cast and summoning sick): an untargeted "It gets …" pumps the creature the step before it targets
+          const own = e.target && e.target.object;
+          const f = own || (!e.target && e.op === 'pump' && prevF && e.n_targets === undefined ? prevF : null);
+          if (own && e.target.n_targets === 1 && !own.all && (own.types || []).includes('creature')) prevF = own;
           if (!f || f.controller === 'opp' || f.all) continue;
           if (e.op === 'pump' && e.pump && !e.n) { p += e.pump.p; t += e.pump.t; single = true; }
           // tw a301 game 42 (Aspect of Hydra, "Target creature gets +X/+X until end of turn, where X is your devotion to green", cast in

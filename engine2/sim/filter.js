@@ -3809,6 +3809,7 @@ function evalRd(g, rd, ctx, src) {
         case 'tribute': { const t = !!(src && src.tributePaid); return rd.neg ? !t : t; }   // K5 (702.104b)
         case 'escaped': { const o = (ctx && ctx.obj) || src; return rd.neg ? !(o && o.escaped) : !!(o && o.escaped); }
         case 'kicked': {
+          if (rd.evt) { const sp = ctx && ctx.evt && ctx.evt.obj; if (!sp) return undefined; return (sp.kicked || 0) > 0 || !!sp.liveKicked; }
           // "if it was kicked with its {B} kicker" (two kicker costs, 702.33b): that cost among those paid (Game#castable; the person: engine2/live)
           if (rd.with) { const w = src && (src.liveKickedWith || src.kickedWith); const k = !!(w && w.includes(rd.with)); return rd.neg ? !k : k; }
           if (rd.min) { const n = src ? Math.max(src.kicked || 0, (src.liveKickedWith || []).length) : 0; const k = n >= rd.min; return rd.neg ? !k : k; }
