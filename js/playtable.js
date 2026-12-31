@@ -424,12 +424,13 @@
       const x0 = m.hz.left + (m.hz.width - (w + step * (n - 1))) / 2;
       hand.forEach((c, i) => place(c, x0 + step * i, m.hz.top + 8, w, m.handH, 300 + i));
     }
-    // spells on the stack lie on their row of the stack panel
-    for (const it of S.stack) {
-      if (!it.key) continue;
-      const c = S.cards.get(it.key), slot = $(`#ptStack [data-stack="${it.id}"] .pt-stack-slot`);
-      if (c && slot) { const r = rect(slot); place(c, r.left, r.top, r.width, r.height, 400); }
-    }
+    // a spell's own card flies to its place in the stack's pile (where the pile then shows it)
+    sizeStack();
+    S.stack.forEach((it, i) => {
+      if (!it.key) return;
+      const c = S.cards.get(it.key), slot = $(`#ptStack [data-stack="${it.id}"]`);
+      if (c && slot) { const r = rect(slot); place(c, r.left, r.top, r.width, r.height, 400 + i); }
+    });
     mark();
   }
 
@@ -529,17 +530,37 @@
   }
 
   // ── the stack ───────────────────────────────────────────────────────────────
+  /**
+   * The stack as a pile of cards, the newest in front and whole, the older ones behind it with their title in view.
+   * A spell is its card; a trigger or an ability is the card it comes from, tagged. Under the pile, what the front
+   * one is and what it is aimed at.
+   */
   function renderStack() {
-    const el = $('#ptStack');
-    if (!S.stack.length) { el.innerHTML = '<p class="pt-quiet">Empty</p>'; return; }
-    el.innerHTML = S.stack.slice().reverse().map((it, i) => {
-      const src = it.src && it.src.name ? it.src.name : it.name;
-      const tg = (it.targets || []).map(t => esc(t.player != null ? who(t.player) : (t.label || t.name || 'a card'))).join(', ');
-      return `<div class="pt-stack-item${i === 0 ? ' top' : ''}" data-stack="${it.id}" style="--seat:${seat(it.seat) ? seat(it.seat).hue : SEAT_HUES[0]}" ${src ? `data-preview="${esc(src)}"` : ''}>
-        <div class="pt-stack-slot">${it.key || !src || !imgOf(src) ? '' : `<img alt="" src="${esc(imgOf(src))}">`}</div>
-        <div class="pt-stack-text"><b>${esc(who(it.seat))} · ${it.kind === 'spell' ? 'spell' : it.kind === 'trigger' ? 'trigger' : 'ability'}</b><span>${esc(src || '')}</span>${it.text ? `<i>${rich(it.text)}</i>` : ''}${tg ? `<em>→ ${tg}</em>` : ''}</div>
+    const el = $('#ptStack'), n = S.stack.length;
+    $('#ptStackPanel').classList.toggle('pt-stack-empty', !n);
+    if (!n) { el.innerHTML = '<p class="pt-quiet">Nothing on the stack.</p>'; return; }
+    const kind = it => (it.kind === 'spell' ? 'Spell' : it.kind === 'trigger' ? 'Trigger' : 'Ability');
+    const aim = it => (it.targets || []).map(t => (t.player != null ? who(t.player) : (t.label || t.name || 'a card'))).join(', ');
+    const top = S.stack[n - 1], topSrc = top.src && top.src.name ? top.src.name : top.name;
+    el.innerHTML = `<div class="pt-stack-pile">${S.stack.map((it, i) => {
+      const src = it.src && it.src.name ? it.src.name : it.name, img = src ? imgOf(src) : '';
+      return `<div class="pt-stack-card${i === n - 1 ? ' top' : ''}" data-stack="${it.id}" ${it.key ? `data-key="${esc(it.key)}"` : ''} style="--seat:${seat(it.seat) ? seat(it.seat).hue : SEAT_HUES[0]}" ${src ? `data-preview="${esc(src)}"` : ''} title="${esc(who(it.seat))} · ${kind(it)}${aim(it) ? ' → ' + esc(aim(it)) : ''}">
+        ${img ? `<img alt="${esc(src)}" draggable="false" src="${esc(img)}">` : `<span class="pt-stack-noimg">${esc(src || kind(it))}</span>`}
+        <span class="pt-stack-tag">${esc(who(it.seat))}${it.kind === 'spell' ? '' : ' · ' + kind(it)}</span>
       </div>`;
-    }).join('');
+    }).join('')}</div>
+    <div class="pt-stack-cap" style="--seat:${seat(top.seat) ? seat(top.seat).hue : SEAT_HUES[0]}"><b>${esc(who(top.seat))} · ${kind(top)}</b><span>${esc(topSrc || '')}</span>${top.text ? `<i>${rich(top.text)}</i>` : ''}${aim(top) ? `<em>→ ${esc(aim(top))}</em>` : ''}${n > 1 ? `<small>${n} on the stack · this one resolves first</small>` : ''}</div>`;
+    sizeStack();
+  }
+  /** The pile's cards are as large as the panel allows; the more there are, the less of each older one shows. */
+  function sizeStack() {
+    const el = $('#ptStack'), pile = $('.pt-stack-pile', el), cap = $('.pt-stack-cap', el);
+    if (!pile) return;
+    const n = S.stack.length, H = el.clientHeight - (cap ? cap.offsetHeight : 0) - 14, W = el.clientWidth - 8;
+    const w = Math.max(84, Math.min(W, 250, (H - (n - 1) * 22) / (680 / 488)));
+    const peek = n > 1 ? Math.max(12, Math.min(40, w * 0.16, (H - w * (680 / 488)) / (n - 1))) : 0;
+    pile.style.setProperty('--w', Math.floor(w) + 'px');
+    pile.style.setProperty('--peek', Math.floor(peek) + 'px');
   }
   const stackPush = it => { it.id = ++S.stackSeq; S.stack.push(it); };
   function stackDrop(pred) { for (let i = S.stack.length - 1; i >= 0; i--) if (pred(S.stack[i])) { S.stack.splice(i, 1); return; } }
@@ -899,6 +920,10 @@
       for (const k of want.split(' ')) if (k) c.el.classList.add(k);
       c.lit = want;
     }
+    for (const el of $$('#ptStack .pt-stack-card[data-key]')) {
+      const c = S.cards.get(el.dataset.key), cl = c ? c.el.classList : null;
+      for (const k of ['pt-opt', 'pt-on', 'pt-aimed', 'pt-can']) el.classList.toggle(k, !!cl && cl.contains(k));
+    }
   }
   const isManaSource = c => isLand(c) || /\{T\}[^.]*?: Add /.test((info(c.name) || {}).text || '');
 
@@ -1037,8 +1062,10 @@
   function closePop() { $('#ptPop').hidden = true; }
 
   let prevTimer = null;
+  let hov = null, zoom = false;                              // what the pointer is on; Alt held: read it large
   function showPreview(name, anchor, c) {
     clearTimeout(prevTimer);
+    hov = { name, anchor, c };
     prevTimer = setTimeout(() => {
       const el = $('#ptPreview'), i = info(name) || {};
       const tok = c && c.tok && !c.tok.copy && !i.img && !c.art ? c.tok : null;
@@ -1053,7 +1080,10 @@
       el.innerHTML = `${tok ? `<div class="pt-prev-tok pt-tok pt-tok-${(tok.colors || []).length === 1 ? tok.colors[0] : (tok.colors || []).length > 1 ? 'M' : 'C'}"><b>${esc(name)}</b><i>${esc(tok.typeLine || '')}</i><p>${rich(tok.text || '')}</p><em>${esc(tok.pt || '')}</em></div>` : ((c && c.art) || imgOf(name) ? `<img alt="${esc(name)}" src="${esc((c && c.art) || imgOf(name))}">` : `<div class="pt-prev-none"><b>${esc(name)}</b><i>${esc(i.type || '')}</i><p>${rich(i.text || '')}</p></div>`)}
         <div class="pt-prev-text"><b>${esc(name)}</b>${(c && c.tok && c.tok.typeLine) || i.type ? `<i>${esc((c && c.tok && c.tok.typeLine) || i.type)}</i>` : ''}${facts.length ? `<span>${facts.map(esc).join(' · ')}</span>` : ''}</div>`;
       el.hidden = false;
-      const r = anchor.getBoundingClientRect(), w = 270, h = el.offsetHeight || 420;
+      const w = zoom ? Math.round(Math.max(300, Math.min(560, (innerHeight - 90) * 488 / 680))) : 270;
+      el.style.width = w + 'px';
+      el.classList.toggle('pt-zoom', zoom);
+      const r = anchor.getBoundingClientRect(), h = el.offsetHeight || 420;
       const left = r.left + r.width / 2 < innerWidth / 2 ? Math.min(innerWidth - w - 10, r.right + 14) : Math.max(10, r.left - w - 14);
       // a card in the bottom sheet is read above the sheet, so its neighbours stay in view
       const sheet = anchor.closest('.pt-sheet');
@@ -1064,9 +1094,10 @@
       }
       el.style.left = left + 'px';
       el.style.top = Math.max(10, Math.min(innerHeight - h - 10, r.top + r.height / 2 - h / 2)) + 'px';
-    }, 260);
+    }, zoom ? 0 : 260);
   }
-  function hidePreview() { clearTimeout(prevTimer); $('#ptPreview').hidden = true; }
+  function hidePreview() { clearTimeout(prevTimer); hov = null; $('#ptPreview').hidden = true; }
+  function setZoom(on) { if (zoom === on) return; zoom = on; if (hov && hov.anchor.isConnected) showPreview(hov.name, hov.anchor, hov.c); else if (!on) $('#ptPreview').classList.remove('pt-zoom'); }
 
   /** A sheet of cards: to look through a pile, or to choose among cards that are not on the table. */
   function openSheet(o) {
@@ -1205,6 +1236,12 @@
       else if (el.dataset.preview) showPreview(el.dataset.preview, el, null);
     });
     document.addEventListener('pointerdown', e => { hidePreview(); if (!e.target.closest('#ptPop')) closePop(); if (!e.target.closest('.pt-menu-wrap')) { $('#ptStopsMenu').hidden = true; $('#ptStopsBtn').setAttribute('aria-expanded', 'false'); } });
+    // Alt, held: the card under the pointer is shown large enough to read, as on the tabletop
+    document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); setZoom(true); } });
+    document.addEventListener('keyup', e => { if (e.key === 'Alt') { e.preventDefault(); setZoom(false); } });
+    window.addEventListener('blur', () => setZoom(false));
+    document.addEventListener('pointermove', e => { if (zoom !== e.altKey) setZoom(e.altKey); }, { passive: true });
+    $('#ptStack').addEventListener('click', e => { const el = e.target.closest('.pt-stack-card[data-key]'); const c = el && S.cards.get(el.dataset.key); if (c) onCardClick(c, e); });
     document.addEventListener('keydown', e => {
       if (e.target.matches('input,textarea')) return;
       if (e.key === 'Escape') { closePop(); if (S.sheet && !S.sheet.choose) closeSheet(); $('#ptStopsMenu').hidden = true; return; }
