@@ -1312,5 +1312,14 @@ row('Omniscience, Sylvan Offering', () => {
   }
 });
 
+console.log('A spell that only puts a counter on target creature is not cast under Solemnity (a388 game 18: Visions of Dominance, "no +1/+1 counter")');
+row('Visions of Dominance, Solemnity', () => {
+  for (const sol of [true, false]) {
+    const r = turn(['Hill Giant', 'Visions of Dominance', 'Serra Angel', 'Forest x20'], ['Plains x8', 'Solemnity'], (H) => { puts(H, 'me', 'Forest', 3); H.put('me:Serra Angel'); if (sol) H.put('op:Solemnity'); H.put('me:Visions of Dominance', 'hand'); });
+    const cast = r.log.some(l => /cast Visions of Dominance/.test(l));
+    check(sol ? 'Solemnity: not cast' : 'no Solemnity: cast', cast === !sol, r.log.filter(l => /Visions|counter/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
