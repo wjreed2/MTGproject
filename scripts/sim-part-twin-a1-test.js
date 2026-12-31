@@ -1923,5 +1923,18 @@ row('Furnace of Rath', () => {
     check(`at ${life} life: ${life === 4 ? 'not equipped' : 'equipped'}`, life === 4 ? !eq && g.you.life === 4 : eq, [life, g.you.life, eq]);
   }
 });
+console.log('A spell whose cast trigger of ours draws pays the draw\'s toll (a649 game 6: Invigorate at 1 life, our Season of Growth drawing a card under an opponent\'s Scrawling Crawler, dead)');
+row('Season of Growth', () => {
+  for (const life of [1, 20]) {
+    const H = table(['Hill Giant', 'Giant Growth', 'Season of Growth', 'Grizzly Bears', 'Forest x12'], ['Scrawling Crawler', 'Island x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Season of Growth'); const b = H.put('me:Grizzly Bears'); b.sick = false; H.put('op:Scrawling Crawler');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; H.put('me:Giant Growth', 'hand'); real.mainPhase(g); }, main2: () => {} });
+    const cast = H.log(/./, 99999).slice(n0).some(s => /cast Giant Growth/.test(s));
+    check(`at ${life} life: Giant Growth ${life === 1 ? 'held' : 'cast'}`, life === 1 ? !cast && g.you.life === 1 : cast, [life, g.you.life, cast]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

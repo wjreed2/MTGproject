@@ -3052,7 +3052,16 @@ function makePilot(options) {
       if (!rc || rc.unread || rc.self) return false;
       if (rc.nth) return !rc.nth.not && !rc.nth.table && rc.nth.n === (g.you.spellsThisTurn || 0) + 1 && !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F);
       // (mix85, Teval: "Whenever you cast a spell": the cast reader's own fits, the card in hand read as the spell it would be)
-      return !!RC.fits(g, rc, { obj, controller: 'you', castLog: (g.you.castLog || []).concat([{ def: obj.def, obj }]), index: (g.you.spellsThisTurn || 0) + 1 }, o, F); } catch (_) { return false; }
+      // (a649 g6, Invigorate at 1 life beside its own Season of Growth, "Whenever you cast a spell that targets a creature you control,
+      // draw a card", under an opponent's Scrawling Crawler): a "that targets …" head judged on the creature the spell would aim at, ours
+      // for a spell that may target our own, theirs for one that only targets an opponent's
+      let targets;
+      if (rc.targets && obj.def && !obj.def.isPermanent) { const te = spellEffects(obj.def).find(e => e && e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.types || []).includes('creature'));
+        if (te) { const ctl = te.target.object.controller, mine = g.bf.filter(x => g.isCreature(x));
+          const theirs = (g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []).flatMap(h => h.bf.filter(x => h.isCreature(x)));
+          const pick = ctl === 'opp' ? theirs[0] : (te.op === 'pump' || te.op === 'grant_keyword' || ctl === 'you') ? mine[0] || theirs[0] : theirs[0] || mine[0];
+          if (pick) targets = [pick]; } }
+      return !!RC.fits(g, rc, Object.assign({ obj, controller: 'you', castLog: (g.you.castLog || []).concat([{ def: obj.def, obj }]), index: (g.you.spellsThisTurn || 0) + 1 }, targets ? { targets, nTargets: targets.length } : {}), o, F); } catch (_) { return false; }
   };
   // would the payment for this cast tap a Treasure (as Game#planPay makes it)? (a306 seed-99306 g66, Ragavan dashed off a Treasure at
   // 3 life beside three Smaug, Wicked Worm: altCostNow, the alternative cost castOptions judges, set while castGate asks)
