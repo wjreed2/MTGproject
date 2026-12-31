@@ -1967,5 +1967,19 @@ row('Rhystic Study', () => {
   }
 });
 
+console.log('"Those creatures don\'t untap" after "Tap all creatures target player controls" holds every one of them, the already tapped too (a691 game 20: Sleep at an opponent whose creatures were all tapped held none down)');
+row('Sleep', () => {
+  const { log, H } = turn(['Hill Giant', 'Sleep', 'Island x10', 'Grizzly Bears'], ['Llanowar Elves', 'Hill Giant', 'Air Elemental', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 5); H.put('me:Sleep', 'hand'); H.put('me:Grizzly Bears'); H.put('me:Hill Giant');
+    for (const s of ['op', 'op2']) for (const n of ['Hill Giant', 'Air Elemental', 'Llanowar Elves']) H.put(s + ':' + n);
+    H.G('op').bf.forEach(o => { if (o.def.isCreature) o.tapped = true; });
+  }, ['Llanowar Elves', 'Hill Giant', 'Air Elemental', 'Plains x8']);
+  const cast = log.some(s => /cast Sleep/.test(s)), tp = log.find(s => /tap op2's/.test(s));
+  const held = tp ? 'op2' : 'op';
+  H.turn(held, {});
+  const still = H.G(held).bf.filter(o => o.def.isCreature && o.tapped).length;
+  check(`Sleep cast, its player's three creatures still tapped after their untap step, no gap`, cast && still === 3 && H.skips().length === 0, [log.filter(s => /Sleep|tap|untap/.test(s)), held, still, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
