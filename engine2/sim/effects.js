@@ -23173,6 +23173,7 @@ function putOf(g, e, ctx, rd, f) {
       const p = g.isHuman ? (g.pilot.chooseCards(g, c, 1, 'battlefield', `${cardName(ctx)}: put a ${rd.one} card onto the battlefield (or none)`, { min: 0 }) || []).filter(o => c.includes(o))[0] : c.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
       if (!p) return false;
       g.move(p, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${p.def.name}`);
+      if (p.zone === 'battlefield') ctx.revived = [p];   // (a880 g9, Anzrag's Rampage: "Return it to your hand at the beginning of the next end step", read/bounce.js of 'revived')
       return p.zone === 'battlefield';
     }
     const picks = (ctx.last || []).filter(o => o.zone === 'exile' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));

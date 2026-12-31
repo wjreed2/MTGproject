@@ -1833,5 +1833,17 @@ row('Cabal Ritual', () => {
   }
 });
 
+console.log('"You may put a creature card exiled this way onto the battlefield. It gains haste. Return it to your hand at the beginning of the next end step." puts one (a880 game 9: Anzrag\'s Rampage read as a permission to cast the exiled cards this turn)');
+row("Anzrag's Rampage", () => {
+  const H = table(["Anzrag's Rampage", 'Hill Giant x3', 'Mountain x20'], ['Arcane Signet x2', 'Sol Ring', 'Plains x8']); const g = H.G('me');
+  g.you.library.filter(o => o.def.name === 'Hill Giant').forEach(o => { g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); });
+  H.put('op:Sol Ring'); H.put('op:Arcane Signet'); H.put("me:Anzrag's Rampage", 'hand');
+  H.cast("me:Anzrag's Rampage", { pool: ['R', 'R', 'C', 'C', 'C'] });
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('two artifacts destroyed, two cards exiled, a Hill Giant put onto the battlefield with haste', !H.bf('op').length && !!hg && g.hasKw(hg, 'haste') && !H.log(/may cast Hill Giant/, 9).length, [H.log(/./, 9), H.bf('me')]);
+  H.turn('me', {});
+  check('back in hand at the next end step', !!hg && hg.zone === 'hand', hg && hg.zone);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
