@@ -1336,6 +1336,12 @@ function makePilot(options) {
       let lk = null; try { lk = (g.table.locked(g, 'no_search') || []).filter(x => !(x.l && x.l.payIgnore)); } catch (_) { lk = null; }
       if (lk && lk.length) return true; }
     if (prevDead && e.op === 'branch' && e.condition && /^if (?:it's|it is|that card is|you put|you do)\b/i.test(String(e.condition.text || '').trim())) return true;
+    // (a404 g100, Painful Truths cast for nothing from hand under Yusri, Fortune's Flame's five won flips: "Converge — You draw X cards and
+    // lose X life, where X is the number of colors of mana spent to cast this spell"): a count of the mana spent on a cast that spends none
+    if (e.n && e.n.kind === 'x' && ctx && ctx.src && ctx.src.def && /\bwhere X is the number of colou?rs of mana spent to cast this spell\b/i.test(String(ctx.src.def.text || ''))) {
+      const o = ctx.src; let free = freeCastNow;
+      if (!free && o.zone === 'hand' && g.spellCost) { let c = null; try { c = g.spellCost(o, 'hand'); } catch (_) { c = null; } free = !!c && !c.x && (c.generic || 0) === 0 && !(c.pips || []).length; }
+      if (free) return true; }
     // tw a30 game 5 (Dream Salvage on turn 2: "Draw cards equal to the number of cards target opponent discarded this turn", none had):
     // a draw counted on what a target opponent did this turn, 0 whichever opponent it targets
     if (e.op === 'draw' && e.n && e.n.kind === 'variable' && /\btarget opponent\b.*\bthis turn$/i.test(String(e.n.formula || '')) && g.table) {

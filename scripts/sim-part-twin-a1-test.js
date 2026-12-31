@@ -1593,5 +1593,15 @@ row('Ashiok, Dream Render', () => {
     check(`${ash ? 'under Ashiok: neither used' : 'no Ashiok: both used'}`, ash ? used === 0 : used === 2, log.filter(s => /cast|activate|search/.test(s)));
   }
 });
+console.log('A converge spell cast with no mana spent draws nothing: not cast for free (a404 game 100: Painful Truths cast free from hand under Yusri, Fortune\'s Flame)');
+row('Painful Truths', () => {
+  for (const omni of [true, false]) {
+    const { log } = turn(['Grizzly Bears', 'Painful Truths', 'Omnipresence', 'Island x4', 'Swamp x4', 'Hill Giant', 'Savannah Lions', 'Craw Wurm'], null, (H, g) => {
+      puts(H, 'me', 'Island', 2); puts(H, 'me', 'Swamp', 1); H.put('me:Hill Giant'); H.put('me:Savannah Lions'); H.put('me:Craw Wurm'); if (omni) H.put('me:Omnipresence'); H.put('me:Painful Truths', 'hand');
+    });
+    const cast = log.find(s => /cast Painful Truths/.test(s)) || '';
+    check(`${omni ? 'under Omnipresence (free): not cast free' : 'three lands: cast for 3, draws'}`, omni ? !/for 0/.test(cast) : /for 3/.test(cast) && log.some(s => /draws 2/.test(s)), log.filter(s => /cast|draws/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
