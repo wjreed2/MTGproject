@@ -1888,5 +1888,13 @@ row('Jaws, Relentless Predator', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('"Exile up to three target cards from a single graveyard" is not weighed as removal of permanents (a904 game 6: Decompose logged "filter: cards from a single graveyard" hundreds of times)');
+row('Decompose', () => {
+  const H = table(['Decompose', 'Swamp x8'], ['Hill Giant x3', 'Plains x8']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('op:Hill Giant', 'graveyard');
+  H.put('op:Plains'); H.put('me:Decompose', 'hand'); g.pilot.priority(g, H.find('me:Decompose'));
+  check('weighed with an opponent\'s permanent out: no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

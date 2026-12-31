@@ -1787,7 +1787,8 @@ function makePilot(options) {
     // (a842 game 40, The Elderspell cast with no planeswalker on any battlefield: "Destroy any number of target planeswalkers. Choose a
     // planeswalker you control. Put two loyalty counters on it for each planeswalker destroyed this way."): a removal of up to N / any
     // number of targets with no opponent's permanent it can take aims at none; a step counted on what it removed "this way" counts none
-    if (REMOVES.has(e.op) && !e.condition && e.target && e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && g.table) {
+    // (a904 game 6: not Decompose's "Exile up to three target cards from a single graveyard": cards in a zone, not permanents)
+    if (REMOVES.has(e.op) && !e.condition && e.target && e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && g.table && (!e.target.object.zone || e.target.object.zone === 'battlefield') && (!e.zone_from || e.zone_from === 'battlefield')) {
       const f = Object.assign({}, e.target.object, { controller: null }); let any = true;
       try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) !== g && F.matches(o.home || g, f, o, ctx && ctx.src) !== false); } catch (_) { any = true; }
       if (!any) return true; }
