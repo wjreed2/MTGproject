@@ -2330,5 +2330,14 @@ row('The One Ring', () => {
   }
 });
 
+console.log('Squirrellink: the damage the creature deals makes that many Squirrels (a835: Earl of Squirrel, "damage trigger not read")');
+row('Earl of Squirrel', () => {
+  const H = table(['Earl of Squirrel', 'Forest x20']);
+  H.put('me:Earl of Squirrel');
+  H.turn('me', { attack: [['me:Earl of Squirrel', 'op']] });
+  const sq = H.bf('me').filter(n => n === 'Squirrel').length;
+  check('a 4-power hit: four Squirrel tokens, no gap', H.G('op').you.life === 36 && sq === 4 && H.skips().length === 0, [H.life(), sq, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
