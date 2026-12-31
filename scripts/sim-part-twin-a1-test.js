@@ -1631,5 +1631,15 @@ row('Birgi, God of Storytelling // Harnfel, Horn of Bounty', () => {
     check(`${life} life (2 to Kambal): Harnfel ${life > 2 ? 'cast' : 'held'}`, cast === (life > 2), log.filter(s => /cast|Kambal/.test(s)));
   }
 });
+console.log('An opponent\'s cast-trigger damage counted as it resolves ("equal to its power") is weighed after their damage doublers (a399 game 3: The One Ring cast at 2 life into Gleeful Arsonist, 1 power, doubled by Trance Kuja)');
+row('Gleeful Arsonist', () => {
+  for (const life of [3, 9]) {
+    const { g, log } = turn(['Grizzly Bears', 'The One Ring', 'Mountain x10', 'Hill Giant'], ['Gleeful Arsonist', 'Fiery Emancipation', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:The One Ring', 'hand'); H.put('op:Gleeful Arsonist'); H.put('op:Fiery Emancipation'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast The One Ring/.test(s));
+    check(`${life} life (1 power, tripled): The One Ring ${life > 3 ? 'cast' : 'held'}`, cast === (life > 3) && g.you.life > 0, [g.you.life, log.filter(s => /cast|Arsonist|damage/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

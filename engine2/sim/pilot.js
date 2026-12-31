@@ -2582,12 +2582,17 @@ function makePilot(options) {
   // house48 (Skirk Prospector cast at 2 life off a land under Manabarbs beside Ghyrson Starn, Kelermorph, "Whenever another source you
   // control deals exactly 1 damage to a permanent or player, Ghyrson Starn deals 2 damage to that permanent or player"): the damage
   // h's own deals-damage triggers add to one fixed damage event of h's that hits us
-  const dmgAmp = (h, e, src, g) => {
-    if (!e || e.op !== 'damage' || !e.n || e.n.kind !== 'fixed') return 0;
+  // (a399 g3, The One Ring cast at 2 life into an opponent's Gleeful Arsonist, "deals damage equal to its power to that player", a 1/2
+  // Wizard beside its Trance Kuja, Fate Defied, "If a Wizard you control would deal damage …, it deals double that damage instead"): an
+  // amount counted as the trigger resolves (v0: its power) is doubled the same way
+  const dmgAmp = (h, e, src, g, v0) => {
+    if (!e || e.op !== 'damage' || !e.n || (e.n.kind !== 'fixed' && v0 == null)) return 0;
     // (mix98, Scab-Clan Berserker's 2 beside Obosh, the Preypiercer, "If a source you control with an odd mana value would deal
     // damage …, it deals double that damage"): the damage replacements, as Game#modDamage applies them to us
-    if (src && g && h !== g) { const v = +e.n.value || 0; let m = v; try { m = g.modDamage(v, src, { to: g }); } catch (_) { m = v; } if (m > v) return (m - v) + dmgAmp(h, e); }
-    const v = +e.n.value || 0; let n = 0;
+    const v1 = v0 != null ? +v0 || 0 : +e.n.value || 0;
+    if (src && g && h !== g) { const v = v1; let m = v; try { m = g.modDamage(v, src, { to: g }); } catch (_) { m = v; } if (m > v) return (m - v) + (e.n.kind === 'fixed' ? dmgAmp(h, e) : 0); }
+    if (e.n.kind !== 'fixed') return 0;
+    const v = v1; let n = 0;
     for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
       for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'deals_damage' || t.controller_scope !== 'you') continue;
         const m = t.condition && t.condition.metric; if (m ? m !== 'damage=' + v : t.condition) continue;
@@ -2796,7 +2801,7 @@ function makePilot(options) {
           // (mix120, Swiftfoot Boots cast at 2 life as the turn's second spell under an opponent's Curse of Shaken Faith, "a spell other than
           // the first spell they cast each turn"): the cast reader's "other than the first" (rd.nth.not), judged on our spells this turn
           if (!ok) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.not && rc.nth.n === 1 && !rc.nth.table && (rc.who !== 'enchanted' || o.enchantsPlayer === g)) ok = (g.you.spellsThisTurn || 0) >= 1 && (!rc.nth.f || !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F)); } catch (_) { /* as read */ } }
-          if (ok) n += hits.reduce((k, e) => k + val(e) * (e.op === 'drain' && amp ? 2 : 1) + dmgAmp(h, e, o, g), 0);
+          if (ok) n += hits.reduce((k, e) => k + val(e) * (e.op === 'drain' && amp ? 2 : 1) + dmgAmp(h, e, o, g, e.n.kind === 'fixed' ? null : val(e)), 0);
         } } }
     // (house39, Angelic Destiny at 1 life: Sram, Senior Edificer's draw on the cast, under an opponent's Scrawling Crawler "Whenever an
     // opponent draws a card, that player loses 1 life"): what each of our draws costs, times the draws this cast sets off (the
