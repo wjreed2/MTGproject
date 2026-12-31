@@ -1034,6 +1034,9 @@ function interpretText(text) {
   // b54 (Angelic Harold: "… with three or more words in its name"): its name's words (a name's hyphenated or comma'd parts as written)
   { const wm = /\bwith (\w+) or more words in (?:its|their) names?\b/.exec(rest), wn = wm ? num(wm[1]) : null;
     if (wn != null) eat(/\bwith \w+ or more words in (?:its|their) names?\b/g, (g, o) => String((o.def && o.def.name) || '').split(' // ')[0].trim().split(/\s+/).filter(Boolean).length >= wn); }
+  // a836 game 42 (Very Cryptic Command: "Tap each permanent target player controls with exactly one word in its name"): the same count, exact
+  { const wm = /\bwith exactly (\w+) words? in (?:its|their) names?\b/.exec(rest), wn = wm ? num(wm[1]) : null;
+    if (wn != null) eat(/\bwith exactly \w+ words? in (?:its|their) names?\b/g, (g, o) => String((o.def && o.def.name) || '').split(' // ')[0].trim().split(/\s+/).filter(Boolean).length === wn); }
   // b53 (Storm, Windrider: "Whenever you cast a spell that targets one or more creatures, those creatures gain flying"): the cast
   // spell's targets, as announced (evt.targets)
   // tw a33 (Tamiyo, Upriser Crowned: "… deal combat damage to you …, tap those creatures and put a stun counter on each of them"): the
@@ -3009,8 +3012,17 @@ function quantity0(g, n, ctx, dflt) {
     // you control] that shares a creature type with this creature": src is the creature the static pumps (702.73a changeling)
     { const sm = /^for each other creatures?( on the battlefield| you control)? that shares a creature type with this creature$/.exec(ft);
       if (sm) { const ss = src ? subsOf(src.home || g, src) : []; if (!src || !ss.length) return 0;
-        const pool = / you control/.test(sm[1] || '') ? (src.home || g).bf : (src.home || g).bf.concat((src.home || g).foreignBf());
-        return pool.filter(x => x !== src && (x.home || g).isCreature(x) && (() => { const xs = subsOf(x.home || g, x); return !!xs.length && (!!x.def.changeling || !!src.def.changeling || xs.some(t => ss.includes(t))); })()).length; } }
+        const sh = src.home || g, mine = / you control/.test(sm[1] || '');
+        // the pool's creatures grouped by their subtypes, once per state of the table (tokens share one group): a count is a pass
+        // over the groups, not over every creature (Coat of Arms with ~150 tokens: a3688 g94)
+        const T = sh.table || sh, ck = T._laying ? null : T.epoch + '|' + (sh.table ? T.turnId() : sh.turnKey) + '|' + (mine ? (sh.seat != null ? sh.seat : 'm') : '*');
+        let grp = ck && T._coatC && T._coatC.k === ck ? T._coatC.grp : null;
+        if (!grp) { const by = new Map();
+          for (const x of mine ? sh.bf : sh.bf.concat(sh.foreignBf())) { if (!(x.home || g).isCreature(x)) continue; const xs = subsOf(x.home || g, x); if (!xs.length) continue;
+            const key = (x.def.changeling ? '*' : '') + xs.join('|'); let e = by.get(key); if (!e) by.set(key, e = { subs: xs, ch: !!x.def.changeling, n: 0, has: new Set() }); e.n++; e.has.add(x); }
+          grp = [...by.values()]; if (ck) T._coatC = { k: ck, grp }; }
+        let n = 0; for (const e of grp) if (e.ch || !!src.def.changeling || e.subs.some(t => ss.includes(t))) n += e.n - (e.has.has(src) ? 1 : 0);
+        return n; } }
     // "for each flip you won" (Crazed Firecat, Mirror March): the wins of the coin flip just made (flipCoins keeps them)
     if (/^(?:for each|the number of) flips? you won$/.test(ft) && ctx && ctx.coin) return ctx.coin.w;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
@@ -3141,9 +3153,27 @@ function extraSubs(g, obj) {
   if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if ((x.def.rdOffChosen || x.def.rdOffChosenSet) && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
   return out;
 }
-/** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
+/** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones.
+ *  On the battlefield the answer is kept until the table's state moves on (epoch) or the turn does: "for each other creature that
+ *  shares a creature type with this creature" (Coat of Arms) asks it of every creature for every creature, and with ~150 tokens
+ *  out one token entering took seconds (a3688 g94, Myrel). The array is shared: callers must not change it (they never did:
+ *  the uncached answer could be the card's own subLc). */
 function subsOf(g, obj) {
   LAYERS().fresh(g);
+  const T = g.table || g;
+  // (not kept: a planeswalker/artifact that is a creature on some turns by its loyalty (yourTurnCreature), an imprinter (Duplicant))
+  if (!obj || obj.zone !== 'battlefield' || obj.id == null || T._laying || !obj.def || obj.def.rdImprint || yourTurnCreature(obj.def)) return subsOfNow(g, obj);
+  const k = T.epoch + '|' + (g.table ? T.turnId() : g.turnKey);
+  if (!T._subsC || T._subsC.k !== k) T._subsC = { k, m: new Map() };
+  const mk = (g.seat != null ? g.seat : '') + '|' + obj.id;
+  const e = T._subsC.m.get(mk);
+  const as = obj.addedSubs ? obj.addedSubs.length : 0;
+  // (a new def, text change, added type or layer result without an epoch bump: read again)
+  if (e && e.def === obj.def && e.swap === obj.subSwap && e.neu === obj.neutered && e.as === as && e.mods === obj.mods && e.entry === obj.bfEntries) return e.r;
+  const r = subsOfNow(g, obj); if (T._subsC.k === k) T._subsC.m.set(mk, { r, def: obj.def, swap: obj.subSwap, neu: obj.neutered, as, mods: obj.mods, entry: obj.bfEntries });
+  return r;
+}
+function subsOfNow(g, obj) {
   const lt = obj.mods && obj.zone === 'battlefield' ? obj.mods.find(m => m.landType) : null;
   if (lt && obj.def.isLand) return [lt.landType];                 // 305.7: it is the chosen basic land type and no other land type
   const d = obj.def, sw = obj.subSwap, ex = extraSubs(g, obj);

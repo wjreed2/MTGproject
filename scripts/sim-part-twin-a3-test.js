@@ -1626,5 +1626,71 @@ row("Oketra's Last Mercy", () => {
   }
 });
 
+console.log('"Squirrellink (Damage dealt by this creature also causes you to create that many …)": a trigger of its own damage (a832 game 28: Earl of Squirrel, a "damage trigger not read" gap)');
+row('Earl of Squirrel', () => {
+  const H = table(['Earl of Squirrel', 'Forest x8']);
+  H.put('me:Earl of Squirrel');
+  H.turn('me', { attack: [['me:Earl of Squirrel', 'op']] });
+  const sq = H.G('me').bf.filter(o => o.isToken && /Squirrel/.test(o.def.name));
+  check('4 combat damage: four Squirrel tokens (2/2 beside the Earl), no gap', H.G('op').you.life === 36 && sq.length === 4 && sq.every(o => H.G('me').chars(o).power === 2) && !H.skips().length, [H.life(), H.bf('me'), H.skips()]);
+});
+
+console.log('"Return up to one target Vampire card … to the battlefield with a finality counter on it": the counter is the return\'s, not a second target (Queen\'s Bay Paladin: the counter landed on a Vampire already on the battlefield)');
+row("Queen's Bay Paladin", () => {
+  for (const inGy of [false, true]) {
+    const H = table(['Grizzly Bears', "Queen's Bay Paladin", 'Voldaren Epicure', 'Swamp x30'], ['Voldaren Epicure', 'Plains x8']); const g = H.G('me');
+    H.put('me:Voldaren Epicure', inGy ? 'graveyard' : 'battlefield'); H.put('op:Voldaren Epicure');
+    H.cast("me:Queen's Bay Paladin", { pool: ['B', 'B', 'B', 'B', 'B'] }); H.settle();
+    const fin = H.t.games.flatMap(x => x.bf.filter(o => o.counters && o.counters.finality).map(o => x.name + ':' + o.def.name + ':' + o.counters.finality));
+    check(inGy ? 'Epicure in the graveyard: it returns with one finality counter, nothing else gets one' : 'no Vampire card in the graveyard: no finality counter anywhere', inGy ? fin.length === 1 && fin[0] === 'me:Voldaren Epicure:1' : fin.length === 0, [fin, H.log(/Paladin|target|return/, 6)]);
+  }
+});
+
+console.log('A cast trigger the cast reader files under another event ("whenever a spell or ability you control counters a spell") is not weighed as set off by our cast (a834 game 67: Lullmage Mentor, 12 "filter" gaps)');
+row('Lullmage Mentor', () => {
+  const { H, log } = turn(['Lullmage Mentor', 'Hill Giant', 'Island x20', 'Mountain x10'], ['Underworld Dreams', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Island', 2); H.put('me:Lullmage Mentor'); H.put('me:Hill Giant', 'hand'); g.you.life = 3; H.put('op:Underworld Dreams'); });
+  check('at 3 life under Underworld Dreams: Hill Giant cast, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.skips().length, [log, H.skips()]);
+});
+
+console.log('"As an additional cost, pay X life" counts the life its mana payment costs (a834 game 30: Toxic Deluge cast at 10 life paid with Ancient Tomb\'s 2 damage, then X = 0: "9 creatures get +0/+0")');
+row('Toxic Deluge', () => {
+  for (const life of [10, 20]) {
+    const { log } = turn(['Toxic Deluge', 'Ancient Tomb', 'Swamp x20'], ['Llanowar Elves', 'Hill Giant x3', 'Craw Wurm', 'Plains x8'], (H, g) => {
+      H.put('me:Ancient Tomb'); H.put('me:Swamp'); H.put('me:Toxic Deluge', 'hand'); g.you.life = life;
+      H.put('op:Llanowar Elves'); puts(H, 'op', 'Hill Giant', 3); H.put('op:Craw Wurm');
+      g.you.library.filter(o => o.def.name !== 'Swamp').forEach(o => g.move(o, 'exile')); });
+    const cast = log.find(l => /cast Toxic Deluge/.test(l)), paid = log.find(l => /pays \d+ life/.test(l)) || '';
+    check(life === 10 ? 'at 10 life, 2 of it to Ancient Tomb: held' : 'at 20 life: cast, X paid', life === 10 ? !cast : !!cast && /pays [1-9]\d* life/.test(paid), log.filter(l => /Deluge|pays|life|damage/.test(l)));
+  }
+});
+
+console.log('"… with exactly one word in its name" counts the name\'s words (a836 game 42: Very Cryptic Command, a "filter" gap)');
+row('Very Cryptic Command', () => {
+  const H = table(['Very Cryptic Command', 'Island x10'], ['Hill Giant', 'Plains x8']);
+  const p = H.put('op:Plains'), hg = H.put('op:Hill Giant');
+  H.aimPlayer = null; H.cast('me:Very Cryptic Command', { modes: [1, 2], aim: 'player:op' });
+  check('op\'s Plains tapped, Hill Giant untouched, no gap', p.tapped && !hg.tapped && !H.skips().length, [p.tapped, hg.tapped, H.skips(), H.log(/Cryptic|tap/, 6)]);
+});
+
+console.log('"Choose any number of target creatures. Double the number of +1/+1 counters on each of them" counts only our counters (a836 game 7: Solidarity of Heroes cast with counters only on an opponent\'s creatures, nothing targeted)');
+row('Solidarity of Heroes', () => {
+  for (const ours of [false, true]) {
+    const { H, log } = turn(['Solidarity of Heroes', 'Hill Giant', 'Hallar, the Firefletcher', 'Forest x20'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 4); H.put('me:Hallar, the Firefletcher'); const hg = H.put('me:Hill Giant'); if (ours) hg.counters = Object.assign({}, hg.counters, { '+1/+1': 2 });
+      const w = H.put('op:Craw Wurm'); w.counters = Object.assign({}, w.counters, { '+1/+1': 2 }); H.put('me:Solidarity of Heroes', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const cast = log.some(l => /cast Solidarity of Heroes/.test(l));
+    check(ours ? 'Hill Giant with two counters: cast on it, four' : 'counters only on op\'s Craw Wurm: held', ours ? cast && H.ctr('me:Hill Giant') === 4 && H.ctr('op:Craw Wurm') === 2 : !cast, [log.filter(l => /Solidarity|target|counter/.test(l)), H.ctr('me:Hill Giant'), H.ctr('op:Craw Wurm')]);
+  }
+});
+
+console.log('A cast trigger\'s subject words the cast reader reads ("whenever you cast a modal spell") are weighed by it, not the filter (a411 game 31: Riku of Many Paths, a "filter" gap)');
+row('Riku of Many Paths', () => {
+  const { H, log } = turn(['Riku of Many Paths', 'Hill Giant', 'Island x20', 'Mountain x10'], ['Underworld Dreams', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Island', 2); H.put('me:Riku of Many Paths'); H.put('me:Hill Giant', 'hand'); g.you.life = 3; H.put('op:Underworld Dreams'); });
+  check('at 3 life under Underworld Dreams: Hill Giant cast, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.skips().length, [log, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
