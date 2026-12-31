@@ -7609,7 +7609,10 @@ const OPS = {
             for (const p of g.livingOpps()) { const c = cands.filter(o => (o.home || g) === p.game); if (c.length) out.push(...g.pilot.chooseEnemyTargets(g, c, 1, 'gain_control', () => c, !rd.upTo, !!rd.upTo).slice(0, 1)); }
             return out;
           }
-          const c = cands.filter(o => (o.home || g) !== g);
+          // (a838 game 13: Welcome to the Fold cast for its mana cost at Mycoloth, toughness over 2, "control does not change"): with
+          // "if its toughness is N or less" (rd.tghLe), the creatures that fit are the choice while there are any
+          const c1 = cands.filter(o => (o.home || g) !== g), tFit = o => ((o.home || g).chars(o).toughness || 0) <= rd.tghLe;
+          const c = rd.tghLe != null && !(src && src.castMode === 'madness') && c1.some(tFit) ? c1.filter(tFit) : c1;
           // T326 (The Super Hero Civil War, read/gain_control.js totalMv): "up to two target creatures with total mana value 6 or
           // less": each next target among those that still fit the total (601.2c)
           if (rd.totalMv != null) { const out = []; let left = rd.totalMv;

@@ -1709,5 +1709,13 @@ row('Invasion of Theros', () => {
   check('exiled, Ephara not cast, a note and no gap', H.z('me', 'exile').some(n => /Invasion of Theros/.test(n)) && !H.bf('me').some(n => /Ephara/.test(n)) && H.log(/can't be cast: Arcane Laboratory/, 3).length > 0 && !H.skips().length, [H.bf('me'), H.skips()]);
 });
 
+console.log('"Gain control of target creature if its toughness is 2 or less" aims at one that fits (a838 game 13: Welcome to the Fold cast at Mycoloth, "control does not change")');
+row('Welcome to the Fold', () => {
+  const H = table(['Welcome to the Fold', 'Island x10'], ['Craw Wurm', 'Llanowar Elves', 'Plains x8']);
+  const w = H.put('op:Craw Wurm'); w.counters = Object.assign({}, w.counters, { '+1/+1': 6 }); H.put('op:Llanowar Elves');
+  H.cast('me:Welcome to the Fold');
+  check('Llanowar Elves taken, Craw Wurm left', H.bf('me').includes('Llanowar Elves') && H.bf('op').some(n => /Craw Wurm/.test(n)), [H.bf('me'), H.log(/Welcome|control|target/, 5)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
