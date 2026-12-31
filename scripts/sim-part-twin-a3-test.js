@@ -1303,5 +1303,14 @@ row('Shorecrasher Mimic', () => {
   }
 });
 
+console.log('Omniscience and an X spell: paid with X when it can be, never cast free for X 0 (a386 game 22: Sylvan Offering and Tempt with Vengeance cast for 0, 0/0 Treefolk)');
+row('Omniscience, Sylvan Offering', () => {
+  for (const n of [5, 0]) {
+    const r = turn(['Hill Giant', 'Omniscience', 'Sylvan Offering', 'Forest x20'], null, (H) => { H.put('me:Omniscience'); puts(H, 'me', 'Forest', n); H.put('me:Sylvan Offering', 'hand'); });
+    if (n) check('5 Forests (and the land drop): cast with X 5', r.log.some(l => /cast Sylvan Offering \(X=5\)/.test(l)), r.log.filter(l => /Sylvan|Treefolk/.test(l)));
+    else check('one Forest: not cast (no X 0)', !r.log.some(l => /cast Sylvan Offering/.test(l)), r.log.filter(l => /Sylvan|Treefolk/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
