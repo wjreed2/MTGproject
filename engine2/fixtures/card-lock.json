@@ -1090,8 +1090,7 @@
      "the deck check never saw this work: {3}{B}{B}, Exile this card from your graveyard: Return up to three target creature cards from your graveyard to your hand."
     ],
     "Wildfire Devils": [
-     "the deck check never saw this work: Copy that card.",
-     "the deck check never saw this work: You may cast the copy without paying its mana cost."
+     "the deck check never saw this work: Copy that card."
     ]
    }
   },
@@ -1582,9 +1581,6 @@
   "precon-winter-delirium": {
    "hash": "2c35382226c34c27b7300ae2367d7db6c758b303",
    "problems": {
-    "Crawling Sensation": [
-     "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
-    ],
     "Demonic Covenant": [
      "the deck check never saw this work: At the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards.",
      "the deck check never saw this work: If two cards that share all their card types were milled this way, sacrifice this enchantment."
