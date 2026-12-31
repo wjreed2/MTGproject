@@ -1835,7 +1835,8 @@ function makePilot(options) {
       if (!any) return true; }
     // (mix118, Coronation of Chaos cast after a Toxic Deluge: "Up to three target creatures can't block this turn. Goad them."): an
     // "up to N target creature" step of any player's with no creature on any battlefield does nothing
-    if (f && e.target.n_targets && e.target.up_to && !f.zone && !f.all && f.controller !== 'you' && (f.types || []).length === 1 && f.types[0] === 'creature' && !(f.sub || []).length) {
+    // (a817 g18, Hour of Need cast on an empty board: "Exile any number of target creatures"): "any number of" too
+    if (f && e.target.up_to && !f.zone && !f.all && f.controller !== 'you' && (f.types || []).length === 1 && f.types[0] === 'creature' && !(f.sub || []).length) {
       let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o))); } catch (_) { any = true; }
       if (!any) return true; }
     // tw a24 (Rishkar's Expertise with no creature: "You may cast a spell with mana value 5 or less from your hand without paying its

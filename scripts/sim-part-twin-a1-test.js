@@ -2158,5 +2158,13 @@ row("Queen's Bay Paladin", () => {
   }
 });
 
+console.log('A spell whose only targets are "any number of target creatures" is not cast with none to aim at (a817 game 18: Hour of Need cast on an empty board, a gap)');
+row('Hour of Need', () => {
+  const r = turn(['Grizzly Bears', 'Hour of Need', 'Island x30'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 3); g.move(g.you.library.find(x => x.def.name === 'Hour of Need'), 'hand'); H.settle(); });
+  const cast = r.log.some(l => /cast Hour of Need/.test(l));
+  check('held on an empty board, no gap', !cast && r.H.skips().length === 0, [cast, r.H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
