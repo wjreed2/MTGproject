@@ -2116,6 +2116,14 @@ function makePilot(options) {
     try { const plan = g.planPay(cost), by = new Map(g.sources().map(s => [s.id, s]));
       gone = plan && plan.tap ? [...new Set(plan.tap.map(id => by.get(id)).filter(s => s && s.oneShot && !s.handCard && s.obj && s.obj.zone === 'battlefield' && s.obj !== obj).map(s => s.obj))] : []; } catch (_) { gone = []; }
     if (!gone.length) return false;
+    // tw a895 game 44 (Molten Duplication, "Create a token that's a copy of target artifact or creature you control", paid by sacrificing
+    // Reckless Barbarian, its only target: "nothing to copy"): a target the spell's words require that only a sacrificed permanent gives
+    if (g.wordTargetsOk && obj.def && obj.def.text && /\btarget\b/i.test(obj.def.text)) {
+      const bfA = g.you.battlefield, keep = bfA.slice(); let lost = false;
+      try { if (g.wordTargetsOk(obj.def.text, obj)) { for (const o of gone) { const i = bfA.indexOf(o); if (i >= 0) bfA.splice(i, 1); } g.dirty(); lost = !g.wordTargetsOk(obj.def.text, obj); } }
+      catch (_) { lost = false; } finally { bfA.length = 0; bfA.push(...keep); g.dirty(); }
+      if (lost) return true;
+    }
     // each step dead as it is (deadNow), or a count of our own permanents (draw, life, tokens …) that counts only what the payment sacrifices
     const ctx = { src: obj }, es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction');
     const drops = e => { const n = e && e.n, of = n && n.kind === 'count' && n.of && typeof n.of === 'object' ? n.of : null;

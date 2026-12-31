@@ -2376,6 +2376,19 @@ row('Shamanic Revelation', () => {
   }
 });
 
+console.log('A spell whose only target is the permanent its mana plan sacrifices is held (a895 game 44: Molten Duplication paid by sacrificing Reckless Barbarian, its only target: "nothing to copy")');
+row('Molten Duplication', () => {
+  for (const lands of [0, 2]) {
+    const { H, log } = turn(['Molten Duplication', 'Reckless Barbarian', 'Craw Wurm x20'], null, (H, g) => {
+      if (lands) puts(H, 'me', 'Mountain', lands); H.put('me:Reckless Barbarian'); H.put('me:Molten Duplication', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Molten Duplication/.test(l));
+    if (lands) check('two Mountains: cast, copying the Barbarian', cast && !log.some(l => /nothing to copy/.test(l)), log);
+    else check('only the Barbarian\'s own mana: held, the Barbarian kept', !cast && H.bf('me').some(n => /^Reckless Barbarian/.test(n)), [log, H.bf('me')]);
+  }
+});
+
 console.log('An opponent\'s creature spell that shares no colour with a creature we control is read (a837: Invoke Prejudice\'s cast trigger was a gap)');
 row('Invoke Prejudice', () => {
   for (const nm of ['Craw Wurm', 'Air Elemental']) {
