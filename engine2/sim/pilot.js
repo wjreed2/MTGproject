@@ -4533,7 +4533,10 @@ function makePilot(options) {
   function expertAttack(g) {
     const T = g.table, plan = g.attackPlan = new Map();
     const dmg = a => { const c = g.chars(a); return Math.max(0, g.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1); };
-    const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0).sort((a, b) => dmg(b) - dmg(a));
+    // tw a3650 game 35 (Merieke Ri Berit, "doesn't untap during your untap step. {T}: Gain control of target creature …", attacked on
+    // turn 4 and never tapped for her steal): a creature that does not untap and has a {T} ability of its own stays home for it
+    const stuck = o => { let u = false; try { u = !!RS.rdr(o.def).untapSelf; } catch (_) { u = false; } return u && (o.def.activated || []).some(r => r.a && r.a.cost && r.a.cost.tap); };
+    const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0 && !stuck(o)).sort((a, b) => dmg(b) - dmg(a));
     // A player no damage can reach (Solitary Confinement) is not worth attacking.
     // tw r6 game 49 (Avacyn's player at -57 life under Platinum Angel, attacked into Avacyn and the Angel): nor is one at 0 or less
     // life who can't lose the game, since the damage changes nothing

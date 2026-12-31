@@ -1490,5 +1490,13 @@ row('Self-Destruct', () => {
   }
 });
 
+console.log('"<Name> doesn\'t untap during your untap step" by its name holds it tapped, and such a tapper is not sent to attack (a3650 game 35: Merieke Ri Berit attacked, then untapped each turn)');
+row('Merieke Ri Berit', () => {
+  { const H = table(['Hill Giant', 'Merieke Ri Berit', 'Swamp x20']); const m = H.put('me:Merieke Ri Berit'); m.tapped = true; H.turn('me', {});
+    check('tapped Merieke stays tapped through the untap step', m.tapped === true, [m.tapped]); }
+  const { log } = turn(['Hill Giant', 'Merieke Ri Berit', 'Swamp x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Swamp', 3); H.put('me:Merieke Ri Berit').sick = false; });
+  check('Merieke does not attack', !log.some(l => /attack with Merieke/.test(l)), log.filter(l => /attack|Merieke/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
