@@ -1658,5 +1658,15 @@ row('Green Slime', () => {
     check(`${life} life, Hill Giant (3) attacking us: ${life <= 3 ? 'Hill Giant' : 'Craw Wurm'} destroyed`, pick === (life <= 3 ? hg : w), pick && pick.def.name);
   }
 });
+console.log('A search of our library for a kind of card it holds none of finds nothing: not cast (a511 game 4: Steelshaper\'s Gift with no Equipment left in the library)');
+row("Steelshaper's Gift", () => {
+  for (const eq of [false, true]) {
+    const { log } = turn(['Grizzly Bears', "Steelshaper's Gift", 'Bonesplitter', 'Plains x10', 'Hill Giant'], null, (H, g) => {
+      puts(H, 'me', 'Plains', 3); H.put("me:Steelshaper's Gift", 'hand'); if (!eq) H.put('me:Bonesplitter', 'graveyard');
+    });
+    const cast = log.some(s => /cast Steelshaper's Gift/.test(s));
+    check(`${eq ? 'Bonesplitter in the library: cast, finds it' : 'no Equipment in the library: not cast'}`, cast === eq, log.filter(s => /cast|search/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
