@@ -1688,5 +1688,19 @@ row('Tree of Perdition', () => {
   const { H, g } = turn(['Tree of Perdition', 'Swamp x12'], ['Plains x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Swamp'); const o = H.put('me:Tree of Perdition'); o.setT = 33; o.sick = false; g.dirty(); H.G('op').you.life = 8; H.G('op2').you.life = 39; });
   check('the opponent at 39 goes to 33, the one at 8 stays', H.G('op').you.life === 8 && H.G('op2').you.life === 33, [H.G('op').you.life, H.G('op2').you.life]);
 });
+console.log('A return of the cards exiled with Asmodeus counts the life its {B} is paid with through K\'rrik (a525 game 20: at 6 life, paid 2, then lost 6 for the cards)');
+row('Asmodeus the Archfiend, life paid', () => {
+  for (const life of [6, 20]) {
+    const H = table(['Asmodeus the Archfiend', "K'rrik, Son of Yawgmoth", 'Swamp x12']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const a = H.put('me:Asmodeus the Archfiend'); H.put("me:K'rrik, Son of Yawgmoth");
+    for (let i = 0; i < 4; i++) { const c = g.you.library.find(o => o.def.name === 'Swamp'); g.move(c, 'exile'); c.exiledWith = a; c.faceDown = true; }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'library')); real.mainPhase(g); }, main2: () => {} });   // (main1 only: no lifelink from combat, no land drop)
+    const act = H.log(/./, 99999).slice(n0).some(s => /activate Asmodeus the Archfiend: \{B\}/.test(s));
+    check(`four under it at ${life} life, {B} paid with 2 life: ${life === 6 ? 'held' : 'returned'}`, life === 6 ? !act : act, [g.you.life, act]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

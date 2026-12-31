@@ -3943,7 +3943,10 @@ function makePilot(options) {
           // Dawn): the fixed life our own exile triggers take from us for a card this ability exiles (exileToll, as a cast's)
           const exl = exilesIn(effs) ? exileToll(g) : 0;
           const tot = self + perCtr + handLoss + barbs + mentor + dpc * drewAll + gpc * toGy + eachDmg + backLoss + srch + gac * allGy + tokT + exl;
-          if (tot > 0 && tot >= woundLife(g) && !lossMoot(g)) continue;   // (Wound Reflection: woundLife)
+          // (a525 g20, Asmodeus the Archfiend's return of four cards at 6 life, its {B} paid with 2 life through K'rrik: dead): the life the
+          // activation's own cost pays (Phyrexian mana, Game#activatable cost.life) comes off first
+          const payL = tot > 0 ? (() => { try { const i0 = g.activatable(obj, rec); return +((i0 && i0.cost && i0.cost.life) || 0); } catch (_) { return 0; } })() : 0;
+          if (tot > 0 && tot + payL >= woundLife(g) && !lossMoot(g)) continue;   // (Wound Reflection: woundLife)
           // (mix96 g14, Vislor Turlough at 2 life: "At the beginning of your end step, draw a card, then you lose life equal to the number
           // of cards in your hand"): the cards this ability adds to our hand raise this turn's end-step loss (endToll); held when that
           // makes it lethal and it was not already
