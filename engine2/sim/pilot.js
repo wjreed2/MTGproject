@@ -3540,8 +3540,12 @@ function makePilot(options) {
     for (const o of g.you.hand) if (!o.def.isLand && !overloads(o)) add(o, 'hand');
     // Overload (Cyclonic Rift): the one-sided sweep when it is affordable and the table has boards worth clearing;
     // the single-target mode only while that is still far off.
+    // (a533 g29, Cyclonic Rift overloaded at 2 life into an opponent's Spellshock, "2 damage to that player": dead): the overload is a
+    // cast like any other, held by the same life and toll gates as a cast from hand
+    const ovHeld = o => lethalSelfLoss(g, o) || lethalAfterPay(g, o, 'overload') || decksUs(g, o) || poisonCast(g, o) || endCast(g, o) || tollBlocks(g, o);
     for (const o of g.you.hand) {
       if (!overloads(o)) continue;
+      if (ovHeld(o)) continue;
       const info = g.castable(o, 'overload');
       // online 24 Dec (Rise and Shine, "target noncreature artifact you control"): an overload on our own permanents is worth it
       // only with two or more of them; with fewer, the single-target spell (priority: none of ours, not cast)

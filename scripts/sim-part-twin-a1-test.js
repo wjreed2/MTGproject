@@ -1710,5 +1710,13 @@ row('Polluted Bonds', () => {
     check(`at ${life} life: ${life === 1 ? 'held' : 'played'}`, life === 1 ? !played && g.you.life === 1 : played, [g.you.life, played]);
   }
 });
+console.log('An overloaded spell at 2 life meets an opponent\'s Spellshock, "2 damage to that player", like any other cast (a533 game 29: Cyclonic Rift overloaded at 2 life, dead)');
+row('Cyclonic Rift', () => {
+  for (const life of [2, 10]) {
+    const { H, g, log } = turn(['Cyclonic Rift', 'Island x12'], ['Spellshock', 'Hill Giant', 'Craw Wurm', 'Air Elemental', 'Grizzly Bears', 'Plains x8'], (H, g) => { for (let i = 0; i < 7; i++) H.put('me:Island'); for (const n of ['Spellshock', 'Hill Giant', 'Craw Wurm', 'Air Elemental', 'Grizzly Bears']) H.put('op:' + n); H.put('me:Cyclonic Rift', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Cyclonic Rift/.test(s));
+    check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [g.you.life, log.filter(s => /Cyclonic/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
