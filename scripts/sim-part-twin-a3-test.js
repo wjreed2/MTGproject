@@ -1868,5 +1868,17 @@ row("Jeska's Will, Soul Immolation", () => {
   check('the exile mode chosen, not seven red mana for nothing', H.log(/choosing mode 2 of 2/, 9).length > 0, H.log(/./, 9));
 });
 
+console.log('"Whenever you cast a spell while ~ is attacking" is no payoff for a ritual cast before combat (a898 game 1: Pyretic Ritual cast from flashback under Fire Lord Azula with nothing to buy)');
+row('Pyretic Ritual, Fire Lord Azula', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Pyretic Ritual', 'Fire Lord Azula', 'Shivan Dragon', 'Mountain x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Fire Lord Azula'); H.put('me:Pyretic Ritual', 'hand'); if (giant) H.put('me:Shivan Dragon', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const pr = log.some(l => /cast Pyretic Ritual/.test(l));
+    if (!giant) check('alone in hand, Azula home: kept', !pr, log);
+    else check('with Shivan Dragon: cast, and the Dragon too', pr && log.some(l => /cast Shivan Dragon/.test(l)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

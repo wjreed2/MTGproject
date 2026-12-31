@@ -682,7 +682,10 @@ function makePilot(options) {
       // payoff for Mana Geyser and Battle Hymn, cast with nothing to spend their mana on): a trigger on what a spell targets is not
       // set off by a spell with no target
       if (/\bspell that targets\b/i.test(String((rec.a && rec.a.text) || '')) && !spellEffects(obj.def).some(e => e && e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))))) continue;
-      { const rc0 = require('./read/trigger_cast_spell').read(rec, src.def); if (rc0 && rc0.alias) continue; }
+      { const rc0 = require('./read/trigger_cast_spell').read(rec, src.def); if (rc0 && rc0.alias) continue;
+        // (a898 game 1: Pyretic Ritual cast from flashback in a first main phase with nothing to buy, Fire Lord Azula's "Whenever you cast
+        // a spell while Fire Lord Azula is attacking, copy that spell" weighed as its payoff): only while it is attacking
+        if (rc0 && rc0.srcAttacking && !(src.zone === 'battlefield' && src.attacking)) continue; }
       /* t326 (Namor the Sub-Mariner): "noncreature spell with one or more blue mana symbols in its mana cost" is the cast reader's
          pip colour (read/trigger_cast_spell.js adj.pipCol), not a filter word: judged by its spellFits */
       /* (t326 The Fantastic Four: "a spell with power, toughness, or mana value 4", the reader's adj.anyStatN, the same) */
