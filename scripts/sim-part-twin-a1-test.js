@@ -2439,5 +2439,18 @@ row('Rakdos, the Showstopper', () => {
   }
 });
 
+console.log('No equip onto our own creature an opponent\'s Cowardice bounces when it is targeted (a837 game 92: Lightning Greaves equipped twice, both hosts back in hand)');
+row('Cowardice', () => {
+  for (const cow of [true, false]) {
+    const { H, log } = turn(['Lightning Greaves', 'Hill Giant', 'Hill Giant x20'], ['Cowardice', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Lightning Greaves'); H.put('me:Hill Giant'); if (cow) H.put('op:Cowardice');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const eq = log.some(l => /activate Lightning Greaves/.test(l));
+    if (cow) check('under Cowardice: no equip, Hill Giant kept on the battlefield', !eq && H.bf('me').some(n => /^Hill Giant/.test(n)), [log, H.bf('me')]);
+    else check('no Cowardice: Lightning Greaves equipped', eq, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -363,7 +363,8 @@ function evasiveNow(g, obj) {
 // a398 game 41 (Lightning Greaves equipped to Tellah, Great Sage with an opponent's Horobi, Death's Wail out: "Whenever a creature
 // becomes the target of a spell or ability, destroy that creature", our commander destroyed twice): a creature of ours that dies the
 // moment it is targeted is no host for our own aura, equipment or pump
-const DOOM_TGT = /^whenever a creature becomes the target of a spell or ability, (?:destroy|exile) (?:that creature|it)\b/i;
+// (a837 game 92: Lightning Greaves equipped twice under an opponent's Cowardice, "… return that creature to its owner's hand": both hosts bounced)
+const DOOM_TGT = /^whenever a creature becomes the target of a spell or ability, (?:destroy|exile|return) (?:that creature|it)\b/i;
 function targetDoomed(g, o) {
   if (!g || !o || !(o.home || g).isCreature(o)) return false;
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
