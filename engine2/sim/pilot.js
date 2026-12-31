@@ -2398,6 +2398,10 @@ function makePilot(options) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
     if (cloneDies(g, obj)) return -1;
+    // tw a897 game 84 (Forbidden Crypt cast with an empty graveyard, "If you would draw a card, return a card from your graveyard to your
+    // hand instead. If you can't, you lose the game", its own words exiling every card bound for it: lost at the next draw): a permanent
+    // that turns our draws into returns from our graveyard on pain of losing waits for a graveyard that lasts (8 cards)
+    if (d.isPermanent && /\bif you would draw a card, return a card from your graveyard to your hand instead\. if you can't, you lose the game\b/i.test(String(d.text || '')) && g.you.graveyard.length < 8) return -1;
     // r8 game 9 (Rushed Rebirth, "Choose target creature. When that creature dies this turn, search your library for a creature card
     // with lesser mana value …", cast in a main phase with no way to make a creature die): a spell whose every step waits on the chosen
     // creature dying this turn, in our own turn with no sacrifice outlet of ours, does nothing

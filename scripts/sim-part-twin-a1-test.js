@@ -2351,6 +2351,20 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('Forbidden Crypt waits for a graveyard that lasts (a897 game 84: cast with an empty graveyard, Blim, Comedic Genius lost at the next draw)');
+row('Forbidden Crypt', () => {
+  for (const gy of [0, 10]) {
+    const { H, log } = turn(['Forbidden Crypt', 'Hill Giant x30'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 5); H.put('me:Forbidden Crypt', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      for (let i = 0; i < gy; i++) g.move(g.you.library[0], 'graveyard');
+    });
+    const cast = log.some(l => /cast Forbidden Crypt/.test(l));
+    if (gy) check('ten cards in the graveyard: cast', cast, log);
+    else check('empty graveyard: held', !cast, log);
+  }
+});
+
 console.log('A defeated Siege whose free cast an opponent\'s tax makes cost mana we lack stays in exile, no gap (a835 game 63: Invasion of Ikoria under Grand Arbiter Augustin IV)');
 row('Invasion of Ikoria // Zilortha, Apex of Ikoria', () => {
   for (const mana of [0, 1]) {
