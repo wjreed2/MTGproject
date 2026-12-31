@@ -1607,5 +1607,15 @@ row("Nature's Rhythm", () => {
   }
 });
 
+console.log('Divest is aimed at an opponent holding cards, not one with an empty hand (a3678 game 26: cast at Ultron with an empty hand: nothing discarded)');
+row('Divest', () => {
+  for (const which of ['op', 'op2']) {
+    const { log } = turn(['Divest', 'Swamp x20'], ['Plains x8', 'Grizzly Bears'], (H, g) => { puts(H, 'me', 'Swamp', 2); H.put('me:Divest', 'hand');
+      for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); } H.put(which + ':Plains', 'hand'); H.put(which + ':Plains', 'hand'); }, ['Plains x8']);
+    const rv = log.find(l => /hand revealed/.test(l)) || '';
+    check(which + ' holds the cards: its hand revealed', /hand revealed: 2 cards/.test(rv), log.filter(l => /Divest|discard|reveal/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
