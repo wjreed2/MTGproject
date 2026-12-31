@@ -1516,5 +1516,14 @@ row('Steal the Show, rummage', () => {
   check('cast; we discard a Mountain and draw one', log.some(l => /cast Steal the Show/.test(l)) && log.some(l => /me discards Mountain/.test(l)) && g.you.hand.length === 3, [log.filter(l => /Steal|discard|draw/.test(l)), g.you.hand.map(o => o.def.name)]);
 });
 
+console.log('A tutor that reveals what it finds is not cast under a search lock (a3654 game 6: Eladamri\'s Call cast under Ashiok, Dream Render, "can\'t search")');
+row('Eladamri\'s Call, Ashiok', () => {
+  for (const lock of [true, false]) {
+    const { log } = turn(['Hill Giant', 'Eladamri\'s Call', 'Craw Wurm', 'Forest x20'], ['Plains x8', 'Ashiok, Dream Render'], (H) => { puts(H, 'me', 'Forest', 2); puts(H, 'me', 'Plains', 2); H.put('me:Eladamri\'s Call', 'hand'); if (lock) H.put('op:Ashiok, Dream Render'); });
+    const cast = log.some(l => /cast Eladamri's Call/.test(l));
+    check(lock ? 'under Ashiok: not cast' : 'no lock: cast', cast === !lock, log.filter(l => /Eladamri|search/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
