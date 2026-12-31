@@ -1428,5 +1428,13 @@ row('Shared Roots, Leonin Arbiter', () => {
   }
 });
 
+console.log('Helm of the Host is equipped before the turn\'s spells take its {5} (a3646: cast four times, never equipped, 24 begin-combat triggers with nothing to copy)');
+row('Helm of the Host', () => {
+  const { log } = turn(['Helm of the Host', 'Serra Angel', 'Craw Wurm', 'Plains x10', 'Forest x10'], null, (H) => {
+    puts(H, 'me', 'Plains', 3); puts(H, 'me', 'Forest', 2); H.put('me:Helm of the Host'); H.put('me:Serra Angel'); H.put('me:Craw Wurm', 'hand'); });
+  const eq = log.findIndex(l => /activate Helm of the Host: Equip/.test(l)), cp = log.some(l => /create a token copy of Serra Angel/.test(l));
+  check('equipped to Serra Angel, a copy at combat', eq >= 0 && cp, log.filter(l => /Helm|cast|copy/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

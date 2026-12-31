@@ -4910,8 +4910,12 @@ function makePilot(options) {
       if (g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) {
         const eqs = abilityOptions(g).filter(x => x.obj.def.isEquipment && !x.obj.attachedTo && (x.rec.a.effects || []).some(e => e.op === 'attach') && !(g._dudActs && g._dudActs.key === g.turnKey && g._dudActs.list.some(d => d.obj === x.obj && d.rec === x.rec)));
         const top = casts.slice().sort((x, y) => y.pr - x.pr)[0], paidOf = c => c.info.cost.generic + c.info.cost.pips.length;
-        const eq = eqs.sort((x, y) => paidOf(x) - paidOf(y))[0];
-        if (eq && (!top || paidOf(eq) + paidOf(top) <= g.available())) { const sig0 = boardSig(g, eq.obj); g.activate(eq.obj, eq.rec, eq.info); if (!g.over && boardSig(g, eq.obj) === sig0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: eq.obj, rec: eq.rec }); } continue; }
+        // (a3646: Helm of the Host cast four times and never equipped, its {5} always going to the turn's spells; 24 begin-combat
+        // triggers with nothing to copy): an Equipment that copies the creature it is on each turn goes on first, whatever the spells
+        const copier = x => (x.obj.def.triggers || []).some(r => ((r.a && r.a.effects) || []).some(e => e && (e.op === 'copy_permanent' || e.op === 'create_token') && /\bcopy of equipped creature\b/i.test(String(e.text || r.a.text || ''))));
+        const cpEq = eqs.find(x => copier(x) && paidOf(x) <= g.available() && g.bf.some(o => !o.isToken && g.isCreature(o) && (o.home || g) === g));
+        const eq = cpEq || eqs.sort((x, y) => paidOf(x) - paidOf(y))[0];
+        if (eq && (eq === cpEq || !top || paidOf(eq) + paidOf(top) <= g.available())) { const sig0 = boardSig(g, eq.obj); g.activate(eq.obj, eq.rec, eq.info); if (!g.over && boardSig(g, eq.obj) === sig0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: eq.obj, rec: eq.rec }); } continue; }
       }
       if (casts.length) {
         casts.sort((a, b) => b.pr - a.pr || b.obj.def.mv - a.obj.def.mv);
