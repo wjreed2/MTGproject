@@ -4730,6 +4730,19 @@ row('an optional exile of a permanent itself is declined while our own spell tar
     g.move(g.you.library.find(o => nm(o) === 'Hundred-Talon Strike'), 'hand'); H.put('op:Grizzly Bears'); });
   check('Strike cast at Hikari; not fizzled; Hikari not exiled', did(r.log, /cast Hundred-Talon Strike/) && !did(r.log, /Hundred-Talon Strike fizzles/) && r.g.bf.some(o => nm(o) === 'Hikari, Twilight Guardian'), r.log);
 });
+row('an untargeted self-pump ("This creature gets +1/+0", granted by an Aura) is tried on our attack first: Grizzly Bears wearing Dragon Mantle not pumped facing four Craw Wurms; with open boards, pumped and attacking (mix472 g21: Quicksilver, Brash Blur pumped twice, then home)', () => {
+  for (const walls of [true, false]) {
+    const H = mk({ me: ['Grizzly Bears', 'Dragon Mantle', 'Mountain x12'], op: ['Craw Wurm', 'Craw Wurm', 'Plains x8'], op2: ['Craw Wurm', 'Craw Wurm', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Mountain'); const b = H.put('me:Grizzly Bears'); b.sick = false; b.enteredTurn = -5; const m = H.put('me:Dragon Mantle'); if (g.attach) g.attach(m, b); else m.attachedTo = b;
+    if (walls) { H.put('op:Craw Wurm'); H.put('op:Craw Wurm'); H.put('op2:Craw Wurm'); H.put('op2:Craw Wurm'); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, /activate Grizzly Bears/), atk = did(log, /attack with Grizzly Bears/);
+    check(walls ? 'four Craw Wurms: not pumped' : 'open boards: pumped and attacking', walls ? !act : act && atk, log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

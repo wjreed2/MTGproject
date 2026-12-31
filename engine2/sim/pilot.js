@@ -4569,7 +4569,9 @@ function makePilot(options) {
         // first main phase, then left home; Nirkana Revenant, Rosnakht, Steel Hellkite, Chameleon Colossus the same): a fixed pump or
         // keyword only on the creature itself, before our attack, is tried on our own attack choice first (pumpAttacks, as crewAttacks
         // tries a crew): a creature that still stays home is not pumped
-        if (effs.length && g.isCreature(obj) && g.phase === 'main1' && !obj.attacking && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
+        // (u mix472 g21: Dragon Mantle's granted "{R}: This creature gets +1/+0 until end of turn", read with no target, pumped twice on
+        // Quicksilver, Brash Blur, then home): an untargeted pump whose text names the creature itself the same
+        if (effs.length && g.isCreature(obj) && g.phase === 'main1' && !obj.attacking && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all) || (!e.target && selfSubject(a.text, obj))))
           && !pumpAttacks(g, obj, effs)) continue;
         // (a302 game 47 / a303 game 18, Inkmoth Nexus: "{1}: This land becomes a 1/1 … creature with flying and infect until end of
         // turn" activated twice a turn, after combat, the turn it was played, or paid for by tapping itself, and it never attacked):
