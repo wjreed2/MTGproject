@@ -2041,6 +2041,12 @@ function finishDef(def) {
       if (a.kind === 'static' && ix > 0 && /\byou gain life equal to that damage\.?$/i.test(String(a.text || '').trim()) && es.slice(0, ix).some(x => x && x.target && x.target.n_targets))
         a.effects = es.slice(0, ix).concat([{ op: 'branch', condition: { text: 'if this spell was kicked' }, sub: [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], text: 'that creature' } }, duration: 'eot', granted: { kind: 'triggered', event: 'deal_combat_damage' },
           sub: [{ op: 'gain_life', n: { kind: 'variable', formula: 'that much' }, target: { who: 'you' } }], text: 'Whenever that creature deals combat damage this turn, you gain that much life.' }] }], es.slice(ix + 1)); }
+    // (a387, Borg Queen, Perfection Manifest: "When Borg Queen enters, assimilate target creature card from an opponent's graveyard. (Put it
+    // onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature …)" filed as the reminder's three steps,
+    // the type change unread): the one assimilate return (read/reanimate.js rd.assimilate does the counter and the type)
+    { const es = a.effects || [], am = /(?:^|, |\. )(assimilate target [a-z ,'-]+?card from [a-z ,'-]+?graveyard)\.?$/i.exec(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim());
+      if (am && es.length === 3 && es[0] && es[0].op === 'reanimate' && /^put it onto the battlefield under your control$/i.test(String(es[0].text || '').trim()) && es[1] && es[1].op === 'put_counter' && /^with a \+1\/\+1 counter$/i.test(String(es[1].text || '').trim()) && es[2] && es[2].op === 'change_type' && /^it'?s a borg artifact creature and loses all other creature types\.?$/i.test(String(es[2].text || '').trim()))
+        a.effects = [Object.assign({}, es[0], { text: am[1] })]; }
     // (a355, Robot Domination: "Whenever one or more creature cards are put into your graveyard from anywhere, …" filed under dies): a card
     // put into a graveyard from anywhere is the mill event's head (read/trigger_mill.js), not a creature dying
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'dies' && /^whenever one or more [a-z]+ cards are put into (?:your|an opponent's) graveyard from anywhere, /i.test(String(a.text || '').trim()))

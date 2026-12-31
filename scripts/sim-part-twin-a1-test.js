@@ -1611,5 +1611,13 @@ row('Selenia, the Cursed Heart', () => {
   const l0 = o.you.life; o.loseLife(3); const m0 = g.you.life; g.loseLife(3);
   check('the Curse on our battlefield enchanting op; op loses 6 of 3, we lose 3; no gap', !!cur && cur.enchantsPlayer === o && l0 - o.you.life === 6 && m0 - g.you.life === 3 && H.skips().length === 0, [H.bf('me'), H.bf('op'), l0 - o.you.life, H.skips()]);
 });
+console.log('"assimilate target creature card from an opponent\'s graveyard" filed as its reminder\'s three steps is one assimilate (a387: Borg Queen, Perfection Manifest, a "change_type not read" gap)');
+row('Borg Queen, Perfection Manifest', () => {
+  const H = table(['Borg Queen, Perfection Manifest', 'Island x10'], ['Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+  o.move(H.find('op:Hill Giant'), 'graveyard');
+  H.put('me:Borg Queen, Perfection Manifest'); H.settle();
+  const x = g.bf.find(y => y.def.name === 'Hill Giant');
+  check('Hill Giant ours, a 6/4 artifact (3/3, the counter, the Queen\'s +2/+0), no gap', !!x && g.chars(x).power === 6 && g.chars(x).toughness === 4 && H.skips().length === 0, [H.bf('me'), x && g.chars(x).power, H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
