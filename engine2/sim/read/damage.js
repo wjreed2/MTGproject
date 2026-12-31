@@ -1021,6 +1021,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T326: "target enchantment deals damage … to its controller" (Enchanter's Bane): "its" is the target dealing it, so the player is
   // that permanent's controller (the dealing loop: aim_ctl), not the trigger's event's
   if (rd.from === 'aim' && rd.to === 'player' && rd.player === 'evt_ctl' && /^target [a-z ]+ deals [^.]*?damage [^.]*?\bto its controller\b/.test(own)) rd.player = 'aim_ctl';
+  // a621 game 91 (Dong Zhou, the Tyrant: "target creature an opponent controls deals damage equal to its power to that player"): the
+  // target creature deals it, to the opponent who controls it (aim_ctl), not to the trigger's event player (Dong Zhou's controller)
+  if (rd.to === 'player' && rd.player === 'evt' && /^target creature an opponent controls deals damage equal to its power to that player\.?$/.test(own.trim())) { rd.from = 'aim'; rd.player = 'aim_ctl'; }
   // e3e415 (Orcish Mine): "destroy enchanted land and this Aura deals 2 damage to that land's controller": the destroyed host's controller
   // (effects.js host_ctl: the Aura's host, or the host it last had)
   // e3e415 (Liquid Fire: "deals X damage to target creature and 5 minus X damage to that creature's controller"): the second part, the

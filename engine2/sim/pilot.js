@@ -4751,7 +4751,8 @@ function makePilot(options) {
         // (a563 g9, Viscid Lemures' "{0}: This creature gets -1/-0 and gains swampwalk until end of turn" activated twenty times a turn,
         // to -1 power): on itself only, a keyword it already has and no pump up gains it nothing
         if (effs.length && effs.every(e => e && (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
-          && effs.every(e => e.op === 'pump' ? !(+((e.pump || {}).p) > 0) && !(+((e.pump || {}).t) > 0) : !!e.keyword && (() => { try { return g.hasKw(obj, String(e.keyword).toLowerCase()); } catch (_) { return false; } })())) continue;
+          && effs.some(e => e.op === 'grant_keyword')   // (house mix465: Charix's "+X/-X" alone is a pump, an X amount is not "nothing up")
+          && effs.every(e => e.op === 'pump' ? [(e.pump || {}).p, (e.pump || {}).t].every(v => v == null || v === '' || (/^[+-]?\d+$/.test(String(v).trim()) && +v <= 0)) : !!e.keyword && (() => { try { return g.hasKw(obj, String(e.keyword).toLowerCase()); } catch (_) { return false; } })())) continue;
         if (effs.every(pumpLike) && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
         // a303 game 57 (Mishra's Factory's "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn" activated every turn with
         // no Assembly-Worker creature out): a targeted pump with no creature it could target does nothing
@@ -5132,6 +5133,15 @@ function makePilot(options) {
         if (effects.estimate(g, effs, { src: o }) <= 0) continue;
         if (drawsOwn(effs) && (g.you.library.length <= 20 || wouldDeck(g, 2) || (effs.every(e => e.op !== 'mill') && g.you.hand.length >= 10))) continue;   // (house C62: a draw inside a branch counts, Thrasios; C70: no more cards drawn into a hand of ten)
         const info = g.handActivatable(o, rec);
+        // (a621 g66, Ziatora's Proving Ground cycled for {3} at 1 life under an opponent's Manabarbs: dead): the life its cost pays,
+        // the damage its mana plan takes (Game#planHurt), the lands it taps under a tapped-for-mana toll (tapToll) and its draw's toll
+        if (info && g.table && !lossMoot(g)) {
+          let hurt = +((info.cost && info.cost.life) || 0) + +((rec.cycInst && rec.cycInst.cost && rec.cycInst.cost.life) || 0);
+          try { if (info.plan) hurt += g.planHurt(info.plan, g.sourcesFor({ abilityOf: o, rec })) || 0; } catch (_) { /* none */ }
+          const per = tapToll(g); if (per > 0) hurt += per * Math.min(((info.cost && info.cost.generic) || 0) + ((info.cost && info.cost.pips) || []).length, g.bf.filter(x => x.def.isLand && !x.tapped && !x.phasedOut).length);
+          if (drawsOwn(effs)) hurt += drawToll(g);
+          if (hurt > 0 && hurt >= g.you.life) continue;
+        }
         if (info) return { obj: o, rec, info };
       }
     }

@@ -1853,5 +1853,31 @@ row('Noxious Revival', () => {
   const n = log.filter(s => /cast Noxious Revival/.test(s)).length;
   check('cast at most once', n <= 1, [n, g.you.life]);
 });
+console.log('"Target creature an opponent controls deals damage equal to its power to that player": the opponent who controls it takes it (a621 game 91: Dong Zhou, the Tyrant\'s target dealt its 6 to Dong Zhou\'s own controller at 3 life, dead)');
+row('Dong Zhou, the Tyrant', () => {
+  const H = table(['Hill Giant', 'Dong Zhou, the Tyrant', 'Mountain x8'], ['Craw Wurm', 'Island x8']);
+  const w = H.put('op:Craw Wurm'); H.cast('me:Dong Zhou, the Tyrant', { aim: w });
+  check('Craw Wurm deals 6 to its controller, none to us', H.G('op').you.life === 34 && H.G('me').you.life === 40, H.life());
+});
+console.log('A cycling from the hand counts what its cost does to us: the lands it taps under an opponent\'s Manabarbs (a621 game 66: Ziatora\'s Proving Ground cycled for {3} at 1 life, dead)');
+row("Ziatora's Proving Ground", () => {
+  for (const life of [1, 10]) {
+    const H = table(['Hill Giant', "Ziatora's Proving Ground", 'Mountain x12'], ['Manabarbs', 'Island x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 6; i++) H.put('me:Mountain'); H.put('op:Manabarbs'); H.put("me:Ziatora's Proving Ground", 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; g.you.landsPlayed = 9; real.mainPhase(g); }, main2: () => {} });
+    const cyc = H.log(/./, 99999).slice(n0).some(s => /discard Ziatora's Proving Ground/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'kept' : 'cycled'}`, life === 1 ? !cyc && g.you.life === 1 : cyc, [life, g.you.life, cyc]);
+  }
+});
+console.log('"Whenever one or more cards are put into exile from your graveyard, put that many +1/+1 counters" counts the cards exiled together (a623 game 42: Rakshasa Vizier after The Mimeoplasm exiled two, a "counter amount: that many" gap)');
+row('Rakshasa Vizier', () => {
+  const H = table(['Hill Giant', 'Rakshasa Vizier', 'Swamp x8']); const g = H.G('me');
+  const v = H.put('me:Rakshasa Vizier'); const cs = [0, 1, 2].map(() => H.put('me:Swamp', 'graveyard'));
+  for (const o of cs) g.move(o, 'exile'); H.settle();
+  check('three +1/+1 counters, no gap', ((v.counters || {})['+1/+1'] || 0) === 3 && H.skips().length === 0, [v.counters, H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

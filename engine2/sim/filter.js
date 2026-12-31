@@ -2473,6 +2473,11 @@ function carried(ctx, g0) {
     const fit = evs.filter(x => (!g || matches(x.obj.home || g, f, x.obj, ctx.src)) && !(non && (non[1] === 'land' ? x.obj.def.isLand : x.obj.def.types.has(non[1].toLowerCase()))));
     return Math.max(fit.length, 1);
   }
+  // a623 g42 (Rakshasa Vizier: "Whenever one or more cards are put into exile from your graveyard, put that many +1/+1 counters on
+  // this creature", after The Mimeoplasm exiled two): the cards of the leaves-your-graveyard batch (Game#move gyList) now in exile
+  if (ev && Array.isArray(ev.gyList) && tr && tr.event === 'leaves_graveyard' && /^whenever one or more cards are put into exile from your graveyard\b/i.test(String(rec.a.text || '').trim())) {
+    return Math.max(new Set(ev.gyList.filter(o => o && o.zone === 'exile')).size, 1);
+  }
   // c5 (The Ur-Sphinx "Whenever one or more Sphinxes you control attack, each player mills that many cards"): the attacking creatures
   // of yours the head names, as it resolves
   if (ev && tr && tr.event === 'attack' && ctx.src && /^whenever one or more [a-z ]+ you control attack\b/i.test(String(rec.a.text || '').trim())) {
