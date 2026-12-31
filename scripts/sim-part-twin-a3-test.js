@@ -1857,5 +1857,16 @@ row('Seething Song', () => {
   }
 });
 
+console.log('"Add {R} for each card in target opponent\'s hand" is not chosen for a spell whose X additional cost has nothing to pay it (a898 game 26: Jeska\'s Will made seven red mana for Soul Immolation, "blight X", with no creature to blight)');
+row("Jeska's Will, Soul Immolation", () => {
+  const H = table(["Jeska's Will", 'Soul Immolation', 'Mountain x20'], ['Plains x20']); const g = H.G('me');
+  g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  const og = H.G('op'); for (let i = 0; i < 7; i++) og.move(og.you.library.find(x => x.zone === 'library'), 'hand');
+  H.put('me:Soul Immolation', 'hand');
+  check('Soul Immolation with no creature of ours: not worth casting', g.pilot.priority(g, H.find('me:Soul Immolation')) < 0, g.pilot.priority(g, H.find('me:Soul Immolation')));
+  H.put("me:Jeska's Will", 'hand'); H.cast("me:Jeska's Will", { pool: ['R', 'C', 'C'] });
+  check('the exile mode chosen, not seven red mana for nothing', H.log(/choosing mode 2 of 2/, 9).length > 0, H.log(/./, 9));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2378,6 +2378,11 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // (a898 game 26: Jeska's Will's "Add {R} for each card in target opponent's hand" chosen for Soul Immolation, "As an additional cost
+    // to cast this spell, blight X.", with no creature of ours to blight): an X additional cost with nothing to pay it is no cast
+    // (Game#castable refuses it for the AI)
+    if (!obj.def.isPermanent && (obj.def.additional || []).length && g.costXCands) { try { const RCo = require('./read/cost');
+      for (const ac of obj.def.additional) { const rr = RCo.additional(ac, obj.def); if (rr && rr.pay === 'cost_x' && !ac.optional && !g.costXCands(rr, obj).length) return -1; } } catch (_) { /* read as castable */ } }
     // a834 game 30 (Toxic Deluge cast at 10 life paid with Ancient Tomb's 2 damage, then X = 0 at 8: "9 creatures get +0/+0"): "as an
     // additional cost, pay X life" is chosen once the mana is paid (Game#cast, keeping 8): the life the payment costs comes off first,
     // and with nothing the rest can kill the spell does nothing
