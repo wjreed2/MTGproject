@@ -1261,5 +1261,14 @@ row("Leader's Talent, Cloudshift", () => {
   check('Serra Angel blinked: 2 life; no gap', sa.zone === 'battlefield' && g.you.life === life + 2 && !H.skips().length, [sa.zone, g.you.life - life, H.skips()]);
 });
 
+console.log('"Sacrifices a creature or planeswalker … with the greatest mana value among creatures and planeswalkers they control" is read (a382: Riveteers Charm gap)');
+row('Riveteers Charm', () => {
+  const H = table(['Hill Giant', 'Riveteers Charm', 'Swamp x5', 'Mountain x5', 'Forest x5'], ['Plains x8', 'Serra Angel', 'Grizzly Bears']); const g = H.G('me');
+  H.put('me:Swamp'); H.put('me:Mountain'); H.put('me:Forest'); const sa = H.put('op:Serra Angel'), gb = H.put('op:Grizzly Bears');
+  H.put('me:Riveteers Charm', 'hand'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Riveteers Charm', { mode: 0, aim: H.G('op') }); H.settle();
+  check('Serra Angel (mana value 5) sacrificed, Grizzly Bears stays; no gap', sa.zone === 'graveyard' && gb.zone === 'battlefield' && !H.skips().length, [sa.zone, gb.zone, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

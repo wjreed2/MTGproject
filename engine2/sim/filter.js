@@ -53,6 +53,10 @@ function interpretText(text) {
   // greatest (or tied for it) among the creatures of the source's controller's opponents
   eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
     return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
+  // a382 (Riveteers Charm: "Target opponent sacrifices a creature or planeswalker they control with the greatest mana value among
+  // creatures and planeswalkers they control"): the greatest (or tied) among that controller's creatures and planeswalkers
+  eat(/^(?:they control )?with the greatest mana value among creatures and planeswalkers they control$/g, (g, o) => { const h = o.home || g, cp = x => h.isCreature(x) || x.def.types.has('planeswalker'); if (!cp(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
+    return h.bf.filter(x => (x.home || h) === h && !x.phasedOut && cp(x)).every(x => mv(x) <= v); });
   // a310 game 85 (Gix's Command: "Each opponent sacrifices a creature with the greatest power among creatures they control", a gap):
   // the creature's own controller's greatest (or tied for it): each player's sacrifice among their own creatures
   eat(/^(?:with )?the greatest (power|toughness) among creatures (?:they control|that player controls)$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false;
