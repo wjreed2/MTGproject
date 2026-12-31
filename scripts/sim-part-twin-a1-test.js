@@ -2176,5 +2176,17 @@ row('Loran of the Third Path', () => {
   }
 });
 
+console.log('A creature whose own enters trigger makes a creature token pays the enters tolls for the token too (a819 game 6: Slimefoot and Squee at 10 life into Rampaging Ferocidon beside Ojer Axonil)');
+row('Slimefoot and Squee', () => {
+  for (const life of [6, 20]) {
+    const r = turn(['Grizzly Bears', 'Slimefoot and Squee', 'Swamp x10', 'Mountain x10', 'Forest x10'], ['Rampaging Ferocidon', 'Ojer Axonil, Deepest Might // Temple of Power', 'Mountain x30'], (H, g) => {
+      H.put('me:Swamp'); H.put('me:Mountain'); H.put('me:Forest');
+      H.put('op:Rampaging Ferocidon'); H.put('op:Ojer Axonil, Deepest Might // Temple of Power');
+      g.move(g.you.library.find(x => x.def.name === 'Slimefoot and Squee'), 'hand'); g.you.life = life; H.settle(); });
+    const cast = r.log.some(l => /cast Slimefoot and Squee/.test(l));
+    check('at ' + life + ' life: ' + (life === 6 ? 'held' : 'cast') + ', we live', cast === (life !== 6) && r.g.you.life > 0, [cast, r.g.you.life, r.log.filter(l => /Slimefoot|Ferocidon|life|Saproling/i.test(l)).slice(0, 8)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

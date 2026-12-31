@@ -3438,6 +3438,12 @@ function makePilot(options) {
     try { const TE = require('./read/trigger_etb'); for (const x of (h.rules().triggerExtra || [])) if (!x.dying && TE.extraFits(g, x, obj, false, F)) k++; } catch (_) { /* once */ }
     return k; };
   const ONE_OBJ_OPS = new Set(['attach', 'destroy', 'exile', 'sacrifice_forced', 'bounce', 'gain_control']);   // (wantsPayFor: a copy of these on the same object adds nothing)
+  // (a819 g6, Slimefoot and Squee cast at 10 life into an opponent's Rampaging Ferocidon beside Ojer Axonil, "that source deals damage
+  // equal to Ojer Axonil's power instead"): the creature and the creature tokens its own enters trigger makes, each one entering
+  const selfEtbKin = (g, obj) => { let k = 1; if (!obj || !obj.def) return k;
+    for (const r of obj.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || !(t.subject && t.subject.or_self)) continue;
+      for (const e of r.a.effects || []) if (e && e.op === 'create_token' && !e.condition && !optional(r, e) && e.token && /\bcreature\b/i.test(String(e.token.types || '')) && (!e.n || e.n.kind === 'fixed')) k += e.n ? +e.n.value || 0 : 1; }
+    return k; };
   const enterToll = (g, obj) => {
     if (!g.table) return 0;
     let n = 0;
@@ -3448,8 +3454,8 @@ function makePilot(options) {
           const sub = t.subject || {}; if (sub.controller === 'you' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
           for (const e of r.a.effects || []) if (e && e.op === 'gain_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && +e.n.value > 0) { gb = gb || gainBack(h); n += (+e.n.value) * gb.per + gb.fixed; }
           // (mix158 g1, Rampaging Ferocidon: "to that creature's controller", rd.player evt_ctl)
-          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.player === 'evt_ctl')) n += +e.n.value || 0; } }
-      n = n0 + (n - n0) * times; }
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.player === 'evt_ctl')) { const v = +e.n.value || 0; let m = v; if (e.op === 'damage' && v > 0) { try { m = g.modDamage(v, o, { to: g }); } catch (_) { m = v; } if (!(m >= 0)) m = v; } n += m; } } }
+      n = n0 + (n - n0) * times * selfEtbKin(g, obj); }
     return n;
   };
   // mix180 g17 (a land played at 2 life into an opponent's Zo-Zu the Punisher, "Whenever a land enters, Zo-Zu deals 2 damage to that
