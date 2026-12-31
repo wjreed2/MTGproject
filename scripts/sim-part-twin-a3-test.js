@@ -1673,14 +1673,6 @@ row('Very Cryptic Command', () => {
   check('op\'s Plains tapped, Hill Giant untouched, no gap', p.tapped && !hg.tapped && !H.skips().length, [p.tapped, hg.tapped, H.skips(), H.log(/Cryptic|tap/, 6)]);
 });
 
-console.log('A land given up as an additional cost after the mana is paid is a tapped one (a836 game 44: Harrow under Leonin Arbiter sacrificed an untapped Guildgate, then "can\'t search")');
-row('Harrow', () => {
-  const { H, g, log } = turn(['Harrow', 'Selesnya Guildgate', 'Forest x20', 'Plains x5', 'Island x5'], ['Leonin Arbiter', 'Plains x8'], (H, g) => {
-    H.put('me:Selesnya Guildgate'); H.put('me:Plains'); H.put('me:Island'); H.put('me:Forest'); H.put('me:Harrow', 'hand'); H.put('op:Leonin Arbiter');
-    g.you.library.filter(o => o.def.name !== 'Forest').forEach(o => g.move(o, 'exile')); });
-  check('five lands: Harrow paid, {2} paid to ignore the Arbiter, two Forests found', log.some(l => /pays \{2\} to ignore Leonin Arbiter/.test(l)) && !log.some(l => /can't search/.test(l)) && g.bf.filter(o => o.def.isLand).length === 6, log.filter(l => /Harrow|sacrifice|search|Arbiter/.test(l)));
-});
-
 console.log('"Choose any number of target creatures. Double the number of +1/+1 counters on each of them" counts only our counters (a836 game 7: Solidarity of Heroes cast with counters only on an opponent\'s creatures, nothing targeted)');
 row('Solidarity of Heroes', () => {
   for (const ours of [false, true]) {

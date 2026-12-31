@@ -3758,5 +3758,37 @@ row('a station ability the data gives as its reminder words only ("… Station o
   check('with only the 0-power Ornithopter left: not activatable', !g.activatable(s, rec), (g.activatable(s, rec) || {}).tapOther);
 });
 
+console.log('"for each other creature on the battlefield that shares a creature type with it" counted by groups (Coat of Arms, a3688 g94)');
+row('Coat of Arms', () => {
+  const H = table(['Coat of Arms', 'Savannah Lions x2', 'Changeling Outcast', 'Ornithopter', 'Plains x20'], ['Savannah Lions', 'Plains x20']);
+  H.put('me:Coat of Arms'); H.put('me:Savannah Lions'); H.put('me:Savannah Lions'); H.put('me:Changeling Outcast'); H.put('me:Ornithopter'); H.put('op:Savannah Lions');
+  const pts = () => { const g = H.G('me'), o = H.G('op'), at = (h, n) => h.bf.filter(x => x.def.name === n).map(x => h.chars(x).power + '/' + h.chars(x).toughness);
+    return { mine: at(g, 'Savannah Lions'), out: at(g, 'Changeling Outcast')[0], orn: at(g, 'Ornithopter')[0], op: at(o, 'Savannah Lions')[0] }; };
+  const a = pts(), b = pts();   // (the second read comes from the kept answer)
+  const ok = x => x.mine.join() === '5/4,5/4' && x.out === '5/5' && x.orn === '1/3' && x.op === '5/4';
+  check('each Lion gets +1/+1 for the two other Lions and the changeling; the changeling for the three Lions and the Thopter; Ornithopter (a Thopter) for the changeling', ok(a) && ok(b), [a, b]);
+  H.G('op').move(H.G('op').bf.find(x => x.def.name === 'Savannah Lions'), 'graveyard'); H.settle();
+  const c = pts();
+  check('the opponent\'s Lion dies: my Lions are 4/3, the changeling 4/4', c.mine.join() === '4/3,4/3' && c.out === '4/4' && c.orn === '1/3', c);
+});
+
+console.log('"You may sacrifice a Mountain rather than pay …", "where X is the number of Mountains you control" (a839 g34)');
+row('Downhill Charge', () => {
+  const { pitchCast } = require('../engine2/sim/pilot');
+  for (const n of [1, 2]) {
+    const H = table(['Downhill Charge', 'Hill Giant', 'Mountain x20']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', n); H.put('me:Hill Giant'); const dc = H.find('me:Downhill Charge'); g.move(dc, 'hand');
+    const pc = pitchCast(g, dc);
+    check(n === 1 ? 'the one Mountain is not sacrificed for +0/+0' : 'with two Mountains it may be paid by sacrificing one (+1/+0)', n === 1 ? !pc : !!pc, pc && pc.substPay && pc.substPay.map(p => p.objs.map(o => o.def.name)));
+  }
+});
+
+row('a targeted card in exile with no exile before it is the target itself, not a blink\'s second half: Sentinel of Lost Lore\'s "Return target card you own in exile that has an Adventure to your hand" returns our exiled Bonecrusher Giant; Hill Giant (no Adventure) stays in exile (p, v\'s open item)', () => {
+  const { g, log } = turn(['Sentinel of Lost Lore', 'Bonecrusher Giant', 'Hill Giant', 'Forest x10'], null, (H, g) => { puts(H, 'me', 'Forest', 5);
+    for (const n of ['Bonecrusher Giant', 'Hill Giant']) g.move(g.you.library.find(o => o.def.name === n), 'exile');
+    g.move(g.you.library.find(o => o.def.name === 'Sentinel of Lost Lore'), 'hand'); });
+  check('Bonecrusher Giant in hand, Hill Giant still in exile', g.you.hand.some(o => o.def.name === 'Bonecrusher Giant') && g.you.exile.some(o => o.def.name === 'Hill Giant'), log.filter(s => /Sentinel|mode|targeting|returns|exile/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

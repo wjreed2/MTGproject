@@ -1751,7 +1751,10 @@ function chosenPlayer(g, e, ctx, ai) {
     // by the cards in it
     // (a398 game 46, Talara's Bane: "Target opponent reveals their hand. You choose a green or white creature card from it …", aimed at
     // the one opponent with an empty hand: a hand revealed for a pick is the same as a discard)
-    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || (e.op === 'reveal' && e.target && e.target.object && e.target.object.zone === 'hand') || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
+    // (tw a3678 game 26, Divest: "Target player reveals their hand. You choose an artifact or creature card from it", aimed at Ultron
+    // with an empty hand): the same for a target player's hand revealed, unless the pilot aims it itself (chooseTargetPlayer: the
+    // harness's aim, t139 Gix's Caress)
+    else if ((who === 'target_opponent' || (who === 'target_player' && !g.pilot.chooseTargetPlayer && e.op === 'reveal')) && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || (e.op === 'reveal' && e.target && e.target.object && e.target.object.zone === 'hand') || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
       const zone = e.op === 'discard' || e.op === 'reveal' ? 'hand' : 'library';
       const n = o => (o && o.game && o.game.you ? o.game.you[zone].length : 0), o0 = g.targetOpp();
       const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));
@@ -10227,7 +10230,7 @@ const OPS = {
       if (rd.may && !(ctx.mayAsked === e && who === g)) {   // T226: runList already asked this "you may search" (OPT.askedByRun): not again
         const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
         // no chooser: a seat already rich in lands lets a land go by (the tempting offer's restraint)
-        const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, ask) : !((rd.whose === 'opps' || rd.whose === 'each') && rd.to === 'battlefield' && rd.find.alts && rd.find.alts.every(x => x.types.includes('land')) && who.bf.filter(o => o.def.isLand).length >= 9);
+        const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, ask) : (lib === who && who.pilot.declineSearch && who.pilot.declineSearch(who, e, rd, ctx)) ? false : !((rd.whose === 'opps' || rd.whose === 'each') && rd.to === 'battlefield' && rd.find.alts && rd.find.alts.every(x => x.types.includes('land')) && who.bf.filter(o => o.def.isLand).length >= 9);
         if (!yes) { g.note(`    ${who.name} doesn't search`); continue; }
       }
       searchers++; ctx.searched = true;
@@ -21629,6 +21632,24 @@ function gyReturn(g, e, ctx) {
       if (withK && withK.e && !rd.delay) { ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       ctx.last = back; ctx.exiled = null;
       ctx.blinked = rd.delay ? null : back.map(o => stoleAs.get(o) || o).filter(o => o.zone === 'battlefield');
+      return true;
+    }
+    case 'exile_target': {
+      // (p: read/reanimate.js 'exile_target', Sentinel of Lost Lore): the target card in exile itself, face up, your own while rd.mine,
+      // of the target's kind (an Adventure: rd.adventure), to rd.to under its owner; the AI takes the one of most mana value
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const ownerOf = o => seats.find(h => h.you.exile.includes(o));
+      const f = (e.target && e.target.object) || {};
+      const fits = o => { const h = o && o.zone === 'exile' && !o.faceDown ? ownerOf(o) : null; if (!h || (rd.mine && h !== g) || (rd.adventure && o.def.layout !== 'adventure')) return false;
+        return !(f.types && f.types.length) || f.types.some(t => o.def.types.has(t)); };
+      const [c] = chosen(g, e, ctx, () => { const cands = seats.flatMap(h => h.you.exile.filter(fits)); if (!cands.length) return [];
+        if (g.isHuman && g.pilot.chooseCards) return [].concat(g.pilot.chooseCards(g, cands, 1, rd.to === 'hand' ? 'hand' : null) || []).filter(o => cands.includes(o)).slice(0, 1);
+        return cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1); });
+      if (ctx.announcing) return !!c;
+      if (!c || !fits(c)) return false;
+      const h = ownerOf(c), p = putBack(h, c, h, Object.assign({}, rd, { control: 'owner' }), ctx);
+      if (!p) return false;
+      ctx.last = [p]; g.note(`    ${c.def.name} returns from exile → ${rd.to === 'hand' ? h.name + "'s hand" : rd.to}`);
       return true;
     }
     case 'commander_hand': {
