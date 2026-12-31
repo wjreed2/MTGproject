@@ -2089,7 +2089,7 @@ function finishDef(def) {
         a.effects = [Object.assign({}, es[0], { text: am[1] })]; }
     // (a355, Robot Domination: "Whenever one or more creature cards are put into your graveyard from anywhere, …" filed under dies): a card
     // put into a graveyard from anywhere is the mill event's head (read/trigger_mill.js), not a creature dying
-    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'dies' && /^whenever one or more [a-z]+ cards are put into (?:your|an opponent's) graveyard from anywhere, /i.test(String(a.text || '').trim()))
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'dies' && /^whenever one or more creature cards are put into (?:your|an opponent's) graveyard from anywhere, /i.test(String(a.text || '').trim()))
       a.trigger = Object.assign({}, a.trigger, { event: 'mill', subject: Object.assign({}, a.trigger.subject || {}, { text: undefined }) });
     // e3e415 (Seek): "Search target opponent's library for a card and exile it. You gain life equal to its mana value. Then that
     // player shuffles." filed as one search_library effect of the last sentence's words: the search (read/search_library.js reads the
