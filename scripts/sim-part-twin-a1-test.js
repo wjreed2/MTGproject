@@ -2351,6 +2351,15 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
+row('Sawblade Skinripper', () => {
+  const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
+  H.put('me:Sawblade Skinripper'); const b = H.put('me:Grizzly Bears'), h = H.put('me:Hill Giant');
+  H.turn('me', { main1: () => { g.sacrifice(b); g.sacrifice(h); } });
+  const lost = 40 - Math.min(H.G('op').you.life, H.G('op2').you.life);
+  check('two permanents sacrificed: 2 damage at the end step, no gap', lost === 2 && !H.skips().some(x => /Skinripper/.test(x)), [H.life(), H.skips(), H.log(/Skinripper|damage/, 6)]);
+});
+
 console.log('"Choose two target creatures controlled by the same opponent" needs two of one opponent\'s (a903 game 8: Trial of Agony cast at an opponent with one creature: "no target is still legal")');
 row('Trial of Agony', () => {
   for (const two of [false, true]) {
