@@ -1680,6 +1680,11 @@ function makePilot(options) {
     if (prevDead && e.op === 'branch' && e.condition && /^if you put\b[^.]*\bthis way$/i.test(String(e.condition.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
+    // tw a3684 game 32 (Oketra's Last Mercy cast on turn 3 at 40 life: "Your life total becomes equal to your starting life total. Lands
+    // you control don't untap during your next untap step"): a life total set to the starting one, ours at that or more, gains nothing;
+    // our own lands held tapped after it only cost us
+    if (e.op === 'gain_life' && e.target && e.target.who === 'you' && /^your life total becomes equal to your starting life total\b/i.test(String(e.text || '').trim()) && g.you && g.you.life >= 40) return true;
+    if (prevDead && e.op === 'restriction' && e.restriction_kind === 'cant_untap' && e.target && e.target.who === 'you' && e.target.object && e.target.object.controller === 'you') return true;
     // tw a3666 game 40 (Rites of Initiation cast in the first main phase with only a new Snail token: "Discard any number of cards at
     // random. Creatures you control get +1/+0 … for each card discarded this way", none discarded): our discard of any number at
     // random that chooseRandomDiscardN would make none, and what it counts
