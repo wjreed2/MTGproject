@@ -103,6 +103,28 @@ async function refreshPlaytestVsAiEntry() {
   } catch (_) { /* stays hidden */ }
 }
 
+// ── the Archive's own table (docs/31-playtest-table.md) ────────────────────
+// A separate page, playtable.html, that draws the same engine's game with the Archive's own interface. The deck
+// menu's entry shows when the server has it on, and opens the page in a new tab so the deck stays as it is.
+async function refreshPlaytableEntry() {
+  const btn = document.getElementById('deckPlaytableBtn');
+  if (!btn) return;
+  try {
+    const res = await fetch('/api/playtable/status', { credentials: 'include' });
+    const j = res.ok ? await res.json() : null;
+    const on = !!(j && j.enabled);
+    btn.hidden = !on;
+    btn.style.display = on ? '' : 'none';
+  } catch (_) { /* stays hidden */ }
+}
+
+function openPlaytable() {
+  const deck = typeof getActiveDeck === 'function' ? getActiveDeck() : null;
+  if (!deck) { showNotif('Select a deck first', true); return; }
+  const url = '/playtable.html?deck=' + encodeURIComponent(deck.id) + '&name=' + encodeURIComponent(deck.name || 'Your deck');
+  if (!window.open(url, '_blank')) window.location.href = url;
+}
+
 // ── the table, inside this page ────────────────────────────────────────────
 // One overlay at a time: a slim bar (back to the deck, what is being played) over the tabletop's lite table in an
 // iframe. While the server sets the table up, and until the table's page says it is ready, a "Preparing" panel
@@ -279,6 +301,6 @@ async function refreshPlaytestCheckEntry(on) {
 }
 
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refreshPlaytestVsAiEntry);
-  else refreshPlaytestVsAiEntry();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { refreshPlaytestVsAiEntry(); refreshPlaytableEntry(); });
+  else { refreshPlaytestVsAiEntry(); refreshPlaytableEntry(); }
 }
