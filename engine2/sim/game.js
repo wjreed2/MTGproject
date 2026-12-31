@@ -1007,6 +1007,7 @@ class Game {
         if (e.op === 'cant_lose') { if (e.rd && e.rd.unread) this.skip(d.name, "can't lose the game not read: " + String(e.rd.unread).slice(0, 80)); continue; }   // read/cant_lose.js: Table#cantLose / #cantWin; Worship's floor: prevent.js
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
+        if (e.op === 'copy_spell' && d.prepDef && d.entersPrepared && /^this creature enters prepared\.?$/i.test(String(rec.a.text || '').trim()) && /^while it'?s prepared, you may cast a copy of its spell\b/i.test(String(e.text || '').trim())) continue;   // (a336 Quill-Blade Laureate: the reminder of "enters prepared", Game#move prepares it)
         if (e.op === 'choose' && e.rdBy === 'space_sculptor') continue;   // c5 (Space Beleren): Game#assignSectors
         if (e.op === 'choose' && ['deck_rule', 'draft'].includes((RCHOOSE.read(e, rec.a, d) || {}).by)) continue;   // (e3 Leovold's Operative: draft rules)   // t326 (Jace, Multiverse Architect: "… can be your commander", read/choose.js)
         if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;
@@ -3007,7 +3008,11 @@ class Game {
         }
         if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
         if (d.effect === 'treasure') { h.createToken(require('./cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }), {}); this.note(`    ${this.name} skips a draw: ${h.name} creates a Treasure instead (${o.def.name})`); if (h.flush) h.flush(); return 'skip'; }   // tw (Hullbreacher)
-        if (d.effect === 'steal') { this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`); h.draw(1); if (h.flush) h.flush(); return 'skip'; }
+        // (a325 game 29, two opponents' Notion Thieves: each one's draw instead was taken by the other's, without end): a replacement
+        // gets one chance at a draw and at the draws that replace it (614.5); the draw it makes instead is passed through the others only
+        if (d.effect === 'steal') { const T = this.table || this, ch = T._stealChain || (T._stealChain = new Set()); if (ch.has(o)) continue;
+          this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`);
+          ch.add(o); try { h.draw(1); } finally { ch.delete(o); } if (h.flush) h.flush(); return 'skip'; }
         // T215: Asmodeus (face down, exiled with it), Eruth (you may play them this turn): the top N exiled instead of the draw
         if (d.effect === 'exile_opp_top') {   // trip3 (Shared Fate): an opponent's top card, face down, exiled by this player with it
           const opps = this.livingOpps().map(p => p.game).filter(x => x && !x.eliminated);
@@ -8088,7 +8093,12 @@ class Game {
   }
   /** house46 (Primevals' Glorious Rebirth cast at 1 life with City of Brass, "Whenever this land becomes tapped, it deals 1 damage to
    *  you"): the fixed damage or life loss a source's own becomes-tapped triggers deal its controller, as tapping it for mana sets them off */
-  static hurtsSrc(s) { return !!(s && ((s.life || 0) > 0 || s.hurts || s.hurts2 || s.painOpts || Game.tapHurt(s.obj) > 0)); }
+  static hurtsSrc(s) { return !!(s && ((s.life || 0) > 0 || s.hurts || s.hurts2 || s.painOpts || Game.tapHurt(s.obj) > 0 || Game.riderLoss(s) > 0)); }
+  /** (a323 game 51, Cryptolith Fragment tapped at 1 life: "{T}: Add one mana of any color. Each player loses 1 life."): the fixed life
+   *  a mana ability's riders (read/add_mana.js rm.riders) take from us as its mana is made. */
+  static riderLoss(s) {
+    return [].concat((s && s.riders) || []).reduce((k, e) => k + (e && e.op === 'lose_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you' || e.target.who === 'each_player') ? +e.n.value || 0 : 0), 0);
+  }
   static tapHurt(obj) {
     if (!obj || !obj.def || obj.neutered || obj.tapped) return 0;
     let n = 0;
@@ -8106,7 +8116,7 @@ class Game {
     // a source's damage to us, as the damage replacements make it (Game#modDamage)
     const amp = (v, o) => { if (!(v > 0) || !o) return v; let m = v; try { m = this.modDamage(v, o, { to: this }); } catch (_) { m = v; } return m >= 0 ? m : v; };
     for (const id of plan.tap || []) { const s = byId.get(id); if (!s) continue;
-      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj);   // (house46: City of Brass)
+      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj) + Game.riderLoss(s);   // (house46: City of Brass)
       if (s.painOpts) { const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; n += amp(dmg(o.hurts) || o.pain || 1, s.obj); } } }
@@ -9193,8 +9203,24 @@ class Game {
       // mix200 g48 (Earthquake X=11 at 4 life: "deals X damage to each creature without flying and each player"): X damage to each
       // player, or X life we lose, on the AI's own cast: no more X than leaves it alive
       if (!this.isHuman && this._xCapAsk && !(this.lifeFrozen && this.lifeFrozen())) {
-        const self = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).some(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && ((e.op === 'damage' && e.target.who === 'each_player' && !e.target.object) || (e.op === 'lose_life' && e.target.who === 'you')));
-        if (self) { x = Math.min(x, this.you.life - 1); if (x < xLo) return null; } }
+        // (a313 game 96, Damnable Pact X=9 at 11 life into an opponent's Bloodchief Ascension: "Target player draws X cards and loses X
+        // life", aimed at us for the draws, then the card's trip to our graveyard took the last 2): a target player's X loss beside a
+        // target player's X draw that doesn't deck an opponent is ours, and the graveyard toll the spell pays after is kept too
+        const se = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []);
+        const tpUs = se.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && e.target && e.target.who === 'target_player') && !(this.table && this.livingOpps().some(p => p.game && !p.game.playerHexproof(this) && p.game.you.library.length < x));
+        const self = se.some(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && ((e.op === 'damage' && e.target.who === 'each_player' && !e.target.object) || (e.op === 'lose_life' && (e.target.who === 'you' || (tpUs && e.target.who === 'target_player')))));
+        if (self) { x = Math.min(x, this.you.life - 1);
+          if (this.pilot && this.pilot.spellXCap) { const drawsUs = se.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && !e.condition && (!e.target || e.target.who === 'you' || (tpUs && e.target.who === 'target_player')));
+            try { const k = +this.pilot.spellXCap(this, obj, x, drawsUs); if (Number.isFinite(k)) x = Math.min(x, k); } catch (_) { /* keep x */ } }
+          if (x < xLo) return null; } }
+      // a326 game 25 (Black Sun's Zenith cast for X=12 into 1/1 and 2/2 tokens, Oblivion Stone left in hand): X -1/-1 counters on each
+      // creature, or X damage to each creature and no player, on the AI's own cast: no more X than kills the toughest opponent's creature
+      if (!this.isHuman && this._xCapAsk && !d.isPermanent && this.table) {
+        const sw = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature') && !e.target.object.controller
+          && ((e.op === 'put_counter' && e.counter_kind === '-1/-1') || (e.op === 'damage' && e.target.who !== 'each_player')));
+        const theirs = sw ? this.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this).isCreature(o) && !(sw.op === 'damage' && (o.home || this).hasKw(o, 'indestructible'))) : [];
+        if (theirs.length) { const need = Math.max(...theirs.map(o => { const h = o.home || this; return Math.max(1, h.chars(o).toughness - (sw.op === 'damage' ? (o.damage || 0) : 0)); }));
+          x = Math.max(xLo, Math.min(x, need)); } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
@@ -9870,7 +9896,7 @@ class Game {
     for (const p of parts) {
       if (p.k === 'life') life += p.n;
       else if (p.k === 'discard') discard += p.n;
-      else if (p.k === 'sac') { if (this.gyExtraSacCands(p, obj).length < p.n) return false; }
+      else if (p.k === 'sac') { const own = given ? (obj.def.additional || []).filter(x => x && x.kind === 'sacrifice').reduce((a, x) => a + (+x.n || 1), 0) : 0; if (this.gyExtraSacCands(p, obj).length < p.n + own) return false; }   // (a spell's own "sacrifice a creature" takes one too: Village Rites under Maestros Ascendancy)
       else if (p.k === 'gy_exile') { exile += p.n; if (this.gyCostCands({ types: p.types }, obj).length < p.n) return false; }
       else if (p.k === 'counters') { if (!this.counterPay(obj, p.rc)) return false; }
       else if (p.k === 'forage') { if (!require('./kwaction').can(this, { act: 'forage', not: obj }, obj)) return false; }   // e2 (Osteomancer Adept): not the spell's own card
@@ -12090,7 +12116,11 @@ class Game {
     cost = cloneCost(cost); this.lifePips(cost);   // T105 (K'rrik)
     if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => this._planLinked(k, srcs, aOn)); if (!cost) return null; }
     if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
-    let plan = this._planLinked(cost, srcs, aOn);
+    // (a302 game 47, Inkmoth Nexus: "{1}: This land becomes a 1/1 … creature … until end of turn" paid by tapping itself, so it
+    // could not attack): a permanent that makes itself a creature is paid for by other sources first
+    let plan = !c.tap && !this.isHuman && !this.isCreature(obj) && (a.effects || []).some(e => e && (e.op === 'set_pt' || e.op === 'change_type') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self)
+      ? this._planLinked(cost, srcs.filter(s => s.obj !== obj), aOn) : null;
+    if (!plan) plan = this._planLinked(cost, srcs, aOn);
     // (house46: Kinnan, Bonder Prodigy's ability activated at 1 life off City of Brass): an ability's payment is kept safe as a spell's is (_planSafe)
     if (plan && plan.tap && !this.isHuman && !(this.lifeFrozen && this.lifeFrozen()) && this.planHurt(plan, srcs) >= this.hurtLife()) plan = this._planLinked(cost, srcs.filter(x => !Game.hurtsSrc(x)), aOn);
     // Waterbend: artifacts and creatures may be tapped to help, each paying for {1}.

@@ -703,9 +703,10 @@ console.log('a four-player table');
     check('…unless its owner counters the counterspell', big.zone === 'battlefield' && back.zone === 'graveyard', [big.zone, back.zone]);
     ({ t, g, toHand, lands } = mk2());
     lands(g[0], 11); lands(g[1], 2);
-    big = toHand(g[0], 'Test Titan'); toHand(g[1], 'Test Leak');
+    big = toHand(g[0], 'Test Titan'); const lk = toHand(g[1], 'Test Leak');
     g[0].cast(big, g[0].castable(big, 'hand'));
-    check('a tax counter is paid off when the mana is there', big.zone === 'battlefield' && g[0].bf.filter(o => o.tapped).length === 9, [big.zone, g[0].bf.filter(o => o.tapped).length]);
+    // (since 30 Dec, pilot chooseCounter: a fixed "unless its controller pays {N}" counter is not spent on a caster with the mana for it)
+    check('a tax counter is kept when the caster has the mana to pay it', big.zone === 'battlefield' && lk.zone === 'hand' && g[0].bf.filter(o => o.tapped).length === 6, [big.zone, lk.zone, g[0].bf.filter(o => o.tapped).length]);
     {
       // Mental Misstep counters only mana value 1; Mindbreak Trap exiles spells (a counter, never a permanent).
       const miss = instant('Test Misstep', '{U}', [{ op: 'counter_spell', target: { who: 'any', object: { types: ['spell'], mv_cmp: { op: '=', n: 1 } }, n_targets: 1 } }], 'Counter target spell with mana value 1.');

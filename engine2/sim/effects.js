@@ -710,9 +710,22 @@ function diffCtl(g, e, ctx, p) {
   for (const x of p) { if (!x || x.kind || !x.def) { out.push(x); continue; } const h = x.home || g; if (seen.has(h)) { g.note(`    ${x.def.name} is not chosen: another target is controlled by the same player`); continue; } seen.add(h); out.push(x); }
   return out;
 }
+// (a317 game 68, Secret Tunnel: "Two target creatures you control that share a creature type"): the targets chosen are the most of
+// them that have one creature type in common (a changeling has every one, 702.73a); the others are dropped
+const SHARE_TY = /\btargets? [a-z ,/]*?\bthat share a creature type\b(?! with)/i;
+function shareGrp(g, e, ctx, p) {
+  if (!p || p.length < 2 || !SHARE_TY.test(String((e && e.text) || '') || ctxText(ctx))) return p;
+  const objs = p.filter(x => x && !x.kind && x.def); if (objs.length < 2) return p;
+  const subs = x => F.subsOf(x.home || g, x).map(t => String(t).toLowerCase()), chg = x => !!x.def.changeling;
+  let best = [objs[0]];
+  for (const t of new Set(objs.flatMap(subs))) { const grp = objs.filter(x => chg(x) || subs(x).includes(t)); if (grp.length > best.length) best = grp; }
+  if (best.length === objs.length) return p;
+  for (const x of objs) if (!best.includes(x)) g.note(`    ${x.def.name} is not chosen: it shares no creature type with the other target${best.length > 1 ? 's' : ''}`);
+  return p.filter(x => !objs.includes(x) || best.includes(x));
+}
 const otherTarget = e => !!(e && e.target && e.target.object && e.target.object.other && (/\b(?:one )?other target\b|\banother target\b/i.test(String((e.rd && e.rd.words) || e.text || '')) || !!(e.op === 'prevent_damage' && e.rd && e.rd.from && e.rd.from.other)));   // (T326 Falling Timber: read/prevent_damage.js from.other)
 function chosen(g, e, ctx, compute0) {
-  const compute = () => diffCtl(g, e, ctx, compute0());
+  const compute = () => shareGrp(g, e, ctx, diffCtl(g, e, ctx, compute0()));
   if (ctx.announcing) {
     let p = null, p0 = null;
     // T162: under the flagbearer rule, chosen first with every permanent but the Flagbearers hidden (as hexproof and shroud: no
@@ -810,6 +823,7 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   if (ic.anyPick) cctx.anyPick = new Map(ic.anyPick);
   if (ic.tpFollow) cctx.tpFollow = new Map(ic.tpFollow);   // T116: "then that player …" follows the copy's own target player (Sign in Blood's lose life)
   if (ic.pickMoves) cctx.pickMoves = new Map(ic.pickMoves);
+  if (ic.dmgSplit) cctx.dmgSplit = new Map(ic.dmgSplit);   // (a314 game 3: a copy's own division of the damage, the original's kept, not shared)
   if (ic.tpMulti) cctx.tpMulti = new Map([...ic.tpMulti].map(([k, ps]) => [k, [].concat(ps || [])]));   // tw (Call the Coppercoats copied by Aziza: strive's target opponents)
   // T26: a copy another player controls (Chain of Smog's target copying it, Hive Mind) keeps the same target players, seen
   // from its new controller: the player picks are relative to the seat ({ self } / { opp })
@@ -973,6 +987,13 @@ function selfOnlyGood(it) {
 }
 /** e2 (Deadly Cover-Up): the card the step before exiled (ctx.exiled, else the exiled one of ctx.last). */
 const exiledNowOf = ctx => (ctx.exiled || []).slice(-1)[0] || (ctx.last || []).filter(o => o && o.def && o.zone === 'exile').slice(-1)[0] || null;
+// a310 game 3 (Zethi, Arcane Blademaster's Fierce Guardianship copy at its own Tithe copy): a copy cast paying its costs (707.12) is
+// cast by the AI only when the pilot scores it worth casting now (a counterspell with only our own spell to aim at is not); a person
+// was asked the may already
+function paidCopyWanted(g, cp) {
+  if (g.isHuman || g.pilot.mayCast) return true;
+  return g.pilot.priority(g, cp) > 0;
+}
 function thatCopyWorth(h, it) {
   if (!it || !it.obj || !h.table) return null;
   const effs = (it.obj.def.statics || []).flatMap(r => r.a.effects || []);
@@ -5425,13 +5446,13 @@ const OPS = {
         let permsN = 0;
         if (rd.perms) {   // T326 (Sway of the Stars): "and all permanents they own" (on any battlefield; tokens cease to exist)
           const ownerOf = (o, x) => (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || x;
-          for (const x of (g.table ? g.table.games : [g])) for (const o of x.bf.slice()) if (ownerOf(o, x) === h && o.zone === 'battlefield') { if (!o.isToken) permsN++; x.move(o, 'library'); }
+          for (const x of (g.table ? g.table.games : [g])) for (const o of x.bf.slice()) if (ownerOf(o, x) === h && o.zone === 'battlefield') { const card = !o.isToken; x.move(o, 'library'); if (card && o.zone === 'library') permsN++; }   // (a326 game 64: a commander put into the command zone instead is not shuffled in, nor counted)
           if (rd.permsCount) { h.note(`    ${h.name} shuffles ${permsN} permanent card${permsN === 1 ? '' : 's'} into the library`); ctx.handPermsDone = true; }
         }   // "… their hand and graveyard into their library"
         if (rd.pos === 'shuffle') { for (const o of picks) h.move(o, 'library'); h.shuffle(h.you.library); }
         else place(h, picks, rd.pos, rd.order || 'any');
         if (picks.length) h.note(`    ${h.name} puts ${picks.length} card${picks.length > 1 ? 's' : ''} from hand into the library${rd.pos === 'shuffle' ? ' and shuffles' : rd.pos === 'top' ? ' (top)' : ' (bottom)'}`);
-        ctx.amountBy.set(seat, picks.length + (rd.permsCount ? permsN : 0)); any = any || picks.length > 0 || permsN > 0;   // (T326 The Great Aurora: "that many" counts the permanent cards too; tokens are no cards)
+        ctx.amountBy.set(seat, (rd.permsCount ? picks.filter(o => o.zone === 'library').length : picks.length) + (rd.permsCount ? permsN : 0)); any = any || picks.length > 0 || permsN > 0;   // (T326 The Great Aurora: "that many" counts the permanent cards too; tokens are no cards)
       }
       ctx.amount = (rd.who === 'target' || rd.who === 'that') && seats.length === 1 ? (ctx.amountBy.get(seats[0]) || 0) : (ctx.amountBy.get(g) || 0);   // (T326, Head Games: "that many" is the target's count)
       return any;
@@ -5664,12 +5685,14 @@ const OPS = {
     const did = removal(g, e, ctx, (o, h) => {
       const card = o.stolen ? o.stolen.card : o, owner = o.stolen ? o.stolen.from : (h || g);
       let pos = rd.pos;
-      if (pos === 'choice' || pos === 'choice_nth') { const top = owner.pilot.tuckOnTop ? owner.pilot.tuckOnTop(owner, card, owner) : true; pos = top ? (pos === 'choice_nth' ? 'nth' : 'top') : 'bottom'; owner.note(`    ${owner.name} puts ${card.def.name} ${pos === 'bottom' ? 'on the bottom' : pos === 'nth' ? rd.nth + (rd.nth === 2 ? 'nd' : 'rd') + ' from the top' : 'on top'}`); }
+      if (pos === 'choice' || pos === 'choice_nth') { const top = owner.pilot.tuckOnTop ? owner.pilot.tuckOnTop(owner, card, owner, rd.topHurt ? { hurt: rd.topHurt } : null) : true; pos = top ? (pos === 'choice_nth' ? 'nth' : 'top') : 'bottom'; owner.note(`    ${owner.name} puts ${card.def.name} ${pos === 'bottom' ? 'on the bottom' : pos === 'nth' ? rd.nth + (rd.nth === 2 ? 'nd' : 'rd') + ' from the top' : 'on top'}`); }
       const nth = rd.nth === 'x' ? Math.max(0, F.quantity(g, rd.nthPaid ? { kind: 'x' } : e.n, ctx, 0) || 0) + 1 : rd.nth;   // (T326 nthPaid: the spell's X, Unexpectedly Absent)   // (Underdark Rift: just beneath the top X)
       (h || g).move(o, 'library', pos === 'bottom' ? { bottom: true } : pos === 'nth' ? { fromTop: nth - 1 } : {});
       if (card.zone === 'library') { if (!moved.has(owner)) moved.set(owner, []); moved.get(owner).push({ card, pos }); }
       ctx.thatOwner = owner;
+      if (rd.topHurt && pos === 'top') { if (owner === g) g.damageYou(rd.topHurt, ctx.src, { damage: true, src: ctx.src }); else { const p = g.livingOpps().find(x => x.game === owner); if (p) g.damageOpp(p, rd.topHurt, { damage: true, src: ctx.src }); } }   // (Clash of Elements: "if they do, ~ deals 2 damage to them")
     });
+    if (rd.skipN) ctx.skipNext = rd.skipN;   // (its two branches: done here)
     // c5 (Void Stalker, read/tuck.js andSrc): "this creature and target creature": the source goes too, into its owner's library
     if (rd.andSrc && did && ctx.src && ctx.src.zone === 'battlefield' && !ctx.src.stolen) { const s0 = ctx.src, h0 = s0.home || g; h0.move(s0, 'library'); if (s0.zone === 'library') { if (!moved.has(h0)) moved.set(h0, []); moved.get(h0).push({ card: s0, pos: rd.pos }); } }
     for (const [owner, list] of moved) {
@@ -6375,6 +6398,10 @@ const OPS = {
             if (x.n && x.n.kind === 'fixed') { if ((+x.n.value || 0) > h.you.library.length) cheap = []; }
             else if (/^that creature'?s (?:power|toughness)$/i.test(fx)) { const st = /power$/i.test(fx) ? 'power' : 'toughness'; cheap = cheap.filter(o => Math.max(0, h.chars(o)[st] || 0) <= h.you.library.length); }
           }
+          // a331 g38 (Sephiroth, Fabled SOLDIER at 2 life: "you may sacrifice another creature. If you do, draw a card", into an opponent's
+          // Sephiroth emblem drain and Orcish Bowmasters): a sacrifice whose death and draw tolls take all our life is not made
+          if (h === g && cheap.length && h.pilot.sacTollNow) { let d = 0; for (const x of (whole && whole.effects) || []) if (x && x !== e && x.op === 'draw' && x.condition && /^if you do\b/i.test(String(x.condition.text || '').trim()) && (!x.target || !x.target.who || x.target.who === 'you')) d += x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 1;
+            const t = h.pilot.sacTollNow(h, cheap.every(o => h.isCreature(o)) ? k : 0, d); if (t > 0 && t >= h.you.life) cheap = []; }
           if (cheap.length < k) continue; plans.push([h, h.pilot.chooseSacrifice(h, cheap, k, ctx.src)]); continue; }
       }
       // T326 (Tariff, read/sacrifice_forced.js payOwnCost): the chosen creature stays if its controller pays its mana cost (the AI pays when it can)
@@ -11791,7 +11818,9 @@ const OPS = {
       const hc = () => hPool.filter(o => o.zone === 'battlefield' && (rd.hKind === 'permanent' || (o.home || g).isCreature(o)) && ctlOk(o) && (!rd.hq || o.attacking) && (!rd.hostSub || F.hasSub(o.home || g, o, rd.hostSub[0].toUpperCase() + rd.hostSub.slice(1)) || F.hasSub(o.home || g, o, rd.hostSub)) && legalTarget(g, o, ctx));
       const ws = chosen(g, wk, ctx, () => { const c = wc(); return c.length ? g.pilot.chooseWearers(g, c, rd.wN, { src: ctx.src, min: rd.upToW ? 0 : 1 }) : []; });
       if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
-      const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const c = hc(); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;
+      // (a330 game 37: Magnetic Theft's Equipment and creature both chosen as the creature already wearing it: nothing moved): the AI's
+      // host is one its chosen wearers are not all on already, and for Equipment a creature of its own
+      const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const w0 = (ctx.picked && ctx.picked.get(wk)) || ws || [], c = hc().filter(o => g.isHuman || (!(w0.length && w0.every(w => w && w.attachedTo === o)) && (!w0.length || !w0.every(w => w && w.def && w.def.isEquipment) || (o.home || g) === g))); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;
       if (ctx.announcing) return false;
       const host = rd.host === 'target' ? (hs || []).find(o => hc().includes(o)) : named();
       if (!host) { if (rd.host !== 'target') g.note('    attach: the creature is gone, nothing is attached'); return false; }
@@ -12984,6 +13013,7 @@ const OPS = {
           const cp = g.newObj(require('./cards').copyFace(c.def), 'exile'); cp.isCopy = false; cp.castCopy = true; cp.copyOf = c;
           const ci = g.castable(cp, 'hand');
           if (!ci) { g._remove(cp); cp.zone = 'gone'; g.note(`    can't cast a copy of ${c.def.name} now`); continue; }
+          if (!paidCopyWanted(g, cp)) { g._remove(cp); cp.zone = 'gone'; g.note(`    the copy of ${c.def.name} is not cast`); continue; }
           g.note(`    casts a copy of ${c.def.name}`); g.cast(cp, ci); any = true; }
         return any;
       }
@@ -13018,6 +13048,7 @@ const OPS = {
           const cp = g.newObj(require('./cards').copyFace(c.def), 'exile'); cp.isCopy = false; cp.castCopy = true; cp.copyOf = c;
           const ci = g.castable(cp, 'hand');
           if (!ci) { g._remove(cp); cp.zone = 'gone'; g.note(`    can't cast a copy of ${c.def.name} now`); continue; }
+          if (!paidCopyWanted(g, cp)) { g._remove(cp); cp.zone = 'gone'; g.note(`    the copy of ${c.def.name} is not cast`); continue; }
           g.note(`    casts a copy of ${c.def.name}`); g.cast(cp, ci); any = true; }
         if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }
       if (rd.all) { let any = false; for (const c of ex) { if (cg.over) break; done.add(c); any = cg.castCopyOf(c, ctx.src.def.name, { must: !!rd.must }) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
@@ -20440,7 +20471,10 @@ function copyPermanent(g, e, ctx) {
     if (ctx.announcing) return false;
     let orig = null;
     if (rd.choose) {
-      const cands = g.bf.filter(o => !o.phasedOut && !g.isForeign(o) && (rd.choose === true ? o.isToken : kindOk(g, o, rd.choose.types)));
+      let cands = g.bf.filter(o => !o.phasedOut && !g.isForeign(o) && (rd.choose === true ? o.isToken : kindOk(g, o, rd.choose.types)));
+      // (a336 game 32: Brudiclad's "each other token you control becomes a copy of that token" chosen as a token copy of Threefold
+      // Thunderhulk, printed 0/0: 175 tokens died): the AI's original is none whose copies are creatures of 0 toughness
+      if (!g.isHuman) cands = cands.filter(o => !(o.def.isCreature && o.def.baseToughness != null && !/\*/.test(String(o.def.baseToughness)) && (parseInt(o.def.baseToughness, 10) || 0) <= 0));
       if (!cands.length) return false;
       if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may choose a token you control: each other token you control becomes a copy of it')) return false;
       orig = (g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0];
@@ -23618,7 +23652,8 @@ function mayPay(g, ctx, list) {
       if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'life amount: that much life'); return out; }
       const can = n > 0 && g.you.life >= n && !g.lifeFrozen();
       const draws = (list || []).filter(e => e && e.op === 'draw' && (!e.target || e.target.who === 'you')).reduce((k, e) => k + (e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : /^that many\b/i.test(String((e.n && e.n.formula) || '')) ? n : 1), 0);
-      const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10 && draws <= g.you.library.length);
+      const deck = !g.isHuman && g.you.library.length - draws < 10;   // (a338 game 11: with Sheoldred, the Apocalypse the loop drew the whole library; the AI keeps ten cards)
+      const yes = can && !deck && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10 && draws <= g.you.library.length);
       if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} life`); return out; }
       g.loseLife(n, { pay: true }); g.note(`    pays ${n} life`); out.paid = true; return out; } }
   const m = MAY_PAY.exec(ctx.abilityText);
@@ -25520,7 +25555,7 @@ function runList0(g, list, ctx) {
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; ctx.laterNext = true; run(g, [now].concat(rest), ctx); });
       ctx.prevDid = true; any = true; break;
     }
-    if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
+    if (ctx.skipNext) { ctx.skipNext = typeof ctx.skipNext === 'number' && ctx.skipNext > 1 ? ctx.skipNext - 1 : false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null; ctx.prevEff = list[list.indexOf(e) - 1] || null;
     // "Target player …": the player chosen as it went on the stack (chosenPlayer); gone from the game, it is not affected.
     let pinOpp = null;
@@ -27200,7 +27235,10 @@ function estimate(g, list, ctx) {
     // one of mana value 1 or less that makes no mana: OPS.sacrifice_forced, the AI's may) with none such sacrifices nothing, and its
     // "if you do" gives nothing
     if (e.op === 'sacrifice_forced' && !sacNone && e.rd && e.rd.may && e.rd.who === 'you' && !e.rd.any && !(ctx && ctx.activated) && e.target && e.target.object && !e.target.object.all && g.bf && g.pilot && !g.pilot.chooseMay) {
-      let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== (ctx && ctx.src) && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length)) && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
+      // (a310 game 76, Gorbag of Minas Morgul: "you may sacrifice it", it the Goblin or Orc that dealt the damage, a filter gap): a
+      // sacrifice of the event's object weighs that one alone
+      const evtIt = e.rd.form === 'that' && e.rd.of === 'evt' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? ctx.evt.obj : null;
+      let some = true; try { some = (evtIt ? [evtIt] : g.bf).some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== (ctx && ctx.src) && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length)) && (evtIt || F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src))); } catch (_) { some = true; }
       if (!some) { sacNone = true; continue; }
     }
     if (sacNone && e.op === 'branch' && e.condition && (() => { try { return require('./read/branch').isDid(e.condition, ['you']); } catch (_) { return false; } })()) continue;
@@ -27208,7 +27246,8 @@ function estimate(g, list, ctx) {
     // chosen with no creature of ours): a sacrifice of one of ours with none of ours there sacrifices nothing, and the amount read off
     // the creature it sacrificed (read/amount 'stat' of 'that' / 'sacrificed' / 'it') is none
     if (e.op === 'sacrifice_forced' && !sacNone && e.target && e.target.who === 'you' && !e.target.n_targets && e.target.object && !e.target.object.all && !(e.rd && e.rd.any) && (e.target.object.types || []).length && g.bf) {
-      let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
+      const evtIt = e.rd && e.rd.form === 'that' && e.rd.of === 'evt' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? ctx.evt.obj : null;   // (the event's object alone, as above)
+      let some = true; try { some = evtIt ? evtIt.zone === 'battlefield' && (evtIt.home || g) === g : g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
       if (!some) { sacNone = true; continue; }
     }
     if (sacNone && e.op === 'damage' && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r.what === 'stat' && ['that', 'sacrificed', 'it'].includes(String(r.of || '')); } catch (_) { return false; } })()) continue;
@@ -27403,7 +27442,10 @@ function estimate(g, list, ctx) {
         // one target creature of ours is worth something only to one that is summoning sick without it
         const f = e.target && e.target.object;
         if (/^haste$/i.test(e.keyword || '') && e.target && e.target.n_targets && f && !f.all && f.controller !== 'opp' && (f.types || []).length === 1 && f.types[0] === 'creature' && g.bf && g.table && !(ctx && ctx.evt)) {
-          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && o.sick && !g.hasKw(o, 'haste') && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          // (a310 game 100, Footfall Crater's granted "{T}: Target creature gains trample and haste", haste's target read as "same target
+          // creature", a filter gap): the earlier effect's target, any creature here
+          const same = /^(?:the )?same target\b/i.test(String(f.text || '')) ? { text: null } : {};
+          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && o.sick && !g.hasKw(o, 'haste') && F.matches(g, Object.assign({}, f, { controller: null }, same), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
         // mix417 g20 (Fast Forward, "Goad all creatures your opponents control", held at eight mana): a goad of every creature the
@@ -27461,6 +27503,12 @@ function estimate(g, list, ctx) {
         if (e.op === 'pump' && (e.pump || rdShrink) && g.table && g.opps && (rdShrink || (/^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)))) && !(e.target && e.target.object && e.target.object.all) && !(e.rd && (e.rd.eachAll || e.rd.onePlayer))) {
           const f = e.target && e.target.object;
           if ((!f || !(f.controller === 'you')) && !g.opps.some(q => !q.dead && !q.game.shielded && q.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && q.game.isCreature(o) && !hexBars(g, o) && !q.game.hasKw(o, 'shroud')))) break;
+        }
+        // (a317 game 12, Contagion cast for its alternative cost on turn 2: "Distribute two -2/-1 counters among one or two target
+        // creatures" with no opponent's creature anywhere, only ours): aimed shrinking counters with none of theirs to aim at are nothing
+        if (e.op === 'put_counter' && g.table && g.opps && !(e.target && e.target.object && e.target.object.all) && /^-\d/.test(String(e.counter_kind || (e.rd && e.rd.kind) || '')) && e.target && e.target.n_targets) {
+          const f = e.target.object;
+          if (f && f.controller !== 'you' && (f.types || []).length && f.types.every(t => t === 'creature') && !g.opps.some(q => !q.dead && !q.game.shielded && q.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && q.game.isCreature(o) && !hexBars(g, o) && !q.game.hasKw(o, 'shroud')))) break;
         }
         // (mix26 Contractual Safeguard's addendum, "a creature you control" with no target: the same)
         // twin a6 (Protection Magic, turn 2: "Put a shield counter on each of up to three target creatures" with no creature anywhere of
@@ -27569,7 +27617,13 @@ function estimate(g, list, ctx) {
         if (e.op !== 'attach' && e.n && e.n.kind !== 'fixed' && (e.n.kind !== 'x' || e.n.formula) && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
         v += 0.25; break; }
       case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;
-      case 'branch': case 'repeat_for_each': v += estimate(g, e.sub, ctx); break;
+      case 'branch': case 'repeat_for_each': {
+        // (a319 game 28, Blessed Reversal cast in its own main phase: "You gain 3 life for each creature attacking you" with none
+        // attacking): a repeat for each of a count, first in the list (nothing before it changes the count), that counts none now is nothing
+        if (e.op === 'repeat_for_each' && list && list[0] === e && e.n && e.n.kind === 'count' && g.you && rfeOf(e, ctx).form === 'count') {
+          let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; }
+          if (q === 0) break; }
+        v += estimate(g, e.sub, ctx); break; }
       default: break;
     }
   }

@@ -1065,5 +1065,341 @@ row('Slumbering Trudge', () => {
   const t = H.put('me:Slumbering Trudge');
   check('put onto the battlefield: 3 stun counters, tapped', (t.counters || {}).stun === 3 && !!t.tapped, [t.counters, t.tapped]);
 });
+console.log('A land that makes itself a creature until end of turn does so once, before combat, with other lands paying, and attacks (a302 game 47 / a303 game 18: Inkmoth Nexus animated twice a turn, after combat, paid by tapping itself, never attacking)');
+row('Inkmoth Nexus', () => {
+  for (const forests of [2, 0]) {
+    const { H, log } = turn(['Inkmoth Nexus', 'Forest x4', 'Hill Giant x20'], ['Plains x8'], (H, g) => { H.put('me:Inkmoth Nexus'); puts(H, 'me', 'Forest', forests); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const acts = log.filter(s => /activate Inkmoth Nexus/.test(s)).length, att = log.some(s => /attack with.*Inkmoth Nexus/.test(s));
+    if (forests) check('two Forests: animated once and attacks', acts === 1 && att, [log, H.bf('me'), (H.find('me:Inkmoth Nexus')||{}).tapped]);
+    else check('no other land: not animated (it would tap itself to pay)', acts === 0, log);
+  }
+  { const { log } = turn(['Inkmoth Nexus', 'Forest x4', 'Hill Giant x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Forest', 2); g.you.library.filter(o => o.def.isLand && o.def.name !== 'Inkmoth Nexus').forEach(o => g.move(o, 'exile')); const nx = g.you.library.find(o => o.def.name === 'Inkmoth Nexus'); g.move(nx, 'hand'); });
+    check('played this turn: not animated', !log.some(s => /activate Inkmoth Nexus/.test(s)), log); }
+});
+console.log('A spell\'s damage to each opponent counts the draws our own "Whenever a source you control deals noncombat damage to an opponent, you draw that many cards" makes (a309 game 13: Galazeth Prismari cast Dragon\'s Approach beside Niv-Mizzet, Visionary, 18 cards a cast, decked)');
+row("Niv-Mizzet, Visionary", () => {
+  for (const lib of [5, 8]) {
+    const { H, g, log } = turn(['Niv-Mizzet, Visionary', "Dragon's Approach", 'Mountain x4', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Niv-Mizzet, Visionary'); H.put("me:Dragon's Approach", 'hand');
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const cast = log.some(s => /cast Dragon's Approach/.test(s));
+    check(`${lib} cards left after the draw, two opponents (6 cards): ${lib < 6 ? 'held' : 'cast'}`, cast === lib >= 6 && !g.lost, log.filter(s => /Approach|draws|empty/.test(s)));
+  }
+});
+console.log('"Whenever one or more Dragons you control attack, draw that many cards" counts one card for each Dragon sent against the library (a309 game 77: The Ur-Dragon sent nineteen Dragons with fewer cards left, decked mid-combat)');
+row('The Ur-Dragon', () => {
+  for (const lib of [3, 10]) {
+    const { H, g, log } = turn(['The Ur-Dragon', 'Shivan Dragon x3', 'Mountain x8'], ['Plains x8'], (H, g) => {
+      H.put('me:The Ur-Dragon'); puts(H, 'me', 'Shivan Dragon', 3);
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const a = log.find(s => /attack with/.test(s)) || '', n = a ? a.replace(/^.*attack with /, '').split(', ').reduce((k, x) => k + (/^(\d+)×/.test(x) ? +/^(\d+)×/.exec(x)[1] : 1), 0) : 0;
+    if (lib === 3) check('3 cards left: fewer than three Dragons attack, the player still in', !!a && n < 3 && !g.lost, [a, log.filter(s => /draws|empty/.test(s))]);
+    else check('10 cards left: all four attack', n === 4, a);
+  }
+});
+console.log('"−X: Search your library for an artifact card with mana value X or less, put it onto the battlefield" is used only with such a card there, at its mana value (a309 game 6: Tezzeret the Seeker −1 four times with none, the last at 1 loyalty)');
+row('Tezzeret the Seeker', () => {
+  for (const ring of [false, true]) {
+    const { H, g, log } = turn(['Tezzeret the Seeker', 'Sol Ring', 'Wurmcoil Engine', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      const t = H.put('me:Tezzeret the Seeker'); t.counters = Object.assign({}, t.counters, { loyalty: 3 });
+      if (!ring) g.move(g.you.library.find(o => o.def.name === 'Sol Ring'), 'exile');
+      g.move(g.you.library.find(o => o.def.name === 'Wurmcoil Engine'), 'exile');
+    });
+    const minus = log.some(s => /Tezzeret the Seeker \(loyalty \d+\): −X/.test(s));
+    if (!ring) check('no artifact in the library: the −X is not used', !minus && !log.some(s => /finds nothing/.test(s)), log);
+    else check('Sol Ring in the library: −X at 1 finds it', minus && H.bf('me').includes('Sol Ring'), [log, H.bf('me')]);
+  }
+});
+console.log('An edict mode "… with the greatest mana value among creatures and planeswalkers they control" is weighed without a gap (a311 game 53: Riveteers Charm logged a filter gap as its modes were chosen)');
+row('Riveteers Charm', () => {
+  const H = table(['Riveteers Charm', 'Swamp x10'], ['Hill Giant', 'Savannah Lions', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.put('op:Hill Giant'); H.put('op:Savannah Lions');
+  H.cast('me:Riveteers Charm');
+  check('the opponent sacrifices Hill Giant, its greatest mana value', !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Savannah Lions'), [H.bf('op'), H.log(/Riveteers|sacrific|exile/, 8)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+console.log('A spell that copies our own sweeper is not cast on it: the copy takes nothing more (a311 game 21: Anhelo, the Painter sacrificed for Flare of Duplication to copy its Blasphemous Act)');
+row('Flare of Duplication', () => {
+  for (const cp of ['Reverberate', 'Flare of Duplication']) {
+    const { H, log } = turn(['Blasphemous Act', cp, 'Mountain x20'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 9); H.put('me:Blasphemous Act', 'hand'); H.put('me:' + cp, 'hand'); for (let i = 0; i < 3; i++) H.put('op:Hill Giant');
+    }, ['Hill Giant x3', 'Plains x8']);
+    check(`${cp}: Blasphemous Act cast, not copied`, log.some(s => /cast Blasphemous Act/.test(s)) && !log.some(s => new RegExp('cast ' + cp).test(s)), log.filter(s => /cast|copy/.test(s)));
+  }
+});
+console.log('A cast trigger on "an instant spell other than the first instant spell that player casts each turn" (or any ordinal of the turn\'s spells) is read on the turn\'s casts, not as filter words (a313 game 84: Ichneumon Druid logged a filter gap; game 95: Jori En, Ruin Diver)');
+row('Ichneumon Druid', () => {
+  const { H, g, log } = turn(['Shock x2', 'Mountain x10', 'Hill Giant x20'], ['Ichneumon Druid', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Shock', 'hand'); H.put('me:Shock', 'hand'); H.put('op:Ichneumon Druid'); g.you.life = 4;
+  });
+  const n = log.filter(s => /cast Shock/.test(s)).length;
+  check('at 4 life under Ichneumon Druid: one Shock at most, alive', n <= 1 && g.you.life > 0, [n, g.you.life, log.filter(s => /Shock|Ichneumon/.test(s))]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+console.log('"Untap all lands you control" is cast as a ritual only when the mana it makes again buys a card the mana left could not (a313 game 50: Rude Awakening cast for 5 at 1 life holding a 10-drop it still could not cast)');
+row('Rude Awakening', () => {
+  for (const lands of [6, 9]) {
+    const { H, log } = turn(['Rude Awakening', 'Apex Devastator', 'Forest x12', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', lands); H.put('me:Rude Awakening', 'hand'); H.put('me:Apex Devastator', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const untap = log.some(s => /^\[1\]     untap /.test(s));
+    if (lands === 6) check('six Forests: no untap for nothing', !untap, log.filter(s => /cast|untap/.test(s)));
+    else check('nine Forests: Rude Awakening is still cast (its untap reaches Apex Devastator)', untap, log);
+  }
+});
+console.log('A draw of "the number of creatures they control of the chosen type" aimed at ourselves counts our commonest creature type against the library (a311 game 38: Tyvar cast Pact of the Serpent with 41 Elves and 22 cards left, decked)');
+row('Pact of the Serpent', () => {
+  for (const lib of [11, 30]) {
+    const { H, g, log } = turn(['Pact of the Serpent', 'Llanowar Elves x12', 'Swamp x8', 'Hill Giant x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); puts(H, 'me', 'Llanowar Elves', 12); H.put('me:Pact of the Serpent', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const cast = log.some(s => /cast Pact of the Serpent/.test(s));
+    check(`twelve Elves, ${lib} cards left: ${lib < 12 ? 'held' : 'cast'}`, cast === lib >= 12 && !g.lost, log.filter(s => /cast|draws|empty/.test(s)));
+  }
+});
+console.log('A prepared creature\'s spell is cast only when it does something now (a315 game 68: Eiganjo Dynastorian\'s Replenish cast for 4 twice a turn with no enchantment card in the graveyard)');
+row('Eiganjo Dynastorian // Replenish', () => {
+  for (const ench of [false, true]) {
+    const { H, log } = turn(['Eiganjo Dynastorian // Replenish', 'Phyrexian Arena', 'Plains x12', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 6); const e = H.put('me:Eiganjo Dynastorian // Replenish'); e.prepared = true; if (ench) H.put('me:Phyrexian Arena', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Replenish/.test(s));
+    if (!ench) check('no enchantment card in the graveyard: Replenish not cast', !cast, log.filter(s => /cast|Replenish/.test(s)));
+    else check('Phyrexian Arena in the graveyard: Replenish cast, the Arena returns', cast && H.bf('me').includes('Phyrexian Arena'), [log.filter(s => /cast|Replenish/.test(s)), H.bf('me')]);
+  }
+});
+console.log('A target player\'s loss beside its draw is ours when an opponent\'s graveyard toll adds to it (a315 game 34: Sign in Blood at 4 life into Bloodchief Ascension, out at 0)');
+row('Sign in Blood', () => {
+  for (const life of [4, 6]) {
+    const { g, log } = turn(['Sign in Blood', 'Swamp x20'], ['Bloodchief Ascension', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Sign in Blood', 'hand'); const a = H.put('op:Bloodchief Ascension'); a.counters = { quest: 5 }; g.you.life = life;
+    });
+    const cast = log.some(s => /cast Sign in Blood/.test(s));
+    check(`${life} life: ${life === 4 ? 'held' : 'cast, alive at 2'}`, cast === (life === 6) && !g.eliminated && g.you.life === life - (cast ? 4 : 0), [g.you.life, log.filter(s => /cast|life/.test(s))]);
+  }
+});
+console.log('A target player\'s X loss beside its X draw keeps our life above the graveyard toll it pays after (a313 game 96: Damnable Pact X=9 at 11 life into Bloodchief Ascension, out at 0)');
+row('Damnable Pact', () => {
+  const { g, log } = turn(['Damnable Pact', 'Swamp x40'], ['Bloodchief Ascension', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 11); H.put('me:Damnable Pact', 'hand'); const a = H.put('op:Bloodchief Ascension'); a.counters = { quest: 5 }; g.you.life = 11;
+  });
+  const c = log.find(s => /cast Damnable Pact/.test(s)), x = c ? +((/X=(\d+)/.exec(c) || [])[1] || 0) : 0;
+  check('11 life: cast for X of 8 or less, alive at the end of the turn', !!c && x >= 1 && x <= 8 && !g.eliminated && g.you.life >= 1, [c, g.you.life]);
+});
+console.log('"Two target creatures you control that share a creature type" is read: a pair with a type in common (a317 game 68: Secret Tunnel, filter gap 25 times)');
+row('Secret Tunnel', () => {
+  for (const giants of [1, 2]) {
+    const H = table(['Secret Tunnel', 'Llanowar Elves x2', 'Hill Giant x2', 'Swamp x8']); const g = H.G('me');
+    H.put('me:Secret Tunnel'); puts(H, 'me', 'Swamp', 5); const cs = [H.put('me:Hill Giant'), H.put('me:Llanowar Elves'), H.put('me:Llanowar Elves')];
+    if (giants === 2) cs.push(H.put('me:Hill Giant')); cs.forEach(o => { o.sick = false; });
+    const ok = H.activate('me:Secret Tunnel');
+    const ub = g.bf.filter(o => g.isCreature(o) && g.hasKw(o, 'unblockable')).map(o => o.def.name);
+    check(`two Elves, ${giants} Hill Giant${giants > 1 ? 's' : ''}: two that share a type can't be blocked`, !!ok && ub.length === 2 && ub[0] === ub[1], [ok, ub, H.skips()]);
+  }
+});
+console.log('"You may sacrifice it" of a combat damage trigger\'s own creature is no choice among ours to read (a317 game 5: Gorbag of Minas Morgul, filter gap "it — the Goblin or Orc that dealt the damage")');
+row('Gorbag of Minas Morgul', () => {
+  const { H, log } = turn(['Gorbag of Minas Morgul', 'Goblin Guide', 'Swamp x20'], ['Plains x8'], (H, g) => {
+    H.put('me:Gorbag of Minas Morgul').sick = true; H.put('me:Goblin Guide');
+  });
+  const gap = H.skips().filter(s => /Gorbag/.test(s));
+  check('Goblin Guide deals combat damage: the trigger is asked with no gap', log.some(s => /Gorbag of Minas Morgul triggers/.test(s)) && !gap.length, [gap, log.filter(s => /Gorbag|sacrific/.test(s))]);
+});
+console.log('Aimed shrinking counters need an opponent\'s creature (a317 game 12: Contagion cast for its alternative cost with only our own creature on the table)');
+row('Contagion', () => {
+  for (const theirs of [false, true]) {
+    const { H, log } = turn(['Contagion', 'Dream Beavers', 'Llanowar Elves', 'Island x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      H.put('me:Island'); H.put('me:Llanowar Elves'); H.put('me:Contagion', 'hand'); H.put('me:Dream Beavers', 'hand'); if (theirs) H.put('op:Hill Giant');
+    });
+    const cast = log.some(s => /cast Contagion/.test(s));
+    check(theirs ? 'their Hill Giant: cast' : 'no creature of theirs: held', cast === theirs, log.filter(s => /Contagion|Beavers|target/.test(s)));
+  }
+});
+console.log('A counter whose fixed tax the spell\'s caster has the mana for is not spent (a317 game 86: Vodalian Hexcatcher activated five times into Blasphemous Act, {1} paid each time)');
+row('Vodalian Hexcatcher', () => {
+  for (const open of [0, 2]) {
+    const H = table(['Vodalian Hexcatcher', 'Merfolk Looter x3', 'Island x8'], ['Blasphemous Act', 'Mountain x20']); const g = H.G('me');
+    H.put('me:Vodalian Hexcatcher'); puts(H, 'me', 'Merfolk Looter', 3); puts(H, 'op', 'Mountain', open);
+    H.t.running = true; const sp = H.cast('op:Blasphemous Act', { hold: true, keepTurn: true });
+    const r = makePilot().chooseCounter(g, H.t.stack.find(x => x.obj === sp));
+    check(`their Blasphemous Act, ${open} Mountains open: ${open ? 'no counter' : 'Hexcatcher counters'}`, open ? !r : !!(r && r.obj.def.name === 'Vodalian Hexcatcher'), r && r.obj && r.obj.def.name);
+  }
+});
+console.log('A repeat for each of a count that counts none now is weighed at nothing (a319 game 28: Blessed Reversal, "You gain 3 life for each creature attacking you", cast in its own main phase)');
+row('Blessed Reversal', () => {
+  const { log } = turn(['Blessed Reversal', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 3); H.put('op:Hill Giant'); H.put('me:Blessed Reversal', 'hand');
+  });
+  check('our own turn, nothing attacking us: not cast', !log.some(s => /cast Blessed Reversal/.test(s)), log.filter(s => /cast/.test(s)));
+});
+console.log('"The number of cards in target player\'s hand" filed with no target of its own counts the targeted player\'s hand (a319 game 68: Tibalt, the Fiend-Blooded\'s \u22124 read as a filter gap 46 times)');
+row('Tibalt, the Fiend-Blooded', () => {
+  const H = table(['Tibalt, the Fiend-Blooded', 'Mountain x20'], ['Plains x30']); const g = H.G('me'), go = H.G('op');
+  const F = require('../engine2/sim/filter'), E = require('../engine2/sim/effects');
+  const t = H.put('me:Tibalt, the Fiend-Blooded'); while (go.you.hand.length < 7) go.draw(1); H.G('op2').you.hand.slice().forEach(o => H.G('op2').move(o, 'library'));
+  const rec = t.def.loyaltyAbilities[1], q = F.quantity(g, rec.a.effects[0].n, { src: t }, null), v = E.estimate(g, rec.a.effects, { src: t });
+  check('before a target is chosen: the fullest opponent hand (7), weighed above 0', q === 7 && v > 0, [q, v]);
+  t.counters = { loyalty: 5 }; const r = H.activate('me:Tibalt, the Fiend-Blooded', 1, { loyalty: true, aim: 'op' });
+  check('\u22124 at the opponent with seven cards: 7 damage', !!r && go.you.life === 33, [r, go.you.life]);
+});
+console.log('An ability\'s loss of ours counted now is held when it is our life (a321 game 31: Shepherd of Rot, "Each player loses 1 life for each Zombie on the battlefield", tapped at 2 life with four Zombies)');
+row('Shepherd of Rot', () => {
+  for (const life of [3, 20]) {
+    const { g, log } = turn(['Shepherd of Rot', 'Walking Corpse x2', 'Swamp x20'], ['Walking Corpse', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); const s = H.put('me:Shepherd of Rot'); s.sick = false; puts(H, 'me', 'Walking Corpse', 2); H.put('op:Walking Corpse'); g.you.life = life;
+    });
+    const act = log.some(s => /activate Shepherd of Rot/.test(s));
+    check(`${life} life, four Zombies: ${life === 3 ? 'not tapped' : 'tapped'}`, act === (life === 20) && !g.eliminated, [g.you.life, log.filter(s => /Shepherd|life/.test(s))]);
+  }
+});
+console.log('An enters trigger\'s "lose life equal to that card\'s mana value" counts the cheapest card it can return (a321 game 84: Phyrexian Delver cast at 4 life with only mana value 4 creature cards in the graveyard, out at 0)');
+row('Phyrexian Delver', () => {
+  for (const [life, elves] of [[4, false], [4, true], [9, false]]) {
+    const { g, log } = turn(['Phyrexian Delver', 'Corpse Augur', 'Llanowar Elves', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 5); H.put('me:Corpse Augur', 'graveyard'); if (elves) H.put('me:Llanowar Elves', 'graveyard'); H.put('me:Phyrexian Delver', 'hand'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Phyrexian Delver/.test(s));
+    check(`${life} life, Corpse Augur${elves ? ' and Llanowar Elves' : ''} in the graveyard: ${cast ? 'cast' : 'held'}`, cast === (life === 9 || elves) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Delver|return/.test(s))]);
+  }
+});
+console.log('An ability that only searches our library is not activated when no card there fits (a321 game 73: Sliver Overlord taken by Insurrection, "finds nothing")');
+row('Sliver Overlord', () => {
+  for (const sl of [false, true]) {
+    const { log } = turn(['Sliver Overlord', 'Gemhide Sliver', 'Hill Giant x10', 'Plains x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 6); H.put('me:Sliver Overlord'); if (!sl) g.move(H.find('me:Gemhide Sliver'), 'exile');
+    });
+    const n = log.filter(s => /activate Sliver Overlord: \{3\}: Search/.test(s)).length, none = log.some(s => /finds nothing/.test(s));
+    check(sl ? 'one Sliver in the library: searched once' : 'no Sliver in the library: not searched', n === (sl ? 1 : 0) && !none, log.filter(s => /Overlord|finds|search/.test(s)));
+  }
+});
+console.log('A spell\'s fixed damage to us counts as its own loss (a323 game 23: Notion Rain, "Notion Rain deals 2 damage to you", cast at 2 life)');
+row('Notion Rain', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Notion Rain', 'Island x10', 'Swamp x10'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 2); puts(H, 'me', 'Swamp', 2); H.put('me:Notion Rain', 'hand'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Notion Rain/.test(s));
+    check(`${life} life: ${life === 2 ? 'held' : 'cast, alive at 1'}`, cast === (life === 3) && !g.eliminated && g.you.life === (cast ? 1 : life), [g.you.life, log.filter(s => /cast|damage/.test(s))]);
+  }
+});
+console.log('A mana ability\'s fixed life loss counts in what a payment costs (a323 game 51: Cryptolith Fragment, "Add one mana of any color. Each player loses 1 life.", tapped at 1 life for Swiftfoot Boots)');
+row('Cryptolith Fragment // Aurora of Emrakul', () => {
+  for (const mts of [1, 2]) {
+    const { g, log } = turn(['Cryptolith Fragment // Aurora of Emrakul', 'Swiftfoot Boots', 'Mountain x20', 'Hill Giant x10'], ['Plains x8'], (H, g) => {
+      H.put('me:Cryptolith Fragment // Aurora of Emrakul').tapped = false; puts(H, 'me', 'Mountain', mts); H.put('me:Swiftfoot Boots', 'hand'); g.you.life = 1;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Swiftfoot Boots/.test(s));
+    check(`1 life, ${mts} Mountain${mts > 1 ? 's' : ''}: ${mts > 1 ? 'Boots cast off the Mountains' : 'Boots held'}`, cast === (mts > 1) && !g.eliminated && g.you.life === 1, [g.you.life, log.filter(s => /cast|life/.test(s))]);
+  }
+});
+console.log('Two opponents\' Notion Thieves: each replaces a draw once, the draws they make instead included (614.5) (a325 game 29: the two traded one draw back and forth until the stack overflowed)');
+row('Notion Thief', () => {
+  const H = table(['Notion Thief', 'Island x20'], ['Notion Thief', 'Island x20']); const g = H.G('me'), go = H.G('op');
+  H.put('me:Notion Thief'); H.put('op:Notion Thief');
+  const h0 = g.you.hand.length, o0 = go.you.hand.length; let err = null;
+  try { go.draw(1); } catch (e) { err = String(e.message || e).slice(0, 80); }
+  check('the opponent draws one: our Thief takes it, theirs takes it back, the opponent draws it', !err && go.you.hand.length === o0 + 1 && g.you.hand.length === h0, [err, go.you.hand.length - o0, g.you.hand.length - h0]);
+});
+console.log('Ad Nauseam\'s first card is taken whatever it is: held when a fifth or more of the library would take our life (a325 game 27: cast at 4 life, Past in Flames revealed, out at 0)');
+row('Ad Nauseam', () => {
+  for (const life of [4, 30]) {
+    const { g, log } = turn(['Ad Nauseam', 'Swamp x20', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 5); H.put('me:Ad Nauseam', 'hand'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Ad Nauseam/.test(s));
+    check(`${life} life, half the library Hill Giants: ${life === 4 ? 'held' : 'cast'}`, cast === (life === 30) && !g.eliminated, [g.you.life, log.filter(s => /cast|reveal/.test(s))]);
+  }
+});
+console.log('A loyalty ability that deals an opponent its life is taken (a319 game 68: Tibalt, the Fiend-Blooded\'s \u22124 never aimed at an opponent it would kill)');
+row('Tibalt, the Fiend-Blooded: lethal \u22124', () => {
+  for (const life of [7, 30]) {
+    const { H, log } = turn(['Tibalt, the Fiend-Blooded', 'Mountain x20'], ['Plains x30'], (H, g) => {
+      const t = H.put('me:Tibalt, the Fiend-Blooded'); t.counters = { loyalty: 5 }; const go = H.G('op'); while (go.you.hand.length < 7) go.draw(1); go.you.life = life;
+    });
+    const minus = log.some(s => /\u22124: Tibalt deals damage/.test(s)), go = H.G('op');
+    check(`the opponent at ${life} life with seven cards: ${life === 7 ? '\u22124, out' : '+1'}`, minus === (life === 7) && (life === 7 ? (go.eliminated || go.you.life <= 0) : go.you.life === 30), [go.you.life, log.filter(s => /Tibalt/.test(s))]);
+  }
+});
+console.log('"The same target attacking creature" / "same target creature" is the step before\'s pick, not a filter gap (a329 games 60 and 64: Guide of Souls and an Aura\'s granted ability)');
+row('Guide of Souls', () => {
+  const H = table(['Guide of Souls', 'Hill Giant', 'Plains x20']); const g = H.G('me'), F = require('../engine2/sim/filter');
+  const gs = H.put('me:Guide of Souls'), hg = H.put('me:Hill Giant');
+  const a = F.matches(g, { types: ['creature'], text: 'the same target attacking creature' }, hg, gs), b = F.matches(g, { types: ['creature'], text: 'same target creature' }, hg, gs);
+  check('both read, no gap', a && b && !H.skips().some(s => /same target/.test(s)), [a, b, H.skips()]);
+});
+console.log('"Its controller loses N life" on our own permanent is our loss (a329 game 37: Xantcha, Sleeper Agent, given to us, activated at 1 life)');
+row('Xantcha, Sleeper Agent', () => {
+  for (const life of [2, 20]) {
+    const { H, g, log } = turn(['Swamp x20', 'Hill Giant x10'], ['Xantcha, Sleeper Agent', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.G('op').pilot.chooseNamedOpp = (gg, ops) => ops.find(p => p.game === g); H.put('op:Xantcha, Sleeper Agent'); g.you.life = life;
+    });
+    const act = log.some(s => /activate Xantcha/.test(s));
+    check(`ours, ${life} life: ${life === 2 ? 'not activated' : 'activated'}`, H.bf('me').some(n => /Xantcha/.test(n)) && act === (life === 20) && !g.eliminated, [g.you.life, log.filter(s => /Xantcha/.test(s))]);
+  }
+});
+console.log('A creature whose entering sets off our own enters-trigger draw is not cast when the draw tolls take our life (a329 game 31: Umbral Collar Zealot cast at 1 life beside Guardian Project under an opponent\'s Sheoldred, the Apocalypse)');
+row('Guardian Project', () => {
+  for (const life of [3, 6]) {
+    const { g, log } = turn(['Umbral Collar Zealot', 'Guardian Project', 'Swamp x20'], ['Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.put('me:Guardian Project'); H.put('me:Umbral Collar Zealot', 'hand'); H.put('op:Sheoldred, the Apocalypse'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Umbral Collar Zealot/.test(s));
+    check(`${life} life: ${cast ? 'cast' : 'held'}`, cast === (life === 6) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Zealot|draw|life/.test(s)).slice(0, 8)]);
+  }
+});
+console.log('An optional "you may sacrifice … If you do, draw" is not taken when the death and draw tolls take our life, an opponent\'s any-target draw ping counted (a331 game 38: Sephiroth, Fabled SOLDIER at 2 life under a Sephiroth emblem and Orcish Bowmasters)');
+row('Sephiroth, Fabled SOLDIER', () => {
+  const SE = 'Sephiroth, Fabled SOLDIER // Sephiroth, One-Winged Angel';
+  for (const life of [2, 3]) {
+    const { g, log } = turn([SE, 'Grizzly Bears', 'Swamp x20', 'Hill Giant x10'], ['Blood Artist', 'Orcish Bowmasters', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.put('me:Hill Giant'); g.bf.find(o => o.def.name === 'Hill Giant').isToken = true; H.put('me:' + SE, 'hand');
+      H.put('op:Blood Artist'); H.put('op:Orcish Bowmasters'); g.you.life = life;
+    });
+    const sac = log.some(s => /sacrifice Hill Giant/.test(s));
+    check(`${life} life: ${sac ? 'sacrificed' : 'kept'}`, log.some(s => /cast Sephiroth/.test(s)) && sac === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Sephiroth|sacrifice|Bowmasters|Artist/.test(s)).slice(0, 8)]);
+  }
+});
+console.log('"Whenever you cast a prepared spell" hears the copy a prepared creature casts (a333 game 14: Codie, Ravenous Codex, "filter: prepared spell" gap)');
+row('Codie, Ravenous Codex', () => {
+  const { H, log } = turn(['Eiganjo Dynastorian // Replenish', 'Codie, Ravenous Codex', 'Phyrexian Arena', 'Savannah Lions', 'Plains x12', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 10); const e = H.put('me:Eiganjo Dynastorian // Replenish'); e.prepared = true; H.put('me:Codie, Ravenous Codex'); H.put('me:Phyrexian Arena', 'graveyard'); H.put('me:Savannah Lions', 'hand');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const trig = log.filter(s => /Codie, Ravenous Codex triggers/.test(s)).length;
+  check('Replenish cast as a prepared spell and Savannah Lions from hand: Codie copies only Replenish', log.some(s => /cast Replenish/.test(s)) && log.some(s => /cast Savannah Lions/.test(s)) && trig === 1, [trig, log.filter(s => /cast|Replenish|Codie/.test(s)).slice(0, 10)]);
+  // the gap came from the cast tolls weighing our own Codie's copy of a permanent spell under a draw toll (pilot castToll → castSubFits)
+  const r = turn(['Codie, Ravenous Codex', 'Savannah Lions', 'Plains x20'], ['Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Savannah Lions', 'hand'); H.put('me:Codie, Ravenous Codex'); H.put('op:Sheoldred, the Apocalypse'); g.you.life = 9; });
+  check('Savannah Lions cast beside our Codie under an opponent\'s Sheoldred: no gap', r.log.some(s => /cast Savannah Lions/.test(s)) && r.H.skips().length === 0, [r.H.skips(), r.log.filter(s => /cast/.test(s))]);
+});
+console.log('An opponent\'s cast trigger\'s fixed ping at a target opponent counts as a toll of our cast, its "second spell each turn" judged by the cast (a333 game 9: Archfiend of Ifnir cast at 2 life as the second spell into Hearthborn Battler)');
+row('Hearthborn Battler', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Grizzly Bears', 'Savannah Lions x2', 'Plains x20', 'Hill Giant x10'], ['Hearthborn Battler', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 4); H.put('me:Savannah Lions', 'hand'); H.put('me:Savannah Lions', 'hand'); H.put('op:Hearthborn Battler'); g.you.life = life;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const n = log.filter(s => /cast Savannah Lions/.test(s)).length;
+    check(`${life} life: ${n} Savannah Lions cast`, n === (life === 2 ? 1 : 2) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|Battler/.test(s))]);
+  }
+});
+console.log('Becoming the monarch counts its end-step draw at the draw tolls, a "second card each turn" toll judged by the draws so far (a333 game 28: Queen Marchesa cast at 2 life under Princess Irulan Corrino)');
+row('Queen Marchesa', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Grizzly Bears', 'Queen Marchesa', 'Swamp x20', 'Plains', 'Mountain', 'Hill Giant x10'], ['Princess Irulan Corrino', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); H.put('me:Plains'); H.put('me:Mountain'); H.put('me:Queen Marchesa', 'hand'); H.put('op:Princess Irulan Corrino'); g.you.life = life;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Queen Marchesa/.test(s));
+    check(`${life} life: ${cast ? 'cast' : 'held'}`, cast === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|monarch|Irulan/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
