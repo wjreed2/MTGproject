@@ -521,6 +521,10 @@ function readWith(a, line, selfName) {
   /* c5c34c (Urborg Panther): "Sacrifice a creature named Feral Shadow, a creature named Breathstealer, and this creature" whole in the words
      and in the data's sacrifice: read once, from the sacrifice (the FIX5 pieces below: namedOther, sac_self) */
   if (other && c.sacrifice && c.sacrifice.text && other.toLowerCase().trim().replace(/\.$/, '') === 'sacrifice ' + String(c.sacrifice.text).toLowerCase().trim().replace(/\.$/, '') && /,/.test(String(c.sacrifice.text))) other = '';
+  // (q mix842 g3, Ashcloud Phoenix: the bare keyword line "Morph {4}{R}{R}" filed as an activated transform_flip with that mana cost,
+  // activated face up for nothing): a morph, megamorph or disguise cost of mana alone is the keyword's face-up cost (read/keyword.js
+  // faceUpKw; Game#faceUpOptions), no ability of its own
+  if (!other && /^(?:(?:mega)?morph|disguise) (?:\{[^}]+\})+\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).some(e => e && e.op === 'transform_flip')) rd.elsewhere = 'face_up';
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);
     if (!rd.elsewhere) {

@@ -5191,6 +5191,49 @@ row('a "discards any number of cards, then draws that many" mode with no card we
     check(flood ? 'spare lands: the rummage mode' : 'only Cavern-Hoard Dragon: the damage mode', cast && (flood ? m1 : m2 && !did(log, /choosing mode 1 of 2/)), log.filter(x => /Steal the Show|mode|damage|discard/.test(x)).slice(0, 6));
   }
 });
+row('an attacker a damage reflector can block sends its damage back: Craw Wurm and Hill Giant at 6 life into the opponent\'s untapped Brash Taunter ("Whenever this creature is dealt damage, it deals that much damage to target opponent"), the Taunter blocking the biggest: the Wurm stays home, alive; at 7 life both attack (mix309 g14: Daemogoth Titan at 3 life blocked by Brash Taunter, out; mix87 g41, mix542 g1, mix733 g16)', () => {
+  for (const [life, both] of [[6, false], [7, true]]) {
+    const r = turn(['Craw Wurm', 'Hill Giant', 'Forest x10'], ['Brash Taunter', 'Plains x8'], (H, g) => { for (const n of ['Craw Wurm', 'Hill Giant']) { const o = H.put('me:' + n); o.sick = false; o.enteredTurn = -5; }
+      H.put('op:Brash Taunter'); H.G('op2').eliminated = true; g.you.life = life; const op = H.G('op'); op.you.life = 30;
+      op.pilot.chooseBlocks = (h, atts) => { const m = new Map(), b = h.bf.find(x => nm(x) === 'Brash Taunter'), a = atts.slice().sort((x, y) => g.combatPower(y) - g.combatPower(x))[0]; if (a && b) m.set(a, [b]); return m; }; });
+    check(both ? '7 life: both attack, alive' : '6 life: Hill Giant alone, alive', (both ? did(r.log, /attack with Craw Wurm, Hill Giant/) : did(r.log, /attack with Hill Giant$/)) && r.g.you.life > 0, r.log.filter(x => /attack|block|trigger|out/.test(x)));
+  }
+});
+row('a damage reflector blocks for what it sends back: against Hill Giant from a player at 3 life, Brash Taunter ("Whenever this creature is dealt damage, it deals that much damage to target opponent") blocks rather than Craw Wurm; Boros Reckoner (3/3, "… that much damage to any target") blocks Craw Wurm', () => {
+  for (const [en, at, df, life, want] of [['Brash Taunter', 'Hill Giant', ['Craw Wurm'], 3, 'Brash Taunter'], ['Boros Reckoner', 'Craw Wurm', [], 20, 'Boros Reckoner']]) {
+    const H = mk({ me: [at, 'Forest x10'], op: [en].concat(df, ['Plains x8']), op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    for (const x of [g, op, H.G('op2')]) x.you.command.slice().forEach(c => x.move(c, 'exile'));
+    const a = H.put('me:' + at); a.sick = false; a.enteredTurn = -5; H.put('op:' + en); for (const d of df) H.put('op:' + d); H.G('op2').eliminated = true; g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') op.pilot[k] = real[k];
+    const m = op.pilot.chooseBlocks(op, [a], { attacker: g, table: H.t }), bs = (m.get(a) || []).map(nm);
+    check(`${at} blocked by ${want}`, bs.length === 1 && bs[0] === want, bs);
+  }
+});
+row('a damage sweep of every creature counts what the reflectors it hits send back: Blasphemous Act (13 to each creature) into the opponent\'s Brash Taunter beside three more of their creatures: held at 12 life, cast at 14; with no Taunter cast at 12 (mix93 g10, mix369 g19: Blasphemous Act / Magmaquake into Brash Taunter, out)', () => {
+  for (const [en, life, cast] of [['Brash Taunter', 12, false], ['Brash Taunter', 14, true], ['Grizzly Bears', 12, true]]) {
+    const { log, g } = turn(['Blasphemous Act', 'Mountain x12'], [en, 'Craw Wurm', 'Hill Giant', 'Runeclaw Bear', 'Plains x8'], (H, g) => { lands(H, 6, 'Mountain'); for (const c of [en, 'Craw Wurm', 'Hill Giant', 'Runeclaw Bear']) H.put('op:' + c); g.you.life = life;
+      g.move(g.you.library.find(o => nm(o) === 'Blasphemous Act'), 'hand'); });
+    check(`${en} at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Blasphemous Act/) === cast && g.you.life > 0, log.filter(s => /cast|trigger|out/.test(s)).slice(0, 6));
+  }
+});
+row('a block counts what it sends back at us: an attacking 1/1 Brash Taunter is not walled by Craw Wurm (6 power back) at 4 or 10 life; under a Repercussion a Grizzly Bears does not chump Craw Wurm at 6 life, without one it does (mix722 g7, mix750 g19, mix86 g30)', () => {
+  for (const [at, df, en, life, want] of [['Brash Taunter', 'Craw Wurm', null, 4, null], ['Brash Taunter', 'Craw Wurm', null, 10, null], ['Craw Wurm', 'Grizzly Bears', 'Repercussion', 6, null], ['Craw Wurm', 'Grizzly Bears', null, 6, 'Grizzly Bears']]) {
+    const H = mk({ me: [at].concat(en ? [en] : [], ['Forest x10']), op: [df, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    for (const x of [g, op, H.G('op2')]) x.you.command.slice().forEach(c => x.move(c, 'exile'));
+    const a = H.put('me:' + at); a.sick = false; a.enteredTurn = -5; if (en) H.put('me:' + en); H.put('op:' + df); H.G('op2').eliminated = true; op.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') op.pilot[k] = real[k];
+    const m = op.pilot.chooseBlocks(op, [a], { attacker: g, table: H.t, cmdDmg: new Map() }), bs = (m.get(a) || []).map(nm);
+    check(`${at} into ${df}${en ? ' under ' + en : ''} at ${life}: ${want || 'no block'}`, want ? bs.length === 1 && bs[0] === want : bs.length === 0, bs);
+  }
+});
+row('a cast toll of "life equal to that spell\'s mana value" counts an X spell\'s X: Blue Sun\'s Zenith with ten Islands into an opponent\'s The Frightful Four is cast for X=4 at 8 life and X=8 (eleven lands after the land drop) at 40 (q, mix842 g15: United Front for X=106 at 34 life, dead)', () => {
+  for (const [life, want] of [[8, 4], [40, 8]]) {
+    const { g, log } = turn(["Blue Sun's Zenith", 'Island x30'], ['The Frightful Four', 'Plains x8'], (H, g) => { lands(H, 10, 'Island'); H.put('op:The Frightful Four'); g.you.life = life;
+      g.move(g.you.library.find(o => nm(o) === "Blue Sun's Zenith"), 'hand'); });
+    const c = log.find(x => /cast Blue Sun's Zenith/.test(x)) || '';
+    check(`${life} life: X=${want}, alive`, new RegExp('X=' + want + '\\b').test(c) && g.you.life > 0, log.filter(x => /Zenith|life/.test(x)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

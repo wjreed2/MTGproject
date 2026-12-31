@@ -3828,5 +3828,13 @@ row('a Treasure sacrificed for mana pays what an opponent\'s sacrifice trigger c
   }
 });
 
+row('a morph cost of mana alone, filed as an activated ability, is the face-up cost only: Ashcloud Phoenix ("Morph {4}{R}{R}") face up with seven Mountains is not activated; face down it is turned face up (q, mix842 g3: activated face up for nothing)', () => {
+  for (const down of [false, true]) {
+    const r = turn(['Ashcloud Phoenix', 'Mountain x30'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Mountain', 7); const p = H.put('me:Ashcloud Phoenix'); p.sick = false; p.enteredTurn = -5; if (down) g.putFaceDown(p, 'morph'); });
+    const act = did(r.log, /activate Ashcloud Phoenix: Morph/), up = did(r.log, /turn Ashcloud Phoenix face up/);
+    check(down ? 'face down: turned face up' : 'face up: the morph line not activated', down ? up && !act : !act, r.log.filter(x => /Phoenix|face/.test(x)).slice(0, 5));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

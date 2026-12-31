@@ -928,6 +928,17 @@ function makePilot(options) {
     }
     return null;
   }
+  // A creature whose own "is dealt damage" trigger deals that much damage to target opponent / any target / target player (Brash Taunter,
+  // Boros Reckoner, Donna Noble): what it is dealt is dealt again by it
+  function reflBlocker(h, c) {
+    return (c.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'dealt_damage' && t.subject && t.subject.or_self && !t.condition
+      && (r.a.effects || []).some(e => e && e.op === 'damage' && !e.condition && e.n && /^that much(?: damage)?$/i.test(String(e.n.formula || '').trim()) && e.target && /^(?:target_opponent|any|target_player)$/.test(String(e.target.who || ''))); });
+  }
+  // A Repercussion ("Whenever a creature is dealt damage, Repercussion deals that much damage to that creature's controller") in play
+  function reperOn(T) {
+    return !!T && T.games.some(h => !h.eliminated && h.bf.some(o => !o.phasedOut && (o.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'dealt_damage' && t.subject && t.subject.all && !t.subject.or_self
+      && (r.a.effects || []).some(e => e && e.op === 'damage' && e.n && /^that much(?: damage)?$/i.test(String(e.n.formula || '').trim()) && e.target && e.target.who === 'controller'); })));
+  }
   function offTurnFlash(g) {
     return g.you.hand.concat(g.you.command.filter(x => x.isCommander)).filter(o => o.def && o.def.isPermanent && !o.def.isLand && RKWp.hasFlash(o.def));
   }
@@ -3247,6 +3258,19 @@ function makePilot(options) {
       const perLand = es0.filter(x => x && x.op === 'damage' && !x.condition && x.target && x.target.who === 'each_player' && x.n && x.n.kind === 'variable' && /^the number of lands (?:they|that player) controls?$/i.test(String(x.n.formula || '').trim())).length;
       if (perLand && !lossMoot(g)) { const mine = each + perLand * landsOf(g);
         if (mine > 0 && mine >= g.you.life && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= each + perLand * landsOf(o.game)))) return true; } }
+    // (p, mix93 g10 / mix369 g19: Blasphemous Act, "13 damage to each creature", and Magmaquake beside an opponent's Brash Taunter: 13
+    // back at us, out; mix827 g9 Donna Noble): a fixed damage to each creature sends back, from each reflector of another player it hits
+    // (reflBlocker), that much at us; under a Repercussion ("Whenever a creature is dealt damage, … that much damage to that creature's
+    // controller"), from each creature of ours
+    if (g.table && !d.isPermanent && !lossMoot(g)) { const es1 = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []);
+      const sw = es1.filter(x => x && x.op === 'damage' && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.object && x.target.object.all && (x.target.object.types || []).includes('creature'));
+      if (sw.length) { const reper = reperOn(g.table);
+        let back = 0;
+        for (const e of sw) { const v = +e.n.value || 0, f = Object.assign({}, e.target.object, { all: null }); if (!(v > 0)) continue;
+          for (const h of g.table.games) { if (h.eliminated) continue;
+            for (const c of h.bf) { if (c.phasedOut || !h.isCreature(c)) continue; let fit = false; const s0 = g.skip; g.skip = () => {}; try { fit = F.matches(h, f, c, obj) !== false; } catch (_) { fit = false; } finally { g.skip = s0; } if (!fit) continue;
+              if ((h !== g && reflBlocker(h, c)) || (h === g && reper)) back += v; } } }
+        if (back > 0 && back >= g.you.life) return true; } }
     const k = selfLossStat(d), gk = giftStat(d); if (!k && !gk) return false;
     const e = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.target && x.target.n_targets && x.target.object);
     if (!e) return false;
@@ -3343,8 +3367,11 @@ function makePilot(options) {
       for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'draw' || t.condition || t.once_each_turn || t.controller_scope !== 'you') continue;
         for (const e of r.a.effects || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:any|each_opponent|target_opponent)$/.test(e.target.who || '') && !(e.target.object && (e.target.object.types || []).length)) { let a = 0; try { a = dmgAmp(h, e, o, g) || 0; } catch (_) { a = 0; } n += (+e.n.value || 0) + a; } } }
     return n; };
-  const castToll = (g, obj) => {
+  let chooseCastXBusy = false;
+  // (mvAs: the mana value the spell will have on the stack, an X spell's X counted: chooseCastX)
+  const castToll = (g, obj, mvAs) => {
     if (!g.table || !obj || !obj.def) return 0;
+    const mvOf = () => (mvAs != null ? +mvAs : +obj.def.mv || 0);
     let n = pendingCastToll(g);
     // (mix190 g29, a noncreature spell cast before combat at 3 life beside fourteen Council of Reeds under an opponent's Suture Priest:
     // "At the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a token that's a copy of Council of
@@ -3379,7 +3406,7 @@ function makePilot(options) {
             const mvLoss = e => e.n.kind !== 'fixed' && /^(?:equal to )?(?:its|that spell's) mana value$/i.test(String(e.n.formula || '').trim());
             const own = (r.a.effects || []).filter(e => e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && (e.n.kind === 'fixed' || mvLoss(e)) && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e));
             if (own.length) {
-              if (ownCastFits(g, r, o, obj)) n += own.reduce((k, e) => k + (mvLoss(e) ? +obj.def.mv || 0 : +e.n.value || 0), 0);
+              if (ownCastFits(g, r, o, obj)) n += own.reduce((k, e) => k + (mvLoss(e) ? mvOf() : +e.n.value || 0), 0);
             }
             // (a306 seed-99406 g56, Ashling's instants at 4 life beside its own Archmage Emeritus, "Magecraft — Whenever you cast or copy
             // an instant or sorcery spell, draw a card", under an opponent's Sheoldred, the Apocalypse, "Whenever a player draws a card,
@@ -3401,7 +3428,7 @@ function makePilot(options) {
           // (mix172 g46, Snap cast at 1 life into an opponent's Gleeful Arsonist, "Whenever an opponent casts a noncreature spell, this
           // creature deals damage equal to its power to that player"): its power
           const mvN = e => { const f = String(e.n.formula || '').trim(); if (e.n.kind === 'fixed') return null;
-            if (/^(?:equal to )?(?:that spell's|its) mana value$/i.test(f)) return +obj.def.mv || 0;
+            if (/^(?:equal to )?(?:that spell's|its) mana value$/i.test(f)) return mvOf();
             if (/^(?:equal to )?(?:its|this creature's) power$/i.test(f) && h.isCreature(o)) { try { return Math.max(0, h.chars(o).power || 0); } catch (_) { return 0; } }
             return null; };
           const val = e => e.n.kind === 'fixed' ? +e.n.value || 0 : mvN(e) != null ? mvN(e) : spellsN(e) || 0;
@@ -7196,7 +7223,17 @@ function makePilot(options) {
      * First of all, a creature whose own text rewards it for being the Ring-bearer (Sauron, the Necromancer keeps his tokens).
      */
     /** X for a spell being cast, at most `max`: a sweeper sized to the table (0 = do not cast it now); anything else takes all of it. */
-    chooseCastX(g, obj, max) { return g.table && xSweeper(obj.def) ? sweepX(g, obj.def, max) : max; },
+    // (q mix842 g15, United Front cast with X=106 at 34 life into an opponent's The Frightful Four, "Whenever an opponent casts their
+    // first noncreature spell each turn, that player loses life equal to that spell's mana value"): a cast toll counted on the mana
+    // value with X in it, X lowered until the toll leaves us alive (none: the spell waits)
+    chooseCastX(g, obj, max) { let x = g.table && xSweeper(obj.def) ? sweepX(g, obj.def, max) : max;
+      const per = (obj.def.cost && +obj.def.cost.x) || 1;
+      // (only a toll that grows with the mana value: one base and one top probe, then down only while the top one kills; the busy flag
+      // keeps castToll's own probes from asking for X again)
+      if (g.table && !chooseCastXBusy && !(g.lifeFrozen && g.lifeFrozen()) && x > 0) { chooseCastXBusy = true;
+        try { const base = castToll(g, obj), top = castToll(g, obj, (+obj.def.mv || 0) + per * x);
+          if (base < g.you.life && top > base) while (x > 0 && castToll(g, obj, (+obj.def.mv || 0) + per * x) >= g.you.life) x--; } catch (_) { /* keep x */ } finally { chooseCastXBusy = false; } }
+      return x; },
     chooseRingBearer(g, cands) {
       const help = ex('ringhelp'), theirs = help && g.table ? g.foreignBf().filter(o => (o.home || g).isCreature(o)) : [];
       let best = null, bv = -1e9;
@@ -9564,6 +9601,19 @@ function makePilot(options) {
       const order = attackers.slice().sort((a, b) => stat(b).p - stat(a).p);
       const able = a => free.filter(b => !used.has(b) && T.canBlock(g, b, ag, a));
       const tapN = tapNKind(g);   // (ex('tapnhome')) the creatures a "tap N <kind>" ability waits on: no trades, no spare chumps (blocks that keep us alive still)
+      // (p, mix722 g7: a 1/1 indestructible Brash Taunter, "Whenever this creature is dealt damage, it deals that much damage to target
+      // opponent", attacking us at 4 life, walled by a 7-power Mirri: 7 back, out; mix750 g19, mix766 g14 and 14 more; mix86 g30, a
+      // Goblin chumped at 4 life under a Repercussion, "Whenever a creature is dealt damage, … that much damage to that creature's
+      // controller": the damage it was dealt, dealt to us all the same): what a block sends back at us, from an attacking reflector
+      // (reflBlocker) the damage our blockers deal it, under a Repercussion the damage the attacker deals our blockers
+      const reper = reperOn(T || g.table);
+      const back = (a, bs) => { const A = stat(a); let n = reper ? A.p : 0; if (!reflBlocker(ag, a)) return n;
+        const fsA = A.k.has('first strike') || A.k.has('double strike');
+        for (const b of bs) { const K = g.chars(b).keywords, fsB = K.has('first strike') || K.has('double strike');
+          if (fsA && !fsB && bs.length === 1 && (Math.max(0, ag.combatPower(a)) >= g.chars(b).toughness - b.damage) && !K.has('indestructible')) continue;   // dead before it deals damage
+          n += Math.max(0, g.combatPower(b)) * (K.has('double strike') ? 2 : 1); }
+        return n; };
+      const spareOk = (a, b) => { const k = back(a, [b]); return k < g.you.life && (k < stat(a).p || (a.isCommander && (info.cmdDmg.get(a) || 0) + stat(a).p >= 21)); };
       for (const a of order) {
         const A = stat(a);
         if (A.k.has('menace')) continue;                                   // two blockers for one attacker: only as a chump, below
@@ -9584,7 +9634,13 @@ function makePilot(options) {
           let score = -Infinity;
           if (kills && (!dies || firstStrikeSaves)) score = 100 - threat(g, b);                    // eat it for free: cheapest blocker that does
           else if (kills && dies && !b.isCommander && threat(ag, a) >= threat(g, b) * P.blockTrade) score = 50 + threat(ag, a) - threat(g, b);   // a good trade
-          else if (!dies && (A.p >= 3 || A.k.has('indestructible'))) score = 20 - threat(g, b);   // a wall: stop the damage (an indestructible one is only ever walled)
+          else if (!dies && (A.p >= 3 || A.k.has('indestructible')) && A.p > back(a, [b])) score = 20 - threat(g, b);   // a wall: stop the damage (an indestructible one is only ever walled)
+          // (p, mix309 g14 and others: Brash Taunter, "Whenever this creature is dealt damage, it deals that much damage to target
+          // opponent", Boros Reckoner, Donna Noble): a reflector's block sends the damage it is dealt back (a trampler's only what it must
+          // assign), the biggest first; a block whose reflection is the attacking player's life comes before any other
+          if (reflBlocker(g, b)) { const r = A.k.has('trample') ? Math.min(A.p, Math.max(1, B.toughness - b.damage)) : A.p;
+            if (r > 0) score = Math.max(score, (r >= ag.you.life ? 300 : 30 + 2 * r) - (dies ? threat(g, b) : 0)); }
+          { const bk = back(a, [b]); if (bk > 0) { if (bk >= g.you.life) continue; score -= 2 * bk; } }
           if (score > pickScore) { pickScore = score; pick = b; }
         }
         if (pick && pickScore > -Infinity) { out.set(a, [pick]); used.add(pick); }
@@ -9607,12 +9663,12 @@ function makePilot(options) {
         }
       }
       // Still dying? Chump the biggest attackers with the least valuable creatures.
-      const incoming = () => order.filter(a => !out.has(a)).reduce((n, a) => n + stat(a).p, 0);
+      const incoming = () => order.reduce((n, a) => n + (out.has(a) ? back(a, out.get(a)) : stat(a).p), 0);
       const lethal = () => incoming() >= g.you.life || order.some(a => !out.has(a) && a.isCommander && (info.cmdDmg.get(a) || 0) + stat(a).p >= 21);
       for (const a of order) {
         if (!lethal()) break;
         if (out.has(a)) continue;
-        const bl = able(a).sort((x, y) => threat(g, x) - threat(g, y));
+        const bl = able(a).filter(b => spareOk(a, b)).sort((x, y) => threat(g, x) - threat(g, y));
         const need = stat(a).k.has('menace') ? 2 : 1;
         if (bl.length >= need) { out.set(a, bl.slice(0, need)); for (const b of bl.slice(0, need)) used.add(b); }
       }
@@ -9623,7 +9679,7 @@ function makePilot(options) {
         out.clear(); used.clear();
         for (const a of order) {
           if (!lethal()) break;
-          const bl = able(a).sort((x, y) => threat(g, x) - threat(g, y));
+          const bl = able(a).filter(b => spareOk(a, b)).sort((x, y) => threat(g, x) - threat(g, y));
           const need = stat(a).k.has('menace') ? 2 : 1;
           if (bl.length >= need) { out.set(a, bl.slice(0, need)); for (const b of bl.slice(0, need)) used.add(b); }
         }
@@ -9635,7 +9691,7 @@ function makePilot(options) {
           const inc = incoming();
           if (inc < 4 || g.you.life - inc > P.chump) break;
           if (out.has(a) || stat(a).p < 3 || stat(a).k.has('menace') || stat(a).k.has('trample')) continue;
-          const bl = able(a).filter(b => b.isToken && !hasTapAbility(g, b) && Math.max(0, g.chars(b).power) <= 1 && !(tapN && tapN.fits(b)));
+          const bl = able(a).filter(b => spareOk(a, b) && b.isToken && !hasTapAbility(g, b) && Math.max(0, g.chars(b).power) <= 1 && !(tapN && tapN.fits(b)));
           if (bl.length) { out.set(a, [bl[0]]); used.add(bl[0]); }
         }
       }
@@ -9658,6 +9714,17 @@ function makePilot(options) {
           const bl = l.filter(blockable).sort((x, y) => g.combatPower(y) - g.combatPower(x));
           const room = Math.min(bl.length, B.size) * per < g.you.life ? bl.length : Math.max(0, Math.ceil(g.you.life / per) - 1), go = new Set(bl.slice(0, room));
           const keep = l.filter(a => !bl.includes(a) || go.has(a)); for (const a of l) if (!keep.includes(a) && g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); l = keep; } }
+      // (p, mix309 g14: Daemogoth Titan, 11 power, sent at 3 life into an opponent's untapped Brash Taunter, "Whenever this creature is
+      // dealt damage, it deals that much damage to target opponent": blocked, out; mix87 g41, mix542 g1, mix733 g16 the same; Donna
+      // Noble, Boros Reckoner): each untapped damage reflector of the defending player can block one attacker and send its damage back
+      // at us; while the attackers they can block (the strongest, one per reflector) would send back our life, the strongest stays home
+      if (Array.isArray(l) && l.length && g.table && g.table.active === g && !lossMoot(g)) { const T = g.table;
+        const refl = h => h.bf.filter(b => !b.phasedOut && !b.tapped && h.isCreature(b) && reflBlocker(h, b));
+        const dmg = a => { try { return Math.max(0, g.combatPower(a)) * (g.chars(a).keywords.has('double strike') ? 2 : 1); } catch (_) { return 0; } };
+        const Rs = new Map(g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated).map(h => [h, refl(h)]).filter(x => x[1].length));
+        const meets = (a, h) => { const q = g.attackPlan && g.attackPlan.get && g.attackPlan.get(a); return (!q || q.game === h) && Rs.get(h).some(b => { try { return T.canBlock(h, b, g, a); } catch (_) { return true; } }); };
+        const back = list => { let n = 0; for (const [h, R] of Rs) n += list.filter(a => meets(a, h)).map(dmg).sort((x, y) => y - x).slice(0, R.length).reduce((z, v) => z + v, 0); return n; };
+        let guard = 0; while (Rs.size && l.length && back(l) >= g.you.life && guard++ < 40) { const top = l.filter(a => [...Rs.keys()].some(h => meets(a, h))).sort((x, y) => dmg(y) - dmg(x))[0]; if (!top) break; l = l.filter(a => a !== top); if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(top); } }
       if (!Array.isArray(l) || !g.table || g.table.active !== g || !endLossDue(g)) return l;
       const ender = o => (o.def.activated || []).some(rec => rec && rec.a && rec.a.cost && rec.a.cost.tap && /\b(?:may )?end the turn\b/i.test(String(rec.a.text || '')) && (rec.a.effects || []).some(e => e && e.op === 'skip_step'));
       const keep = l.filter(o => ender(o)); if (!keep.length) return l;
