@@ -3765,5 +3765,26 @@ row('a targeted card in exile with no exile before it is the target itself, not 
   check('Bonecrusher Giant in hand, Hill Giant still in exile', g.you.hand.some(o => o.def.name === 'Bonecrusher Giant') && g.you.exile.some(o => o.def.name === 'Hill Giant'), log.filter(s => /Sentinel|mode|targeting|returns|exile/.test(s)));
 });
 
+row('a "target player draws" aimed at ourselves counts what the draws cost us at our end step: Peer into the Abyss at 13 life beside our own Vislor Turlough ("… you lose life equal to the number of cards in your hand") goes to an opponent; with no Vislor it is still ours (q, mix807 g21: 39 cards drawn, dead at the end step)', () => {
+  for (const vis of [true, false]) {
+    const H = table(['Peer into the Abyss', 'Vislor Turlough', 'Island x40'], ['Plains x40'], ['Plains x40']); const g = H.G('me'); g.you.life = 13;
+    g.you.command.slice().forEach(o => g.move(o, 'exile')); if (vis) { const co = g.pilot.chooseOptional; g.pilot.chooseOptional = () => false; H.put('me:Vislor Turlough'); g.pilot.chooseOptional = co; }   // (kept: not given away as it enters)
+    const lib0 = g.you.library.length - 1, op = H.G('op'), olib0 = op.you.library.length;
+    H.cast('me:Peer into the Abyss');
+    const mine = g.you.library.length < lib0 - 5, theirs = op.you.library.length < olib0 - 1;
+    check(vis ? 'Vislor out: an opponent draws, not us' : 'no Vislor: we draw', vis ? theirs && !mine : mine && !theirs, [lib0, g.you.library.length, olib0, op.you.library.length, g.you.life]);
+  }
+});
+
+row('a harmless choice vote goes with the vote of a player whose "each opponent who voted for a choice you didn\'t vote for loses N life" trigger would kill us: at 2 life we vote evidence after the opponent\'s Tivit, Seller of Secrets voted evidence beside its Grudge Keeper (at 20 life, as before); (q, mix826 g20: voted bribery at 1 life, dead)', () => {
+  for (const life of [2, 20]) {
+    const H = table(['Island x10'], ['Tivit, Seller of Secrets', 'Grudge Keeper', 'Plains x8']); const g = H.G('me'), op = H.G('op'); g.you.life = life;
+    op.you.command.slice().forEach(o => op.move(o, 'exile')); op.pilot.chooseVote = () => 'evidence'; op.pilot.chooseVoteExtra = () => false;
+    H.put('op:Grudge Keeper'); H.put('op:Tivit, Seller of Secrets');
+    const mine = H.log(/votes for/, 99).filter(s => /^\s*\[\d\]\s+me votes for/.test(s) || / me votes for/.test(s));
+    check(life === 2 ? 'at 2 life: we vote evidence and live' : 'at 20 life: the vote as before (bribery)', life === 2 ? mine.length > 0 && mine.every(s => /evidence/.test(s)) && g.you.life === 2 : mine.some(s => /bribery/.test(s)), [mine, g.you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

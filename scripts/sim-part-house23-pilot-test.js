@@ -5063,6 +5063,74 @@ row('an annihilator attack counts the defender\'s creature leaves / dies drains 
     check(`${opc}, ${life} life: ${atk ? 'attacks' : 'no attack'}`, did(log, /attack with Nulldrifter/) === atk && g.you.life > 0, log);
   }
 });
+row('a damage sweep of every creature is answered like a destroy sweep: Heroic Intervention (two Forests open) is cast in answer to an opponent\'s Blasphemous Act over our Hill Giant and Craw Wurm, which live; not to Toxic Deluge (-X/-X: indestructible saves nothing) (p: held through damage sweeps in mix641-767)', () => {
+  for (const [sw, land, saves] of [['Blasphemous Act', 'Mountain', true], ['Toxic Deluge', 'Swamp', false]]) {
+    const H = mk({ me: ['Heroic Intervention', 'Hill Giant', 'Craw Wurm', 'Forest x8'], op: [sw, land + ' x10'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile')); op.you.command.slice().forEach(o => op.move(o, 'exile'));
+    lands(H, 2, 'Forest'); H.put('me:Hill Giant'); H.put('me:Craw Wurm'); g.move(g.you.library.find(o => nm(o) === 'Heroic Intervention'), 'hand');
+    for (let i = 0; i < 8; i++) H.put('op:' + land);
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const o = op.you.library.concat(op.you.hand).find(x => nm(x) === sw); op.move(o, 'hand'); H.t.active = op;
+    const n0 = H.log(/./, 99999).length; const info = op.castable(o, 'hand'); H.t.running = true; op.cast(o, info, {}); H.t.running = false; H.t.run(); H.settle();
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), cast = did(log, /cast Heroic Intervention/);
+    check(sw + (saves ? ': Heroic Intervention cast, both live' : ': not cast'), saves ? cast && ['Hill Giant', 'Craw Wurm'].every(n => g.bf.some(x => nm(x) === n)) : !cast, log);
+  }
+});
+row('an ability\'s own cost cut ("This ability costs {X} less to activate …") is no effect to the pump gates: Astute Terraformer not pumped facing two Craw Wurms; with an open board, pumped and attacking (mix748 g23: pumped before combat twice, then home)', () => {
+  for (const walls of [true, false]) {
+    const H = mk({ me: ['Astute Terraformer', 'Forest x12'], op: ['Craw Wurm x2', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 8, 'Forest'); const a = H.put('me:Astute Terraformer'); a.sick = false; a.enteredTurn = -5; if (walls) { H.put('op:Craw Wurm'); H.put('op:Craw Wurm'); } H.G('op2').eliminated = true;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, /activate Astute Terraformer/), atk = did(log, /attack with .*Astute Terraformer/);
+    check(walls ? 'two Craw Wurms: not pumped' : 'open board: pumped and attacking', walls ? !act : act && atk, log);
+  }
+});
+row('our stacked tap triggers spread over the permanents: Raise the Alarm\'s two Soldiers make two Junk Winder triggers ("tap target nonland permanent an opponent controls"), one at Hill Giant and one at Gray Ogre; both end tapped (mix741 g7: a dozen triggers all at Cleveland Booker)', () => {
+  const r = turn(['Junk Winder', 'Raise the Alarm', 'Plains x10'], ['Gray Ogre', 'Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Junk Winder'); H.put('op:Gray Ogre'); H.put('op:Hill Giant'); H.G('op2').eliminated = true;
+    g.move(g.you.library.find(o => nm(o) === 'Raise the Alarm'), 'hand'); });
+  const op = r.H.G('op');
+  check('Raise the Alarm cast; Hill Giant and Gray Ogre both tapped', did(r.log, /cast Raise the Alarm/) && ['Hill Giant', 'Gray Ogre'].every(n => op.bf.some(o => nm(o) === n && o.tapped)), r.log);
+});
+row('a self loss under a condition that holds now is counted: Decode Transmissions ("You draw two cards and lose 2 life. Void — … instead …", no permanent gone this turn) held at 1 life, cast at 5 (mix721 g4: cast at 1 life, out)', () => {
+  for (const [life, cast] of [[1, false], [5, true]]) {
+    const r = turn(['Decode Transmissions', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); g.you.life = life; g.move(g.you.library.find(o => nm(o) === 'Decode Transmissions'), 'hand'); });
+    check(`${life} life: ${cast ? 'cast' : 'held'}`, did(r.log, /cast Decode Transmissions/) === cast && r.g.you.life > 0, r.log);
+  }
+});
+row('a cast into Painful Quandary with a card left to discard costs what that discard costs us: at 2 life beside the opponent\'s Megrim (2 damage per discard) nothing is cast; with no Megrim, Grizzly Bears is cast (mix649 g6, mix645 g11: cast at 1 life, discarded, Megrim / Fell Specter finished us)', () => {
+  for (const [megrim, cast] of [[true, false], [false, true]]) {
+    const r = turn(['Sol Ring', 'Grizzly Bears', 'Llanowar Elves', 'Forest x30'], ['Painful Quandary', 'Megrim', 'Island x8'], (H, g) => { for (let i = 0; i < 2; i++) H.put('me:Forest'); H.put('me:Grizzly Bears', 'hand'); H.put('me:Llanowar Elves', 'hand'); H.put('op:Painful Quandary'); if (megrim) H.put('op:Megrim'); g.you.life = megrim ? 2 : 6; });
+    check(megrim ? 'beside Megrim at 2 life: nothing cast, alive' : 'no Megrim, 6 life: Grizzly Bears cast, alive', (megrim ? !did(r.log, /\] cast /) : did(r.log, /cast Grizzly Bears/)) && !did(r.log, /me is out/), r.log.filter(x => /cast|discard|out|loses|damage/.test(x)));
+  }
+});
+row('a cast our own "if the amount of mana spent to cast it was less than its mana value" trigger punishes counts its cost reductions: Blasphemous Act (four of their creatures and ours, {3}{R}) beside our Tokka & Rahzar is held at 2 life and cast at 20 (q, mix820 g15: cast for {R} at 2 life, dead)', () => {
+  for (const life of [2, 20]) {
+    const { log } = turn(['Blasphemous Act', 'Tokka & Rahzar, Terrible Twos', 'Mountain x12'], ['Craw Wurm', 'Hill Giant', 'Grizzly Bears', 'Runeclaw Bear', 'Plains x8'], (H, g) => { lands(H, 6, 'Mountain'); H.put('me:Tokka & Rahzar, Terrible Twos');
+      for (const c of ['Craw Wurm', 'Hill Giant', 'Grizzly Bears', 'Runeclaw Bear']) H.put('op:' + c); g.you.life = life;
+      g.move(g.you.library.find(o => nm(o) === 'Blasphemous Act'), 'hand'); });
+    const cast = did(log, /cast Blasphemous Act/);
+    check(life === 2 ? 'at 2 life: held' : 'at 20 life: cast', life === 2 ? !cast : cast, log.filter(s => /cast|damage|life/.test(s)).slice(0, 6));
+  }
+});
+row('an attack toll read as a condition and a drain is counted: three Hill Giants at 2 life into Revenge of Ravens ("Whenever a creature attacks you …, that creature\'s controller loses 1 life and you gain 1 life"): one attacks, we live (mix700 g7: five Golems at 2 life, out)', () => {
+  const r = turn(['Hill Giant x3', 'Mountain x10'], ['Revenge of Ravens', 'Plains x8'], (H, g) => { for (let i = 0; i < 3; i++) { const o = H.put('me:Hill Giant'); o.sick = false; o.enteredTurn = -5; } H.put('op:Revenge of Ravens'); H.G('op2').eliminated = true; g.you.life = 2; });
+  check('alive, one Hill Giant attacked', r.g.you.life > 0 && did(r.log, /attack with Hill Giant$/), r.log.filter(x => /attack|out|Ravens/.test(x)));
+});
+row('a lifelink attacker whose gain an opponent\'s replacement turns into our loss is a toll: Baneslayer Angel and Hill Giant at 4 life into Tainted Remedy / Plague Drone ("If an opponent would gain life, that player loses that much life instead"): only Hill Giant attacks; with no replacement, at 4 life, both do (mix698 g16: Garnet, 20 power lifelink, sent at 5 life into Plague Drone, out)', () => {
+  for (const en of ['Tainted Remedy', 'Plague Drone', null]) {
+    const r = turn(['Baneslayer Angel', 'Hill Giant', 'Plains x10'], [en || 'Island', 'Plains x8'], (H, g) => { for (const n of ['Baneslayer Angel', 'Hill Giant']) { const o = H.put('me:' + n); o.sick = false; o.enteredTurn = -5; } if (en) { const e = H.put('op:' + en); if (H.G('op').isCreature(e)) e.tapped = true; } H.G('op2').eliminated = true; g.you.life = 4; });
+    check(en ? `${en}: Hill Giant alone, alive` : 'no replacement: both attack', en ? did(r.log, /attack with Hill Giant$/) && r.g.you.life > 0 : did(r.log, /attack with Baneslayer Angel, Hill Giant/), r.log.filter(x => /attack|out|instead/.test(x)));
+  }
+});
+row('a gain of ours that an opponent\'s replacement turns into a loss is a loss: Sacred Nectar ("You gain 4 life") and Revitalize at 3 life under Tainted Remedy: held, alive; with no Tainted Remedy, Sacred Nectar is cast', () => {
+  for (const [c, en] of [['Sacred Nectar', true], ['Revitalize', true], ['Sacred Nectar', false]]) {
+    const r = turn([c, 'Plains x10'], [en ? 'Tainted Remedy' : 'Island', 'Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:' + c, 'hand'); if (en) H.put('op:Tainted Remedy'); H.G('op2').eliminated = true; g.you.life = 3; });
+    check(en ? `${c} under Tainted Remedy: held, alive` : `${c}, no replacement: cast`, en ? !did(r.log, /\] cast /) && r.g.you.life === 3 : did(r.log, new RegExp('cast ' + c)), r.log.filter(x => /cast|out|instead/.test(x)));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

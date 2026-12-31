@@ -1833,7 +1833,11 @@ const selfBoost = e => !!(e && e.target && e.target.object && e.target.object.al
 function selfLethal(g, e, ctx) {
   if (g.isHuman || (g.lifeFrozen && g.lifeFrozen())) return false;
   const live = Object.assign(Object.create(ctx), { tpNow: { self: true }, announcing: true });
-  let n = 0; for (const x of [e].concat(ctx.tpChainEffs || [])) if (x && (x.op === 'lose_life' || x.op === 'drain') && x.n && playerWho(x) === playerWho(e)) { let v = 0; try { v = F.quantity(g, x.n, live, 0) || 0; } catch (_) { v = 0; } n += v; }
+  let n = 0, k = 0; for (const x of [e].concat(ctx.tpChainEffs || [])) if (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'draw') && x.n && playerWho(x) === playerWho(e)) { let v = 0; try { v = (x.op === 'draw' ? drawCount(g, x, live, drawRead(x, live), g) : F.quantity(g, x.n, live, 0)) || 0; } catch (_) { v = 0; } if (x.op === 'draw') k += v; else n += v; }
+  // (q mix807 g21, Peer into the Abyss at 13 life aimed at ourselves beside our own Vislor Turlough, "At the beginning of your end step,
+  // draw a card, then you lose life equal to the number of cards in your hand": 39 cards drawn, dead at that end step): the cards the
+  // chain draws us cost what opponents' draw punishers take (drawPunish) and this turn's end-step toll with them in our hand (pilot)
+  if (k > 0) { n += drawPunish(g, k); if (g.pilot && g.pilot.endTollAt && g.you.hand) n += +g.pilot.endTollAt(g, g.you.hand.length + k) || 0; }
   return n > 0 && n >= g.you.life;
 }
 // a45 game 11 (Ignite Memories: "Target player reveals a card at random from their hand. Ignite Memories deals damage to that player
@@ -24819,6 +24823,7 @@ function voteAt(g, ctx) {
   }
   const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text, round: !!V.round, secret: !!V.secret };
   const counts = {}, per = new Map(), byVoter = [], perSeat = new Map();
+  if (!V.secret) V2.byVoter = byVoter;   // (q mix826 g20: the votes cast so far, seen by the later voters: pilot chooseVote, Grudge Keeper)
   // T344: a secret vote or choice ("secretly chooses …, then the choices are revealed"): no one sees another's until all are made
   const hidden = [], say = s => (V.secret ? hidden.push(s) : g.note(s));
   for (const o of V.opts || []) counts[o] = 0;
