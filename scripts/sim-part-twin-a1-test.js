@@ -1802,5 +1802,13 @@ row('Sunforger', () => {
   const n = log.filter(s => /activate Sunforger: \{R\}\{W\}/.test(s)).length;
   check('the search-and-cast taken at most once', n <= 1, [n, log.filter(s => /Sunforger|Angel/.test(s)).slice(0, 8)]);
 });
+console.log('An unearth counts its own "enters from a graveyard" life loss (a593 game 25: Triarch Praetorian unearthed at 1 life, "you draw two cards and you lose 2 life", dead)');
+row('Triarch Praetorian', () => {
+  for (const life of [1, 10]) {
+    const { H, g, log } = turn(['Hill Giant', 'Triarch Praetorian', 'Swamp x12'], ['Plains x8'], (H, g) => { for (let i = 0; i < 6; i++) H.put('me:Swamp'); H.put('me:Triarch Praetorian', 'graveyard'); g.you.life = life; });
+    const un = log.some(s => /unearth of Triarch Praetorian/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'held' : 'unearthed'}`, life === 1 ? !un && g.you.life === 1 : un, [g.you.life, un]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

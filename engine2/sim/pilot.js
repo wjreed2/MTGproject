@@ -5136,7 +5136,11 @@ function makePilot(options) {
         // (house91 g70, Champion of Wits eternalized at 1 life under an opponent's Manabarbs): the lands its cost taps hurt us (tapToll)
         const barbsOk = o => { const per = tapToll(g); if (!g.table || per <= 0 || lossMoot(g)) return true; const mv = ((o.cost && o.cost.generic) || 0) + ((o.cost && o.cost.pips) || []).length;
           return per * Math.min(mv, g.bf.filter(x => x.def.isLand && !x.tapped && !x.phasedOut).length) < g.you.life; };
-        const gk = g.graveyardKeywordOptions().filter(o => g.phase === 'main1' && barbsOk(o)).sort((a, b) => b.obj.def.mv - a.obj.def.mv)[0];
+        // (a593 g25, Triarch Praetorian unearthed at 1 life: "When this creature enters, you draw two cards and you lose 2 life"): its own
+        // enters loss, as for a cast (lethalSelfLoss)
+        const gyEtb = o => (o.def.triggers || []).reduce((n, r) => { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || !t.condition || !/\benters from (?:a|your) graveyard\b/i.test(String(t.condition.text || ''))) return n;
+          return n + (r.a.effects || []).reduce((k, x) => k + (x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0); }, 0);
+        const gk = g.graveyardKeywordOptions().filter(o => g.phase === 'main1' && barbsOk(o) && !lethalSelfLoss(g, o.obj) && !(gyEtb(o.obj) > 0 && gyEtb(o.obj) >= g.you.life && !lossMoot(g))).sort((a, b) => b.obj.def.mv - a.obj.def.mv)[0];
         if (gk && g.useGraveyardKeyword(gk)) continue;
       }
       const ga = graveyardAbilityOption(g);
