@@ -1575,5 +1575,13 @@ row('Rootcast Apprenticeship', () => {
   H.cast('me:Rootcast Apprenticeship', { modes: [3, 3, 3] });
   check('the artifact player sacrifices three nontoken artifacts, the Thopters stay', H.bf('op2').filter(n => n !== 'Thopter' && !/Plains/.test(n)).length === 0 && H.bf('op2').filter(n => n === 'Thopter').length === 2, [H.bf('op2'), H.bf('op')]);
 });
+console.log('"a nonland card chosen by you" is a nonland card, chosen by the caster (a379 game 20: Aggressive Negotiations, a "filter" gap)');
+row('Aggressive Negotiations', () => {
+  const H = table(['Hill Giant', 'Aggressive Negotiations', 'Swamp x10'], ['Craw Wurm', 'Sol Ring', 'Plains x8']); const o = H.G('op');
+  o.you.hand.slice().forEach(x => o.move(x, 'library'));
+  H.put('op:Craw Wurm', 'hand'); H.put('op:Plains', 'hand'); H.put('me:Hill Giant');
+  H.cast('me:Aggressive Negotiations');
+  check('Craw Wurm exiled from their hand, the Plains kept, no gap', o.you.exile.some(x => x.def.name === 'Craw Wurm') && o.you.hand.some(x => x.def.name === 'Plains') && H.skips().length === 0, [o.you.hand.map(x => x.def.name), H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
