@@ -1619,5 +1619,17 @@ row('Borg Queen, Perfection Manifest', () => {
   const x = g.bf.find(y => y.def.name === 'Hill Giant');
   check('Hill Giant ours, a 6/4 artifact (3/3, the counter, the Queen\'s +2/+0), no gap', !!x && g.chars(x).power === 6 && g.chars(x).toughness === 4 && H.skips().length === 0, [H.bf('me'), x && g.chars(x).power, H.skips()]);
 });
+console.log('A modal double-faced card\'s back face is judged at the cast tolls as the card itself (a391 game 14: Harnfel, Horn of Bounty cast at 2 life into an opponent\'s Kambal, Consul of Allocation)');
+row('Birgi, God of Storytelling // Harnfel, Horn of Bounty', () => {
+  for (const life of [2, 9]) {
+    const { log } = turn(['Grizzly Bears', 'Birgi, God of Storytelling // Harnfel, Horn of Bounty', 'Mountain x10', 'Hill Giant'], ['Kambal, Consul of Allocation', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 7); H.put('me:Birgi, God of Storytelling // Harnfel, Horn of Bounty', 'hand'); H.put('op:Kambal, Consul of Allocation'); g.you.life = life;
+      // (only the back face may be cast here: the front's cast is taken away, so the pilot weighs Harnfel)
+      const c0 = g.castable.bind(g); g.castable = (o, m, ...r) => o && o.def && /^Birgi/.test(o.def.name) && m !== 'back' ? null : c0(o, m, ...r);
+    });
+    const cast = log.some(s => /cast Harnfel/.test(s));
+    check(`${life} life (2 to Kambal): Harnfel ${life > 2 ? 'cast' : 'held'}`, cast === (life > 2), log.filter(s => /cast|Kambal/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

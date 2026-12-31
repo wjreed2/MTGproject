@@ -3605,7 +3605,10 @@ function makePilot(options) {
       // An adventure first whenever it is worth casting: the creature is still there afterwards.
       if (pr <= 0 || (o.def.layout !== 'adventure' && pr <= priority(g, o) && handCast(g, o))) continue;
       const info = g.castable(o, 'back'); if (!info) continue;
-      if (castGate(g, { def: back, isCommander: false, zone: o.zone, id: o.id })) continue;
+      // (a391 g14, Harnfel, Horn of Bounty cast at 2 life into an opponent's Kambal, Consul of Allocation, "Whenever an opponent casts a
+      // noncreature spell, that player loses 2 life"): the back face judged as the card itself with that face's rules (its owner, its
+      // zone, where the tolls' filters look), not a bare record the cast-trigger filters could not place
+      if (castGate(g, Object.assign(Object.create(o), { def: back, isCommander: false }))) continue;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
       out.push({ obj: o, info, pr });
     }
