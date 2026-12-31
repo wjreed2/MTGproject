@@ -1880,5 +1880,13 @@ row('Pyretic Ritual, Fire Lord Azula', () => {
   }
 });
 
+console.log('"Whenever a noncreature artifact is sacrificed or destroyed" is weighed as a ping when we sacrifice one, with no gap (a898 game 12: Jaws, Relentless Predator logged "filter: noncreature artifact sacrificed or destroyed" as the others paid with Wayfarer\'s Bauble and Treasures)');
+row('Jaws, Relentless Predator', () => {
+  const H = table(['Mind Stone', 'Ornithopter', 'Mountain x8'], ['Jaws, Relentless Predator', 'Plains x8']); const g = H.G('me');
+  H.put('op:Jaws, Relentless Predator'); const ms = H.put('me:Mind Stone'), orn = H.put('me:Ornithopter');
+  check('a noncreature artifact of ours sacrificed: 1 from Jaws; an artifact creature: none', g.sacPing(ms) === 1 && g.sacPing(orn) === 0, [g.sacPing(ms), g.sacPing(orn)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

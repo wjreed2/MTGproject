@@ -8178,7 +8178,10 @@ class Game {
       for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
         for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'sacrifice' || t.condition || t.once_each_turn) continue;
           if (t.controller_scope !== 'any' && t.controller_scope !== 'opponent') continue;
-          const sub = t.subject || {}; if (sub.or_self || sub.controller === 'you') continue;
+          let sub = t.subject || {}; if (sub.or_self || sub.controller === 'you') continue;
+          // (a898 game 12: Jaws, Relentless Predator, "Whenever a noncreature artifact is sacrificed or destroyed", the data's subject
+          // text "noncreature artifact sacrificed or destroyed" logged as a filter gap): the verb words are the event's, not the filter's
+          { const sd = /^(.+?) sacrificed or destroyed$/i.exec(String(sub.text || '').trim()); if (sd) sub = Object.assign({}, sub, { text: sd[1] }); }
           let fit = true; try { fit = F.matches(this, Object.assign({}, sub, { controller: null, zone: null }), obj, o) !== false; } catch (_) { fit = false; } if (!fit) continue;
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && /^(?:each_opponent|target_player|target_opponent|each_player|any|that)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; } } }
     return n;
