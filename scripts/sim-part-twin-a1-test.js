@@ -2363,6 +2363,18 @@ row('Invasion of Ikoria // Zilortha, Apex of Ikoria', () => {
   }
 });
 
+console.log('A defeated Siege whose free cast an opponent\'s lock forbids stays in exile, no gap (a897 game 79: Invasion of Zendikar defeated in combat beside Marisi, Breaker of the Coil, "Your opponents can\'t cast spells during combat")');
+row('Invasion of Zendikar // Awakened Skyclave', () => {
+  for (const combat of [true, false]) {
+    const H = table(['Invasion of Zendikar // Awakened Skyclave', 'Forest x20'], ['Marisi, Breaker of the Coil', 'Plains x8']); const g = H.G('me');
+    H.put('op:Marisi, Breaker of the Coil');
+    const o = H.put('me:Invasion of Zendikar // Awakened Skyclave'); if (combat) g.phase = 'combat'; o.counters = { defense: 0 }; H.settle();
+    const bf = H.bf('me').some(n => /Awakened Skyclave/.test(n));
+    if (combat) check('in combat under Marisi: stays in exile, no gap', !bf && H.z('me', 'exile').some(n => /Zendikar/.test(n)) && H.skips().length === 0, [H.z('me', 'exile'), H.skips()]);
+    else check('outside combat: Awakened Skyclave cast', bf && H.skips().length === 0, [H.bf('me'), H.skips()]);
+  }
+});
+
 console.log('A spell paid for by sacrificing what it counts is judged without it (a835 game 19: Shamanic Revelation cast by sacrificing the only creature, an Eldrazi Scion, drew nothing)');
 row('Shamanic Revelation', () => {
   for (const wurm of [false, true]) {

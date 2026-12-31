@@ -4348,6 +4348,10 @@ class Game {
       // can't be paid is no gap; the card stays in exile
       if (!info) { let sc = null; o.def = front.backDef; try { sc = this.spellCost ? this.spellCost(o, 'free') : null; } catch (_) { sc = null; } finally { o.def = front; }
         if (sc && ((sc.generic || 0) > 0 || (sc.pips || []).length)) { this.note(`    ${front.backDef.name} would cost ${sc.generic ? '{' + sc.generic + '}' : ''}${(sc.pips || []).map(p => '{' + p + '}').join('')} to cast, which can't be paid: it stays in exile`); return; }
+        // (a897 game 79: Invasion of Zendikar defeated in combat beside an opponent's Marisi, Breaker of the Coil, "Your opponents can't cast
+        // spells during combat"): a cast a lock forbids is no gap either; the card stays in exile
+        { let why = null; o.def = front.backDef; try { why = this.table && this.table.cantCastWhy ? this.table.cantCastWhy(this, o) : null; } catch (_) { why = null; } finally { o.def = front; }
+          if (why) { this.note(`    ${front.backDef.name} can't be cast (${why}): it stays in exile`); return; } }
         this.skip(front.name, 'a defeated Siege: its back face could not be cast'); return; }
       if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `cast ${front.backDef.name} (${front.name} transformed) without paying its mana cost`)) return;
       info.transformed = true; this.cast(o, info);
