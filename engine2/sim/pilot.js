@@ -4574,6 +4574,15 @@ function makePilot(options) {
         if (effects.estimate(g, effs, { src: o }) <= 0) continue;
         if (drawsOwn(effs) && (g.you.library.length <= 20 || wouldDeck(g, 2) || (effs.every(e => e.op !== 'mill') && g.you.hand.length >= 10))) continue;   // (house C62: a draw inside a branch counts, Thrasios; C70: no more cards drawn into a hand of ten)
         const info = g.handActivatable(o, rec);
+        // (a621 g66, Ziatora's Proving Ground cycled for {3} at 1 life under an opponent's Manabarbs: dead): the life its cost pays,
+        // the damage its mana plan takes (Game#planHurt), the lands it taps under a tapped-for-mana toll (tapToll) and its draw's toll
+        if (info && g.table && !lossMoot(g)) {
+          let hurt = +((info.cost && info.cost.life) || 0) + +((rec.cycInst && rec.cycInst.cost && rec.cycInst.cost.life) || 0);
+          try { if (info.plan) hurt += g.planHurt(info.plan, g.sourcesFor({ abilityOf: o, rec })) || 0; } catch (_) { /* none */ }
+          const per = tapToll(g); if (per > 0) hurt += per * Math.min(((info.cost && info.cost.generic) || 0) + ((info.cost && info.cost.pips) || []).length, g.bf.filter(x => x.def.isLand && !x.tapped && !x.phasedOut).length);
+          if (drawsOwn(effs)) hurt += drawToll(g);
+          if (hurt > 0 && hurt >= g.you.life) continue;
+        }
         if (info) return { obj: o, rec, info };
       }
     }
