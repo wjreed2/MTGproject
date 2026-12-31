@@ -2109,5 +2109,19 @@ row('Bolshack Dragon', () => {
   check('6 at home, 7 attacking with one red card in our graveyard, no gap', p0 === 6 && p1 === 7 && H.skips().length === 0, [p0, p1, H.skips()]);
 });
 
+console.log('Treasure mana is weighed at an opponent\'s artifact-to-graveyard drains (a801 game 19: Willie Lumpkin at 1 life sacrificed three Treasures into Disciple of the Vault)');
+row('Disciple of the Vault', () => {
+  for (const disc of [true, false]) {
+    const r = turn(['Grizzly Bears', 'Hill Giant', 'Divination', 'Island x30'], ['Disciple of the Vault', 'Plains x8'], (H, g) => {
+      const TD = require(path.join(__dirname, '../engine2/sim/cards')).tokenDef;
+      for (let i = 0; i < 3; i++) g.createToken(TD({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+      if (disc) H.put('op:Disciple of the Vault');
+      const o = g.you.library.find(x => x.def.name === 'Divination'); g.move(o, 'hand');
+      g.you.life = 2; H.settle(); });
+    const cast = r.log.some(l => /cast Divination/.test(l));
+    check((disc ? 'under' : 'without') + ' Disciple: ' + (disc ? 'no' : 'a') + ' Divination off Treasures at 2 life', cast === !disc && r.g.you.life > 0, [cast, r.g.you.life, r.log.filter(l => /cast|sacrifice|life/.test(l)).slice(0, 8)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

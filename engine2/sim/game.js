@@ -8049,7 +8049,7 @@ class Game {
   _planSafe(cost, spendOn) {
     const q0 = this._planPay(cost, spendOn), q = this._planStealSafe(this._planPoisonSafe(q0, cost, spendOn), cost, spendOn);
     if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return q;
-    const hurts = Game.hurtsSrc;
+    const hurts = s => Game.hurtsSrc(s) || (!!s && !!s.oneShot && this.artDrain(s.obj) > 0);   // (a801 g19: a Treasure under Disciple of the Vault)
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
     try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
   }
@@ -8108,6 +8108,19 @@ class Game {
       for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you') n += +e.n.value || 0; }
     return n;
   }
+  /** (a801 g19, Willie Lumpkin, Postman at 1 life equipping Blackblade Reforged off three Treasures under an opponent's Disciple of the
+   *  Vault, "Whenever an artifact is put into a graveyard from the battlefield, you may have target opponent lose 1 life"): the fixed
+   *  life other players' artifact-to-graveyard triggers can take from us when an artifact of ours sacrificed for mana goes there */
+  artDrain(obj) {
+    const ty = obj && obj.def && obj.def.types; if (!this.table || !(ty && ty.has && ty.has('artifact'))) return 0;
+    let n = 0;
+    for (const h of this.table.games) { if (h === this || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn) continue;
+          const sub = t.subject || {}; if (sub.or_self || sub.controller === 'you' || !(sub.types || []).includes('artifact')) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && /^(?:each_opponent|target_player|target_opponent|each_player|any|controller)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; } } }
+    return n;
+  }
   /** The life a payment plan costs as Game#pay spends it: life paid, damage its sources deal (see _planSafe). */
   planHurt(plan, src) {
     const byId = new Map((src || []).map(s => [s.id, s])); let n = 0;
@@ -8119,6 +8132,7 @@ class Game {
     const amp = (v, o) => { if (!(v > 0) || !o) return v; let m = v; try { m = this.modDamage(v, o, { to: this }); } catch (_) { m = v; } return m >= 0 ? m : v; };
     for (const id of plan.tap || []) { const s = byId.get(id); if (!s) continue;
       n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj) + Game.riderLoss(s);   // (house46: City of Brass)
+      if (s.oneShot && s.obj) n += this.artDrain(s.obj);
       if (s.painOpts) { const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; n += amp(dmg(o.hurts) || o.pain || 1, s.obj); } } }
@@ -12153,7 +12167,7 @@ class Game {
       ? this._planLinked(cost, srcs.filter(s => s.obj !== obj), aOn) : null;
     if (!plan) plan = this._planLinked(cost, srcs, aOn);
     // (house46: Kinnan, Bonder Prodigy's ability activated at 1 life off City of Brass): an ability's payment is kept safe as a spell's is (_planSafe)
-    if (plan && plan.tap && !this.isHuman && !(this.lifeFrozen && this.lifeFrozen()) && this.planHurt(plan, srcs) >= this.hurtLife()) plan = this._planLinked(cost, srcs.filter(x => !Game.hurtsSrc(x)), aOn);
+    if (plan && plan.tap && !this.isHuman && !(this.lifeFrozen && this.lifeFrozen()) && this.planHurt(plan, srcs) >= this.hurtLife()) plan = this._planLinked(cost, srcs.filter(x => !Game.hurtsSrc(x) && !(x && x.oneShot && this.artDrain(x.obj) > 0)), aOn);
     // Waterbend: artifacts and creatures may be tapped to help, each paying for {1}.
     if (!plan && rd.waterbend && cost.generic > 0) {
       const help = this.waterHelpers(obj);
