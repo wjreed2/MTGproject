@@ -378,16 +378,45 @@
     t.textContent = text; t.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 4200);
   }
+  /**
+   * A line of the log. Who did it stands in front in that player's colour ("You", "Talrand"), and the engine's own
+   * leading "Talrand: " or "Talrand " is taken off the text so the name is said once.
+   */
   function log(text, n, cls) {
     if (!text) return;
     const el = $('#ptLog');
     const p = document.createElement('p');
-    p.className = 'pt-line ' + (cls || '');
-    if (n != null && seat(n)) p.style.setProperty('--seat', seat(n).hue);
-    p.textContent = text;
+    const turn = /pt-line-turn/.test(cls || ''), s = n != null && !turn ? seat(n) : null;
+    p.className = 'pt-line ' + (cls || '') + (s ? ' pt-line-by' : '');
+    let body = String(text);
+    if (s) {
+      // "Talrand plays…", "Talrand: cast…", "You draw…", "Sythis (seat 2) draws…". A line about a card of that name
+      // ("Sythis, Harvest's Hand resolves") or about something of theirs ("Talrand's Drake…") stays whole.
+      for (const nm of ['You', short(s.name)]) {
+        if (!body.toLowerCase().startsWith(nm.toLowerCase())) continue;
+        const m = /^( \(seat \d+\))?(: | )(?!\(seat)/.exec(body.slice(nm.length));
+        if (m) { body = body.slice(nm.length + m[0].length); break; }
+      }
+      const w = document.createElement('b');
+      w.textContent = who(n);
+      w.style.color = `rgb(${s.hue})`;
+      p.appendChild(w);
+    }
+    const t = document.createElement('span');
+    t.textContent = body;
+    p.appendChild(t);
     el.appendChild(p);
     while (el.childElementCount > 400) el.firstElementChild.remove();
     if (logPinned) el.scrollTop = el.scrollHeight;
+    const last = $('#ptLogLast');
+    if (last) { last.textContent = ''; if (s) { const w = p.firstChild.cloneNode(true); last.appendChild(w); last.appendChild(document.createTextNode(' ')); } last.appendChild(document.createTextNode(body)); }
+  }
+  function setLogOpen(on) {
+    $('#ptLogPanel').classList.toggle('closed', !on);
+    $('#ptLogToggle').setAttribute('aria-expanded', String(on));
+    try { localStorage.setItem('playtable.log', on ? 'open' : 'closed'); } catch (_) { /* private window */ }
+    if (on) { const el = $('#ptLog'); logPinned = true; el.scrollTop = el.scrollHeight; }
+    if (S.seats.length) { renderStack(); layout(); }
   }
   // The log follows the game unless the person has scrolled up in it (its panel changes height as questions come
   // and go, so "is it at the bottom" is only asked when the person scrolls, never when a line is added).
@@ -1273,6 +1302,8 @@
     });
     document.addEventListener('pointerdown', e => { hidePreview(); if (!e.target.closest('#ptPop')) closePop(); if (!e.target.closest('.pt-menu-wrap')) { $('#ptStopsMenu').hidden = true; $('#ptStopsBtn').setAttribute('aria-expanded', 'false'); } });
     // Alt, held: the card under the pointer is shown large enough to read, as on the tabletop
+    $('#ptLogToggle').addEventListener('click', () => setLogOpen($('#ptLogPanel').classList.contains('closed')));
+    try { if (localStorage.getItem('playtable.log') === 'open') setLogOpen(true); } catch (_) { /* closed */ }
     document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); setZoom(true); } });
     document.addEventListener('keyup', e => { if (e.key === 'Alt') { e.preventDefault(); setZoom(false); } });
     window.addEventListener('blur', () => setZoom(false));

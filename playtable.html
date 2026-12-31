@@ -49,8 +49,11 @@
       <h2 class="pt-h">Stack</h2>
       <div class="pt-stack-list" id="ptStack"><p class="pt-quiet">Empty</p></div>
     </section>
-    <section class="pt-panel pt-log">
-      <h2 class="pt-h">Game log</h2>
+    <section class="pt-panel pt-log closed" id="ptLogPanel">
+      <button type="button" class="pt-log-head" id="ptLogToggle" aria-expanded="false" aria-controls="ptLog">
+        <span class="pt-h">Game log</span><span class="pt-log-last" id="ptLogLast"></span>
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
       <div class="pt-log-list" id="ptLog" role="log" aria-live="off"></div>
     </section>
     <section class="pt-panel pt-prompt" id="ptPrompt" aria-live="polite"></section>
