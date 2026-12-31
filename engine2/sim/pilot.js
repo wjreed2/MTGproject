@@ -6314,7 +6314,11 @@ function makePilot(options) {
       // commander last (Game#sacStatOf)
       const st = n === 1 && src && src.zone !== 'battlefield' && g.sacStatOf ? g.sacStatOf(src.def) : null;
       if (st) { const sv = o => g.sacStatVal(o, st); return cands.slice().sort((a, b) => ((a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0)) || (sv(b) - sv(a)) || (worth(a) - worth(b))).slice(0, n); }
-      return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
+      // (a836 game 44, Harrow under Leonin Arbiter: "As an additional cost, sacrifice a land" paid after the mana gave up an untapped
+      // Guildgate, the {2} to search then not there): of lands worth the same, a tapped one first (an untapped one still makes mana) —
+      // only for a spell being cast (not on the battlefield); a permanent's own sacrifice (Lotus Field's, Desolation's) keeps its order
+      const tapLast = (a, b) => (src && src.zone !== 'battlefield' && g.isLandObj && g.isLandObj(a) && g.isLandObj(b) ? (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) : 0);
+      return cands.slice().sort((a, b) => worth(a) - worth(b) || tapLast(a, b)).slice(0, n);
     },
     /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
     chooseUpTo(g, cands, n, to) {
