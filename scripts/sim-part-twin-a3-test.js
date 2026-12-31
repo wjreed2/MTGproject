@@ -1676,8 +1676,8 @@ row('Very Cryptic Command', () => {
 console.log('"Choose any number of target creatures. Double the number of +1/+1 counters on each of them" counts only our counters (a836 game 7: Solidarity of Heroes cast with counters only on an opponent\'s creatures, nothing targeted)');
 row('Solidarity of Heroes', () => {
   for (const ours of [false, true]) {
-    const { H, log } = turn(['Solidarity of Heroes', 'Hill Giant', 'Hallar, the Firefletcher', 'Forest x20'], ['Craw Wurm', 'Plains x8'], (H, g) => {
-      puts(H, 'me', 'Forest', 4); H.put('me:Hallar, the Firefletcher'); const hg = H.put('me:Hill Giant'); if (ours) hg.counters = Object.assign({}, hg.counters, { '+1/+1': 2 });
+    const { H, log } = turn(['Solidarity of Heroes', 'Hill Giant', 'Forest x20'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 4); const hg = H.put('me:Hill Giant'); if (ours) hg.counters = Object.assign({}, hg.counters, { '+1/+1': 2 });
       const w = H.put('op:Craw Wurm'); w.counters = Object.assign({}, w.counters, { '+1/+1': 2 }); H.put('me:Solidarity of Heroes', 'hand');
       g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
     const cast = log.some(l => /cast Solidarity of Heroes/.test(l));

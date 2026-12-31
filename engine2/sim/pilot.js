@@ -1047,6 +1047,9 @@ function makePilot(options) {
           // summoning sick): the same trick, read from its words
           else if (e.op === 'pump' && !e.pump && e.n && e.n.kind === 'count' && e.rd && e.rd.amount && !e.rd.animate && Array.isArray(e.rd.p) && Array.isArray(e.rd.t) && +e.rd.p[0] === 0 && +e.rd.t[0] === 0
             && +e.rd.p[1] >= 0 && +e.rd.t[1] >= 0 && (+e.rd.p[1] > 0 || +e.rd.t[1] > 0)) { p += +e.rd.p[1]; t += +e.rd.t[1]; single = true; per = e.n; }
+          // (a836 game 7, Solidarity of Heroes: "Double the number of +1/+1 counters on each of them", held for a combat that never came,
+          // our Hill Giant with two counters on it): a doubling of the counters is no combat trick, its worth the counters there now
+          else if (e.op === 'put_counter' && ((e.rd && e.rd.form === 'double') || /\bdouble the number of\b/i.test(String(e.text || '')))) continue;
           else if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') { p += 1; t += 1; single = true; }
           else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase())) { kws.push(String(e.keyword).toLowerCase()); single = true; }
         }
