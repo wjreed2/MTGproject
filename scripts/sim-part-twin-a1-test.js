@@ -1523,5 +1523,15 @@ row("Gix's Command", () => {
   H.cast("me:Gix's Command");
   check('modes weighed with no gap', H.skips().length === 0, [H.skips(), H.log(/Gix|mode|sacrific/, 8)]);
 });
+console.log('An opponent\'s "Whenever an opponent casts a spell, that player draws seven cards" makes our cast pay the draw tolls (a361 game 9: a commander cast at 3 life into Forced Fruition beside Underworld Dreams)');
+row('Forced Fruition', () => {
+  for (const life of [7, 12]) {
+    const { g, log } = turn(['Grizzly Bears', 'Hill Giant', 'Mountain x8', 'Craw Wurm', 'Savannah Lions', 'Doomed Traveler', 'Fleecemane Lion', 'Guide of Souls', 'Charming Prince'], ['Forced Fruition', 'Underworld Dreams', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Hill Giant', 'hand'); H.put('op:Forced Fruition'); H.put('op:Underworld Dreams'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Hill Giant/.test(s));
+    check(`${life} life (1 to the draw step, 7 to the seven draws): ${life > 8 ? 'cast' : 'held'}`, cast === life > 8 && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|draws/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
