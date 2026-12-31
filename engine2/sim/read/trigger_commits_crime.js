@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // P31e trigger:commits_crime. "Whenever you commit a crime", "whenever you commit a crime during your turn", "whenever an
 // opponent commits a crime" (701.?: a player commits a crime as a spell or ability they control targets an opponent,
 // anything an opponent controls, or a card in an opponent's graveyard). The data files some of these heads under
@@ -10,7 +11,7 @@
 const lc = s => String(s || '').toLowerCase();
 const EVENTS = new Set(['commits_crime']);
 const HEAD = /^whenever (you|an opponent) commits? a crime( during your turn)?,/;
-const headOf = text => lc(String(text || '').split('\n')[0]).replace(/^[a-z' ]+ — /, '');
+const headOf = text => lc(String(text || '').split('\n')[0]).replace(MN.HEAD, MN.cut);
 function read(rec) {
   const tr = rec && rec.a && rec.a.trigger;
   if (!tr) return { unread: '(no trigger)' };

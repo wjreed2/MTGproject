@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part play_from_zone and the cast permissions that go with it (P15, 9 Dec): every wording decision about
 // what may be played or cast, from where, by whom, for how long and at what cost is made here, once, when the card is
 // loaded. The handler (effects.js OPS.play_from_zone and the play_from_zone cases of runList), the standing permissions
@@ -392,6 +393,7 @@ function classify(e, rd, w, at, def, a) {
     if (/^(?:(?:for as long as that card remains exiled|while (?:it'?s|each one is) exiled), )?its owner may cast it for \{2\} rather than its mana cost$/.test(w) && /\bairbend/.test(at + ' ' + lc(e.keyword))) { rd.form = 'by'; rd.by = 'airbend'; return; }
     if (ow && from === 'exile' && (who === 'owner' || !who || who === 'you')) {
       rd.form = 'permit'; rd.owner = true; rd.verb = ow[2]; rd.free = !!ow[3];
+      if (ow[1] === 'for each of those cards') rd.eachThose = true;   // (Suspend Aggression: the target and the library's top card, both exiled by the steps before)
       rd.dur = ow[1] === 'for as long as that card remains exiled' || ow[4] === ' for as long as it remains exiled' ? 'exiled' : ow[4] ? 'next_turn' : durOf(w, at, null);
       const cm = /\ba spell cast (by an opponent )?this way costs \{(\d+)\} more to cast\b/.exec(at);
       if (cm) { rd.costMore = +cm[2]; rd.costMoreOpp = !!cm[1];
@@ -1349,7 +1351,7 @@ function staticOf(w, at, dt, def) {
   // e2 (Arcade Gannon: "For Auld Lang Syne — Once during each of your turns, you may cast an artifact or Human spell from your graveyard
   // with mana value less than or equal to the number of quest counters on ~."): once in each of your turns, its mana value capped by
   // that amount as it is cast (rules.js classifyStatic st.mvAmt, counted from the source)
-  { const og = /^(?:[a-z' ]+ — )?once during each of your turns, you may cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell from your graveyard with mana value less than or equal to (.+?)\.?$/.exec(lc(at || ''));
+  { const og = MN.head(/once during each of your turns, you may cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell from your graveyard with mana value less than or equal to (.+?)\.?$/).exec(lc(at || ''));
     if (og) { const am = mvAmt([null, og[2]], def); return am ? { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: false, words: og[1].split(' or '), mvAmt: am } : null; } }
   // T225: "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than
   // paying its mana cost" (Access Maze): once in each of your turns, for life (Game#castFromOptions zone 'hand', st.life)

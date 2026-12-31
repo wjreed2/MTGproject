@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part monstrosity (P26e, 10 Dec; was cards.js monstrosityOptions, K7): Monstrosity N (701.37), read once when
 // the card is loaded. An activated ability "<cost>: Monstrosity N|X[, where X is ...]." runs the one op
 // { op: 'monstrosity', n, rd }; effects.js OPS.monstrosity reads e.rd only (if it isn't monstrous: N +1/+1 counters, it becomes
@@ -46,7 +47,7 @@ function parse(def) {
   }
   const add = [];
   for (const r of def.triggers || []) {
-    const t = TRIG.exec(lc(r.a.text).replace(/^[a-z' ]+ — /, ''));
+    const t = TRIG.exec(lc(r.a.text).replace(MN.HEAD, MN.cut));
     if (!t) continue;
     const tr = Object.assign({}, r.a.trigger, { event: 'becomes_monstrous', subject: { or_self: true }, condition: null, controller_scope: 'you' });
     if (t[1]) add.push(Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: tr }), idx: r.idx + ':m' }));   // the enters one stays as it is

@@ -3264,5 +3264,433 @@ row('Witherbloom Charm: mode 1 is not taken with only lands; taken, sacrificing 
   }
 });
 
+
+// card lock (30 Dec, twin push: the deck games no longer showed these work; each played by name at a table)
+const opTurnL = (H) => { H.t.active = H.G('op'); for (const g of H.t.games) g.phase = g === H.G('op') ? 'main1' : 'opp'; };
+row('Misdirection: the opponent\'s Lightning Bolt at me is moved to another target', () => {
+  const H = table(['Misdirection', 'Island x20'], ['Lightning Bolt', 'Mountain x20'], ['Forest x20']); const g = H.G('me');
+  H.respondWith('me', 'Misdirection', {});
+  opTurnL(H); H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('I took no damage; the Bolt was retargeted', g.you.life === 40 && did(H.log(/./, 99999), /Lightning Bolt now targets/), [g.you.life, H.log(/Misdir|Bolt|target/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Satoru, the Infiltrator: it and a creature put onto the battlefield (not cast) each draw a card', () => {
+  const H = table(['Satoru, the Infiltrator', 'Grizzly Bears', 'Swamp x20']); const g = H.G('me'); const h0 = g.you.hand.length;
+  H.put('me:Satoru, the Infiltrator'); H.put('me:Grizzly Bears');
+  check('two cards drawn', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/./, 6)]);
+});
+row('Song of Freyalise: chapter I gives our creatures "{T}: Add one mana of any color."', () => {
+  for (const song of [false, true]) {
+    const H = table(['Song of Freyalise', 'Grizzly Bears', 'Forest x20', 'Hill Giant']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Grizzly Bears').sick = false; if (song) H.put('me:Song of Freyalise');
+    H.put('me:Hill Giant', 'hand'); puts(H, 'me', 'Forest', 3);
+    check(`Song ${song}: Hill Giant ({3}{R}) castable from three Forests and the Bears only with the Song`, !!g.castable(H.find('me:Hill Giant', ['hand']), 'hand') === song);
+  }
+});
+
+// u (mix389 g12: Tifa's Limit Break, tiered, cast with no creature on the battlefield, "Target creature gets +2/+2" going to the
+// graveyard): a target the data filed with no object takes the kind of its one "target <kind>" in the words (cards.js noObjectTarget),
+// so no creature is no legal target (601.2c)
+row("Tifa's Limit Break: not cast with no creature; cast on our Grizzly Bears", () => {
+  for (const bear of [false, true]) {
+    const { log } = turn(["Tifa's Limit Break", 'Grizzly Bears', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 3); if (bear) H.put('me:Grizzly Bears'); g.move(g.you.library.find(o => o.def.name === "Tifa's Limit Break"), 'hand'); });
+    const cast = did(log, /cast Tifa's Limit Break/);
+    check(bear ? 'a creature: cast at it' : 'no creature: not cast', bear ? cast && did(log, /targeting Grizzly Bears/) : !cast, log.filter(s => /Tifa|target/.test(s)));
+  }
+});
+
+// u (mix401 g11: Miss Highwater's "Whenever ~ deals combat damage to a player who doesn't have a contract counter, they may discard
+// their hand. If they do, they draw seven cards and get a contract counter" never fired): the damaged player read by the counters they
+// have (read/trigger_damage.js), and "get a contract counter" is that player's (read/put_counter.js PLAYER_KINDS, rd.players 'that')
+row('Miss Highwater: the hit player wheels and gets a contract counter, once', () => {
+  const H = table(['Miss Highwater', 'Swamp x20']); const g = H.G('me'), d = H.G('op');
+  const m = H.put('me:Miss Highwater'); m.sick = false; m.summoningSick = false;
+  d.you.hand.slice(1).forEach(x => d.move(x, 'library')); while (d.you.hand.length < 1) d.draw(1);   // (a hand of one: worth the wheel)
+  H.turn('me', { attack: [['me:Miss Highwater', 'op']] });
+  const pc = () => (d.contracts || []).length + ((d.you.pcounters || {}).contract || 0);   // (the contract lives on Game#contracts: effects.js contract_wheel)
+  check('first hit: 7 cards, 1 contract counter, none on Miss Highwater', d.you.hand.length === 7 && pc() === 1 && !((m.counters || {}).contract), [d.you.hand.length, pc(), m.counters]);
+  d.move(d.you.hand[0], 'graveyard');
+  H.turn('me', { attack: [['me:Miss Highwater', 'op']] });
+  check('second hit (10 damage dealt in all): no trigger (6 cards, still 1 counter)', d.you.life === 30 && d.you.hand.length === 6 && pc() === 1, [d.you.life, d.you.hand.length, pc()]);
+});
+// m (Suspend Aggression held in mix322 g21, mix331 g21, mix349 g21, mix387 g24; when cast, only its own top card exiled): "Exile target
+// nonland permanent and the top card of your library", filed as two effects with the whole sentence each, was read twice as the
+// library's top card (read/exile.js); "For each of those cards, its owner may play it" covers both (read/play_from_zone.js eachThose)
+row('Suspend Aggression: the target and the top card are exiled, each playable by its owner', () => {
+  const { H, log } = turn(['Suspend Aggression', 'Mountain x10', 'Plains x10'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 2); puts(H, 'me', 'Plains', 2); H.put('op:Craw Wurm'); g.move(g.you.library.find(o => o.def.name === 'Suspend Aggression'), 'hand'); });
+  const og = H.G('op'), cw = og.you.exile.find(o => o.def.name === 'Craw Wurm');
+  check('Craw Wurm exiled, playable by its owner, and a card of ours exiled', !!cw && cw.playableUntil != null && did(log, /Craw Wurm: its owner may play it/) && did(log, /^\[1\]\s+exile (?!op's)/), log.filter(s => /exile|play it|cast/.test(s)));
+});
+
+// u (mix331 g17: Fear of Sleep Paralysis's "tap up to one target creature and put a stun counter on it" tapped Junk Diver and put the
+// counter on the commander beside it): the data gave the counter a target of its own; "it" is the creature the tap chose
+// (read/put_counter.js rd.onPrev)
+row('Fear of Sleep Paralysis: the stun counter goes on the creature it tapped', () => {
+  const H = table(['Fear of Sleep Paralysis', 'Swamp x20'], ['Plains x8', 'Grizzly Bears', 'Hill Giant']);
+  puts(H, 'me', 'Swamp', 6); const gb = H.put('op:Grizzly Bears'), hg = H.put('op:Hill Giant'); hg.tapped = true; hg.isCommander = true;
+  H.cast('me:Fear of Sleep Paralysis'); H.settle();
+  const st = o => ((o.counters || {}).stun || 0);
+  check('Grizzly Bears tapped with the stun counter; none on the Hill Giant', gb.tapped && st(gb) === 1 && st(hg) === 0, [gb.tapped, st(gb), st(hg)]);
+});
+
+// u (mix401 g12, mix372 g13: Drown in the Loch's "Destroy target creature with mana value less than or equal to the number of cards in
+// its controller's graveyard" cast with no creature that low, resolving as nothing): the limit the data dropped (read/destroy.js
+// rd.mvMax) is part of the target's legality as it is cast (Game#targetsAvailable)
+row('Drown in the Loch: not cast at a mana value 2 creature over a 1-card graveyard; cast with 2 cards', () => {
+  for (const gy of [1, 2]) {
+    const { log } = turn(['Drown in the Loch', 'Island x10', 'Swamp x10'], ['Plains x8', 'Grizzly Bears'], (H, g) => {
+      H.put('me:Island'); H.put('me:Swamp'); H.put('op:Grizzly Bears'); const d = H.G('op'); for (let i = 0; i < gy; i++) d.move(d.you.library[0], 'graveyard');
+      g.move(g.you.library.find(o => o.def.name === 'Drown in the Loch'), 'hand'); });
+    const cast = did(log, /cast Drown in the Loch/);
+    check(gy === 1 ? '1 card: not cast' : '2 cards: Grizzly Bears destroyed', gy === 1 ? !cast : did(log, /destroy op's Grizzly Bears/), log.filter(s => /Drown|destroy|target/.test(s)));
+  }
+});
+// u (mix303 g12, mix309 g9, mix373 g18: Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your
+// graveyard to the battlefield tapped" chosen with no such card): the data's target has no count; "Return target … card from your
+// graveyard" is one target (cards.js noCountTarget), so with none the mode is not legal and the removal mode is taken
+row('Obscura Charm: with an empty graveyard the destroy mode is chosen, not the return', () => {
+  const { log } = turn(['Obscura Charm', 'Island x10', 'Swamp x10', 'Plains x5'], ['Plains x8', 'Grizzly Bears'], (H, g) => {
+    H.put('me:Island'); H.put('me:Swamp'); H.put('me:Plains'); H.put('op:Grizzly Bears'); g.move(g.you.library.find(o => o.def.name === 'Obscura Charm'), 'hand'); });
+  check('mode 3 at Grizzly Bears', did(log, /choosing mode 3 of 3/) && did(log, /destroy op's Grizzly Bears/), log.filter(s => /Obscura|mode|destroy|target/.test(s)));
+});
+
+// u / m (mix326 g21: Rite of Harmony's "Whenever a creature or enchantment you control enters this turn, draw a card" was made with the
+// placeholder subject {or_self}, its kinds lost to whatever reads the trigger's subject): the head's kinds are the subject
+// (read/branch.js turnWhen subject; effects.js turnWhen)
+row('Rite of Harmony: the delayed trigger\'s subject is creatures and enchantments you control; a Sol Ring draws nothing, a Grizzly Bears one', () => {
+  const H = table(['Rite of Harmony', 'Grizzly Bears', 'Sol Ring', 'Forest x20', 'Plains x5']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Forest', 3); puts(H, 'me', 'Plains', 3);
+  for (const n of ['Rite of Harmony', 'Grizzly Bears', 'Sol Ring']) g.move(g.you.library.concat(g.you.exile).find(o => o.def.name === n), 'hand');
+  H.cast('me:Rite of Harmony');
+  const sub = ((g.emblems || []).find(e => e.obj) || { obj: { def: { triggers: [{ a: { trigger: {} } }] } } }).obj.def.triggers[0].a.trigger.subject || {};
+  const l0 = g.you.library.length; H.cast('me:Sol Ring'); const l1 = g.you.library.length; H.cast('me:Grizzly Bears'); const l2 = g.you.library.length;
+  check('subject creature + enchantment, yours; draws 0 then 1', JSON.stringify(sub.types) === '["creature","enchantment"]' && sub.controller === 'you' && l0 - l1 === 0 && l1 - l2 === 1, [sub, l0 - l1, l1 - l2]);
+});
+
+// u (mix350 g15: Oviya, Automech Artisan's "You may put a creature or Vehicle card from your hand onto the battlefield" put a Forest): the
+// data's put from hand has no object, its kinds only in the words; they are the object (cards.js handPutKinds)
+row('Oviya, Automech Artisan: its put from hand is of creature or Vehicle cards', () => {
+  const H = table(['Oviya, Automech Artisan', 'Forest x20']); const o = H.put('me:Oviya, Automech Artisan');
+  const t = o.def.activated[0].a.effects[0].target || {};
+  check('object types creature, vehicle', JSON.stringify((t.object || {}).types) === '["creature","vehicle"]', t);
+});
+// m (mix405: Waking Nightmare and Three Tragedies held all game, "Target player discards two / three cards", estimate 0): a discard an
+// opponent makes is worth the cards it takes (effects.estimate discard), nothing with their hands empty
+row('Waking Nightmare: worth the cards an opponent discards', () => {
+  for (const cardsIn of [0, 3]) {
+    const H = mk({ me: ['Waking Nightmare', 'Swamp x20'], op: ['Island x20'] }, { ai: true, cards }); const g = H.G('me');
+    const op = H.G('op'); op.you.hand.slice().forEach(o => op.move(o, 'library')); for (let i = 0; i < cardsIn; i++) H.put('op:Island', 'hand');
+    const o = g.you.hand.concat(g.you.library).find(x => x.def.name === 'Waking Nightmare');
+    const v = ER.estimate(g, o.def.statics.flatMap(r => r.a.effects || []), { src: o });
+    check(cardsIn ? 'three cards in an opponent\'s hand: worth 2' : 'empty hands: 0', cardsIn ? v >= 2 : v === 0, v);
+  }
+});
+
+row('a mode whose name holds a comma is read: Dathon and Picard at El-Adrel\'s "Shaka, When the Walls Fell" makes each opponent sacrifice (mix409 g6, nothing sacrificed)', () => {
+  const H = mk({ me: ['Dathon and Picard at El-Adrel', 'Plains x8'], op: ['Sol Ring', 'Plains x8'], op2: ['Arcane Signet', 'Plains x8'] }, { ai: true, cards });
+  H.put('op:Sol Ring'); H.put('op2:Arcane Signet');
+  H.cast('me:Dathon and Picard at El-Adrel', { modes: [1] });
+  check('both opponents\' artifacts sacrificed', !H.G('op').bf.some(o => o.def.name === 'Sol Ring') && !H.G('op2').bf.some(o => o.def.name === 'Arcane Signet'), H.log(/sacrific|Dathon/, 10));
+});
+
+row('a mode\'s or chapter\'s name holding a comma is one name to every reader (read/mode_name.js): Test of Loyalty\'s "Plain, Simple Garak", Balance of Terror\'s "II, III"; a rules sentence before its dash is kept', () => {
+  const MN = require('../engine2/sim/read/mode_name'), { buildDef } = require('../engine2/sim/cards'), RX = require('../engine2/sim/read/exile');
+  const cases = [['• shaka, when the walls fell — each opponent sacrifices', 'each opponent sacrifices'], ['plain, simple garak — exile target card', 'exile target card'], ['ii, iii — exile up to one', 'exile up to one'],
+    ['coven — whenever', 'whenever'], ['whenever this creature attacks, choose one — x', null], ['at the beginning of combat on your turn, each opponent faces a villainous choice — x', null], ["target creature's owner shuffles it into their library, then faces a villainous choice — x", null]];
+  for (const [t, want] of cases) check('strip: ' + t, MN.strip(t) === (want == null ? t : want), MN.strip(t));
+  const words = name => { const d = buildDef(cards.find(c => c.name === name)), out = [];
+    const walk = (l, a) => { for (const e of [].concat(l || [])) { if (!e) continue; if (e.op === 'exile') { const r = RX.read(e, a, d); if (r) out.push(r.words); } if (e.sub) walk(e.sub, a); if (e.modes && e.modes.options) e.modes.options.forEach(o => walk(o, a)); } };
+    for (const k of ['statics', 'triggers']) for (const r of d[k] || []) walk((r.a || r).effects, r.a || r); return out; };
+  const tl = words('Test of Loyalty'), bt = words('Balance of Terror');
+  check('Test of Loyalty: its exile\'s words without the mode\'s name', tl.includes('exile target card from a graveyard'), tl);
+  check('Balance of Terror: its chapter II, III exile\'s words without the chapters', bt.includes('exile up to one other target permanent you control'), bt);
+});
+
+row('a creature given to a target opponent is never that opponent\'s own, nor ours while an opponent\'s is there: Wrong Turn (mix402 g1, Chira\'s Elephant "given" to Chira)', () => {
+  const H = mk({ me: ['Wrong Turn', 'Grizzly Bears', 'Island x8'], op: ['Hill Giant', 'Plains x8'], op2: ['Serra Angel', 'Plains x8'] }, { ai: true, cards });
+  const b = H.put('me:Grizzly Bears'), hg = H.put('op:Hill Giant'), sa = H.put('op2:Serra Angel');
+  const was = new Map([b, hg, sa].map(o => [o.def.name, o.home || H.G('me')]));
+  H.cast('me:Wrong Turn');
+  const now = nmz => [H.G('me'), H.G('op'), H.G('op2')].find(h => h.bf.some(o => o.def.name === nmz && (o.home || h) === h));
+  check('Grizzly Bears still ours', now('Grizzly Bears') === H.G('me'), H.log(/Wrong Turn|gain control|targeting/, 6));
+  check('a creature changed hands', ['Hill Giant', 'Serra Angel'].some(x => now(x) && now(x) !== was.get(x)), H.log(/Wrong Turn|gain control|targeting/, 6));
+});
+row('an edict whose subject the data files as the target\'s who is still that player\'s choice: Blot Out exiles the opponent\'s creature of greatest mana value, not the caster\'s pick (census, mix414-416 lead)', () => {
+  const H = mk({ me: ['Blot Out', 'Swamp x8'], op: ['Grizzly Bears', 'Serra Angel', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  H.put('op:Grizzly Bears'); H.put('op:Serra Angel');
+  H.cast('me:Blot Out');
+  const op = H.G('op'), has = n => op.bf.some(o => o.def.name === n && (o.home || op) === op);
+  check('Serra Angel exiled, Grizzly Bears kept', !has('Serra Angel') && has('Grizzly Bears'), H.log(/Blot Out|exile/, 6));
+});
+
+row('a "with the greatest/least <stat> among <kinds> they control" qualifier is read against each permanent\'s own controller (read/filter census: Riveteers Charm mix416 g2, Soul Shatter, Witch-king, End of the Hunt...); "you don\'t control" is left alone', () => {
+  const RF = require('../engine2/sim/read/filter');
+  const H = mk({ me: ['Swamp x8'], op: ['Grizzly Bears', 'Serra Angel', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const b = H.put('op:Grizzly Bears'), s = H.put('op:Serra Angel');
+  const f = { types: ['creature', 'planeswalker'], controller: 'opp', text: 'with the greatest mana value among creatures and planeswalkers they control' };
+  check('read', RF.qualifierUnread(f) == null, RF.qualifierUnread(f));
+  check('Serra Angel is the greatest, Grizzly Bears is not', F.matches(g, f, s, null) && !F.matches(g, f, b, null));
+  const l = Object.assign({}, f, { text: 'with the least power among creatures they control' });
+  check('least power: Grizzly Bears, not Serra Angel', F.matches(g, l, b, null) && !F.matches(g, l, s, null));
+  const u = { types: ['creature'], text: 'with the greatest mana value among creatures you don\'t control' };
+  check('"you don\'t control" is not taken by this reading', RF.qualifierUnread(u) != null, RF.qualifierUnread(u));
+});
+
+row('the greatest-among qualifier is read the same in the data\'s shorter and longer words: Gix\'s Command\'s "the greatest power among creatures they control" (no "with"), Crackling Doom\'s "a creature with the greatest power among creatures that player controls" (mix39x-41x gap lists)', () => {
+  const RF = require('../engine2/sim/read/filter');
+  const H = mk({ me: ['Swamp x8'], op: ['Grizzly Bears', 'Serra Angel', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const b = H.put('op:Grizzly Bears'), s = H.put('op:Serra Angel');
+  for (const text of ['the greatest power among creatures they control', 'a creature with the greatest power among creatures that player controls']) {
+    const f = { types: ['creature'], text };
+    check('read: ' + text, RF.qualifierUnread(f) == null, RF.qualifierUnread(f));
+    check('Serra Angel, not Grizzly Bears: ' + text, F.matches(g, f, s, null) && !F.matches(g, f, b, null));
+  }
+});
+row('a goad of every creature our opponents control is worth those creatures: Fast Forward with three opposing Hill Giants, and with one (mix417 g20)', () => {
+  for (const n of [3, 1]) {
+    const H = mk({ me: ['Fast Forward', 'Mountain x20'], op: ['Hill Giant x3', 'Island x20'] }, { ai: true, cards }); const g = H.G('me');
+    for (let i = 0; i < n; i++) H.put('op:Hill Giant');
+    const o = g.you.hand.concat(g.you.library).find(x => x.def.name === 'Fast Forward');
+    const v = ER.estimate(g, o.def.statics.flatMap(r => r.a.effects || []), { src: o });
+    check(n === 3 ? 'three opposing creatures: worth 2 or more' : 'one: nothing', n === 3 ? v >= 2 : v <= 0, v);
+  }
+});
+
+row('card lock (u 30 Dec): Ioreth of the Healing House\'s "{T}: Untap two other target legendary creatures." untaps two tapped legendary creatures of ours, played by name', () => {
+  const H = mk({ me: ['Ioreth of the Healing House', 'Aragorn, Hornburg Hero', 'Carth the Lion', 'Plains x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const io = H.put('me:Ioreth of the Healing House'); io.sick = false;
+  const a = H.put('me:Aragorn, Hornburg Hero'), c = H.put('me:Carth the Lion'); a.tapped = true; c.tapped = true;
+  const k = io.def.activated.findIndex(r => /two other target legendary/i.test((r.a && r.a.text) || ''));
+  const r = H.activate('me:Ioreth of the Healing House', k);
+  check('activated, Ioreth tapped, both legends untapped', r === true && io.tapped && !a.tapped && !c.tapped, H.log(/Ioreth|untap/, 6));
+});
+
+row('card lock (u 30 Dec): Conduit of Worlds casts a nonland permanent card from our graveyard when no spell was cast this turn, then no other spell is castable this turn, played by name', () => {
+  const H = mk({ me: ['Conduit of Worlds', 'Craw Wurm', 'Grizzly Bears', 'Forest x12'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (let i = 0; i < 12; i++) H.put('me:Forest');
+  H.put('me:Conduit of Worlds');
+  const w = g.you.library.concat(g.you.exile, g.you.hand).find(o => o.def.name === 'Craw Wurm'); g.move(w, 'graveyard');
+  const b = g.you.library.concat(g.you.exile, g.you.hand, g.you.command).find(o => o.def.name === 'Grizzly Bears'); if (b.zone !== 'hand') g.move(b, 'hand');
+  const pre = !!g.castable(b, 'hand');
+  const r = H.activate('me:Conduit of Worlds', 0, { aim: w, keepPool: true }); H.settle();
+  check('Grizzly Bears castable before', pre);
+  check('Craw Wurm cast from the graveyard onto the battlefield', r === true && g.bf.includes(w), H.log(/Conduit|Craw Wurm|cast/, 8));
+  check('then Grizzly Bears is not castable this turn, with Forests left', g.bf.filter(o => o.def.name === 'Forest' && !o.tapped).length >= 2 && !g.castable(b, 'hand'), H.log(/can't cast/, 3));
+});
+
+row('card lock (u 30 Dec): Balor\'s "Target opponent sacrifices a nontoken artifact of their choice" mode, chosen on its attack, takes an opponent\'s artifact, played by name', () => {
+  const H = mk({ me: ['Balor', 'Swamp x12'], op: ['Plains x8', 'Arcane Signet'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Swamp');
+  const b = H.put('me:Balor'); b.sick = false; b.enteredTurn = -5;
+  const s = H.put('op:Arcane Signet');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => {} });
+  check('Balor attacked, the sacrifice mode chosen, Arcane Signet gone', H.log(/attack with Balor/, 3).length > 0 && s.zone !== 'battlefield', H.log(/Balor|mode|sacrific/, 8));
+});
+row('"that creature" after an up-to target left empty is that absent target, not the creature the trigger is about: Abigale, Eloquent First-Year alone keeps no counters; with Grizzly Bears they go on the Bears (mix418 g3)', () => {
+  for (const bears of [false, true]) {
+    const H = mk({ me: ['Abigale, Eloquent First-Year', 'Grizzly Bears', 'Plains x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+    for (let i = 0; i < 3; i++) H.put('me:Plains');
+    const b = bears ? H.put('me:Grizzly Bears') : null;
+    H.cast('me:Abigale, Eloquent First-Year', bears ? { aim: 'me:Grizzly Bears' } : {}); H.settle();
+    const g = H.G('me'), a = g.bf.find(o => o.def.name === 'Abigale, Eloquent First-Year'), n = o => Object.values((o && o.counters) || {}).reduce((x, y) => x + y, 0);
+    check(bears ? 'counters on Grizzly Bears, none on Abigale' : 'alone: no counters on Abigale', !!a && n(a) === 0 && (!bears || n(b) === 3), H.log(/Abigale|counter|loses/, 8));
+  }
+});
+
+row('the data\'s gloss "it — the <kind> that dealt the damage" is the creature the trigger is about: Gorbag of Minas Morgul\'s "you may sacrifice it" (mix422 g13, a gap each time)', () => {
+  const RF = require('../engine2/sim/read/filter');
+  const H = mk({ me: ['Goblin Piker', 'Goblin Rabblemaster', 'Mountain x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const p = H.put('me:Goblin Piker'), r = H.put('me:Goblin Rabblemaster');
+  const f = { types: ['creature'], sub: ['Goblin', 'Orc'], controller: 'you', text: 'it — the Goblin or Orc that dealt the damage' };
+  check('read', RF.qualifierUnread(f) == null, RF.qualifierUnread(f));
+  check('the one that dealt the damage, not the other', F.matches(g, f, p, null, p) && !F.matches(g, f, r, null, p));
+});
+
+row('"for each opponent, up to one target <kind> that player controls" as a filter is an opponent\'s permanent of that kind: King Solomon\'s Frogs exiles one of each opponent\'s (mix441-444, a gap 27 to 42 times a game)', () => {
+  const RF = require('../engine2/sim/read/filter');
+  for (const t of ['for each opponent, up to one target permanent that player controls', 'for each opponent, up to one target creature or planeswalker that player controls', 'for each opponent, target creature that player controls'])
+    check('read: ' + t, RF.qualifierUnread({ types: ['creature'], text: t }) == null, RF.qualifierUnread({ types: ['creature'], text: t }));
+  const H = mk({ me: ["King Solomon's Frogs", 'Serra Angel', 'Island x8'], op: ['Serra Angel', 'Plains x8'], op2: ['Hill Giant', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const mine = H.put('me:Serra Angel'), a = H.put('op:Serra Angel'), b = H.put('op2:Hill Giant');
+  const f = { types: ['permanent'], controller: 'opp', mv_cmp: { op: '>=', n: 3 }, text: 'for each opponent, up to one target permanent that player controls' };
+  check('an opponent\'s Serra Angel matches, ours does not', F.matches(g, f, a, null) && !F.matches(g, f, mine, null));
+  H.cast("me:King Solomon's Frogs"); H.settle();
+  check('each opponent\'s permanent exiled', a.zone === 'exile' && b.zone === 'exile' && mine.zone === 'battlefield', H.log(/Frogs|exile|draws/, 8));
+});
+
+row('"that creature\'s controller may have target creature of their choice get -N/-N": the entering creature\'s controller chooses, among the others\' creatures: Death Match (mix444 g22, its controller shrank every creature an opponent played)', () => {
+  const PUMP = require('../engine2/sim/read/pump');
+  const dm = cards.find(c => c.name === 'Death Match'), e = dm.ir.faces[0].abilities[0].effects[0];
+  check('read: chooser evt_ctl', PUMP.of(e, dm.ir.faces[0].abilities[0].text).chooser === 'evt_ctl');
+  const H = mk({ me: ['Death Match', 'Hill Giant', 'Swamp x8'], op: ['Grizzly Bears', 'Forest x8'], op2: ['Llanowar Elves', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  H.put('me:Death Match'); const hg = H.put('me:Hill Giant'); hg.enteredTurn = -5;
+  for (let i = 0; i < 2; i++) H.put('op:Forest');
+  const b = o.you.library.concat(o.you.hand, o.you.command).find(x => x.def.name === 'Grizzly Bears'); if (b.zone !== 'hand') o.move(b, 'hand');
+  H.cast('op:Grizzly Bears'); H.settle();
+  check('the Bears\' controller aimed it at Hill Giant, not at its own Bears', hg.zone !== 'battlefield' && b.zone === 'battlefield', H.log(/Death Match|targeting|gets/, 8));
+});
+
+row('a step whose own words begin "When you discard a card this way," after the discard is that discard\'s reflexive trigger: Talion\'s Messenger\'s loot is not lost when every Faerie has shroud (two Scions of Oona, mix452), and with one Scion the counter goes on it after the discard', () => {
+  for (const scions of [2, 1]) {
+    const H = mk({ me: ["Talion's Messenger", 'Scion of Oona x2', 'Mountain x5'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 5; i++) H.put('me:Island');
+    const t = H.put("me:Talion's Messenger"); t.enteredTurn = -5; const sc = []; for (let i = 0; i < scions; i++) { const o = H.put('me:Scion of Oona'); o.enteredTurn = -5; sc.push(o); }
+    for (let i = 0; i < 2; i++) g.move(g.you.library.find(o => o.def.name === 'Mountain'), 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => {}, main2: () => {} });
+    const log = H.log(/./, 99999).slice(n0);
+    check(scions + ' Scion(s): attacked with Talion\'s Messenger', did(log, /attack with Talion's Messenger/), log.slice(0, 8));
+    check(scions + ' Scion(s): the loot was done', did(log, /me discards/), log.filter(s => /Talion|discard|draws|legal target/.test(s)));
+    if (scions === 1) check('one Scion: the counter on the Scion, the one Faerie without shroud', ((sc[0].counters || {})['+1/+1'] || 0) === 1, log.filter(s => /Talion|targeting|counter/.test(s)));
+  }
+});
+
+row('a copy of a spell countered has the mana value of what it copies: Reinterpret countering a copy of Hill Giant casts our Hill Giant free, with no gap (mix454: a demonstrate copy of Creative Technique countered, "free cast: mana value cap not known (last_mv)")', () => {
+  const H = table(['Reinterpret', 'Craw Wurm', 'Hill Giant', 'Island x15', 'Mountain x15'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Island', 2); puts(H, 'me', 'Mountain', 2); H.put('me:Reinterpret', 'hand'); H.put('me:Craw Wurm', 'hand'); H.put('me:Hill Giant', 'hand');
+  const sp = H.put('op:Hill Giant', 'hand'); op.move(sp, 'stack'); H.t.stack.push({ kind: 'spell', copy: true, g: op, obj: sp, label: 'Hill Giant', ctx: {}, resolve: () => op.move(sp, 'battlefield') });
+  H.cast('me:Reinterpret'); H.settle();
+  check('our Hill Giant (4) is cast free, Craw Wurm (6) is not', H.bf('me').some(n => /^Hill Giant/.test(n)) && H.z('me', 'hand').includes('Craw Wurm'), [H.bf('me'), H.z('me', 'hand'), H.log(/./, 6)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+row('a pick from our library into our hand ("look at the top five … reveal … and put it into your hand") is worth a card: There\'s Coffee in that Nebula and Commune with Nature are cast with mana to spare (mix462 g15)', () => {
+  for (const [card, land] of [["There's Coffee in that Nebula", 'Plains'], ['Commune with Nature', 'Forest']]) {
+    const { g, log } = turn([card, land + ' x20', 'Grizzly Bears x10'], null, (H, g) => { puts(H, 'me', land, 6); g.move(g.you.library.find(o => o.def.name === card), 'hand'); });
+    const o = g.you.graveyard.concat(g.you.hand).find(x => x.def.name === card) || null;
+    check(card + ': estimate above 0', o && ER.estimate(g, o.def.statics.flatMap(r => r.a.effects || []), { src: o }) > 0);
+    check(card + ': cast', did(log, new RegExp('cast ' + card.replace(/'/g, '.'))), log.filter(s => /cast/.test(s)));
+  }
+});
+
+// card lock (30 Dec evening, twin push: the deck games no longer showed these work; each played by name at a table)
+row('The Gaffer: a card at the end step only after 3 life gained this turn', () => {
+  for (const gain of [0, 3]) {
+    const H = table(['The Gaffer', 'Plains x20']); const g = H.G('me');
+    H.put('me:The Gaffer'); const h0 = g.you.hand.length;
+    H.turn('me', { main1: () => { if (gain) g.gainLife(gain); } });
+    check(`gained ${gain}: ${gain ? 'draw step and end step' : 'the draw step only'}`, g.you.hand.length - h0 === (gain ? 2 : 1), [g.you.hand.length - h0, H.log(/Gaffer/, 4)]);
+  }
+});
+row('Kirri, Talented Sprout: other Plants and Treefolk of ours get +2/+0', () => {
+  const H = table(['Kirri, Talented Sprout', 'Ironroot Treefolk', 'Grizzly Bears', 'Forest x20']); const g = H.G('me');
+  const t = H.put('me:Ironroot Treefolk'), b = H.put('me:Grizzly Bears'); const p0 = g.chars(t).power;
+  H.put('me:Kirri, Talented Sprout');
+  check('the Treefolk +2, the Bears not', g.chars(t).power === p0 + 2 && g.chars(b).power === 2, [p0, g.chars(t).power, g.chars(b).power]);
+});
+
+row('"for each opponent who didn\'t discard two nonland cards this way, you draw a card" draws once per such opponent: Garruk, Veiled Butcher\'s -3 with one opponent holding two Hill Giants and the other one Plains draws one (u mix481 g5)', () => {
+  const H = table(['Garruk, Veiled Butcher', 'Plains x20'], ['Hill Giant x2', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); }
+  H.G('op').you.library.filter(o => o.def.name === 'Hill Giant').forEach(o => H.G('op').move(o, 'hand'));
+  H.G('op2').move(H.G('op2').you.library.find(o => o.def.name === 'Plains'), 'hand');
+  const gk = H.put('me:Garruk, Veiled Butcher'); const ix = gk.def.loyaltyAbilities.findIndex(r => /^.?3:/.test(String((r.a || r).text || '')) || /discards two cards/.test(String((r.a || r).text || '')));
+  const h0 = g.you.hand.length; H.activate('me:Garruk, Veiled Butcher', ix, { loyalty: true });
+  check('both opponents discarded', !H.G('op').you.hand.length && !H.G('op2').you.hand.length, [H.z('op', 'hand'), H.z('op2', 'hand')]);
+  check('one card drawn', g.you.hand.length - h0 === 1, [g.you.hand.length - h0, H.log(/./, 10)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+row('an {X} activation whose target must have mana value X takes the X of a legal target, and none without one: Geth, Lord of the Vault takes the Grizzly Bears (X=2) or Hill Giant (X=4) from an opponent\'s graveyard with six Swamps, and is not activated with no such card; Linessa, Zephyr Mage\'s X is the Hill Giant\'s 4 (u mix498 g18)', () => {
+  for (const gy of [['Grizzly Bears'], ['Hill Giant'], []]) {
+    const { H, log } = turn(['Geth, Lord of the Vault', 'Swamp x20'], ['Plains x8', 'Grizzly Bears', 'Hill Giant'], (H, g) => { puts(H, 'me', 'Swamp', 6); H.put('me:Geth, Lord of the Vault');
+      const o = H.G('op'); for (const n of gy) o.move(o.you.library.concat(o.you.hand, o.you.command).find(x => x.def.name === n), 'graveyard'); });
+    const got = gy.length ? H.bf('me').some(x => x.replace('(T)', '') === gy[0]) : !did(log, /activate Geth/);
+    check(gy.length ? 'Geth takes ' + gy[0] : 'Geth not activated with an empty graveyard', got, log.filter(s => /activate|targeting|return|mills/.test(s)));
+  }
+  const H = table(['Linessa, Zephyr Mage', 'Island x20'], ['Plains x8', 'Hill Giant']); const g = H.G('me');
+  const L = H.put('me:Linessa, Zephyr Mage'); puts(H, 'me', 'Island', 8); const o = H.G('op'); o.move(o.you.library.concat(o.you.hand, o.you.command).find(x => x.def.name === 'Hill Giant'), 'battlefield');
+  const rec = L.def.activated.find(r => /\{X\}/.test(String(r.a.cost && r.a.cost.mana || ''))); const info = rec && g.activatable(L, rec);
+  check('Linessa: X is 4', !!info && info.x === 4, info && info.x);
+  for (const giant of [true, false]) {   // (the spell the same: Entrancing Melody, "Gain control of target creature with mana value X")
+    const H2 = table(['Entrancing Melody', 'Island x20'], ['Plains x8', 'Hill Giant']); const g2 = H2.G('me'); puts(H2, 'me', 'Island', 8);
+    const o2 = H2.G('op'); if (giant) o2.move(o2.you.library.concat(o2.you.hand, o2.you.command).find(x => x.def.name === 'Hill Giant'), 'battlefield');
+    const em = g2.you.library.concat(g2.you.hand, g2.you.command).find(x => x.def.name === 'Entrancing Melody'); g2.move(em, 'hand');
+    g2._xCapAsk = true; const ci = g2.castable(em, 'hand'); g2._xCapAsk = false;   // (the AI's own cast: pilot.js ownCast)
+    check(giant ? 'Entrancing Melody: X is the Hill Giant\'s 4' : 'Entrancing Melody: not castable with no creature', giant ? !!ci && ci.x === 4 : !ci, ci && ci.x);
+  }
+});
+
+row('a token copy of a creature that died face down is the face-down 2/2\'s copy, never the card\'s; a copy of an instant card is no token: Nightmare Shepherd and a manifested Lightning Bolt that dies makes a 1/1 creature token, a manifested Grizzly Bears no Grizzly Bears token (u mix504 g6: Corrupted Conviction)', () => {
+  for (const card of ['Lightning Bolt', 'Grizzly Bears']) {
+    const H = table(['Nightmare Shepherd', card, 'Swamp x20']); const g = H.G('me');
+    H.put('me:Nightmare Shepherd'); const c = H.find('me:' + card); if (c.zone !== 'library') g.move(c, 'library'); const fd = g.manifest(c); H.settle();
+    check(card + ': manifested', !!fd && fd.zone === 'battlefield', fd && fd.zone);
+    g.move(fd, 'graveyard'); H.settle();
+    const toks = g.bf.filter(o => o.isToken);
+    check(card + ': no token copy of the card', !toks.some(o => o.def.name === card), H.bf('me'));
+    if (card === 'Lightning Bolt') check(card + ': one 1/1 token, a creature', toks.length === 1 && g.isCreature(toks[0]) && g.chars(toks[0]).power === 1 && g.chars(toks[0]).toughness === 1, toks.map(o => o.def.name + ' ' + [...(o.def.types || [])].join('/')));
+  }
+});
+
+row('a count of the creatures a creature blocks, or of those blocking it, counts the other side\'s creatures: Guardian of the Gateless blocking a Hill Giant gets +1/+1 and lives; General Marhault Elsdragon blocked by two Hill Giants gets +6/+6 and lives (u mix497 g10)', () => {
+  { const H = table(['Plains x8', 'Hill Giant'], ['Plains x8', 'Guardian of the Gateless']);
+    H.put('me:Hill Giant'); H.put('op:Guardian of the Gateless');
+    H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Guardian of the Gateless': 'me:Hill Giant' } } });
+    check('Guardian of the Gateless lives, the Hill Giant dies', H.bf('op').includes('Guardian of the Gateless') && H.z('me', 'graveyard').includes('Hill Giant'), [H.bf('op'), H.z('me', 'graveyard')]); }
+  { const H = table(['Plains x8', 'General Marhault Elsdragon'], ['Plains x8', 'Hill Giant x2']);
+    H.put('me:General Marhault Elsdragon'); H.put('op:Hill Giant'); H.put('op:Hill Giant');
+    H.turn('me', { attack: [['me:General Marhault Elsdragon', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:General Marhault Elsdragon', 'op:Hill Giant#2': 'me:General Marhault Elsdragon' } } });
+    check('General Marhault Elsdragon lives, both Hill Giants die', H.bf('me').some(x => /^General Marhault/.test(x)) && H.z('op', 'graveyard').filter(x => x === 'Hill Giant').length === 2, [H.bf('me'), H.z('op', 'graveyard')]); }
+});
+
+row('a count of "<noun> on the battlefield" filed with no controller counts every player\'s: Pride of the Clouds +1/+1 for an opponent\'s Serra Angel too, Rimefeather Owl counts their snow lands, Ancestral Mask their Pacifism', () => {
+  const H = table(['Plains x8', 'Pride of the Clouds', 'Rimefeather Owl', 'Snow-Covered Forest', 'Grizzly Bears', 'Ancestral Mask'], ['Plains x8', 'Serra Angel', 'Snow-Covered Forest x2', 'Pacifism']);
+  H.put('me:Pride of the Clouds'); H.put('me:Rimefeather Owl'); H.put('me:Snow-Covered Forest'); const b = H.put('me:Grizzly Bears');
+  const op = H.G('op'), sa = H.put('op:Serra Angel'); H.put('op:Snow-Covered Forest'); H.put('op:Snow-Covered Forest');
+  const pc = H.find('op:Pacifism'); op.move(pc, 'battlefield', { attachTo: sa }); const mk2 = H.find('me:Ancestral Mask'); H.G('me').move(mk2, 'battlefield', { attachTo: b }); H.settle();
+  check('Pride of the Clouds 3/3 (Rimefeather Owl, Serra Angel)', H.pt('me:Pride of the Clouds') === '3/3', H.pt('me:Pride of the Clouds'));
+  check('Rimefeather Owl 4/4 (itself, three snow lands)', H.pt('me:Rimefeather Owl') === '4/4', H.pt('me:Rimefeather Owl'));
+  check('Grizzly Bears 4/4 under Ancestral Mask (their Pacifism)', H.pt('me:Grizzly Bears') === '4/4', H.pt('me:Grizzly Bears'));
+});
+
+row('a count of "attacking / blocking <noun>" with nobody named counts any player\'s attackers: Keep Watch and Flurry of Wings, cast as an opponent attacks with two creatures', () => {
+  const H = table(['Plains x8', 'Keep Watch', 'Flurry of Wings'], ['Plains x8', 'Serra Angel', 'Hill Giant']);
+  const me = H.G('me'); for (const s of ['op:Serra Angel', 'op:Hill Giant']) H.put(s).attacking = true;
+  H.put('me:Keep Watch', 'hand'); const h0 = me.you.hand.length; H.cast('me:Keep Watch', { keepTurn: true });
+  check('Keep Watch draws 2', me.you.hand.length === h0 + 1, [h0, me.you.hand.length, H.skips()]);
+  H.cast('me:Flurry of Wings', { keepTurn: true }); const toks = me.bf.filter(o => o.isToken && o.def.name === 'Bird Soldier');
+  check('Flurry of Wings makes two Bird Soldiers', toks.length === 2, [H.bf('me'), H.skips()]);
+});
+
+// card lock (31 Dec, twin push: the deck games no longer showed these work; each played by name at a table)
+row('Battered Golem: untapped when an artifact enters', () => {
+  const H = table(['Battered Golem', 'Ornithopter', 'Island x20']);
+  const b = H.put('me:Battered Golem'); b.tapped = true; H.put('me:Ornithopter');
+  check('untapped by the Ornithopter entering', !b.tapped, H.log(/Golem|untap/, 4));
+});
+row('Tide of War: a block flips a coin; won, the blocker is sacrificed; lost, the blocked attacker', () => {
+  const seen = new Set();
+  for (let s = 0; s < 6 && seen.size < 2; s++) {
+    const H = table(['Tide of War', 'Craw Wurm', 'Forest x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    H.put('me:Tide of War'); const w = H.put('me:Craw Wurm'); w.sick = false; const gb = H.put('op:Grizzly Bears');
+    for (let i = 0; i < s; i++) g.rng();
+    H.turn('me', { attack: [['me:Craw Wurm', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Craw Wurm' } } });
+    const log = H.log(/./, 99999), won = did(log, /coin flip: won/), lost = did(log, /coin flip: lost/);
+    if (won) { seen.add('won'); check(`seed ${s} won: the Bears sacrificed, the Wurm kept`, gb.zone !== 'battlefield' && w.zone === 'battlefield', [gb.zone, w.zone]); }
+    if (lost) { seen.add('lost'); check(`seed ${s} lost: the Wurm sacrificed`, w.zone !== 'battlefield', w.zone); }
+    if (!won && !lost) check(`seed ${s}: the block flips a coin`, false, H.log(/Tide|flip|block/i, 6));
+  }
+  check('both outcomes seen', seen.size === 2, [...seen]);
+});
+
+// (v, mix520 g15) a mode returning "target creature card ... from your graveyard" (data who 'any', no controller) needs a card in OUR
+// graveyard (read/reanimate.js from 'you'): an opponent's 2-drop there does not make it legal
+row('Daily Bugle Reporters: "from your graveyard" mode legal only with a fitting card in our own graveyard', () => {
+  for (const mine of [false, true]) {
+    const H = table(['Daily Bugle Reporters', 'Grizzly Bears', 'Plains x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    H.put('op:Grizzly Bears', 'graveyard'); if (mine) H.put('me:Grizzly Bears', 'graveyard');
+    const d = H.put('me:Daily Bugle Reporters', 'hand'); const e = d.def.triggers[0].a.effects[0];
+    check(mine ? 'legal with our own Grizzly Bears there' : 'not legal with only the opponent\'s', !!g.targetsAvailable(e.modes.options[1], d, { words: e.modes.options[1][0].text }) === mine, H.bf('me'));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

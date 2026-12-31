@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part grant_keyword (P1, 9 Dec): every wording decision about "<who> gains/has <keyword> [for how long]"
 // is made here, once, when the card is loaded. The handler (effects.js OPS.grant_keyword) and the static path
 // (game.js continuous / _chars / playerShroud) read only the fields this writes under `e.rd`:
@@ -490,7 +491,7 @@ function read(e, a, def) {
   if (kind === 'static' && e.condition && /^attacking$/i.test(String(e.condition.text || '').trim()) && /^attacking [a-z ]+? you control (?:have|has|gain|gains)\b/i.test(at)) rd.condRead = true;
   // e2 (Shadow the Hedgehog): "Each spell you cast has split second if mana from an artifact was spent to cast it.": a grant to
   // spells (Game#spellKw) whose payment used an artifact's mana (spell.artifactMana, Game#spellFits: obj.paidWith / paidAbil)
-  if (kind === 'static') { const m = /^(?:[a-z' ]+ — )?each spell you cast has ([a-z ]+?) if mana from an artifact was spent to cast it\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
+  if (kind === 'static') { const m = MN.head(/each spell you cast has ([a-z ]+?) if mana from an artifact was spent to cast it\.?$/, 'i').exec(at.replace(/\s*\(.*$/, '').trim());
     if (m && m[1].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: null, artifactMana: true }; if (e.condition) rd.condRead = true; return (e.rd = rd); } }
   // t326 (Samut, Tyrant of Naktamun): "Instant and sorcery spells you control have split second.": a grant to spells (Game#spellKw),
   // which table.js splitSecond asks of each spell on the stack (702.61a)

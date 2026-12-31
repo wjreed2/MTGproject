@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part fight (P26b, 10 Dec): who fights whom (701.14), read once when the card is loaded. effects.js OPS.fight
 // reads e.rd only:
 //
@@ -134,7 +135,7 @@ function readThose(s, a) {
   // T326 (Rivals' Duel): "Choose two target creatures that share no creature types. Those creatures fight each other.": any two
   // creatures, the second sharing no creature type with the first (effects.js fight rd.noShare)
   if (/^choose two target creatures that share no creature types\. those creatures fight each other\.?/.test(lc(a && a.text))) return { who: 'target_any', vs: 'other', mutual: 'fight', may: false, noShare: true, upTo: false };
-  const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text).replace(/^[a-z' ]+ \u2014 /, ''));   // (T326: an ability word first, "Coven — ")
+  const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text).replace(MN.HEAD, MN.cut));   // (T326: an ability word first, "Coven — ")
   if (!m) return null;
   // the other effects must be ones that are known to act on the fight's own target as "the creature you control" (pump,
   // grant_keyword: rows in fight.json); a put_counter there (Hog-Monkey Rampage: "if it has power 4 or greater") did nothing,

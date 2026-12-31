@@ -103,6 +103,10 @@ function readOne(e, abilityText) {
     if (wm) { const n = x => +String(x).replace(/[−–]/, '-'); rd.watchAttack = { p: n(wm[1]), t: n(wm[2]) }; if (e.condition && /^whenever a creature an opponent controls attacks$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }
   rd.onePlayer = (e.target && e.target.who === 'target_opponent') || /defending player|target (opponent|player) controls/i.test(own + ' ' + at);
   rd.targetWord = /\btarget creature\b/i.test(words);
+  // (u mix444 g22, Death Match: "that creature's controller may have target creature of their choice get -3/-3", the ability's controller
+  // aiming every shrink at the entering creature's side): the entering creature's controller chooses the target, or none (effects.js
+  // pump rd.chooser 'evt_ctl')
+  if (/^(?:that creature'?s|its) controller may have target creature of their choice get\b/i.test(own)) rd.chooser = 'evt_ctl';
   // c5c34c (Tribute to Urborg): "that creature gets an additional -1/-1 …" with no target of its own: the creature an earlier pump of the spell aimed at (effects.js)
   if (!e.target && /^that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn$/i.test(String(e.text || '').trim())) rd.thatAdd = true;
   // T303 (Jazal Goldmane: "Attacking creatures you control get +X/+X …", filed with no 'all'): a plural subject with no "target"

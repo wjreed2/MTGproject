@@ -734,6 +734,12 @@ function readWith(a, line, selfName) {
   return rd;
 }
 
+/** The index in `effs` of the target whose words ask mana value exactly X ("target creature card with mana value X"), on the
+ *  battlefield or in a graveyard, none of it "exiled with" (Game#activatable / #castable fit the AI's X to such a target), or -1. */
+function mvXTarget(effs) {
+  return (effs || []).findIndex(e => e && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.condition
+    && (!e.target.object.zone || e.target.object.zone === 'battlefield' || e.target.object.zone === 'graveyard') && /(?:^|\bwith )mana value x\b(?! or (?:less|greater|more))(?! (?:plus|minus)\b)/i.test(String(e.target.object.text || '')) && !/\bexiled with\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')));
+}
 /** a.rd for an ability of `def` (cached). */
 function read(a, def) {
   if (!a) return null;
@@ -753,6 +759,11 @@ function read(a, def) {
   { const other = String((a.cost && a.cost.other) || '').toLowerCase(), t = String(a.text || ''), ci = t.indexOf(': '), after = ci >= 0 ? t.slice(ci + 2).toLowerCase() : '';
     const norm = x => String(x || '').trim().toLowerCase().replace(/\.$/, '');
     if (other && ci >= 0) { const pieces = other.split(/, | and /).map(norm); const echo = (a.effects || []).filter(e => e && e.op === 'put_counter' && norm(e.text) && pieces.includes(norm(e.text)) && !after.includes(norm(e.text))); if (echo.length) rd.costEcho = echo; } }
+  // (u mix498 g18, Geth, Lord of the Vault: "{X}{B}: Put target artifact or creature card with mana value X from an opponent's
+  // graveyard …" activated five times for the most X the mana paid, with no card of that mana value, doing nothing; Gorilla Shaman,
+  // Linessa, Hearth Kami, Sequence Engine, Lazav, Likeness Looter the same words): an {X} cost whose target must have mana value
+  // exactly X (rd.tgtMvX): Game#activatable sets X to the most it pays that some legal target has
+  if (/\{x\}/i.test(String((a.cost && a.cost.mana) || ''))) { const ti = mvXTarget(a.effects); if (ti >= 0) rd.tgtMvX = ti + 1; }
   try { Object.defineProperty(a, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); } catch (_) { a.rd = rd; }
   return rd;
 }
@@ -874,4 +885,4 @@ function fwords(f, n) {
   const nouns = f.subs.concat(f.types).map(pl);
   return [f.nontoken ? 'nontoken' : '', f.legendary ? 'legendary' : '', f.colours.join(' or ')].concat(nouns.length ? [nouns.join(f.anyOf ? ' or ' : ' ')] : [pl('permanent')]).filter(Boolean).join(' ');
 }
-module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, powerUpMore, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, moreOf, filterWords, fits, printedLine };
+module.exports = { mvXTarget, counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, powerUpMore, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, moreOf, filterWords, fits, printedLine };

@@ -57,7 +57,12 @@ function selector(phrase, def, role) {
   // T23 (Cartographer's Hawk): "a player who controls more lands than you"
   if (/^(?:a player|an opponent) who controls more lands than you$/.test(p)) { const lands = h => (h && h.bf ? h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand).length : 0); return pl((g, src, x) => x !== g && lands(x.game || x) > lands(g)); }
   // a306 g36 (Miss Highwater): "a player who doesn't have a contract counter" (effects.js contract_wheel: Game#contracts)
-  if (/^a player who doesn'?t have a contract counter$/.test(p)) return pl((g, src, x) => x !== g && !(((x && x.game) || x).contracts || []).length);
+  if (/^a player who doesn'?t have a contract counter$/.test(p)) return pl((g, src, x) => x !== g && !(((x && x.game) || x).contracts || []).length && !((((x && x.game) || x).you || {}).pcounters || {}).contract);
+  // u mix401 g11 (Miss Highwater: "Whenever ~ deals combat damage to a player who doesn't have a contract counter"): a player by
+  // the counters they have (Game#givePlayerCounter: poison on you.poison, others on you.pcounters); unread, the trigger never fired
+  { const cm = /^(a player|an opponent) who (doesn't have|has|has no) (?:an? )?([a-z]+) counters?(?: on (?:them|that player))?$/.exec(p);
+    if (cm) { const k = cm[3], has = x => { const r = (x && x.game ? x.game : x).you; return ((k === 'poison' ? r.poison : (r.pcounters || {})[k]) || 0) > 0; };
+      const want = cm[2] === 'has'; return pl((g, src, x) => (cm[1] === 'a player' || x !== g) && has(x) === want); } }
   // T288: 'permanents your opponents control gain "When this permanent deals damage to the player who cast <spell>, …"' (Hellish
   // Rebuke): the player whose spell gave the holder this trigger (the grant's `by`, effects.js grant_ability 'trigger')
   if (/^player who cast [a-z0-9 ,'-]+$/.test(p)) return pl((g, src, x) => (src.gained || []).some(k => k.by === x && /\bthe player who cast\b/i.test(String((k.rec && k.rec.a && k.rec.a.text) || ''))));

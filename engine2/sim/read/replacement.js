@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 const RB = require('./branch');   // P53: a branch's condition around an enters-with
 // Reader for the part replacement (P22, 9 Dec): every wording decision about a replacement ability ("If … would …,
 // … instead", "As ~ enters …", "~ enters with …", "~ enters tapped") is made here, once, when the card is loaded. The code
@@ -291,7 +292,7 @@ const DRAW = [
   [LOOK_DRAW, m => ({ who: 'you', cond: null, may: false, effect: 'look_pick', n: ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] })],
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
   // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
-  [/^(?:[a-z' ]+ — )?if you would draw a card, exile the top (card|two cards|three cards) of your library( face down)? instead(\. you may play (?:those cards|them|that card|it) this turn)?$/, m => ({ who: 'you', cond: null, may: false, effect: 'exile_top', n: m[1] === 'card' ? 1 : m[1] === 'two cards' ? 2 : 3, faceDown: !!m[2], play: !!m[3] })],
+  [MN.head(/if you would draw a card, exile the top (card|two cards|three cards) of your library( face down)? instead(\. you may play (?:those cards|them|that card|it) this turn)?$/), m => ({ who: 'you', cond: null, may: false, effect: 'exile_top', n: m[1] === 'card' ? 1 : m[1] === 'two cards' ? 2 : 3, faceDown: !!m[2], play: !!m[3] })],
   // T215: "If you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the
   // battlefield. If you can't, you lose the game." (Out of the Tombs)
   [/^if you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the battlefield\. if you can'?t, you lose the game$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'reanimate_or_lose' })],
@@ -368,7 +369,7 @@ function read(rec, def) {
 }
 function one(rec, def) {
   const a = rec.a, effs = a.effects || [];
-  let t = PD.norm(a.text, def).replace(/^[a-z' ]+ — /, '').trim().replace(/\.$/, '');
+  let t = PD.norm(a.text, def).replace(MN.HEAD, MN.cut).trim().replace(/\.$/, '');
   // T316: a legendary card's short name before " the " ("Saskia" for Saskia the Unyielding) is the card itself too
   if (def && def.name && / the /.test(def.name) && (def.isLegendary || (def.supertypes && def.supertypes.has && def.supertypes.has('legendary')))) { const sh = lc(String(def.frontName || def.name).split(' // ')[0].split(' the ')[0]); if (sh.length > 2 && !/,/.test(sh)) t = t.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const ev = lc(a.replaces && a.replaces.event);

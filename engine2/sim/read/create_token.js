@@ -336,6 +336,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T22: "Create a number of … tokens equal to the number of creatures target player controls" (Will of the Mardu): the target
   // player is the amount's (effects.js handCountKey); you create them
   if (/^target_(?:player|opponent)$/.test((e.target && e.target.who) || '') && /^create\b/.test(t) && /\bequal to the number of [a-z ]+ target (?:player|opponent) controls\b/.test(t)) rd.youMake = true;
+  // (a404 g33, Selenia, the Cursed Heart: "create a legendary black Aura Curse enchantment token named Selenia's Curse attached to target
+  // opponent"): you make it; it enters attached to the target player (effects.js create_token rd.auraTp)
+  if (/^target_(?:player|opponent)$/.test((e.target && e.target.who) || '') && tok && /\baura\b/i.test(String(tok.types || '')) && /(?:^|[,.] )create [^.]*?\btoken named [^.]*? attached to target (?:player|opponent)\b/.test(t || aw)) rd.youMake = rd.auraTp = true;
   // T79/T95: "Choose target opponent. You create X … tokens, where X is the number of <noun> that player controls" (Curious Herd:
   // the opponent got them, X counted every opponent's): you make them, X counted on the target player's battlefield
   // (effects.js create_token: rd.tpAmount sets ctx.tpNow to the announced player); any other amount wording stays unread

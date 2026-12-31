@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // P38: the evergreen and combat keywords PRINTED on a card, read once into def.rdKw (a field per keyword).
 //   def.rdKw[name] = { param, restriction, cost }   the keyword as printed and what qualifies it
 //   def.rdKw[name] = { unread: '<the words>' }      a wording this reader does not understand
@@ -1896,7 +1897,7 @@ function manifestDreadEffects(def) {
   for (const a of def.abilities || []) {
     if (!a || a.rdMd) continue;
     let t = String(a.text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-    if (a.kind === 'triggered') t = t.replace(/^(?:[a-z' ]+ — )?(?:when|whenever|at)\b[^,]*, /, '');
+    if (a.kind === 'triggered') t = t.replace(MN.head(/(?:when|whenever|at)\b[^,]*, /), '');
     // (T326, Defiant Survivor: "…, if this creature is tapped, manifest dread": the intervening if is the trigger's own condition)
     if (a.kind === 'triggered' && a.trigger && a.trigger.condition) { const ci = /^if ([^,]+), (?=manifest dread\.?$)/.exec(t); if (ci && String(a.trigger.condition.text || '').toLowerCase().includes('if ' + ci[1])) t = t.slice(ci[0].length); }
     const effs = a.effects || [];
