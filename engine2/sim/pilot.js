@@ -3081,7 +3081,16 @@ function makePilot(options) {
     let n = 0;
     for (const h of g.table.games) { if (h === g || h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut) continue;
-        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'searches_library' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger;
+          // (a603 g31, Hithlain Rope's search at 3 life under an opponent's River Song, "Whenever an opponent scries, surveils, or searches
+          // their library, put a +1/+1 counter on River Song. Then River Song deals damage to that player equal to its power": filed as
+          // scry_or_surveil): its power after the counters it puts on itself first
+          if (t && t.event === 'scry_or_surveil' && !t.condition && !t.once_each_turn && (t.controller_scope === 'opponent' || t.controller_scope === 'any') && /\bsearch(?:es)? their library\b/i.test(String(r.a.text || ''))) {
+            let up = 0; for (const e of r.a.effects || []) { if (!e || e.condition) continue;
+              if (e.op === 'put_counter' && e.counter_kind === '+1/+1' && e.target && e.target.object && e.target.object.or_self && e.n && e.n.kind === 'fixed') up += +e.n.value || 0;
+              else if (e.op === 'damage' && e.n && e.n.kind === 'variable' && /^(?:equal to )?(?:its|this creature's) power$/i.test(String(e.n.formula || '').trim()) && /\bthat player\b/i.test(String(e.text || r.a.text || ''))) { let pw = 0; try { pw = h.chars(o).power || 0; } catch (_) { pw = 0; } n += Math.max(0, pw + up); } }
+            continue; }
+          if (!t || t.event !== 'searches_library' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'damage' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.who === 'that_player' || e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0; } } }
     return n;
   };

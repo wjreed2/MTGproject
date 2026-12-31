@@ -1821,5 +1821,13 @@ row('Spoils of the Vault', () => {
   const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), nm = (log.find(s => /chooses the name/.test(s)) || '').replace(/^.*chooses the name /, '');
   check('a name from our own library, life not gone', !!nm && g.you.library.concat(g.you.hand, g.you.exile, g.you.graveyard, g.bf).some(o => o.def.name === nm && (o.home || g) === g) && g.you.life > 20, [nm, g.you.life]);
 });
+console.log('A search of our library pays an opponent\'s River Song, "put a +1/+1 counter on River Song. Then River Song deals damage to that player equal to its power" (a603 game 31: Hithlain Rope\'s land search at 3 life, 5 damage, dead)');
+row('River Song', () => {
+  for (const life of [3, 20]) {
+    const { H, g, log } = turn(['Hill Giant', 'Hithlain Rope', 'Swamp x12'], ['River Song', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Hithlain Rope'); const rs = H.put('op:River Song'); g.addCounter(rs, '+1/+1', 2); g.you.hand.forEach(o => g.move(o, 'library')); g.you.life = life; });
+    const act = log.some(s => /activate Hithlain Rope: \{1\}, \{T\}: Search/.test(s));
+    check(`at ${life} life: ${life === 3 ? 'held' : 'searched'}`, life === 3 ? !act && g.you.life === 3 : act, [g.you.life, act]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
