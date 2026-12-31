@@ -335,6 +335,15 @@ function pitchCast(g, o) {
   }
   return Object.assign(info, { substPay, substText: sb.text });
 }
+// a398 game 41 (Lightning Greaves equipped to Tellah, Great Sage with an opponent's Horobi, Death's Wail out: "Whenever a creature
+// becomes the target of a spell or ability, destroy that creature", our commander destroyed twice): a creature of ours that dies the
+// moment it is targeted is no host for our own aura, equipment or pump
+const DOOM_TGT = /^whenever a creature becomes the target of a spell or ability, (?:destroy|exile) (?:that creature|it)\b/i;
+function targetDoomed(g, o) {
+  if (!g || !o || !(o.home || g).isCreature(o)) return false;
+  const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+  return gs.some(h => h.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered && (x.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && DOOM_TGT.test(String(r.a.text || '').trim()))));
+}
 function makePilot(options) {
   const opt = Object.assign({ interaction: 'hold', planLinks: null }, options);
   const fire = opt.interaction === 'fire';
@@ -4031,6 +4040,7 @@ function makePilot(options) {
         const hasteHost = isAttach && comboPlan(g) && grantsHaste(obj.def) && g.bf.find(o => isHost(g, o.def) && o.sick && o !== obj.attachedTo && (comboState(g).own || comboState(g).missing).length === 0);
         const clamp = isAttach && ex('clamp') && clampHosts(g, obj).length > 0 && !(obj.attachedTo && clampHosts(g, obj).includes(obj.attachedTo));
         if (isAttach && obj.attachedTo && !hasteHost && !clamp) continue;
+        if (isAttach && g.table && g.bf.some(o => g.isCreature(o) && targetDoomed(g, o)) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && o !== obj && !targetDoomed(g, o))) continue;
         // …and it stays off a creature it would only weaken: it waits for a token.
         if (isAttach && !obj.attachedTo && !hasteHost && ex('clamp') && clampPays(g, obj) && !clampHosts(g, obj).length) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
@@ -5274,6 +5284,7 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
+      if (/^(?:attach|pump|counters)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && targetDoomed(g, o))) { cands = cands.filter(o => g.isForeign(o) || !targetDoomed(g, o)); if (!cands.length) return []; }
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
       if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
       if (/^stat_(?:power|toughness)$/.test(purpose || '')) { const st = o => (o.home || g).chars(o)[purpose.slice(5)] || 0; return cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0)).slice(0, n); }

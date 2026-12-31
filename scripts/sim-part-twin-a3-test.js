@@ -1321,5 +1321,11 @@ row('Visions of Dominance, Solemnity', () => {
   }
 });
 
+console.log('An equipment is not attached to a creature an opponent\'s Horobi destroys once targeted (a398 game 41: Lightning Greaves equipped to Tellah, destroyed twice)');
+row("Lightning Greaves, Horobi, Death's Wail", () => {
+  const r = turn(['Hill Giant', 'Lightning Greaves', 'Serra Angel', 'Plains x20'], ['Plains x8', "Horobi, Death's Wail"], (H) => { puts(H, 'me', 'Plains', 4); H.put('me:Lightning Greaves'); H.put('me:Serra Angel'); H.put("op:Horobi, Death's Wail"); });
+  check('not equipped; Serra Angel lives', !r.log.some(l => /activate Lightning Greaves/.test(l)) && r.g.bf.some(o => o.def.name === 'Serra Angel'), r.log.filter(l => /Greaves|destroy|Horobi/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
