@@ -5009,6 +5009,15 @@ row('a turn trigger\'s draws whose own "if" fails now are no deck-out risk now: 
     for (const o of g.you.library.filter(o => o.def.isLand).slice(12)) g.move(o, 'exile'); });
   check('cast', did(r.log, /cast Agent of Treachery/), r.log.filter(s => /cast|control of/.test(s)));
 });
+row('an "attach all Equipment you control to ~" is not activated with every Equipment already on it: Balan, Wandering Knight with Bonesplitter on it holds; with Bonesplitter on Grizzly Bears it moves it (v, mix760 g1)', () => {
+  for (const on of ['Balan, Wandering Knight', 'Grizzly Bears']) {
+    const { H, log } = turn(['Balan, Wandering Knight', 'Bonesplitter', 'Grizzly Bears', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Plains');
+      const b = H.put('me:Balan, Wandering Knight'), gb = H.put('me:Grizzly Bears'), bs = H.put('me:Bonesplitter'); bs.attachedTo = on === 'Grizzly Bears' ? gb : b; g.dirty(); });
+    const acts = log.filter(s => /activate Balan/.test(s)).length;
+    check(on === 'Grizzly Bears' ? 'Bonesplitter on Grizzly Bears: Balan takes it' : 'Bonesplitter already on Balan: not activated', on === 'Grizzly Bears' ? acts >= 1 && H.G('me').bf.find(o => o.def.name === 'Bonesplitter').attachedTo.def.name === 'Balan, Wandering Knight' : acts === 0, log.filter(s => /activate|attach/.test(s)));
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

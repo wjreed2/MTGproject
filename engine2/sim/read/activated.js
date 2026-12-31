@@ -714,7 +714,10 @@ function readWith(a, line, selfName) {
   rd.cut = cutOf(line);
   { const mo = moreOf(line); if (mo) { if (mo.unread) bad.push(mo.unread); else rd.more = mo; } }   // T319
   rd.equip = /^equip\b/i.test(kwText);
-  rd.station = /^station\b/i.test(text.trim());
+  // (v, mix737 g8: U.S.S. Enterprise-D, Galaxy-Class, whose data gives the station ability as its reminder words only, "Tap another
+  // creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery.": stationed with a
+  // 0-power creature, twice a turn): those words are station too
+  rd.station = /^station\b/i.test(text.trim()) || /\bstation only as a sorcery\.?$/i.test(text.trim());
   rd.cycling = /^(?:[a-z]+|basic land)?cycling\b/i.test(text.trim());   // P31d: basic landcycling is cycling too (702.29e)
   // The sacrifice in a.cost.sacrifice is this permanent itself ("Sacrifice this land" even when the data also names its type).
   { const f = c.sacrifice; rd.sacSelf = !!f && !!(f.or_self || /^this\b/i.test(f.text || '')) && ((!f.types && !f.sub) || /\bsacrifice this\b/i.test(text)); }

@@ -4780,6 +4780,12 @@ function makePilot(options) {
         if (isAttach && g.table && g.bf.some(o => g.isCreature(o) && targetDoomed(g, o)) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && o !== obj && !targetDoomed(g, o))) continue;
         // …and it stays off a creature it would only weaken: it waits for a token.
         if (isAttach && !obj.attachedTo && !hasteHost && ex('clamp') && clampPays(g, obj) && !clampHosts(g, obj).length) continue;
+        // (v, mix760 g1, mix628 g11, mix635: Balan, Wandering Knight's "{1}{W}: Attach all Equipment you control to Balan." activated
+        // again with every Equipment already on it): an attach of all of a kind we control to the source moves nothing when none of
+        // them is attached elsewhere (or there is none)
+        if (isAttach && effs.every(e => e.op !== 'attach' || (e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'))
+          && !effs.some(e => { const f = e.op === 'attach' && e.target && e.target.object; if (!f) return false;
+            try { return g.bf.some(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && o.attachedTo !== obj && F.matches(g, Object.assign({}, f, { all: null, controller: null }), o, obj)); } catch (_) { return true; } })) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
         if (!effs.length) continue;
         // (u mix375 g10, 50 activations in the mix logs, every one resolving as nothing: Forge of Heroes' "Choose target commander that

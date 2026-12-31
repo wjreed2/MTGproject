@@ -3737,5 +3737,26 @@ row('an {X} ability\'s "with mana value X" on a card in an opponent\'s zone read
   check('Geth takes Hill Giant', H.bf('me').some(x => x.replace('(T)', '') === 'Hill Giant'), log.filter(s => /activate|targeting|return|mills/.test(s)));
 });
 
+row('a return of "all exiled cards with <kind> counters on them" takes every card in exile with that counter, and is not worth activating with none: Livio, Oathsworn Sentinel (v, mix731 g5)', () => {
+  for (const ex of [false, true]) {
+    const H = table(['Livio, Oathsworn Sentinel', 'Hill Giant', 'Plains x10']); const g = H.G('me');
+    const L = H.put('me:Livio, Oathsworn Sentinel'); L.sick = false; for (let i = 0; i < 4; i++) H.put('me:Plains');
+    { const c = H.put('me:Hill Giant'); g.move(c, 'exile'); if (ex) c.counters = { aegis: 1 }; }
+    const a = L.def.activated[1].a, v = ER.estimate(g, a.effects, { src: L, rec: L.def.activated[1] });
+    check(ex ? 'Hill Giant with an aegis counter in exile: worth something' : 'Hill Giant in exile with no counter: worth nothing', ex ? v > 0 : v <= 0, v);
+    if (ex) { H.activate('me:Livio, Oathsworn Sentinel', 1); check('Hill Giant returned', H.bf('me').some(x => x.replace('(T)', '') === 'Hill Giant'), [H.bf('me'), H.z('me', 'exile')]); }
+  }
+});
+
+row('a station ability the data gives as its reminder words only ("… Station only as a sorcery.") is station: U.S.S. Enterprise-D, Galaxy-Class stations with the sick Grizzly Bears, never with a 0-power Ornithopter (v, mix737 g8)', () => {
+  const H = table(['U.S.S. Enterprise-D, Galaxy-Class', 'Grizzly Bears', 'Ornithopter', 'Mountain x10']); const g = H.G('me');
+  const s = H.put('me:U.S.S. Enterprise-D, Galaxy-Class'); s.sick = false; const b = H.put('me:Grizzly Bears'); b.sick = true; const o = H.put('me:Ornithopter'); o.sick = true;
+  const rec = s.def.activated.find(r => /charge counters equal to its power/.test((r.a || r).text || '')); g.phase = 'main1';
+  const p = g.activatable(s, rec);
+  check('first: taps Grizzly Bears', !!p && [].concat(p.tapOther || []).includes(b), p && [].concat(p.tapOther || []).map(x => x.def.name));
+  b.tapped = true;
+  check('with only the 0-power Ornithopter left: not activatable', !g.activatable(s, rec), (g.activatable(s, rec) || {}).tapOther);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

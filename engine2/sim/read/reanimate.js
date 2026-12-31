@@ -1004,6 +1004,10 @@ function classify(e, rd, w, at, def, a) {
   if (e.zone_from === 'exile' && rd.obj === 'that' && a && a.trigger && a.trigger.event === 'exiled' && rd.to === 'battlefield') { rd.form = 'evt'; rd.fromExile = true; return; }
   if (e.zone_from === 'exile' || rd.obj === 'exiled') {
     rd.form = 'blink'; rd.mine = rd.control === 'you';
+    // (v, mix731 g5: Livio, Oathsworn Sentinel's "Return all exiled cards with aegis counters on them to the battlefield under their
+    // owners' control", activated with none and never returning one): every card in any exile with a counter of that kind (rd.ctrOn;
+    // effects.js blink), not the cards an exile before it took
+    { const km = rd.all && /^exiled cards with ([a-z]+) counters on them$/.exec(rd.what || ''); if (km) rd.ctrOn = km[1]; }
     if (/^put all cards from the pile of your choice onto the battlefield under your control$/.test(rd.words || '')) { rd.pile = true; rd.mine = false; }   // T326 (Boneyard Parley: effects.js runList 'opp_piles')
     // T215 (silent fault: Asmodeus, Safe Haven …): "return all / each card(s) exiled with <this permanent>" with no exile before it in
     // the same ability is not a blink's second half: every card in exile its source exiled (o.exiledWith), wherever it went in

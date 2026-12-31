@@ -21034,6 +21034,8 @@ function withCountersOf(g, ctx, rd) {
   // the counters are in the return's own words, no op after it (rd.counters)
   return rd && rd.counters ? { e: null, kind: Object.keys(rd.counters)[0], n: 0, map: rd.counters } : null;
 }
+/** Every card in any player's exile with a counter of this kind on it (read/reanimate.js rd.ctrOn). */
+function exiledWithCounter(g, kind) { return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[kind] || 0) > 0)); }
 function gyReturn(g, e, ctx) {
   const rd = rdGy(e, ctx);
 
@@ -21597,7 +21599,8 @@ function gyReturn(g, e, ctx) {
       }
       const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
       const withSrc = rd.withSrc && ctx.src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!rd.withKind || o.def.types.has(rd.withKind)))) : null;   // (T326 rd.withKind) T215: "all cards exiled with <this>"
-      const back = rd.pile ? (ctx.pileTake || []).filter(o => o.zone === 'exile') : (rd.others ? (ctx.exiledOthers || []) : (withSrc || hid || ctx.exiled || [])).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));   // (T326 rd.pile, Boneyard Parley: every card of the chosen pile, under your control)
+      const ctrOn = rd.ctrOn ? exiledWithCounter(g, rd.ctrOn) : null;   // (v: read/reanimate.js rd.ctrOn, Livio)
+      const back = rd.pile ? (ctx.pileTake || []).filter(o => o.zone === 'exile') : (rd.others ? (ctx.exiledOthers || []) : (withSrc || ctrOn || hid || ctx.exiled || [])).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));   // (T326 rd.pile, Boneyard Parley: every card of the chosen pile, under your control)
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
       const stoleAs = new Map();
@@ -27506,6 +27509,10 @@ function estimate(g, list, ctx) {
         // online b17 (Getaway Glamer's "Exile target nontoken creature. Return it … at the beginning of the next end step." chosen beside
         // its destroy mode, on the same creature): the return of a card an earlier step of this list exiled is the end of a blink, not a
         // reanimation; the creature comes back to whoever had it (worth something only when it is surely one of ours)
+        // (v, mix731 g5: Livio's return of "all exiled cards with aegis counters on them" activated with none in exile): worth the cards
+        // of ours it brings back, nothing with none
+        if ((e.op === 'reanimate' || e.op === 'return_from_gy') && e.zone_from === 'exile' && (() => { const r = rdGy(e, ctx || {}); return r && r.form === 'blink' && r.ctrOn; })()) {
+          const k = exiledWithCounter(g, rdGy(e, ctx || {}).ctrOn).filter(o => !o.home || o.home === g).length; if (!k) break; v += 3; break; }
         if (e.op === 'reanimate' && e.zone_from === 'exile' && (!e.target || (!e.target.n_targets && !e.target.object && (e.target.who === 'owner' || e.target.who === 'you')))) { const ex = (list || []).slice(0, (list || []).indexOf(e)).find(x => x && x.op === 'exile' && x.target && x.target.n_targets);
           // (u mix447 g4: Elrond, Moon-Reader's "Exile up to two other target nonland permanents you control. Return those cards …"
           // activated three times running for 7 mana each, nothing of ours worth a blink, none chosen): an "up to" blink of ours is
