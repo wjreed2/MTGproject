@@ -2100,8 +2100,11 @@ function makePilot(options) {
       && e.target.object && e.target.object.all && (e.target.object.types || []).includes('land') && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && g.table && g.table.active === g && !g._ritual && g.you) {
       const sp = ctx.src, lands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isLandObj && g.isLandObj(o)).length;
       const left = g.available() - (sp.def.mv || 0), after = left + lands, mvOf = o => (o.def.mv || 0) + (o.isCommander ? 2 * (g.you.commanderCasts || 0) : 0);
+      // (tw a909 game 3: on turn 2 with Healing Grace, an instant the pilot holds for a reply, the only card in reach): an instant or
+      // flash card is not what a main-phase ritual is cast for
+      const held = o => { try { return isInstant(o.def); } catch (_) { return false; } };
       g._ritual = true; let buys = true;
-      try { buys = g.you.hand.filter(o => o !== sp && o.def && !o.def.isLand && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []).some(o => mvOf(o) > left && mvOf(o) <= after); }
+      try { buys = g.you.hand.filter(o => o !== sp && o.def && !o.def.isLand && !held(o) && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []).some(o => mvOf(o) > left && mvOf(o) <= after); }
       catch (_) { buys = true; } finally { g._ritual = false; }
       if (!buys) return true; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;

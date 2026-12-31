@@ -2461,6 +2461,12 @@ row('Rain of Filth', () => {
     if (sw > 1) check('four Swamps and a Craw Wurm drawn (its mana reaches the Wurm): cast', cast, log);
     else check('one Swamp, only Demonic Tutor: held', !cast, log);
   }
+  // tw a909 game 3 (Rain of Filth cast on turn 2 with Healing Grace, an instant held for a reply, the only card in reach): held
+  { const { log } = turn(['Rain of Filth', 'Healing Grace', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 1); H.put('me:Rain of Filth', 'hand'); H.put('me:Healing Grace', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    check('one Swamp, only the instant Healing Grace: held', !log.some(l => /cast Rain of Filth/.test(l)), log); }
 });
 
 console.log('A search of our library for a card type it holds none of is not cast (a891 game 19: Fabricate cast after Skyship Weatherlight exiled every artifact: "finds nothing")');
