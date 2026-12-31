@@ -335,6 +335,11 @@ function pitchCast(g, o) {
     substPay.push({ part, objs });
     if (part.mvX) info.x = objs[0].def.mv || 0;
   }
+  // (a839 g34: Downhill Charge cast by sacrificing the one Mountain, "target creature gets +X/+0 …, where X is the number of
+  // Mountains you control": +0): a spell whose amount counts a land/creature type we control is not paid for with the last of them
+  { const xm = /\bwhere x is the number of ([a-z]+?)s you control\b/i.exec(o.def.text || '');
+    if (xm) { const t = xm[1].toLowerCase(), gone = new Set(substPay.filter(p => p.part.kind === 'sacrifice').flatMap(p => p.objs));
+      if (gone.size && [...gone].some(c => F.hasSub(g, c, t)) && !g.bf.some(x => (x.home || g) === g && !gone.has(x) && F.hasSub(g, x, t))) return null; } }
   return Object.assign(info, { substPay, substText: sb.text });
 }
 /** A creature's own "{mana}: This creature gets +N/+M until end of turn" (no tap, no other cost): a self pump. */

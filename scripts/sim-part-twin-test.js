@@ -3772,5 +3772,16 @@ row('Coat of Arms', () => {
   check('the opponent\'s Lion dies: my Lions are 4/3, the changeling 4/4', c.mine.join() === '4/3,4/3' && c.out === '4/4' && c.orn === '1/3', c);
 });
 
+console.log('"You may sacrifice a Mountain rather than pay …", "where X is the number of Mountains you control" (a839 g34)');
+row('Downhill Charge', () => {
+  const { pitchCast } = require('../engine2/sim/pilot');
+  for (const n of [1, 2]) {
+    const H = table(['Downhill Charge', 'Hill Giant', 'Mountain x20']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', n); H.put('me:Hill Giant'); const dc = H.find('me:Downhill Charge'); g.move(dc, 'hand');
+    const pc = pitchCast(g, dc);
+    check(n === 1 ? 'the one Mountain is not sacrificed for +0/+0' : 'with two Mountains it may be paid by sacrificing one (+1/+0)', n === 1 ? !pc : !!pc, pc && pc.substPay && pc.substPay.map(p => p.objs.map(o => o.def.name)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
