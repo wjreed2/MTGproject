@@ -1598,5 +1598,14 @@ row("Lifestream's Blessing", () => {
   }
 });
 
+console.log("Nature's Rhythm is not cast when no creature card in the library costs X or less for the X it can pay (a3672 game 23: X=1 for three mana, no creature of mana value 1 or less in the deck: nothing found)");
+row("Nature's Rhythm", () => {
+  for (const elf of [false, true]) {
+    const { log } = turn(["Nature's Rhythm", 'Craw Wurm', 'Forest x20'].concat(elf ? ['Llanowar Elves'] : []), ['Plains x8'], (H) => { puts(H, 'me', 'Forest', 3); H.put("me:Nature's Rhythm", 'hand'); });
+    const cast = log.some(l => /cast Nature's Rhythm/.test(l));
+    check(elf ? 'Llanowar Elves in the library: cast, found' : 'only Craw Wurm: not cast', elf ? cast && log.some(l => /searches library: 1 card/.test(l)) : !cast, log.filter(l => /Rhythm|search/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
