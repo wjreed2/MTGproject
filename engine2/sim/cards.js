@@ -2034,6 +2034,13 @@ function finishDef(def) {
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
+    // (a349, Vigorous Charge: "Target creature gains trample until end of turn. Whenever that creature deals combat damage this turn, if
+    // this spell was kicked, you gain life equal to that damage." filed as a gain_life whose condition is the trigger's head): the kicked
+    // spell's turn-long trigger on the creature it aimed at (read/grant_ability.js turn_trigger, bound 'that')
+    { const es = a.effects || [], ix = es.findIndex(x => x && x.op === 'gain_life' && x.condition && /^whenever that creature deals combat damage this turn, if this spell was kicked$/i.test(String(x.condition.text || '').trim()));
+      if (a.kind === 'static' && ix > 0 && /\byou gain life equal to that damage\.?$/i.test(String(a.text || '').trim()) && es.slice(0, ix).some(x => x && x.target && x.target.n_targets))
+        a.effects = es.slice(0, ix).concat([{ op: 'branch', condition: { text: 'if this spell was kicked' }, sub: [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], text: 'that creature' } }, duration: 'eot', granted: { kind: 'triggered', event: 'deal_combat_damage' },
+          sub: [{ op: 'gain_life', n: { kind: 'variable', formula: 'that much' }, target: { who: 'you' } }], text: 'Whenever that creature deals combat damage this turn, you gain that much life.' }] }], es.slice(ix + 1)); }
     // e3e415 (Seek): "Search target opponent's library for a card and exile it. You gain life equal to its mana value. Then that
     // player shuffles." filed as one search_library effect of the last sentence's words: the search (read/search_library.js reads the
     // first sentence), then the life (its mana value: the exiled card, ctx.last; as The Aesir Escape Valhalla's data has it)

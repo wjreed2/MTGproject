@@ -1462,5 +1462,16 @@ row("Drizzt Do'Urden", () => {
   g.move(d, 'graveyard'); H.settle();
   check('Drizzt itself dies: no gap', H.skips().length === 0, H.skips());
 });
+console.log('Vigorous Charge kicked: "Whenever that creature deals combat damage this turn, … you gain life equal to that damage" (a349: a "life amount" gap)');
+row('Vigorous Charge', () => {
+  for (const kick of [false, true]) {
+    const H = table(['Grizzly Bears', 'Vigorous Charge', 'Craw Wurm', 'Plains x8', 'Forest x8', 'Hill Giant']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Forest'); if (kick) H.put('me:Plains'); H.put('me:Craw Wurm'); H.put('me:Vigorous Charge', 'hand'); g.you.life = 20;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.turn('me', { main1: () => { const v = H.find('me:Vigorous Charge'); const info = g.castable(v, 'hand'); info.kicks = kick ? 1 : 0; g.cast(v, info); } });
+    check(`${kick ? 'kicked' : 'not kicked'}: Craw Wurm's 6 combat damage ${kick ? 'gains 6 life' : 'gains nothing'}, no gap`, g.you.life === (kick ? 26 : 20) && H.skips().length === 0, [g.you.life, H.skips(), H.log(/Charge|attack/, 6)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
