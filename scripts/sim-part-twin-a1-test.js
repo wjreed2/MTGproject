@@ -1473,5 +1473,17 @@ row('Vigorous Charge', () => {
     check(`${kick ? 'kicked' : 'not kicked'}: Craw Wurm's 6 combat damage ${kick ? 'gains 6 life' : 'gains nothing'}, no gap`, g.you.life === (kick ? 26 : 20) && H.skips().length === 0, [g.you.life, H.skips(), H.log(/Charge|attack/, 6)]);
   }
 });
+console.log('A "you may put a card from your hand onto the battlefield" passes over one whose enters-trigger loss takes all our life (a351 game 19: Strefan, Maurer Progenitor put Champion of Dusk in at 1 life)');
+row('Strefan, Maurer Progenitor', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Grizzly Bears', 'Strefan, Maurer Progenitor', 'Champion of Dusk', 'Swamp x8', 'Hill Giant', 'Craw Wurm', 'Savannah Lions', 'Doomed Traveler'], null, (H, g) => {
+      H.put('me:Strefan, Maurer Progenitor'); H.put('me:Champion of Dusk', 'hand');
+      for (let i = 0; i < 2; i++) { const t = g.newObj(require('../engine2/sim/cards').tokenDef({ name: 'Blood', types: 'Artifact', predefined: true }), 'battlefield'); t.isToken = true; g.bf.push(t); }
+      g.you.life = life;
+    });
+    const put = log.some(s => /put Champion of Dusk onto the battlefield/.test(s));
+    check(`${life} life: Champion of Dusk ${put ? 'put in' : 'kept in hand'}`, put === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Strefan|Champion|put/.test(s)).slice(0, 8)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

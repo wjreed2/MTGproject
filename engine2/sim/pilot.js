@@ -5280,6 +5280,10 @@ function makePilot(options) {
       let drawn = 0; const keep = [];
       for (const o of picks) {
         if (!o || !o.def || o.zone !== 'hand') { keep.push(o); continue; }
+        // (a351 g19, Strefan, Maurer Progenitor's "you may put a Vampire card from your hand onto the battlefield" at 1 life: Champion of
+        // Dusk, "you draw X cards and you lose X life, where X is the number of Vampires you control"): one whose own enters-trigger loss
+        // takes all our life stays in hand
+        { let L = 0; try { L = etbLoss(g, o); } catch (_) { L = 0; } if (L > 0 && L >= g.you.life && !lossMoot(g)) continue; }
         let own = 0; try { own = (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self) ? forcedDrawsOf(g, o.def, o).chain : 0; } catch (_) { own = 0; }
         const extra = own + (o.def.isCreature ? f.etb : 0);
         if (extra > 0 && g.you.library.length - drawn - extra < 2 * f.turn + 1) continue;
