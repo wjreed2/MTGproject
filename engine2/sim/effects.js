@@ -1674,13 +1674,6 @@ function chosenPlayer(g, e, ctx, ai) {
       const top = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((x, y) => y.game.you.life - x.game.you.life)[0];
       if (top) pick = { opp: top };
     }
-    // tw a3678 game 26 (Divest, "Target player reveals their hand. You choose an artifact or creature card from it. That player discards
-    // that card", aimed at Ultron with an empty hand): a reveal of a target player's hand, ours to pick from, names the opponent who
-    // holds the most cards
-    else if ((who === 'target_player' || who === 'target_opponent') && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && e.op === 'reveal' && e.target && e.target.object && e.target.object.zone === 'hand') {
-      const top = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((x, y) => y.game.you.hand.length - x.game.you.hand.length)[0];
-      if (top && top.game.you.hand.length) pick = { opp: top };
-    }
     // mix155 g40 (Sudden Impact and Gaze of Adamaro, "deals damage to target player equal to the number of cards in that player's
     // hand", both aimed at the opponent with the least life and no cards): a damage or life loss whose amount is counted on the
     // player it targets goes to an opponent it kills, else to the one it hits hardest
