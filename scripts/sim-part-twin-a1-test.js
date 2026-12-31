@@ -2376,6 +2376,19 @@ row('Shamanic Revelation', () => {
   }
 });
 
+console.log('"Destroy any number of target planeswalkers" with no planeswalker anywhere is not cast (a895 game 6: The Elderspell cast with none: "no planeswalker of yours to choose")');
+row('The Elderspell', () => {
+  for (const pw of [false, true]) {
+    const { H, log } = turn(['The Elderspell', 'Craw Wurm x20'], ['Chandra, Torch of Defiance', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:The Elderspell', 'hand'); if (pw) H.put('op:Chandra, Torch of Defiance');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast The Elderspell/.test(l));
+    if (pw) check('an opponent\'s Chandra: cast, destroying it', cast && H.z('op', 'graveyard').includes('Chandra, Torch of Defiance'), [log, H.z('op', 'graveyard')]);
+    else check('no planeswalker anywhere: held', !cast, log);
+  }
+});
+
 console.log('A spell whose only target is the permanent its mana plan sacrifices is held (a895 game 44: Molten Duplication paid by sacrificing Reckless Barbarian, its only target: "nothing to copy")');
 row('Molten Duplication', () => {
   for (const lands of [0, 2]) {

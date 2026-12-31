@@ -1834,6 +1834,14 @@ function makePilot(options) {
     const zero = n => { { const zw = zeroWords(n); if (zw !== null) return zw; } if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
     // (house71, Vengeful Regrowth cast with no land card in our graveyard: "Create that many 4/2 … tokens"): "that many" counts the dead step
     if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b|^that many(?: cards?)?(?: minus one)?$/i.test(String(e.n.formula || '').trim())) return true;
+    // tw a895 game 6 (The Elderspell, "Destroy any number of target planeswalkers. … two loyalty counters on it for each planeswalker
+    // destroyed this way", cast with no planeswalker anywhere): "any number of target" permanents with none on any battlefield, and
+    // a step for each one "destroyed this way" after it
+    if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.kind === 'count' && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;
+    if ((e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && !e.condition && e.target && e.target.up_to && !e.target.n_targets && e.target.object && !e.target.object.zone && !e.target.object.all
+      && (e.target.object.types || []).length && /^(?:destroy|exile|return) any number of target\b/i.test(String(e.text || '').trim()) && g.table) {
+      const f = Object.assign({}, e.target.object, { text: null });
+      if (!g.table.games.some(h => !h.eliminated && h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (() => { try { return F.matches(h, f, o, ctx && ctx.src) !== false; } catch (_) { return true; } })()))) return true; }
     // (u mix269-272: Spymaster's Vault's "Target creature you control connives X, where X is the number of creatures that died this turn"
     // activated with none dead: connive's draw of 0 is dead, so is its discard of the same 0 and the counters "for each nonland card
     // discarded this way")
