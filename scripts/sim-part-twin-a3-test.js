@@ -1565,5 +1565,14 @@ row('Refuse // Cooperate', () => {
   check('empty stack: not castable; Craw Wurm on the stack: castable', !empty && withSpell, [empty, withSpell, H.t.stack.map(it => it.obj && it.obj.def.name)]);
 });
 
+console.log('Iron Man keeps its Treasure with no artifact one mana value up in the library (a408 game 26: the new Treasure sacrificed four attacks running, every search finding nothing)');
+row('Iron Man, Titan of Innovation', () => {
+  for (const ring of [false, true]) {
+    const { log } = turn(['Hill Giant', 'Iron Man, Titan of Innovation', 'Island x20'].concat(ring ? ['Sol Ring'] : []), ['Plains x8'], (H) => { H.put('me:Iron Man, Titan of Innovation'); puts(H, 'me', 'Island', 3); });
+    const sac = log.some(l => /sacrifice Treasure/.test(l));
+    check(ring ? 'Sol Ring in the library: Treasure sacrificed, Sol Ring found' : 'no 1-mana artifact: Treasure kept', ring ? sac && log.some(l => /searches library: 1 card/.test(l)) : !sac, log.filter(l => /Treasure|search|sacrifice/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

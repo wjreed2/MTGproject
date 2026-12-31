@@ -25263,7 +25263,16 @@ function runList0(g, list, ctx) {
           if (!k) { g.note(`    ${g.name} does not collect evidence`); ctx.prevDid = false; continue; }
           ka = Object.assign({}, ka, { n: k, words: 'you may collect evidence ' + k }); ctx.x = k;
         }
-        const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+        let yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+        // tw a408 game 26 and others (Iron Man, Titan of Innovation: "you may sacrifice a noncreature artifact. If you do, search your
+        // library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value", the new Treasure given up
+        // four attacks running for a search that found nothing): the AI knows its deck list; with no card there one more than an
+        // artifact it could give up, it keeps the artifact
+        if (yes && !g.isHuman && !g.pilot.chooseMay && ka.act === 'sac' && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'search_library'
+          && /\bartifact card with mana value equal to 1 plus the sacrificed artifact'?s mana value\b/i.test(String(e.sub[0].text || ''))) {
+          const mvs = new Set(g.bf.filter(o => o.zone === 'battlefield' && !(o.home && o.home !== g) && o.def.types.has('artifact') && !(ka.nonCreature && g.isCreature(o)) && o !== ctx.src).map(o => (o.def.mv || 0) + 1));
+          if (!g.you.library.some(c => c.def && c.def.types.has('artifact') && mvs.has(c.def.mv || 0))) yes = false;
+        }
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
         if (ka.act === 'sac' && g.lastKwSac) { ctx.sacrificed = g.lastKwSac; g.lastKwSac = null; }   // c5c34c (Iron Man)
