@@ -1755,5 +1755,17 @@ row('The Elderspell', () => {
   }
 });
 
+console.log('"Draw cards equal to the sacrificed creature\'s power" is not cast giving up a creature with no power (a846 game 22: Life\'s Legacy sacrificed Birds of Paradise, 0/1, and drew nothing)');
+row("Life's Legacy", () => {
+  for (const big of [false, true]) {
+    const { g, log } = turn(["Life's Legacy", 'Birds of Paradise', 'Hill Giant x2', 'Forest x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 2); H.put('me:Birds of Paradise'); const cmd = H.put('me:Hill Giant'); cmd.isCommander = true; if (big) H.put('me:Hill Giant'); H.put("me:Life's Legacy", 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const cast = log.some(l => /cast Life's Legacy/.test(l));
+    if (big) check('with a second Hill Giant: cast, that Giant given up, three cards', cast && log.some(l => /sacrifice Hill Giant/.test(l)) && g.bf.some(o => o.isCommander) && g.you.hand.length >= 3, [log, g.you.hand.length]);
+    else check('only Birds of Paradise (0 power) and the commander: kept in hand', !cast, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

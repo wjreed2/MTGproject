@@ -1746,6 +1746,16 @@ function makePilot(options) {
       const f = Object.assign({}, e.target.object, { controller: null }); let any = true;
       try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) !== g && F.matches(o.home || g, f, o, ctx && ctx.src) !== false); } catch (_) { any = true; }
       if (!any) return true; }
+    // (a846 game 22, Life's Legacy, "As an additional cost to cast this spell, sacrifice a creature. Draw cards equal to the sacrificed
+    // creature's power.", cast giving up Birds of Paradise, 0/1, for no card; the commander the only other creature): the spell's own
+    // additional sacrifice, the creature our chooser would give up, with no power
+    if (e.op === 'draw' && e.n && e.n.kind === 'variable' && /^the sacrificed creature's power$/i.test(String(e.n.formula || '').trim())) {
+      const src = ctx && ctx.src, d0 = src && src.def;
+      const add = d0 && !d0.isPermanent && src.zone !== 'battlefield' ? ((d0.additional || []).find(c => c && c.kind === 'sacrifice' && c.what && [].concat(c.what.types || []).includes('creature'))) : null;
+      if (add && g.pilot && g.pilot.chooseSacrifice) {
+        const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o));
+        let pick = null; try { pick = cands.length ? (g.pilot.chooseSacrifice(g, cands, 1, src) || [])[0] : null; } catch (_) { pick = null; }
+        if (pick && Math.max(0, g.chars(pick).power || 0) === 0) return true; } }
     if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
