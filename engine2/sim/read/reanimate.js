@@ -146,7 +146,11 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const own = lc(e.text).replace(/\.$/, '');
+  let own = lc(e.text).replace(/\.$/, '');
+  // tw a3658 game 81 (Borg Queen, Perfection Manifest: "When Borg Queen enters, assimilate target creature card from an opponent's
+  // graveyard.", filed with the reminder's "Put it onto the battlefield under your control" as its words, "it" read as the event's):
+  // the ability's own "assimilate target … card from … graveyard" is these words
+  if (own === 'put it onto the battlefield under your control' && e.target && e.target.n_targets) { const am = /(?:^|, |\. )(assimilate target [a-z ]+? card from (?:an opponent'?s|a|your) graveyard)\.?$/.exec(lc((a && a.text) || '').replace(/\s*\([^)]*\)/g, '').trim()); if (am) own = am[1]; }
   // c5c34c (Builder's Talent): the data's copy of the level 3 trigger's return inside the "{4}{W}: Level 3" grant: the card's own
   // level_up trigger is the return (cards.js rec.minLevel; read/grant_ability.js 'class_level')
   if (!own && a && a.kind === 'activated' && /^(?:\{[^}]+\})+: level \d+\.?$/i.test(String(a.text || '').trim())) return (e.rd = { key, own, form: 'by', by: 'class_level' });

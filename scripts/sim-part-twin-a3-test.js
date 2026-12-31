@@ -1544,5 +1544,14 @@ row('Flesh // Blood', () => {
   check('Blood with Hill Giant at Serra Angel: 3 damage', sa.damage === 3, [sa.damage, H.log(/Blood|damage|target/, 8)]);
 });
 
+console.log('Borg Queen, Perfection Manifest assimilates the target creature card from an opponent\'s graveyard (a3658 game 81: its words read as the reminder\'s "put it onto the battlefield", keyword and change_type gaps)');
+row('Borg Queen, Perfection Manifest', () => {
+  const H = table(['Hill Giant', 'Borg Queen, Perfection Manifest', 'Plains x20'], ['Plains x8', 'Craw Wurm']); const g = H.G('me');
+  const cw = H.find('op:Craw Wurm'); H.G('op').move(cw, 'graveyard');
+  H.cast('me:Borg Queen, Perfection Manifest');
+  const mine = g.bf.find(o => o.def.name === 'Craw Wurm');
+  check('Craw Wurm ours with one +1/+1 counter; no gap', !!mine && ((mine.counters || {})['+1/+1'] || 0) === 1 && !H.skips().length, [!!mine, mine && mine.counters, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -15767,6 +15767,12 @@ const OPS = {
   },
   // P23: what the sentence says is read once (read/change_type.js); this reads `rd` only. layers.js applies it.
   change_type(g, e, ctx) {
+    // tw a3658 game 81 (Borg Queen, Perfection Manifest: the reminder's "It's a Borg artifact creature and loses all other creature types."
+    // filed as its own step after the assimilate, which made the card a Borg already: effects.js reanimate rd.assimilate)
+    if (/^it'?s a borg artifact creature and loses all other creature types\.?$/i.test(String(e.text || '').trim())) {
+      const sib = ((ctx.triggerRec && ctx.triggerRec.a) || (ctx.rec && ctx.rec.a) || {}).effects || [];
+      if (sib.some(x => x && x !== e && (x.op === 'reanimate' || x.op === 'return_from_gy') && x.rd && x.rd.assimilate)) return !ctx.announcing;
+    }
     if (e.rdPrepHost) { if (ctx.announcing) return false;   // twin a5 (Infinite Coursework): "It becomes unprepared": the enchanted creature
       const o = ctx.src && ctx.src.attachedTo; if (!o || o.zone !== 'battlefield' || !o.prepared) return false; o.prepared = false; (o.home || g).dirty(); g.note(`    ${o.def.name} becomes unprepared`); return true; }
     // e3e415 (Biblioplex Tomekeeper, read/keyword.js e.rdPrepT): "Target creature becomes prepared / unprepared" (722.3a): any creature
