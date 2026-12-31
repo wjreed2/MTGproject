@@ -4737,7 +4737,8 @@ function makePilot(options) {
         // (a563 g9, Viscid Lemures' "{0}: This creature gets -1/-0 and gains swampwalk until end of turn" activated twenty times a turn,
         // to -1 power): on itself only, a keyword it already has and no pump up gains it nothing
         if (effs.length && effs.every(e => e && (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
-          && effs.every(e => e.op === 'pump' ? !(+((e.pump || {}).p) > 0) && !(+((e.pump || {}).t) > 0) : !!e.keyword && (() => { try { return g.hasKw(obj, String(e.keyword).toLowerCase()); } catch (_) { return false; } })())) continue;
+          && effs.some(e => e.op === 'grant_keyword')   // (house mix465: Charix's "+X/-X" alone is a pump, an X amount is not "nothing up")
+          && effs.every(e => e.op === 'pump' ? [(e.pump || {}).p, (e.pump || {}).t].every(v => v == null || v === '' || (/^[+-]?\d+$/.test(String(v).trim()) && +v <= 0)) : !!e.keyword && (() => { try { return g.hasKw(obj, String(e.keyword).toLowerCase()); } catch (_) { return false; } })())) continue;
         if (effs.every(pumpLike) && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
         // a303 game 57 (Mishra's Factory's "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn" activated every turn with
         // no Assembly-Worker creature out): a targeted pump with no creature it could target does nothing
