@@ -1735,7 +1735,9 @@ function chosenPlayer(g, e, ctx, ai) {
     // them (the default opponent while it has any)
     else if ((who === 'target_opponent' || who === 'target_player') && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && hitsEachOfPlayer(e)) {
       const f = Object.assign({}, e.target.object, { all: null, controller: null });
-      const worth = o => { const h = o && o.game; if (!h) return 0; try { return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && F.matches(h, f, x, ctx && ctx.src)).reduce((n, x) => n + 1 + (h.isCreature(x) ? Math.max(0, h.chars(x).power) / 2 : 0), 0); } catch (_) { return 0; } };
+      // (v, mix453 g13: Sleep, "Tap all creatures target player controls …", aimed at the opponent whose creatures were all tapped and
+      // stunned while another had an untapped blocker): a tap of each counts only what is untapped
+      const worth = o => { const h = o && o.game; if (!h) return 0; try { return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !(e.op === 'tap' && x.tapped) && F.matches(h, f, x, ctx && ctx.src)).reduce((n, x) => n + 1 + (h.isCreature(x) ? Math.max(0, h.chars(x).power) / 2 : 0), 0); } catch (_) { return 0; } };
       const o0 = g.targetOpp();
       const os = o0 && worth(o0) > 0 ? [] : g.livingOpps().filter(o => worth(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => worth(b) - worth(a));
       pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
@@ -27257,6 +27259,13 @@ function estimate(g, list, ctx) {
       && (list || []).slice(0, (list || []).indexOf(e)).every(x => x && (x.op === 'damage' || x.op === 'gain_life' || x.op === 'lose_life' || x.op === 'drain'))) {
       let q = null; try { q = F.quantity(g, e.n, Object.assign({}, ctx || {}), null); } catch (_) { q = null; }
       if (q === 0) continue;
+      // (v, mix561 g17: Stern Judge's "{T}: Each player loses 1 life for each Swamp they control" tapped every turn with no Swamp out): a loss
+      // or damage to each player / opponent counted on what each of them controls is nothing when it counts none for every opponent
+      const w = e.target && e.target.who;
+      if (q == null && e.op !== 'gain_life' && (w === 'each_player' || w === 'each_opponent') && g.livingOpps) {
+        let qs = null; try { qs = g.livingOpps().map(o => F.quantity(g, e.n, Object.assign({}, ctx || {}, { tpNow: { opp: o } }), null)); } catch (_) { qs = null; }
+        if (qs && qs.length && qs.every(x => x === 0)) continue;
+      }
     }
     // d301 game 73 (Ram Through: "Target creature you control deals damage equal to its power to target creature you don't control. If the
     // creature you control has trample, excess damage is dealt to that creature's controller instead", Llanowar Elves at a 1/3): a bite is
@@ -27576,6 +27585,10 @@ function estimate(g, list, ctx) {
         if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break; }
       case 'pump': case 'put_counter': case 'extra_combat': {
         if (e.op === 'extra_combat' && g.bf && !ownCreatures(g, list)) break;   // (the same: an additional combat with no creature of ours)
+        // (v, mix568 g10: Collective Effort cast for "Put a +1/+1 counter on each creature target player controls" alone, with no creature
+        // of ours): +1/+1 counters on each creature of a target player, the player we would choose being ourselves, are nothing with none
+        if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1' && e.target && e.target.who === 'target_player' && e.target.object && e.target.object.all && !e.target.object.controller && !e.target.object.zone
+          && (e.target.object.types || []).includes('creature') && g.bf && !ownCreatures(g, list)) break;
         // (u301 game 73, Relentless Assault on turn 3 with only a Dryad Arbor played that turn: none of ours could attack in it)
         if (e.op === 'extra_combat' && g.bf && !(list || []).some(x => x && x.op === 'create_token')) {
           const untaps = (list || []).some(x => x && x.op === 'untap');

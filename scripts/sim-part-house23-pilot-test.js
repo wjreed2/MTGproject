@@ -4897,6 +4897,47 @@ row('a skip of our own next turn costs what an extra turn gives: Chronatog\'s "+
   check('Chronatog not activated', !did(log, /activate Chronatog/), log.slice(0, 8));
 });
 
+row('a tap of each creature target player controls goes to an opponent with an untapped one: Sleep taps Runeclaw Bear, not the tapped and stunned Hill Giant (v, mix453 g13)', () => {
+  const H = mk({ me: ['Sleep', 'Craw Wurm', 'Island x8', 'Plains x8'], op: ['Hill Giant', 'Plains x8'], op2: ['Runeclaw Bear', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  for (let i = 0; i < 3; i++) { H.put('me:Island'); H.put('me:Plains'); }
+  H.put('me:Craw Wurm').sick = false; const hg = H.put('op:Hill Giant'); hg.tapped = true; hg.counters = { stun: 2 }; H.put('op2:Runeclaw Bear'); H.G('op').you.life = 5;
+  g.move(g.you.library.find(o => nm(o) === 'Sleep'), 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 9999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) }); const log = H.log(/./, 9999).slice(n0).map(s => s.trim());
+  check('Sleep taps Runeclaw Bear', !did(log, /cast Sleep/) || did(log, /tap op2's Runeclaw Bear$/), log.slice(0, 8));
+});
+
+row('a destroy mode finds nothing in an indestructible creature: Spectacular Tactics does not choose "destroy target creature with power 4 or greater" with only a Darksteel Plated Craw Wurm (v, mix412 g23)', () => {
+  for (const plate of [true, false]) {
+    const { log } = turn(['Spectacular Tactics', 'Hill Giant', 'Plains x8'], ['Craw Wurm', 'Darksteel Plate', 'Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Hill Giant').sick = false; const w = H.put('op:Craw Wurm'); const p = H.put('op:Darksteel Plate'); if (plate) p.attachedTo = w; H.settle(); g.move(g.you.library.find(o => nm(o) === 'Spectacular Tactics'), 'hand'); });
+    check(plate ? 'no destroy mode at an indestructible Craw Wurm' : 'a plain Craw Wurm is destroyed', did(log, /destroy op's Craw Wurm|choosing mode 2 of 2/) === !plate, log.slice(0, 10));
+  }
+});
+
+row('a self pump the data aims "at it or itself" (or_self, n_targets 1) is the untargeted self pump the gates read: Shade of Trokair is pumped only once blocks are known (v, mix561 g1)', () => {
+  for (const alone of [true, false]) {
+    const { log } = turn(['Shade of Trokair', 'Plains x10'], ['Craw Wurm x2', 'Plains x8'], H => { lands(H, 8, 'Plains'); H.put('me:Shade of Trokair').sick = false; H.put('op:Craw Wurm'); H.put('op:Craw Wurm'); if (alone) H.G('op2').eliminated = true; });
+    const a = log.findIndex(s => /\] attack with /.test(s)), p = log.findIndex(s => /activate Shade of Trokair/.test(s));
+    check(alone ? 'two Craw Wurms in the way: no pump before combat' : 'an open opponent: pumped after blocks', p < 0 ? alone || a < 0 : a >= 0 && p > a, log.slice(0, 8));
+  }
+});
+
+row('a loss to each player counted on what each controls is nothing when it counts none for any opponent: Stern Judge is not tapped with no Swamp out (v, mix561 g17)', () => {
+  for (const sw of [false, true]) {
+    const { log } = turn(['Stern Judge', 'Plains x10'], ['Swamp x4', 'Plains x8'], H => { lands(H, 3, 'Plains'); H.put('me:Stern Judge').sick = false; if (sw) { H.put('op:Swamp'); H.put('op:Swamp'); } });
+    check(sw ? 'two Swamps of theirs: activated' : 'no Swamp anywhere: not activated', did(log, /activate Stern Judge/) === sw, log.slice(0, 8));
+  }
+});
+
+row('+1/+1 counters on each creature target player controls are nothing with no creature of ours: Collective Effort is held beside our own Rhystic Study (v, mix568 g10)', () => {
+  for (const mine of [false, true]) {
+    const { log } = turn(['Collective Effort', 'Rhystic Study', 'Hill Giant', 'Plains x10'], ['Grizzly Bears', 'Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Rhystic Study'); H.put('op:Grizzly Bears'); if (mine) H.put('me:Hill Giant').sick = false; g.move(g.you.library.find(o => nm(o) === 'Collective Effort'), 'hand'); });
+    check(mine ? 'with Hill Giant: cast' : 'no creature of ours: held', did(log, /cast Collective Effort/) === mine, log.slice(0, 8));
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

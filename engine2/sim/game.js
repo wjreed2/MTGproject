@@ -9907,7 +9907,10 @@ class Game {
         // "in your graveyard" when the data's filter names no controller
         // (tw a99 game 22, Mizzix's Mastery: "target card that's an instant or sorcery from your graveyard": an apostrophe in the words)
         const ownWords = !f.controller && /\btarget [^.]*?\bcards? (?:[a-z' ]+ )?(?:in|from) your graveyard\b/i.test(String(e.text || '')) && !/\bopponent'?s? graveyard|\ba graveyard\b/i.test(String(e.text || ''));
-        const gys = own || ownWords ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
+        // (v, mix520 g15: Daily Bugle Reporters' "Return target creature card with mana value 2 or less from your graveyard" chosen over its
+        // counters with our graveyard empty, an opponent's holding a 2-drop): read/reanimate.js's own reading of whose graveyard
+        const rdOwn = !f.controller && !own && !ownWords && (e.op === 'return_from_gy' || e.op === 'reanimate') && (() => { try { const r = e.rd && e.rd.gy && e.rd.form ? e.rd : require('./read/reanimate').readIn(Object.assign({}, e, { rd: undefined }), null, obj && obj.def); return !!r && r.gy && r.targeted && r.obj === 'pick' && r.from === 'you'; } catch (_) { return false; } })();
+        const gys = own || ownWords || rdOwn ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
         const mvX = e.op === 'play_from_zone' && this._runX != null && /\bcard with mana value x from a graveyard\b/i.test(String(e.text || '')) ? this._runX : null;   // (T326 day A: Halo Forager, read/play_from_zone.js mvX)
         const gyFit = gys.flat().filter(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })());
         if (gyFit.length < (o2 && o2.count ? targetsNeeded(e, o2.words) : 1)) return false;

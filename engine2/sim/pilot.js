@@ -337,10 +337,21 @@ function pitchCast(g, o) {
   return Object.assign(info, { substPay, substText: sb.text });
 }
 /** A creature's own "{mana}: This creature gets +N/+M until end of turn" (no tap, no other cost): a self pump. */
+// (v, mix561 g1: Shade of Trokair's "{W}: This creature gets +1/+1 until end of turn", filed with an or_self target of n_targets 1, pumped
+// eight times before a combat it never attacked in): a pump or keyword the data aims at "it or itself" whose own words name the creature
+// itself is the untargeted self pump the activation gates read (one stable copy per effect)
+const SELF_AIMED = new WeakMap();
+function selfAimed(e, obj) {
+  if (!e || (e.op !== 'pump' && e.op !== 'grant_keyword') || !e.target || e.target.n_targets !== 1 || !e.target.object || !e.target.object.or_self || e.target.object.all
+    || (e.target.object.types || []).length || e.target.object.controller || !selfSubject(e.text, obj)) return e;
+  let x = SELF_AIMED.get(e); if (!x) { x = Object.assign({}, e, { target: undefined }); SELF_AIMED.set(e, x); }
+  return x;
+}
 function selfPumpOnly(a, obj, effs) {
   const c = a && a.cost; if (!c || !c.mana || c.tap || c.untap || c.sacrifice || c.discard || c.life || c.exile || c.other) return false;
   if (!/^(?:\{[0-9wubrgc]\})+:\s*(?:this creature|~|[a-z][a-z' ,-]*?) gets \+\d+\/\+\d+ until end of turn\.?$/i.test(String(a.text || '').trim())) return false;
-  return effs.length === 1 && effs[0].op === 'pump' && !effs[0].target && selfSubject(a.text, obj);
+  const e0 = effs.length === 1 ? selfAimed(effs[0], obj) : null;
+  return !!e0 && e0.op === 'pump' && !e0.target && selfSubject(a.text, obj);
 }
 /** Hard to block now: flying / shadow / horsemanship / menace / trample / unblockable, or no opponent with an untapped creature. */
 function evasiveNow(g, obj) {
@@ -4356,7 +4367,7 @@ function makePilot(options) {
       if (!recs.length) continue;
       for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
-        const effs = a.effects || [];
+        const effs = (a.effects || []).map(e => selfAimed(e, obj));
         // (a365 g24, Inferno of the Star Mounts, "{R}: … gets +1/+0 until end of turn. When its power becomes 20 this way, it deals 20 damage
         // to any target", pumped from 9 to 15 after combat with nothing left to hit): a pump past combat that the mana on hand cannot carry
         // to the number its reflexive trigger waits for does nothing that lasts
@@ -6712,7 +6723,9 @@ function makePilot(options) {
       // (mix384 g1, Will of the Mardu with both modes free: "deals damage to target creature" taken onto our own creature with no
       // opponent's creature left: damage to one target permanent counts as removal here)
       const deadRemoval = o => { const x = [].concat(o)[0]; if (M.against || !x || !(REMOVAL_OPS.has(x.op) || (x.op === 'damage' && x.target && x.target.object && (x.target.object.types || []).length && !/\b(?:player|opponent|any target)\b/i.test(String(x.text || '')))) || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || (x.zone_from && x.zone_from !== 'battlefield') || !g.foreignBf) return false;
-        const f = Object.assign({}, x.target.object, { controller: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && F.matches(p.home || g, f, p, ctx && ctx.src) && effects.legalTarget(g, p, { src: ctx && ctx.src }); } catch (_) { return true; } }); };
+        // (v, mix412 g23: Spectacular Tactics' "Destroy target creature with power 4 or greater" chosen with only an indestructible Hyperion,
+        // Supreme Hero of theirs to take): a destroy finds nothing in an indestructible permanent
+        const f = Object.assign({}, x.target.object, { controller: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && !(x.op === 'destroy' && (p.home || g).hasKw(p, 'indestructible')) && F.matches(p.home || g, f, p, ctx && ctx.src) && effects.legalTarget(g, p, { src: ctx && ctx.src }); } catch (_) { return true; } }); };
       // tw a210 game 16 (Jeska's Will: "Add {R} for each card in target opponent's hand" chosen over "Exile the top three cards of your
       // library. You may play them this turn", with only Stroke of Genius, a blue spell, in hand: seven red mana spent on nothing): a mode
       // that only adds mana is worth nothing when there is another and no card in hand (nor the commander) it would let us cast now

@@ -3681,5 +3681,16 @@ row('Tide of War: a block flips a coin; won, the blocker is sacrificed; lost, th
   check('both outcomes seen', seen.size === 2, [...seen]);
 });
 
+// (v, mix520 g15) a mode returning "target creature card ... from your graveyard" (data who 'any', no controller) needs a card in OUR
+// graveyard (read/reanimate.js from 'you'): an opponent's 2-drop there does not make it legal
+row('Daily Bugle Reporters: "from your graveyard" mode legal only with a fitting card in our own graveyard', () => {
+  for (const mine of [false, true]) {
+    const H = table(['Daily Bugle Reporters', 'Grizzly Bears', 'Plains x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    H.put('op:Grizzly Bears', 'graveyard'); if (mine) H.put('me:Grizzly Bears', 'graveyard');
+    const d = H.put('me:Daily Bugle Reporters', 'hand'); const e = d.def.triggers[0].a.effects[0];
+    check(mine ? 'legal with our own Grizzly Bears there' : 'not legal with only the opponent\'s', !!g.targetsAvailable(e.modes.options[1], d, { words: e.modes.options[1][0].text }) === mine, H.bf('me'));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
