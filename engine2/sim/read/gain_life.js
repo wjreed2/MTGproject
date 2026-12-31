@@ -169,9 +169,10 @@ function modOf(at) {
   // T326 (Rain of Gore): "If a spell or ability would cause its controller to gain life, that player loses that much life instead":
   // every player's gain from a spell or an ability (not lifelink: Game#lifeMods info.link)
   if (/^if a spell or ability would cause its controller to gain life, that player loses that much life instead\.?$/.test(t)) return { mod: { on: 'gain', whose: 'all', lose: true, spellOnly: true } };
-  const m = /^if (you|an opponent|a player) would (gain|lose) life( during your turn)?( while you have (\w+) or less life)?, (.+?)\.?$/.exec(t);
+  const m = /^if (you|an opponent|a player|enchanted player) would (gain|lose) life( during your turn)?( while you have (\w+) or less life)?, (.+?)\.?$/.exec(t);
   if (!m) return { unread: 'life replacement: ' + t.slice(0, 70) };
-  const whose = m[1] === 'you' ? 'you' : m[1] === 'an opponent' ? 'opps' : 'all', on = m[2] === 'gain' ? 'gain' : 'loss';
+  // (a3636, Selenia's Curse: "If enchanted player would lose life, they lose twice that much life instead": the player the Aura enchants, Game#lifeMods)
+  const whose = m[1] === 'you' ? 'you' : m[1] === 'an opponent' ? 'opps' : m[1] === 'enchanted player' ? 'enchanted' : 'all', on = m[2] === 'gain' ? 'gain' : 'loss';
   const mod = { on, whose };
   if (m[3]) mod.yourTurn = true;
   if (m[4]) { const n = numOf(m[5]); if (n == null) return { unread: 'life replacement: ' + t.slice(0, 70) }; mod.lifeAtMost = n; }
@@ -191,7 +192,8 @@ function mods(def) {
   if (def._lifeMods) return def._lifeMods;
   const out = [];
   for (const r of def.replacements || []) { const a = r && (r.a || r); for (const e of (a && a.effects) || []) if (e && LIFE_OPS.has(e.op) && e.rd && e.rd.form === 'replace' && e.rd.mod) out.push(e.rd.mod);
-    if (a && /^if you would gain life, draw that many cards instead\.?$/i.test(String(a.text || '').trim())) out.push({ on: 'gain', whose: 'you', draw: true }); }   // T326 (Nefarious Lich: Game#gainLife draws)
+    if (a && /^if you would gain life, draw that many cards instead\.?$/i.test(String(a.text || '').trim())) out.push({ on: 'gain', whose: 'you', draw: true }); }
+  if (def.tokLifeMod) { const r = modOf(def.tokLifeMod); if (r && r.mod) out.push(r.mod); }   // a3636 (Selenia's Curse: cards.js tokenDef)   // T326 (Nefarious Lich: Game#gainLife draws)
   Object.defineProperty(def, '_lifeMods', { value: out, enumerable: false, configurable: true });
   return out;
 }

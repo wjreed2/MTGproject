@@ -7969,6 +7969,9 @@ const OPS = {
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     const made = makeTokens(g, def, n, rd, ctx, n);
+    // a3636 (Selenia's Curse): an Aura token "attached to target opponent" enchants the opponent chosen as the ability went on the stack
+    if (rd.attachOpp && made > 0) { const tp = ctx.tpPick && ctx.tpPick.get(e), P = tp && tp.opp && !tp.opp.dead && tp.opp.game && !tp.opp.game.eliminated ? tp.opp.game : null;
+      for (const o of ctx.last || []) if (o && o.isToken && o.def.isAura) { if (P) { o.enchantsPlayer = P; if (g.table) g.table.curses = true; g.note(`    ${o.def.name} enters attached to ${P.name}`); } } g.dirty(); }
     // e2 (Furygale Flocking, read/repeat_for_each.js attackEachOpp): each opponent's share attacks that player this turn if able
     if (rd.attackEachOpp && made > 0 && g.table) { const ops = g.livingOpps(), per = ops.length ? Math.max(1, Math.round(ctx.last.length / ops.length)) : 0;
       ctx.last.forEach((o, i) => { const p = ops[Math.min(ops.length - 1, Math.floor(i / per))]; if (p && p.game) o.attackAt = { game: p.game, key: g.table.turnId(), combat: null, by: cardName(ctx) }; }); }

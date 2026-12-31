@@ -1409,5 +1409,14 @@ row('Central Elevator // Promising Stairs', () => {
   check('cast as Promising Stairs: no gap, no win', H.log(/cast .*Promising Stairs/, 9).length > 0 && !H.skips().some(s => /Promising Stairs/.test(s)) && !g.over, [H.skips(), H.log(/Elevator|Stairs/, 6)]);
 });
 
+console.log('Selenia\'s Curse is made by Selenia\'s controller, attached to the target opponent, and doubles that player\'s life loss; no gap (a3636: "token ability: enchant player …" gap, the opponent made the token)');
+row('Selenia, the Cursed Heart', () => {
+  const H = table(['Selenia, the Cursed Heart', 'Mountain x20']); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const s = H.put('me:Selenia, the Cursed Heart'); H.t.active = g; g.phase = 'main1'; g.move(s, 'graveyard'); H.settle();
+  const c = g.bf.find(o => o.def.name === "Selenia's Curse"), P = c && c.enchantsPlayer, Q = P === op ? op2 : op;
+  const l0 = [P && P.you.life, Q.you.life]; if (P) P.loseLife(3); Q.loseLife(3);
+  check('ours, on an opponent; that player loses 6 for 3, the other 3; no gap', !!c && !!P && P !== g && P.you.life === l0[0] - 6 && Q.you.life === l0[1] - 3 && !H.skips().length, [!!c, P && P.name, P && P.you.life, Q.you.life, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

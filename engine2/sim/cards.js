@@ -3919,6 +3919,10 @@ function tokenDef(spec) {
   if (/\bthis token can'?t attack or block alone\b/i.test(spec.abilities_text || '')) def.restrictions.push({ text: "This creature can't attack alone." }, { text: "This creature can't block alone." });   // (one rule each: read/restriction.js cardRead reads one side per line)
   // T199: keywords an Equipment token GRANTS ("Equipped creature … has haste") are not the token's own
   if (tokAbs) for (const a of tokAbs) for (const k of a.equipGrants || []) if (!new RegExp('(?:^|[.]\\s*|it has )' + k + '\\b', 'i').test(String(spec.abilities_text || '').replace(/"[^"]*"/g, ''))) def.keywords.delete(k);
+  // a3636 (Selenia's Curse: "enchant player; If enchanted player would lose life, they lose twice that much life instead."): an Aura
+  // token that enchants a player (effects.js create_token attachOpp) with a life replacement for that player (read/gain_life.js mods)
+  { const cm = !tokAbs && /^enchant player; (if enchanted player would (?:gain|lose) life, [^.]+ instead\.?)$/i.exec(String(spec.abilities_text || '').trim());
+    if (cm) { def.tokLifeMod = cm[1]; def.tokEnchantPlayer = true; tokAbs = []; kwUnbuilt = null; } }
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
