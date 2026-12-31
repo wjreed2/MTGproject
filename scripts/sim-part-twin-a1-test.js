@@ -2283,5 +2283,13 @@ row('Fatal Push', () => {
   }
 });
 
+console.log('Damage that must go to one of our own permanents goes to one that lives through it (a831 game 29: Lightning Bolt with every opponent out of reach, at our Rose Room Treasurer)');
+row('Sparkmage Apprentice', () => {
+  const H = table(['Sparkmage Apprentice', 'Llanowar Elves', 'Hill Giant', 'Mountain x20'], ['Leyline of Sanctity', 'Plains x8'], ['Leyline of Sanctity', 'Plains x8']); const g = H.G('me');
+  H.put('me:Llanowar Elves'); H.put('me:Hill Giant'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity'); H.settle();
+  H.cast('me:Sparkmage Apprentice', { pool: ['R', 'R'] }); H.settle();
+  check('the 1 damage goes to Hill Giant: Llanowar Elves and Sparkmage Apprentice live', H.bf('me').includes('Llanowar Elves') && H.bf('me').some(n => /Sparkmage/.test(n)) && H.bf('me').some(n => /Hill Giant/.test(n)), [H.bf('me'), H.log(/damage|targeting/, 4)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

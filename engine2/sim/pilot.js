@@ -7945,7 +7945,15 @@ function makePilot(options) {
       }
       if (first && out.length < spec.n && (!spec.divided || left > 0 || out.length < (spec.min || 0))) out.push(first);
       for (const p of players) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p);
-      for (const p of cs0) if (out.length < (spec.min || 0) && !out.includes(p) && !p.self) out.push(p);
+      // (a831 game 29: Lightning Bolt, tripled by City on Fire, its every opponent and their creatures out of reach, aimed at our own Rose
+      // Room Treasurer over an Iron Myr): the minimum is filled from the others' permanents first, then ours that live through it, then
+      // ours worth least
+      { const amt = per > 0 ? per : 1, h0 = o => o.home || g;
+        const lives = o => { const h = h0(o); try { return h.isCreature(o) ? (h.hasKw(o, 'indestructible') || h.chars(o).toughness - (o.damage || 0) > amt) : !((o.counters || {}).loyalty > 0 || (o.counters || {}).defense > 0) || ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) > amt; } catch (_) { return false; } };
+        const rank = p => !p.obj ? 0 : h0(p.obj) !== g ? 0 : lives(p.obj) ? 1 : 2;
+        const worth = p => (p.obj && h0(p.obj) === g ? (p.obj.def.isLand ? 4 : threat(g, p.obj)) : 0);
+        const fill = cs0.filter(p => !p.self).map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || (rank(a.p) ? worth(a.p) - worth(b.p) : 0) || a.i - b.i).map(x => x.p);
+        for (const p of fill) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p); }
       return out.slice(0, spec.n);
     },
     /** 616.1: damage dealt to this player (or a permanent of theirs) with several replacements: the lesser. */
