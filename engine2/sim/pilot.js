@@ -335,6 +335,18 @@ function pitchCast(g, o) {
   }
   return Object.assign(info, { substPay, substText: sb.text });
 }
+/** A creature's own "{mana}: This creature gets +N/+M until end of turn" (no tap, no other cost): a self pump. */
+function selfPumpOnly(a, obj, effs) {
+  const c = a && a.cost; if (!c || !c.mana || c.tap || c.untap || c.sacrifice || c.discard || c.life || c.exile || c.other) return false;
+  if (!/^(?:\{[0-9wubrgc]\})+:\s*(?:this creature|~|[a-z][a-z' ,-]*?) gets \+\d+\/\+\d+ until end of turn\.?$/i.test(String(a.text || '').trim())) return false;
+  return effs.length === 1 && effs[0].op === 'pump' && !effs[0].target && selfSubject(a.text, obj);
+}
+/** Hard to block now: flying / shadow / horsemanship / menace / trample / unblockable, or no opponent with an untapped creature. */
+function evasiveNow(g, obj) {
+  if (['flying', 'shadow', 'horsemanship', 'menace', 'trample', 'unblockable', 'fear', 'intimidate'].some(k => g.hasKw(obj, k))) return true;
+  if (/\bcan'?t be blocked\b/i.test(String(obj.def.text || ''))) return true;
+  return !(g.foreignBf ? g.foreignBf() : []).some(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || g).isCreature(o));
+}
 // a398 game 41 (Lightning Greaves equipped to Tellah, Great Sage with an opponent's Horobi, Death's Wail out: "Whenever a creature
 // becomes the target of a spell or ability, destroy that creature", our commander destroyed twice): a creature of ours that dies the
 // moment it is targeted is no host for our own aura, equipment or pump
@@ -4212,7 +4224,10 @@ function makePilot(options) {
           && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || '')))) {
           const ap = g.attackPlan, wp = g.walkerPlan; let plan = null;
           try { plan = expertAttack(g); } catch (_) { plan = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
-          if (plan && !plan.includes(obj)) continue; }
+          if (plan && !plan.includes(obj)) continue;
+          // (a3604 game 22: Nirkana Revenant pumped nineteen times before combat, then chump-blocked by a Saproling): a pump paid with
+          // mana alone waits for blockers (P.selfPumpAfterBlocks) unless the creature is hard to block or no opponent has a blocker
+          if (selfPumpOnly(a, obj, effs) && !evasiveNow(g, obj)) continue; }
         // tw a186 g2 (Yue, the Moon Spirit: "Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana
         // cost" activated with only Fierce Guardianship, nothing to counter, and Mox Diamond, no land to discard): a cast from hand only
         // with a card there worth casting now
@@ -7777,6 +7792,7 @@ function makePilot(options) {
         if (!mine) { const bo = P.bandingBlock(g, fs); if (bo) return bo; }   // trip3 (banding)
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
+        if (mine) { const sp = P.selfPumpAfterBlocks(g, pairs, unblocked); if (sp) return sp; }
         return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked });
       }
       if (g === v.active) return null;
@@ -7839,6 +7855,23 @@ function makePilot(options) {
         if (!kill.length) continue;
         const info = g.activatable(o, rec);
         if (info) return { obj: o, rec, info, target: kill.sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] };
+      }
+      return null;
+    },
+    /** a3604 game 22: blockers declared, an attacker of ours with a self pump paid with mana (selfPumpOnly): unblocked, pumped
+     *  with the mana there is (damage to the player); blocked, pumped when one more makes it survive or kill its blocker. */
+    selfPumpAfterBlocks(g, pairs, unblocked) {
+      const T = g.table; if (!T || !T.duel) return null;
+      const recOf = o => (o.def.activated || []).find(r => r && r.a && selfPumpOnly(r.a, o, (r.a.effects || []).filter(Boolean)));
+      for (const { att } of unblocked) { if (att.home && att.home !== g) continue; const rec = recOf(att); if (!rec) continue; const info = g.activatable(att, rec); if (info) return { obj: att, rec, info }; }
+      for (const { att, block } of pairs) {
+        if (att.home && att.home !== g) continue; const rec = recOf(att); if (!rec) continue;
+        const pm = (rec.a.effects || [])[0].pump || {}; const r0 = T.duel(g, att, block, false);
+        const each = Math.max(1, (/^((?:\{[^}]+\})+)/.exec(String(rec.a.text || '')) || ['', '{1}'])[1].match(/\{/g).length), most = Math.min(10, Math.floor(g.available() / each));
+        let worth = false; const before = att.mods;
+        try { for (let n = 1; n <= most && !worth; n++) { att.mods = (before || []).concat([{ p: (pm.p || 0) * n, t: (pm.t || 0) * n, until: 'eot' }]); g.dirty(); const r1 = T.duel(g, att, block, false); worth = !!r1 && ((r0.attDies && !r1.attDies) || r1.killed.length > r0.killed.length); } }
+        finally { att.mods = before; g.dirty(); }
+        if (worth) { const info = g.activatable(att, rec); if (info) return { obj: att, rec, info }; }
       }
       return null;
     },

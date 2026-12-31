@@ -1356,5 +1356,12 @@ row('Elkin Lair, the owner plays it', () => {
   check('op casts Serra Angel from exile; nothing in my exile', sa.zone === 'battlefield' && !H.G('me').you.exile.some(o => o.def.name === 'Serra Angel'), [sa.zone, H.log(/Elkin|Serra/, 9)]);
 });
 
+console.log('A self pump paid with mana waits for blockers while an opponent has an untapped creature (a3604 game 22: Nirkana Revenant pumped nineteen times before combat, then chump-blocked)');
+row('Nirkana Revenant, pump after blockers', () => {
+  const r = turn(['Hill Giant', 'Nirkana Revenant', 'Swamp x20'], ['Plains x8', 'Serra Angel'], (H) => { puts(H, 'me', 'Swamp', 6); const nr = H.put('me:Nirkana Revenant'); nr.sick = false; H.put('op:Serra Angel'); });
+  const at = r.log.findIndex(l => /attack with Nirkana Revenant/.test(l)), acts = r.log.map((l, i) => /activate Nirkana Revenant/.test(l) ? i : -1).filter(i => i >= 0);
+  check('attacks; no pump before the attack, pumps after it', at >= 0 && acts.length > 0 && acts.every(i => i > at), [at, acts.length, acts[0]]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
