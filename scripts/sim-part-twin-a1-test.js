@@ -2245,5 +2245,17 @@ row('King of the Oathbreakers', () => {
   }
 });
 
+console.log('A 0/0 that enters with a +1/+1 counter for each card of a count that is now 0 is not cast (a831 game 75: Golgari Grave-Troll with no creature card in the graveyard died at once)');
+row('Golgari Grave-Troll', () => {
+  for (const gy of [false, true]) {
+    const { H, log } = turn(['Golgari Grave-Troll', 'Hill Giant', 'Forest x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 5); H.put('me:Golgari Grave-Troll', 'hand'); if (gy) H.put('me:Hill Giant', 'graveyard');
+    });
+    const cast = log.some(l => /cast Golgari Grave-Troll/.test(l)), died = log.some(l => /Grave-Troll dies/.test(l));
+    if (gy) check('a creature card in the graveyard: cast, a 1/1', cast && !died && H.bf('me').some(n => /Grave-Troll/.test(n)), [log.filter(l => /Troll/.test(l)), H.bf('me')]);
+    else check('none: not cast', !cast && !died, log.filter(l => /Troll/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
