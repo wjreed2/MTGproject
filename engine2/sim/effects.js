@@ -21628,6 +21628,24 @@ function gyReturn(g, e, ctx) {
       ctx.blinked = rd.delay ? null : back.map(o => stoleAs.get(o) || o).filter(o => o.zone === 'battlefield');
       return true;
     }
+    case 'exile_target': {
+      // (p: read/reanimate.js 'exile_target', Sentinel of Lost Lore): the target card in exile itself, face up, your own while rd.mine,
+      // of the target's kind (an Adventure: rd.adventure), to rd.to under its owner; the AI takes the one of most mana value
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const ownerOf = o => seats.find(h => h.you.exile.includes(o));
+      const f = (e.target && e.target.object) || {};
+      const fits = o => { const h = o && o.zone === 'exile' && !o.faceDown ? ownerOf(o) : null; if (!h || (rd.mine && h !== g) || (rd.adventure && o.def.layout !== 'adventure')) return false;
+        return !(f.types && f.types.length) || f.types.some(t => o.def.types.has(t)); };
+      const [c] = chosen(g, e, ctx, () => { const cands = seats.flatMap(h => h.you.exile.filter(fits)); if (!cands.length) return [];
+        if (g.isHuman && g.pilot.chooseCards) return [].concat(g.pilot.chooseCards(g, cands, 1, rd.to === 'hand' ? 'hand' : null) || []).filter(o => cands.includes(o)).slice(0, 1);
+        return cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1); });
+      if (ctx.announcing) return !!c;
+      if (!c || !fits(c)) return false;
+      const h = ownerOf(c), p = putBack(h, c, h, Object.assign({}, rd, { control: 'owner' }), ctx);
+      if (!p) return false;
+      ctx.last = [p]; g.note(`    ${c.def.name} returns from exile → ${rd.to === 'hand' ? h.name + "'s hand" : rd.to}`);
+      return true;
+    }
     case 'commander_hand': {
       // T326: "Put your commander into your hand from the command zone" (Road of Return): one of yours there (two partners: you choose)
       if (ctx.announcing) return false;

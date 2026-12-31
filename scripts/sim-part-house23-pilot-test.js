@@ -5040,6 +5040,29 @@ row('a madness creature whose own enters-trigger must destroy one of ours is not
     check(theirs ? 'their 4-power Hill Giant out: cast, Craw Wurm alive, Hill Giant gone' : 'only ours fits: not cast, in the graveyard, Craw Wurm alive', theirs ? cast && wurm && !H.G('op').bf.some(o => nm(o) === 'Hill Giant') : !cast && wurm && g.you.graveyard.some(o => nm(o) === 'Big Game Hunter'), [H.bf('me'), H.bf('op')]);
   }
 });
+row('a self-pump before combat is paid only with mana that taps no creature the attack plan sends: Grizzly Bears wearing Dragon Mantle ("{R}: +1/+0") and Paradise Mantle ("{T}: Add one mana of any color"), two Mountains: at most two pumps, and it attacks (mix737 g1: Rograkh, Son of Rohgahh pumped six times, its own tap paying the last, then home)', () => {
+  const H = mk({ me: ['Grizzly Bears', 'Dragon Mantle', 'Paradise Mantle', 'Mountain x12'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 2, 'Mountain'); const b = H.put('me:Grizzly Bears'); b.sick = false; b.enteredTurn = -5;
+  for (const n of ['Dragon Mantle', 'Paradise Mantle']) { const m = H.put('me:' + n); if (g.attach) g.attach(m, b); else m.attachedTo = b; }
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = log.filter(x => /activate Grizzly Bears/.test(x)).length;
+  check('pumped once or twice, then attacked', act >= 1 && act <= 2 && did(log, /attack with .*Grizzly Bears/), log);
+});
+row('an annihilator attack counts the defender\'s creature leaves / dies drains it sets off: Nulldrifter (annihilator 1) at 1 life stays home from Vela the Night-Clad and from Blood Artist; at 5 life it attacks (mix561 g5: drained out by Vela off the sacrificed token)', () => {
+  for (const [opc, life, atk] of [['Vela the Night-Clad', 1, false], ['Blood Artist', 1, false], ['Vela the Night-Clad', 5, true]]) {
+    const H = mk({ me: ['Nulldrifter', 'Island x10'], op: [opc, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 3, 'Island'); const a = H.put('me:Nulldrifter'); a.sick = false; a.enteredTurn = -5; H.put('op:' + opc); H.G('op2').eliminated = true; g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`${opc}, ${life} life: ${atk ? 'attacks' : 'no attack'}`, did(log, /attack with Nulldrifter/) === atk && g.you.life > 0, log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

@@ -1002,6 +1002,17 @@ function classify(e, rd, w, at, def, a) {
   // D4f (Athreos, Shroud-Veiled: "Whenever a creature with a coin counter on it … is put into exile, return that card to the battlefield
   // under your control"): the card the exile trigger is about, anyone's (effects.js gyReturn 'evt'), not a blink's second half
   if (e.zone_from === 'exile' && rd.obj === 'that' && a && a.trigger && a.trigger.event === 'exiled' && rd.to === 'battlefield') { rd.form = 'evt'; rd.fromExile = true; return; }
+  // (p, v's open item: Sentinel of Lost Lore, "Return target card you own in exile that has an Adventure to your hand", with a fitting
+  // card in exile resolved to nothing as a blink's second half): a targeted card in exile with no exile before it in the ability and
+  // none of "exiled with" is the target itself (effects.js gyReturn 'exile_target'): your own (rd.mine, "you own"), of the card's
+  // Adventure (rd.adventure), to rd.to
+  if (e.zone_from === 'exile' && rd.obj === 'pick' && rd.targeted && e.target && e.target.object && e.target.object.zone === 'exile' && !/\bexiled with\b/.test(String(rd.what || ''))
+    && !(a && a.effects || []).slice(0, Math.max(0, (a && a.effects || []).indexOf(e))).some(x => x && x.op === 'exile')) {
+    const wt = String(rd.what || '');
+    rd.form = 'exile_target'; rd.mine = /\byou own\b/.test(wt) || e.target.object.controller === 'you'; rd.adventure = /\bthat has an adventure\b/.test(wt);
+    if (rd.control == null) rd.control = 'owner';
+    return;
+  }
   if (e.zone_from === 'exile' || rd.obj === 'exiled') {
     rd.form = 'blink'; rd.mine = rd.control === 'you';
     // (v, mix731 g5: Livio, Oathsworn Sentinel's "Return all exiled cards with aegis counters on them to the battlefield under their

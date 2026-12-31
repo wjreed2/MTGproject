@@ -348,6 +348,13 @@ function selfAimed(e, obj) {
   let x = SELF_AIMED.get(e); if (!x) { x = Object.assign({}, e, { target: undefined }); SELF_AIMED.set(e, x); }
   return x;
 }
+/** Whether `cost` is paid for `spendOn` without tapping a creature in `plan` (the attack plan) for its mana (true when it cannot be
+ *  told). */
+function paysSparing(g, cost, plan, spendOn) {
+  const send = new Set(plan || []);
+  try { const src = g.sourcesFor(spendOn); if (!src.some(s => s && s.obj && send.has(s.obj) && !s.noTap && !s.handCard)) return true;
+    return !!g._planLinked(cost, src.filter(s => !(s && s.obj && send.has(s.obj) && !s.noTap && !s.handCard)), spendOn); } catch (_) { return true; }
+}
 function selfPumpOnly(a, obj, effs) {
   const c = a && a.cost; if (!c || !c.mana || c.tap || c.untap || c.sacrifice || c.discard || c.life || c.exile || c.other) return false;
   if (!/^(?:\{[0-9wubrgc]\})+:\s*(?:this creature|~|[a-z][a-z' ,-]*?) gets \+\d+\/\+\d+ until end of turn\.?$/i.test(String(a.text || '').trim())) return false;
@@ -5089,6 +5096,9 @@ function makePilot(options) {
             if (mod.p > 0 || mod.t < 0) { const had = obj.mods, rng = g.rng, pulled = g._pulled;
               try { obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { obj.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); } } }
           if (plan && !plan.includes(obj)) continue;
+          // (p, mix737 g1: Rograkh, Son of Rohgahh wearing Paradise Mantle, "{R}: This creature gets +1/+0", pumped six times, its own
+          // mana tap paying the last, then no attack): the pump is paid only with mana that taps no creature the plan sends
+          if (plan && info.cost && !paysSparing(g, info.cost, plan, { abilityOf: obj, rec })) continue;
           // (a3604 game 22: Nirkana Revenant pumped nineteen times before combat, then chump-blocked by a Saproling): a pump paid with
           // mana alone waits for blockers (P.selfPumpAfterBlocks) unless the creature is hard to block or no opponent has a blocker
           if (selfPumpOnly(a, obj, effs) && !evasiveNow(g, obj)) continue; }
@@ -9520,6 +9530,18 @@ function makePilot(options) {
           if (h && h !== g && !h.eliminated) for (const o of h.bf) { if (o.phasedOut) continue;
             for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'attack' || t.controller_scope !== 'opponent' || t.condition || t.once_each_turn || !/^attacks you\b/i.test(String((t.subject || {}).text || ''))) continue;
               for (const e of r.a.effects || []) if (e && e.op === 'lose_life' && !e.condition && !optional(r, e) && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') n += +e.n.value || 0; } } }
+        // (p, mix561 g5: Nulldrifter, annihilator, attacking at 1 life into Vela the Night-Clad, "Whenever Vela or another creature you
+        // control leaves the battlefield, each opponent loses 1 life": the sacrificed creature token drained us out): each permanent
+        // annihilator makes that player sacrifice, while they have a creature, costs what their creature leaves / dies drains take
+        if (!cards) { const p = g.attackPlan && g.attackPlan.get && g.attackPlan.get(a), h = p && p.game;
+          let k = 0; try { k = (g.kwParams(a, 'annihilator') || []).reduce((x, v) => x + (+v || 0), 0); } catch (_) { k = 0; }
+          if (k > 0 && h && h !== g && !h.eliminated && h.bf.some(o => !o.phasedOut && h.isCreature(o))) {
+            let per0 = 0;
+            for (const o of h.bf) { if (o.phasedOut) continue;
+              for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger, sb = (t && t.subject) || {};
+                if (!t || (t.event !== 'dies' && t.event !== 'ltb') || t.condition || t.once_each_turn || (sb.types && sb.types.length && !sb.types.includes('creature')) || (sb.controller && sb.controller !== 'you' && sb.controller !== 'any')) continue;
+                for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain') && !e.condition && !optional(r, e) && e.n && e.n.kind === 'fixed' && e.target && (e.target.who === 'each_opponent' || e.target.who === 'target_player' || e.target.who === 'target_opponent')) per0 += +e.n.value || 0; } }
+            n += k * per0; } }
         return n; };
       const unlessPay = [];
       // (mix172 g32, Faramir, Prince of Ithilien attacking with a dozen Soldiers beside its own Kindred Discovery, "Whenever a creature you
