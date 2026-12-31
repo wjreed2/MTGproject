@@ -233,6 +233,10 @@ function readRd(rec, def) {
   // trip (Sahir, Visitor in Darkness): "Whenever a source you control deals exactly 1 damage to you and whenever a spell or ability you
   // control causes you to lose exactly 1 life, …": the damage half (the loss half is the data's lifeloss record, read/trigger_life.js)
   text1 = text1.replace(/^(whenever [^,]*? deals? (?:exactly \d+ )?damage [^,]*?) and whenever [^,]*? causes? you to lose (?:exactly \d+ )?life,/i, (w, x) => { pair = true; return x + ','; });
+  // (a835: Earl of Squirrel, "Squirrellink (Damage dealt by this creature also causes you to create that many 1/1 green Squirrel creature
+  // tokens.)", filed as a damage trigger whose words are the keyword alone): the keyword's reminder text is the trigger, "whenever
+  // this creature deals damage"
+  if (/^[a-z]+link$/.test(t0) && new RegExp('\\b' + t0 + ' \\(damage dealt by this creature also causes you to ', 'i').test(String((def && def.text) || ''))) text1 = 'Whenever this creature deals damage, ' + text1;
   if (/\band whenever\b/i.test(text1)) return { unread: 'two triggers in one: ' + t0.slice(0, 90) };
   let h = headOf(text1);
   if (!h) return { unread: 'no "when / whenever" head: ' + t0.slice(0, 90) };

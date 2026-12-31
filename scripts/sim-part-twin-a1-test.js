@@ -2299,5 +2299,266 @@ row('Lullmage Mentor', () => {
   check('Hill Giant cast, no Merfolk, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.bf('me').some(n => /Merfolk/.test(n)) && H.skips().length === 0, [H.skips(), log.filter(l => /Giant|Merfolk/.test(l))]);
 });
 
+console.log('"That much damage to target opponent" triggers spread past an opponent they already kill (a410 game 51: Shalai and Hallar, five triggers at an opponent on 5, three fizzled)');
+row('Shalai and Hallar', () => {
+  const H = table(['Shalai and Hallar', "Basri's Solidarity", 'Llanowar Elves x6', 'Plains x20']); const g = H.G('me');
+  H.put('me:Shalai and Hallar'); puts(H, 'me', 'Llanowar Elves', 5);
+  H.G('op').you.life = 3; H.G('op2').you.life = 20; H.settle();
+  H.cast("me:Basri's Solidarity", { pool: ['W', 'W'] }); H.settle();
+  check('six 1-damage triggers: three kill the opponent on 3, three go to the other', H.G('op').you.life <= 0 && H.G('op2').you.life === 17 && !H.log(/fizzles/, 99).length, [H.life(), H.log(/fizzles/, 3)]);
+});
+
+console.log('A permanent that closes a mandatory draw / life-gain loop with one of ours is not cast (a831 game 79: Shabraz, the Skyshark beside Drogskol Reaver, decked)');
+row('Shabraz, the Skyshark', () => {
+  for (const reaver of [true, false]) {
+    const { H, log } = turn(['Shabraz, the Skyshark', 'Drogskol Reaver', 'Island x10', 'Plains x10'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 3); puts(H, 'me', 'Plains', 3); H.put('me:Shabraz, the Skyshark', 'hand'); if (reaver) H.put('me:Drogskol Reaver');
+    });
+    const cast = log.some(l => /cast Shabraz/.test(l));
+    check(reaver ? 'beside Drogskol Reaver: Shabraz held, not decked' : 'alone: Shabraz cast', cast === !reaver && !H.G('me').eliminated, [cast, H.G('me').you.library.length, log.filter(l => /Shabraz|empty/.test(l)).slice(0, 4)]);
+  }
+});
+
+console.log('A counter that our own upkeep trigger charges life for is not added when the charge would take all our life (a831 game 85: The One Ring activated at 1 life with five burden counters)');
+row('The One Ring', () => {
+  for (const life of [3, 30]) {
+    const { H, log } = turn(['The One Ring', 'Plains x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 2); H.put('me:The One Ring'); H.ref('me:The One Ring').o.counters = { burden: 2 }; g.you.life = life + 2;   // (the upkeep takes 2)
+    });
+    const act = log.some(l => /activate The One Ring/.test(l));
+    check('at ' + life + ' life after the upkeep, two burden counters: ' + (life === 3 ? 'not activated' : 'activated'), act === (life !== 3), [act, H.G('me').you.life, log.filter(l => /One Ring/.test(l)).slice(0, 3)]);
+  }
+});
+
+console.log('Squirrellink: the damage the creature deals makes that many Squirrels (a835: Earl of Squirrel, "damage trigger not read")');
+row('Earl of Squirrel', () => {
+  const H = table(['Earl of Squirrel', 'Forest x20']);
+  H.put('me:Earl of Squirrel');
+  H.turn('me', { attack: [['me:Earl of Squirrel', 'op']] });
+  const sq = H.bf('me').filter(n => n === 'Squirrel').length;
+  check('a 4-power hit: four Squirrel tokens, no gap', H.G('op').you.life === 36 && sq === 4 && H.skips().length === 0, [H.life(), sq, H.skips()]);
+});
+
+console.log('A random survivor\'s words are no filter: the sweep is weighed and its death tolls counted (a835 game 19: Last One Standing, a filter gap at every seat and never cast in any batch)');
+row('Last One Standing', () => {
+  for (const life of [40, 5]) {
+    const { H, log } = turn(['Last One Standing', 'Swamp x10', 'Mountain x10'], ['Blood Artist', 'Craw Wurm x3', 'Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); puts(H, 'me', 'Mountain', 2); H.put('me:Last One Standing', 'hand'); H.put('op:Blood Artist'); puts(H, 'op', 'Craw Wurm', 3); puts(H, 'op', 'Hill Giant', 3); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Last One Standing/.test(l)), left = H.bf('op').filter(n => /Craw Wurm|Hill Giant|Blood Artist/.test(n)).length;
+    if (life === 40) check('at 40 life: cast, one creature left', cast && left === 1, [cast, H.bf('op')]);
+    else check('at 5 life (Blood Artist drains 1 a death): held', !cast, log.filter(l => /Last One/.test(l)));
+    check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
+  }
+});
+console.log('A defeated Siege whose free cast an opponent\'s tax makes cost mana we lack stays in exile, no gap (a835 game 63: Invasion of Ikoria under Grand Arbiter Augustin IV)');
+row('Invasion of Ikoria // Zilortha, Apex of Ikoria', () => {
+  for (const mana of [0, 1]) {
+    const H = table(['Invasion of Ikoria // Zilortha, Apex of Ikoria', 'Forest x20'], ['Grand Arbiter Augustin IV', 'Plains x8']); const g = H.G('me');
+    H.put('op:Grand Arbiter Augustin IV'); if (mana) H.put('me:Forest');
+    const o = H.put('me:Invasion of Ikoria // Zilortha, Apex of Ikoria'); o.counters = { defense: 0 }; H.settle();
+    const bf = H.bf('me').some(n => /Zilortha, Apex/.test(n));
+    if (mana) check('a Forest open: Zilortha cast for the {1} tax', bf && H.skips().length === 0, [H.bf('me'), H.skips()]);
+    else check('no mana: Zilortha stays in exile, no gap', !bf && H.z('me', 'exile').some(n => /Ikoria/.test(n)) && H.skips().length === 0, [H.z('me', 'exile'), H.skips(), H.log(/Zilortha|Ikoria/, 4)]);
+  }
+});
+
+console.log('A spell paid for by sacrificing what it counts is judged without it (a835 game 19: Shamanic Revelation cast by sacrificing the only creature, an Eldrazi Scion, drew nothing)');
+row('Shamanic Revelation', () => {
+  for (const wurm of [false, true]) {
+    const { H, log } = turn(['Shamanic Revelation', 'From Beyond', 'Craw Wurm', 'Hill Giant x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 4); H.put('me:From Beyond'); if (wurm) H.put('me:Craw Wurm'); H.put('me:Shamanic Revelation', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Shamanic Revelation/.test(l));
+    if (wurm) check('beside Craw Wurm: cast (sacrificing the Scion), draws 1', cast && H.z('me', 'hand').filter(n => n === 'Hill Giant').length === 2, [log, H.z('me', 'hand')]);
+    else check('the Scion the only creature: held, the Scion kept', !cast && H.bf('me').includes('Eldrazi Scion'), [log, H.bf('me')]);
+  }
+});
+
+console.log('No pay to copy our spell whose only targets are cards in our graveyard the spell takes (a837 game 57: Riku of Two Reflections copied Shreds of Sanity onto its only target, Call to Mind; the copy discarded a card, the spell fizzled)');
+row('Riku of Two Reflections', () => {
+  for (const two of [false, true]) {
+    const { H, log } = turn(['Riku of Two Reflections', 'Shreds of Sanity', 'Call to Mind x2', 'Wild Ricochet', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 3); puts(H, 'me', 'Mountain', 3); H.put('me:Riku of Two Reflections'); H.put('me:Shreds of Sanity', 'hand'); H.put('me:Wild Ricochet', 'hand');
+      H.put('me:Call to Mind', 'graveyard'); if (two) H.put('me:Call to Mind', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Shreds of Sanity/.test(l)), copied = log.some(l => /copy Shreds of Sanity/.test(l));
+    if (two) check('two Call to Minds: cast and copied, both back', cast && copied && H.z('me', 'hand').filter(n => n === 'Call to Mind').length >= 1 && !log.some(l => /fizzles/.test(l)), [log, H.z('me', 'hand')]);
+    else check('one Call to Mind: cast, Riku does not pay to copy it', cast && !copied && !log.some(l => /fizzles/.test(l)), log);
+  }
+});
+
+console.log('Below 1 life, no overload that bounces the permanent keeping us in the game (a837 game 61: Cyclonic Rift overloaded at 0 or less life bounced the opponents\' Abyssal Persecutors, and every player below 1 lost)');
+row('Cyclonic Rift', () => {
+  for (const life of [-2, 20]) {
+    const { H, log } = turn(['Cyclonic Rift', 'Craw Wurm x20'], ['Abyssal Persecutor', 'Serra Angel x3', 'Swamp x8'], (H, g) => {
+      puts(H, 'me', 'Island', 7); H.put('me:Cyclonic Rift', 'hand'); H.put('op:Abyssal Persecutor'); for (let i = 0; i < 3; i++) H.put('op:Serra Angel');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    });
+    const ov = log.some(l => /cast Cyclonic Rift/.test(l) && /overload/i.test(l)) || log.some(l => /return all|bounce all|returns? \d+ /i.test(l));
+    if (life < 0) check('at -2 life: no overload, the Persecutor kept, still in', H.bf('op').some(n => /Abyssal Persecutor/.test(n)) && !log.some(l => /is out/.test(l)), [log, H.bf('op')]);
+    else check('at 20 life: overloaded, the board bounced', !H.bf('op').some(n => /Abyssal Persecutor|Serra Angel/.test(n)), [log, H.bf('op')]);
+  }
+});
+
+console.log('Storm copies of a 1-damage spell spread past a creature the spell already kills (a895 game 31: Scattershot and both copies aimed at Wharf Infiltrator, two fizzled)');
+row('Scattershot', () => {
+  const { H, log } = turn(['Scattershot', 'Ornithopter', 'Memnite', 'Craw Wurm x20'], ['Wharf Infiltrator', "Sythis, Harvest's Hand", 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('op:Wharf Infiltrator'); H.put("op:Sythis, Harvest's Hand");
+    for (const n of ['Ornithopter', 'Memnite', 'Scattershot']) H.put('me:' + n, 'hand');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('cast with storm 2', log.some(l => /copy Scattershot ×2/.test(l)), log);
+  check('no copy fizzles: the Infiltrator and Sythis both die', !log.some(l => /fizzles/.test(l)) && !H.bf('op').some(n => /Wharf Infiltrator|Sythis/.test(n)), [log, H.bf('op')]);
+});
+
+console.log('"Destroy any number of target planeswalkers" with no planeswalker anywhere is not cast (a895 game 6: The Elderspell cast with none: "no planeswalker of yours to choose")');
+row('The Elderspell', () => {
+  for (const pw of [false, true]) {
+    const { H, log } = turn(['The Elderspell', 'Craw Wurm x20'], ['Chandra, Torch of Defiance', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:The Elderspell', 'hand'); if (pw) H.put('op:Chandra, Torch of Defiance');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast The Elderspell/.test(l));
+    if (pw) check('an opponent\'s Chandra: cast, destroying it', cast && H.z('op', 'graveyard').includes('Chandra, Torch of Defiance'), [log, H.z('op', 'graveyard')]);
+    else check('no planeswalker anywhere: held', !cast, log);
+  }
+});
+
+console.log('A spell whose only target is the permanent its mana plan sacrifices is held (a895 game 44: Molten Duplication paid by sacrificing Reckless Barbarian, its only target: "nothing to copy")');
+row('Molten Duplication', () => {
+  for (const lands of [0, 2]) {
+    const { H, log } = turn(['Molten Duplication', 'Reckless Barbarian', 'Craw Wurm x20'], null, (H, g) => {
+      if (lands) puts(H, 'me', 'Mountain', lands); H.put('me:Reckless Barbarian'); H.put('me:Molten Duplication', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Molten Duplication/.test(l));
+    if (lands) check('two Mountains: cast, copying the Barbarian', cast && !log.some(l => /nothing to copy/.test(l)), log);
+    else check('only the Barbarian\'s own mana: held, the Barbarian kept', !cast && H.bf('me').some(n => /^Reckless Barbarian/.test(n)), [log, H.bf('me')]);
+  }
+});
+
+console.log('An opponent\'s creature spell that shares no colour with a creature we control is read (a837: Invoke Prejudice\'s cast trigger was a gap)');
+row('Invoke Prejudice', () => {
+  for (const nm of ['Craw Wurm', 'Air Elemental']) {
+    const H = table(['Invoke Prejudice', 'Air Elemental', 'Island x10'], ['Craw Wurm', 'Air Elemental', 'Plains x8']);
+    H.put('me:Invoke Prejudice'); H.put('me:Air Elemental');
+    H.cast('op:' + nm, { pool: nm === 'Craw Wurm' ? ['G', 'G', 'G', 'G', 'G', 'G'] : ['U', 'U', 'U', 'U', 'U'] });
+    const bf = H.bf('op').includes(nm);
+    if (nm === 'Craw Wurm') check('green Craw Wurm beside our blue Air Elemental: countered (no mana to pay 6)', !bf && H.z('op', 'graveyard').includes('Craw Wurm'), [H.bf('op'), H.z('op', 'graveyard')]);
+    else check('blue Air Elemental shares blue: resolves', bf, H.bf('op'));
+    check(nm + ': no gap', !H.skips().some(x => /Invoke Prejudice/.test(x)), H.skips());
+  }
+});
+
+console.log('"Untap target creature. It gets +2/+2" is a combat trick; a kicked-only cast trigger needs the kicker paid (a837 game 19: Gift of Growth cast unkicked in main 1 on a summoning-sick Hallar, the Firefletcher)');
+row('Gift of Growth', () => {
+  for (const lands of [3, 5]) {
+    const { H, log } = turn(['Gift of Growth', 'Hallar, the Firefletcher', 'Hill Giant x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', lands); H.put('me:Hallar, the Firefletcher'); H.put('me:Gift of Growth', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const ci = log.findIndex(l => /cast Gift of Growth/.test(l)), ai = log.findIndex(l => /attack with/.test(l));
+    if (lands === 3) check('3 lands (no kicker): held for combat, not cast before the attack', ai >= 0 && (ci < 0 || ci > ai), log);
+    else check('5 lands: cast kicked before combat (Hallar\'s trigger: 1 to each opponent)', ci >= 0 && /kicked/.test(log[ci]) && (ai < 0 || ci < ai) && H.G('op2').you.life <= 39, [log, H.life()]);
+  }
+});
+console.log('A spell cast from a "you may cast that card. If you don\'t" choice that does nothing now is declined (a837 game 19: Chandra, Torch of Defiance cast Sweltering Suns with no creature anywhere)');
+row('Chandra, Torch of Defiance', () => {
+  for (const giant of [false, true]) {
+    const { H, log } = turn(['Chandra, Torch of Defiance', 'Sweltering Suns', 'Hill Giant x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Chandra, Torch of Defiance'); if (giant) H.put('op:Hill Giant');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      const o = g.you.library.find(x => x.def.name === 'Sweltering Suns'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.splice(1, 0, o);
+    });
+    const cast = log.some(l => /cast Sweltering Suns/.test(l));
+    if (giant) check('an opponent\'s Hill Giant: Sweltering Suns cast', cast && !H.bf('op').includes('Hill Giant'), [log, H.bf('op')]);
+    else check('no creature: not cast, 2 damage to each opponent', !cast && H.G('op').you.life === 38 && H.G('op2').you.life === 38, [log, H.life()]);
+  }
+});
+
+console.log('Below 1 life, no damage sweep that kills our own "can\'t lose" creature (a837 game 13: Daretti at -44 cast Chain Reaction into its own Platinum Angel and lost)');
+row('Chain Reaction', () => {
+  for (const life of [-5, 30]) {
+    const { H, g, log } = turn(['Chain Reaction', 'Platinum Angel', 'Mountain x20'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); if (life < 0) H.put('me:Platinum Angel'); H.put('me:Chain Reaction', 'hand'); puts(H, 'op', 'Hill Giant', 3); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Chain Reaction/.test(l));
+    if (life < 0) check('at -5 life: Chain Reaction held, Platinum Angel kept, still in the game', !cast && H.bf('me').includes('Platinum Angel') && !g.eliminated, [log, H.bf('me')]);
+    else check('at 30 life, no Angel: cast at three Hill Giants', cast && !H.bf('op').includes('Hill Giant'), [log, H.bf('op')]);
+  }
+});
+
+console.log('An enters sweep counts our own death-trigger life loss (a837 game 15: Rakdos, the Showstopper cast at 1 life beside Kothophed, Soul Hoarder; Kothophed\'s loss killed us)');
+row('Rakdos, the Showstopper', () => {
+  for (const life of [1, 5]) {
+    const { H, g, log } = turn(['Kothophed, Soul Hoarder', 'Rakdos, the Showstopper', 'Swamp x20', 'Mountain x20'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); puts(H, 'me', 'Mountain', 3); H.put('me:Kothophed, Soul Hoarder'); H.put('me:Rakdos, the Showstopper', 'hand'); puts(H, 'op', 'Hill Giant', 3); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Rakdos, the Showstopper/.test(l));
+    if (life === 1) check('at 1 life: Rakdos held, still in the game', !cast && !g.eliminated, log);
+    else check('at 5 life: Rakdos cast', cast, log);
+  }
+});
+
+console.log('No equip onto our own creature an opponent\'s Cowardice bounces when it is targeted (a837 game 92: Lightning Greaves equipped twice, both hosts back in hand)');
+row('Cowardice', () => {
+  for (const cow of [true, false]) {
+    const { H, log } = turn(['Lightning Greaves', 'Hill Giant', 'Hill Giant x20'], ['Cowardice', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Lightning Greaves'); H.put('me:Hill Giant'); if (cow) H.put('op:Cowardice');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const eq = log.some(l => /activate Lightning Greaves/.test(l));
+    if (cow) check('under Cowardice: no equip, Hill Giant kept on the battlefield', !eq && H.bf('me').some(n => /^Hill Giant/.test(n)), [log, H.bf('me')]);
+    else check('no Cowardice: Lightning Greaves equipped', eq, log);
+  }
+});
+
+console.log('A doubled "you lose X life, X counted in target player\'s graveyard" trigger counts what the first copy already takes (a837 game 89: Teysa Karlov at 5 life, both Corpse Augur triggers at a graveyard of three)');
+row('Corpse Augur', () => {
+  const H = table(['Corpse Augur', 'Teysa Karlov', 'Wrath of God', 'Plains x20'], ['Hill Giant x5', 'Plains x8'], ['Craw Wurm x5', 'Plains x8']); const g = H.G('me');
+  H.put('me:Corpse Augur'); H.put('me:Teysa Karlov'); puts(H, 'op', 'Hill Giant', 3); H.put('op2:Craw Wurm', 'graveyard'); for (let i = 0; i < 3; i++) H.G('op').move(H.G('op').bf.find(o => o.def.name === 'Hill Giant'), 'graveyard');
+  g.you.life = 5; H.cast('me:Wrath of God');
+  check('5 life, two Corpse Augur triggers: still alive, lost at most 4', !g.eliminated && g.you.life >= 1, [g.you.life, H.log(/Corpse Augur|draws/, 6)]);
+});
+
+console.log('"X, the number of creatures they control of the chosen type" counts our own creatures (a891 game 37: Pact of the Serpent cast with no creature, nothing drawn)');
+row('Pact of the Serpent', () => {
+  for (const elves of [0, 2]) {
+    const { H, g, log } = turn(['Pact of the Serpent', 'Llanowar Elves x2', 'Hill Giant x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 3); puts(H, 'me', 'Llanowar Elves', elves); H.put('me:Pact of the Serpent', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Pact of the Serpent/.test(l));
+    if (!elves) check('no creature: Pact of the Serpent held', !cast, log);
+    else check('two Llanowar Elves: cast, two cards drawn', cast && g.you.life === 38, [log, g.you.life]);
+  }
+});
+
+console.log('A batch of our "-1/-1 counter on target creature" triggers passes over a creature the ones before already kill (a891 game 94: Blowfly Infestation, three fizzled at a dead Firbolg Flutist)');
+row('Blowfly Infestation', () => {
+  const H = table(['Blowfly Infestation', 'Llanowar Elves x5', 'Forest x20'], ['Hill Giant', 'Craw Wurm', 'Plains x8']); const g = H.G('me');
+  H.put('me:Blowfly Infestation'); const giant = H.put('op:Hill Giant'); H.put('op:Craw Wurm');
+  const es = []; for (let i = 0; i < 5; i++) es.push(H.put('me:Llanowar Elves'));
+  for (const o of es) o.counters = { '-1/-1': 1 }; g.dirty(); H.settle();
+  const fz = H.log(/fizzles|no legal target/, 99).length;
+  check('five triggers: four kill Craw Wurm, the fifth and the Wurm\'s own go to Hill Giant (two counters), none fizzles', !H.bf('op').includes('Craw Wurm') && ((giant.counters || {})['-1/-1'] || 0) === 2 && fz === 0, [H.bf('op'), giant.counters, fz]);
+});
+
+console.log('An Aura that raises a creature card never raises Worldgorger Dragon, whose entering exiles the Aura with all else (a893 game 91: Dance of the Dead on it, 5,000 loops to the trigger cap)');
+row('Dance of the Dead', () => {
+  for (const giant of [false, true]) {
+    const { H, log } = turn(['Dance of the Dead', 'Worldgorger Dragon', 'Hill Giant', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 2); H.put('me:Worldgorger Dragon', 'graveyard'); if (giant) H.put('me:Hill Giant', 'graveyard'); H.put('me:Dance of the Dead', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const loop = H.skips().some(x => /trigger cap/.test(x));
+    if (giant) check('Hill Giant in the graveyard too: Dance of the Dead raises Hill Giant, no loop', H.bf('me').some(n => /^Hill Giant/.test(n)) && !loop, [log.slice(0, 6), H.bf('me')]);
+    else check('only Worldgorger Dragon: Dance of the Dead held, no loop', !log.some(l => /cast Dance of the Dead/.test(l)) && !loop, [log.slice(0, 6), H.skips().slice(0, 2)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

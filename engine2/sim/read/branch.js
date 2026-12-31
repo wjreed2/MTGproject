@@ -559,6 +559,9 @@ const READ = [
   [/^(?:it|this (?:creature|permanent|artifact|enchantment)) escapes$/, () => ({ k: 'paid', what: 'escaped' })],   // (T326 Pharika's Spawn: "This creature escapes" filed as the replacement's condition)   // T326 (Polukranos, Unchained: "It escapes with twelve +1/+1 counters on it instead")   // T100: Woe Strider's static filed with its own words as the condition (702.138c)
   [/^if (?:it|this spell|this creature) was kicked twice$/, () => ({ k: 'paid', what: 'kicked', min: 2 })],   // Archangel of Wrath: both of two kicker costs (702.33b)
   [/^if (?:it|this spell|this creature) was kicked with its ((?:\{[^}]+\})+) kicker$/, m => ({ k: 'paid', what: 'kicked', with: m[1].toUpperCase() })],   // two kicker costs (702.33b): read/keyword.js costs
+  // (a837 game 19: Hallar, the Firefletcher's "Whenever you cast a spell, if that spell was kicked": read as Hallar's own kick, it never
+  // fired): the spell the trigger is about (ctx.evt.obj)
+  [/^if that spell was kicked$/, () => ({ k: 'paid', what: 'kicked', evt: true })],
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
   [/^if (?:this spell|it) was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],   // (Rocket-Powered Goblin Glider: "it", the permanent the spell became)
   // c5 (Piercing Rays): forecast's reminder filed as the effect's condition ("Activate this ability only during your upkeep"): the
