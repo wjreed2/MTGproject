@@ -2059,5 +2059,16 @@ row('Guile', () => {
   check('Opt cast, exiled, played free once, then left in exile', casts === 2 && H.z('me', 'exile').includes('Opt') && lg.some(s => /does not play Opt again/.test(s)), [casts, H.z('me', 'exile'), lg.filter(s => /Opt|Guile/.test(s)).slice(0, 8)]);
 });
 
+console.log('A creature put into play off the graveyard (eternalize, unearth) meets the enters tolls (a725 game 6: Timeless Witness eternalized at 1 life into an opponent\'s Suture Priest, dead)');
+row('Timeless Witness', () => {
+  for (const life of [1, 20]) {
+    const { log } = turn(['Grizzly Bears', 'Timeless Witness', 'Forest x12', 'Hill Giant'], ['Suture Priest', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 8); H.put('me:Timeless Witness', 'graveyard'); H.put('op:Suture Priest'); g.you.life = life;
+    });
+    const et = log.some(s => /eternalize of Timeless Witness/.test(s));
+    check(`${life} life (1 to Suture Priest): ${life > 1 ? 'eternalized' : 'held'}`, et === (life > 1), log.filter(s => /eternalize|Suture|life/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

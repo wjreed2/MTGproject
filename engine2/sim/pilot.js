@@ -5746,7 +5746,10 @@ function makePilot(options) {
         // enters loss, as for a cast (lethalSelfLoss)
         const gyEtb = o => (o.def.triggers || []).reduce((n, r) => { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || !t.condition || !/\benters from (?:a|your) graveyard\b/i.test(String(t.condition.text || ''))) return n;
           return n + (r.a.effects || []).reduce((k, x) => k + (x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0); }, 0);
-        const gk = g.graveyardKeywordOptions().filter(o => g.phase === 'main1' && barbsOk(o) && !lethalSelfLoss(g, o.obj) && !(gyEtb(o.obj) > 0 && gyEtb(o.obj) >= g.you.life && !lossMoot(g))).sort((a, b) => b.obj.def.mv - a.obj.def.mv)[0];
+        // (twin-a1 a725 g6, Timeless Witness eternalized at 1 life into an opponent's Suture Priest, "Whenever a creature enters under an
+        // opponent's control, you may have that player lose 1 life": dead): the enters tolls of the creature it puts in play, as for a cast
+        const gyIn = o => gyEtb(o) + (o.def.isCreature ? enterToll(g, o) + ownEnterToll(g) : 0);
+        const gk = g.graveyardKeywordOptions().filter(o => g.phase === 'main1' && barbsOk(o) && !lethalSelfLoss(g, o.obj) && !(gyIn(o.obj) > 0 && gyIn(o.obj) >= g.you.life && !lossMoot(g))).sort((a, b) => b.obj.def.mv - a.obj.def.mv)[0];
         if (gk && g.useGraveyardKeyword(gk)) continue;
       }
       const ga = graveyardAbilityOption(g);
