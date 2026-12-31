@@ -1668,5 +1668,12 @@ row("Steelshaper's Gift", () => {
     check(`${eq ? 'Bonesplitter in the library: cast, finds it' : 'no Equipment in the library: not cast'}`, cast === eq, log.filter(s => /cast|search/.test(s)));
   }
 });
+console.log('A card exiled when no mana was spent to cast it is not cast for nothing (a517 game 33: Primeval Spawn cast for 0, exiled instead of entering)');
+row('Primeval Spawn', () => {
+  const H = table(['Grizzly Bears', 'Primeval Spawn', 'Forest x10', 'Hill Giant']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const ps = H.put('me:Primeval Spawn', 'hand'), hg = H.put('me:Hill Giant', 'hand');
+  check('a free cast of it is held, of Hill Giant not', g.pilot.freeCastGate(g, ps) === true && !g.pilot.freeCastGate(g, hg), [g.pilot.freeCastGate(g, ps), g.pilot.freeCastGate(g, hg)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

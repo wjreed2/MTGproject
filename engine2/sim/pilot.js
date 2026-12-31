@@ -3487,6 +3487,7 @@ function makePilot(options) {
   // casts a spell, if no mana was spent to cast it, counter that spell": each one countered): a cast paying no mana is not made into it
   const freeCountered = (g, info) => { const c = info && info.cost; if (!c || !g.table || (c.generic || 0) + ((c.pips || []).length) > 0 || c.x) return false;
     return g.livingOpps().some(p => p.game.bf.some(o => !o.phasedOut && /\bwhenever an opponent casts a spell, if no mana was spent to cast it, counter that spell\b/i.test(o.def.text || ''))); };
+  const freeExiles = d => !!d && /\bif (?:this creature|~|[^.]{1,40}) would enter and it wasn'?t cast or no mana was spent to cast it, exile it instead\b/i.test(String(d.text || ''));
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -3524,6 +3525,9 @@ function makePilot(options) {
         } }
       const info = mode === 'hand' ? handCast(g, obj) : ownCast(g, obj, mode); if (!info) return;
       if (freeCountered(g, info)) return;
+      // (a517 g33, Primeval Spawn cast for nothing: "If this creature would enter and it wasn't cast or no mana was spent to cast it, exile
+      // it instead"): a cast paying no mana for a card that is exiled for it
+      if (freeExiles(obj.def) && info.cost && !info.cost.x && (info.cost.generic || 0) + ((info.cost.pips || []).length) === 0) return;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve && pr < holdBelow) return;
       // house C50 (Jeska's Will: the exiled Gelectrode left to expire while seven mana went on cards from hand): a card in exile
       // whose permission ends with this turn goes before the cards that will still be in hand next turn
@@ -7770,7 +7774,7 @@ function makePilot(options) {
     /** A free cast the engine offers (effects castFreeNow): held when a hand cast of it would be (castGate). */
     /** Game#hurtLife: the life a payment's damage may reach (woundLife; already cut inside a life gate). */
     hurtLife(g) { return woundOn ? g.you.life : woundLife(g); },
-    freeCastGate(g, obj) { freeCastNow = true; try { return castGate(g, obj); } finally { freeCastNow = false; } },   // (castToll: a cast with no mana spent)
+    freeCastGate(g, obj) { if (obj && freeExiles(obj.def)) return true; freeCastNow = true; try { return castGate(g, obj); } finally { freeCastNow = false; } },   // (castToll: a cast with no mana spent)
     respond(g, v) {
       const r = this.respond0(g, v);
       // (house77, Anguished Unmaking at Queen Marchesa's 4 life off a painland at an opponent's end step: the life the payment leaves; at 9 poison, a proliferate answer)
