@@ -1776,5 +1776,14 @@ row('Rebuild the City', () => {
   check('three 3/3 land creature copies with vigilance and menace', ts.length === 3 && ts.every(o => g.isCreature(o) && o.def.isLand && g.chars(o).power === 3 && g.chars(o).toughness === 3 && g.hasKw(o, 'vigilance') && g.hasKw(o, 'menace')), [H.log(/./, 6), H.bf('me')]);
 });
 
+console.log('"This ability costs {1} less to activate for each +1/+1 counter on the creature it targets" counts the target\'s counters (a850: Warrior\'s Blades, "ability cost reduction not read")');
+row("Warrior's Blades", () => {
+  const H = table(["Warrior's Blades", 'Hill Giant', 'Plains x20'], ['Plains x8']); const g = H.G('me');
+  H.put('me:Plains'); const wb = H.put("me:Warrior's Blades"); const hg = H.put('me:Hill Giant'); hg.counters = Object.assign({}, hg.counters, { '+1/+1': 2 });
+  const eq = (wb.def.activated || []).find(r => /^equip/i.test(String((r.a || r).text || '')));
+  const info = eq && g.activatable(wb, eq);
+  check('equip at Hill Giant with two +1/+1 counters: {1}, no gap', !!info && info.cost.generic === 1 && !H.skips().length, [info && info.cost, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

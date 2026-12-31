@@ -12155,9 +12155,9 @@ class Game {
         const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
         const hosts = this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)) && this.equipHostOk(rd, a, obj, o));
         if (!hosts.length) return null;
-        const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
+        const best = hosts.slice().sort((p, q) => this.hostCutCount(rd.cut, q) - this.hostCutCount(rd.cut, p))[0];
         X({ equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
-        cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
+        cost.generic = Math.max(0, cost.generic - rd.cut.n * this.hostCutCount(rd.cut, best));
       } else if (rd.cut.aimPowLe != null) {
         // t326 (Raft Security Officer): {N} less "if it targets a creature with power N or less": taken when no opponent controls a
         // bigger creature (the AI's pick would be the biggest) and such a target is there; then only those may be targeted
@@ -13597,9 +13597,11 @@ class Game {
     const q = RKW.equipQualOf(eq.def, a && a.text);
     return !q || RKW.equipHost(this, q, o);
   }
+  /** A cut counted on the equip's target: its colours (Dragonfire Blade) or its counters of a kind (cut.hostCtr: Warrior's Blades). */
+  hostCutCount(cut, h) { return cut && cut.hostCtr ? ((h && h.counters && h.counters[cut.hostCtr]) || 0) : this.colorCount(h); }
   equipHostCost(base, rd, h, eq) {   // (eq: the Equipment, for its own cut: Ghostfire Blade)
     const k = cloneCost(base);
-    const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.colorCount(h) : 0)
+    const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.hostCutCount(rd.cut, h) : 0)
       + this.equipTargetCuts().filter(c => (c.anyEquip || !rd || rd.equip) && (c.own ? c.o === eq && c.host === 'colorless' && this.colorCount(h) === 0 : c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);   // trip3 (Ghostfire Blade): own, 'colorless'
     k.generic = Math.max(0, k.generic - n);
     return k;
