@@ -2339,5 +2339,17 @@ row('Earl of Squirrel', () => {
   check('a 4-power hit: four Squirrel tokens, no gap', H.G('op').you.life === 36 && sq === 4 && H.skips().length === 0, [H.life(), sq, H.skips()]);
 });
 
+console.log('A random survivor\'s words are no filter: the sweep is weighed and its death tolls counted (a835 game 19: Last One Standing, a filter gap at every seat and never cast in any batch)');
+row('Last One Standing', () => {
+  for (const life of [40, 5]) {
+    const { H, log } = turn(['Last One Standing', 'Swamp x10', 'Mountain x10'], ['Blood Artist', 'Craw Wurm x3', 'Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); puts(H, 'me', 'Mountain', 2); H.put('me:Last One Standing', 'hand'); H.put('op:Blood Artist'); puts(H, 'op', 'Craw Wurm', 3); puts(H, 'op', 'Hill Giant', 3); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Last One Standing/.test(l)), left = H.bf('op').filter(n => /Craw Wurm|Hill Giant|Blood Artist/.test(n)).length;
+    if (life === 40) check('at 40 life: cast, one creature left', cast && left === 1, [cast, H.bf('op')]);
+    else check('at 5 life (Blood Artist drains 1 a death): held', !cast, log.filter(l => /Last One/.test(l)));
+    check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

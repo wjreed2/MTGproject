@@ -1108,6 +1108,9 @@ function makePilot(options) {
     let spared = null;
     if (e.op === 'sacrifice_forced') { try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(e)) || null; const rd = e.rd && e.rd.form ? e.rd : require('./read/sacrifice_forced').read(e, a, d, undefined); if (rd && rd.f && (rd.form === 'spared_rest' || (rd.form === 'rest' && keepEachRd(d, e)))) spared = rd; } catch (_) { spared = null; } }
     const f = spared ? Object.assign({}, spared.f, { all: null, controller: null, zone: null }) : Object.assign({}, eo, { all: null, controller: null, zone: null });
+    // (a835 game 19: Last One Standing, "Choose a creature at random, then destroy the rest", toll 0 / 0 and never cast in any batch, its
+    // words a filter gap): the one spared at random (read/destroy.js 'rest') is no filter; every creature is counted
+    if (/^the rest, after one is chosen at random to survive$/i.test(String(f.text || '').trim())) f.text = null;
     // (mix471 g21, Expel the Interlopers held from turn 1 to turn 8 into a 28/28 and a 10/10 Hydra, toll 0 / 0; Fell the Mighty the same,
     // mix460 g12): "with power greater than or equal to the chosen number" and "with power greater than target creature's power" match
     // nothing without a source. The number chooseNumber picks as it resolves (read from "choose a number between A and B"), or the aim
@@ -3700,7 +3703,10 @@ function makePilot(options) {
       const ps = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o)).map(o => (o.home || g).chars(o).power);
       return ps.length ? Math.min(...ps) : Infinity; };
     const floors = new Map(es.map(e => [e, floorOf(e)]));
-    return (h, pred) => h.bf.filter(o => !o.phasedOut && h.isCreature(o) && (!pred || pred(o)) && !(h.chars(o).keywords || new Set()).has('indestructible') && es.some(e => { const fl = floors.get(e); if (fl != null) return h.chars(o).power > fl; try { return F.matches(h, Object.assign({}, e.target.object, { controller: null, zone: null }), o, obj) !== false; } catch (_) { return false; } })).length; };
+    // (a835 game 19: Last One Standing, "Choose a creature at random, then destroy the rest", a filter gap at every seat's toll): the
+    // words of the one spared at random (read/destroy.js 'rest') are no filter; the sweep's toll counts each creature
+    const restOf = e => /^the rest, after one is chosen at random to survive$/i.test(String(e.target.object.text || '').trim());
+    return (h, pred) => h.bf.filter(o => !o.phasedOut && h.isCreature(o) && (!pred || pred(o)) && !(h.chars(o).keywords || new Set()).has('indestructible') && es.some(e => { const fl = floors.get(e); if (fl != null) return h.chars(o).power > fl; try { return F.matches(h, Object.assign({}, e.target.object, { controller: null, zone: null }, restOf(e) ? { text: null } : {}), o, obj) !== false; } catch (_) { return false; } })).length; };
   // (a306 seed-99406 g82, The Elder Dragon War cast at 9 life beside our own Doomwake Giant, "Constellation — Whenever this creature or
   // another enchantment you control enters, creatures your opponents control get -1/-1 until end of turn", into an opponent's
   // Poison-Tip Archer among its X/1s): the opponents' creatures our own enters triggers shrink to death as this permanent enters
