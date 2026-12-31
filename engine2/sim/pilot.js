@@ -4186,6 +4186,8 @@ function makePilot(options) {
       const back = o.def.backDef;
       if (!back || !o.def.alternative.some(a => a.name === 'disturb')) continue;
       const pr = priority(g, { def: back, isCommander: false }), info = pr > 0 && g.castable(o, 'disturb');
+      // (the back face held by the cast gates as the card itself, as a modal double-faced card's back face is)
+      if (info && castGate(g, Object.assign(Object.create(o), { def: back, isCommander: false }))) continue;
       if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr });
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
@@ -4279,6 +4281,7 @@ function makePilot(options) {
       const back = o.def.backDef;
       if (!back || !back.keywords.has('aftermath')) continue;
       const pr = priority(g, { def: back, isCommander: false }), info = pr > 0 && g.castable(o, 'back');
+      if (info && castGate(g, Object.assign(Object.create(o), { def: back, isCommander: false }))) continue;   // (as disturb's back face)
       if (info) out.push({ obj: o, info: Object.assign(info, { exileAfter: true }), pr });
     }
     if (ex('morph')) {

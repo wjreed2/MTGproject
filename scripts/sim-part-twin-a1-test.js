@@ -1981,5 +1981,25 @@ row('Sleep', () => {
   check(`Sleep cast, its player's three creatures still tapped after their untap step, no gap`, cast && still === 3 && H.skips().length === 0, [log.filter(s => /Sleep|tap|untap/.test(s)), held, still, H.skips()]);
 });
 
+console.log('An aftermath half or a disturb back face cast from the graveyard is held by the cast gates (as a modal double-faced card\'s back face: Kambal, Consul of Allocation\'s 2 at 2 life)');
+row('Dusk // Dawn', () => {
+  for (const life of [2, 9]) {
+    const { log } = turn(['Grizzly Bears', 'Dusk // Dawn', 'Plains x10', 'Hill Giant', 'Llanowar Elves'], ['Kambal, Consul of Allocation', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 6); H.put('me:Dusk // Dawn', 'graveyard'); H.put('me:Llanowar Elves', 'graveyard'); H.put('op:Kambal, Consul of Allocation'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Dawn/.test(s));
+    check(`${life} life (2 to Kambal): Dawn ${life > 2 ? 'cast' : 'held'}`, cast === (life > 2), log.filter(s => /cast|Kambal/.test(s)));
+  }
+});
+row("Lantern Bearer // Lanterns' Lift", () => {
+  for (const life of [2, 9]) {
+    const { log } = turn(['Grizzly Bears', "Lantern Bearer // Lanterns' Lift", 'Island x10', 'Hill Giant'], ['Kambal, Consul of Allocation', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 3); H.put("me:Lantern Bearer // Lanterns' Lift", 'graveyard'); H.put('me:Hill Giant'); H.put('op:Kambal, Consul of Allocation'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Lanterns' Lift/.test(s));
+    check(`${life} life (2 to Kambal): Lanterns' Lift ${life > 2 ? 'cast' : 'held'}`, cast === (life > 2), log.filter(s => /cast|Kambal/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
