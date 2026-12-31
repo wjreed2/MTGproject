@@ -2134,5 +2134,18 @@ row('Wandering Archaic // Explore the Vastlands', () => {
   check('Shivan Dragon resolves, no gap', r.H.bf('me').some(n => /Shivan Dragon/.test(n)) && r.H.skips().length === 0, [L, r.H.skips()]);
 });
 
+console.log('Two discard-for-mana sources are not planned on one spare card (a811 game 32: Skirge Familiar and Bog Witch, a gap, Bog Witch\'s mana made free)');
+row('Bog Witch', () => {
+  for (const spare of [1, 2]) {
+    const H = table(['Grizzly Bears', 'Skirge Familiar', 'Bog Witch', 'Abyssal Specter', 'Divination', 'Opt', 'Swamp x30'], ['Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Skirge Familiar'); H.put('me:Bog Witch'); H.put('me:Swamp'); H.settle();
+    for (const nm of ['Abyssal Specter', 'Divination', 'Opt'].slice(0, 1 + spare)) g.move(g.you.library.find(x => x.def.name === nm), 'hand');
+    const sp = g.you.hand.find(x => x.def.name === 'Abyssal Specter');
+    let info = null; try { info = g.castable(sp, 'hand'); } catch (_) { info = null; }
+    check(spare + ' spare card(s): Abyssal Specter ' + (spare === 2 ? '' : 'not ') + 'castable off Swamp, Bog Witch and Skirge Familiar', !!info === (spare === 2), [!!info, info && info.plan && info.plan.tap]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
