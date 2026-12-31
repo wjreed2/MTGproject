@@ -7957,7 +7957,9 @@ function makePilot(options) {
     /** Would the pilot cast this at all (worth a free cast)? */
     wouldCast(g, obj) { return priority(g, obj) > 0; },
     /** Cast what cascade hit? Yes, unless it would do nothing now (a counterspell with nothing to counter…). */
-    castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
+    // (a631 g71, Boltwave cascaded off Deadly Rollick at 3 life into an opponent's Roiling Vortex, "if no mana was spent to cast it, …
+    // deals 5 damage to that player": dead): the free cast's gates first (freeCastGate)
+    castCascade(g, obj) { if (this.freeCastGate && this.freeCastGate(g, obj)) return false; return obj.def.isPermanent || priority(g, obj) > 0; },
     // the last time counter is off a suspended card: cast it (it was suspended to be cast)
     // (house77, Ancestral Vision off suspend at Jhoira's 3 life: "draw three cards" under an opponent's Razorkin Needlehead and Ghyrson
     // Starn): the may of a suspended (or ticked-off) card meets the cast gates

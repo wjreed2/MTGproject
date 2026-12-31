@@ -1900,5 +1900,15 @@ row('Eternal Flame', () => {
     check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [life, g.you.life, cast]);
   }
 });
+console.log('What cascade hits is not cast into a free-cast toll that takes our life (a631 game 71: Boltwave cascaded at 3 life into an opponent\'s Roiling Vortex, 5 damage, dead)');
+row('Roiling Vortex', () => {
+  for (const life of [3, 20]) {
+    const H = table(['Hill Giant', 'Bloodbraid Elf', 'Lightning Bolt', 'Mountain x12', 'Forest x6'], ['Roiling Vortex', 'Plains x8']); const g = H.G('me');
+    H.put('op:Roiling Vortex'); const b = g.you.library.find(o => o.def.name === 'Lightning Bolt'); g.you.library.splice(g.you.library.indexOf(b), 1); g.you.library.unshift(b);
+    g.you.life = life; H.cast('me:Bloodbraid Elf');
+    const bolt = H.log(/./, 99999).some(s => /cast Lightning Bolt/.test(s));
+    check(`at ${life} life: Lightning Bolt ${life === 3 ? 'not cast' : 'cast'}`, life === 3 ? !bolt && g.you.life === 3 : bolt, [life, g.you.life, H.log(/Bolt|cascade/, 6)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
