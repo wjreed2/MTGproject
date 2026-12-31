@@ -1702,5 +1702,13 @@ row('Asmodeus the Archfiend, life paid', () => {
     check(`four under it at ${life} life, {B} paid with 2 life: ${life === 6 ? 'held' : 'returned'}`, life === 6 ? !act : act, [g.you.life, act]);
   }
 });
+console.log('A land is not played at 2 life or less into an opponent\'s Polluted Bonds, "that player loses 2 life and you gain 2 life" (a531 game 20: a Forest played at 1 life, dead)');
+row('Polluted Bonds', () => {
+  for (const life of [1, 10]) {
+    const { H, g, log } = turn(['Grizzly Bears', 'Forest x12'], ['Polluted Bonds', 'Plains x8'], (H, g) => { H.put('op:Polluted Bonds'); H.put('me:Forest', 'hand'); g.you.life = life; });
+    const played = log.some(s => /play Forest/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'held' : 'played'}`, life === 1 ? !played && g.you.life === 1 : played, [g.you.life, played]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
