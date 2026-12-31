@@ -874,6 +874,15 @@ function makePilot(options) {
     // declined the ward it could not pay, and the spell went to the graveyard doing nothing): a ward we can't pay past the spell's own
     // mana is no target for it
     if (o.home && o.home !== g && WARD.costFor(g, o, d.mv || 0) === null) return false;
+    // (a842 game 98: Fatal Push cast at an end step at Oracle of Mul Daya, mana value 4, no revolt: no target, nothing destroyed): a
+    // destroy that checks its target's mana value as it resolves (read/destroy.js rd.ifMv; effects.js aims it the same way), the revolt
+    // line's cap when its condition holds now
+    { let ifMv = null; try { const es = spellEffects(d), RDD = require('./read/destroy');
+        const rdOf = x => (x.rd && x.rd.form ? x.rd : RDD.read(x, null, d)) || {};
+        const first = es.find(x => x && x.op === 'destroy' && rdOf(x).ifMv && !rdOf(x).instead);
+        if (first) { ifMv = rdOf(first).ifMv;
+          for (const b of es) if (b && b.op === 'branch' && b.condition && F.condition(g, b.condition, { src: null }) === true) for (const x of b.sub || []) if (x && x.op === 'destroy' && rdOf(x).instead && rdOf(x).ifMv) ifMv = rdOf(x).ifMv; } } catch (_) { ifMv = null; }
+      if (ifMv && !F.matches(o.home || g, { mv_cmp: ifMv }, o, null)) return false; }
     return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && (g.hasKw(o, 'indestructible') || (o.def.mv || 0) > destroyMvCap(g, d, null)))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
       && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
   }

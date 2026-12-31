@@ -1729,5 +1729,19 @@ row("Jeleva, Nephalia's Scourge", () => {
   check('cast once: in op\'s graveyard once, in no exile', H.log(/cast Extract from Darkness/, 9).length === 1 && op.you.graveyard.filter(o => o.def.name === 'Extract from Darkness').length === 1 && n('exile') === 0, [H.log(/cast Extract/, 9), n('graveyard'), n('exile')]);
 });
 
+console.log('A destroy that checks the mana value as it resolves is not aimed at one over the cap (a842 game 98: Fatal Push cast at an end step at Oracle of Mul Daya, mana value 4, no revolt; nothing destroyed)');
+row('Fatal Push', () => {
+  for (const foe of ['Oracle of Mul Daya', 'Hermit Druid']) {
+    const H = table(['Fatal Push', 'Swamp x20'], ['Plains x8'], [foe, 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Swamp', 3); H.put('me:Fatal Push', 'hand'); H.put('op2:' + foe);
+    H.turn('op2', {});
+    const cast = H.log(/cast Fatal Push/, 9).length > 0;
+    if (foe === 'Hermit Druid') check('Hermit Druid (mana value 2): pushed', cast && !H.bf('op2').includes(foe), H.log(/./, 20));
+    else check('Oracle of Mul Daya (mana value 4, no revolt): Fatal Push kept in hand', !cast && H.bf('op2').includes(foe), H.log(/./, 20));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
