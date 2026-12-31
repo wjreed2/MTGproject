@@ -3783,5 +3783,12 @@ row('Downhill Charge', () => {
   }
 });
 
+row('a targeted card in exile with no exile before it is the target itself, not a blink\'s second half: Sentinel of Lost Lore\'s "Return target card you own in exile that has an Adventure to your hand" returns our exiled Bonecrusher Giant; Hill Giant (no Adventure) stays in exile (p, v\'s open item)', () => {
+  const { g, log } = turn(['Sentinel of Lost Lore', 'Bonecrusher Giant', 'Hill Giant', 'Forest x10'], null, (H, g) => { puts(H, 'me', 'Forest', 5);
+    for (const n of ['Bonecrusher Giant', 'Hill Giant']) g.move(g.you.library.find(o => o.def.name === n), 'exile');
+    g.move(g.you.library.find(o => o.def.name === 'Sentinel of Lost Lore'), 'hand'); });
+  check('Bonecrusher Giant in hand, Hill Giant still in exile', g.you.hand.some(o => o.def.name === 'Bonecrusher Giant') && g.you.exile.some(o => o.def.name === 'Hill Giant'), log.filter(s => /Sentinel|mode|targeting|returns|exile/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
