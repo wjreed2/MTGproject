@@ -1327,5 +1327,14 @@ row("Lightning Greaves, Horobi, Death's Wail", () => {
   check('not equipped; Serra Angel lives', !r.log.some(l => /activate Lightning Greaves/.test(l)) && r.g.bf.some(o => o.def.name === 'Serra Angel'), r.log.filter(l => /Greaves|destroy|Horobi/.test(l)));
 });
 
+console.log('"Target opponent reveals their hand. You choose …" goes to an opponent holding cards (a398 game 46: Talara\'s Bane at the opponent with an empty hand, Avenger of Zendikar in another\'s)');
+row("Talara's Bane", () => {
+  const H = table(['Hill Giant', "Talara's Bane", 'Swamp x10'], null, ['Plains x8', 'Avenger of Zendikar']); const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  puts(H, 'me', 'Swamp', 2); H.put("me:Talara's Bane", 'hand');
+  for (const h of [og, o2]) h.you.hand.slice().forEach(o => h.move(o, 'library')); H.put('op2:Avenger of Zendikar', 'hand'); og.you.life = 10;
+  H.t.active = g; g.phase = 'main1'; H.cast("me:Talara's Bane"); H.settle();
+  check('aimed at the hand with Avenger of Zendikar: discarded, 5 life', o2.you.graveyard.some(o => o.def.name === 'Avenger of Zendikar') && g.you.life === 45, [H.log(/revealed|discard|gains/, 9), g.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
