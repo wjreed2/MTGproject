@@ -1557,5 +1557,15 @@ row('Inferno of the Star Mounts', () => {
     check(`${lands} Mountains (power 10), second main phase: ${want ? 'pumped to 20, its trigger' : 'not pumped'}`, want ? n >= 10 && log.some(s => /Inferno of the Star Mounts triggers/.test(s)) : n === 0, [n, log.filter(s => /attack|triggers/.test(s)).slice(0, 4)]);
   }
 });
+console.log('A creature whose death our own dies triggers make cost all our life is the last one sacrificed (a371 game 15: Dreadfeast Demon\'s end-step sacrifice gave up a Zombie at 1 life beside our Undead Augur)');
+row('Undead Augur', () => {
+  for (const life of [1, 5]) {
+    const { g, log } = turn(['Dreadfeast Demon', 'Undead Augur', 'Diregraf Ghoul', 'Hill Giant', 'Swamp x8'], null, (H, g) => {
+      H.put('me:Dreadfeast Demon'); H.put('me:Undead Augur'); H.put('me:Diregraf Ghoul'); H.put('me:Hill Giant'); g.you.life = life;
+    });
+    const gave = (log.find(s => /^\[1\] sacrifice /.test(s)) || '').replace(/^\[1\] sacrifice /, '');
+    check(`${life} life: ${life === 1 ? 'Hill Giant sacrificed, alive' : 'Diregraf Ghoul sacrificed'}`, life === 1 ? gave === 'Hill Giant' && !g.eliminated && g.you.life > 0 : gave === 'Diregraf Ghoul', [gave, g.you.life, log.filter(s => /sacrifice|Augur|Dreadfeast/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

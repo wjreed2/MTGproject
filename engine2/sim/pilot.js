@@ -5285,7 +5285,20 @@ function makePilot(options) {
       // commander, to keep the Executioner): a creature whose own enters trigger is resolving is weighed like any other
       const R = g.table && g.table.resolving, rec = R && R.src === src && R.ctx ? (R.ctx.triggerRec || R.ctx.rec) : null;
       const ownEtb = !!(rec && rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' && (rec.a.effects || []).some(e => e && e.op === 'sacrifice_forced'));   // (a sacrifice only: Dust Elemental's own "return three creatures you control" keeps it, p20 bounce)
-      const worth = o => (o === src && !ownEtb ? 1000 : 0) + (comboPlan(g) && comboWanted(g, o.def) ? -1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o) + landWorth(o);
+      // (a371 g15, Dreadfeast Demon's "At the beginning of your end step, sacrifice a non-Demon creature" at 2 life gave up a Zombie token
+      // beside our own Undead Augur, "Whenever this creature or another Zombie you control dies, you draw a card and you lose 1 life", with
+      // a Human to spare): one whose death our own dies triggers make cost all our life is given up last
+      const ownLoss = o => { if (!g.isCreature(o)) return 0; let k = 0;
+        for (const x of g.bf) { if (x.phasedOut) continue;
+          for (const r of x.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.controller_scope === 'opponent') continue;
+            const sub = t.subject || {}; if (sub.controller && sub.controller !== 'you') continue;
+            const loss = (r.a.effects || []).reduce((z, e) => z + (e && e.op === 'lose_life' && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you' ? +e.n.value || 0 : 0), 0);
+            if (!loss) continue;
+            let fit = false; try { fit = x === o ? !!sub.or_self : F.matches(g, Object.assign({}, sub, { or_self: false }), o, x, o) !== false; } catch (_) { fit = false; }
+            if (fit) k += loss; } }
+        return k; };
+      const lethal = o => { if (lossMoot(g)) return 0; const k = ownLoss(o); return k > 0 && k >= g.you.life ? 3000 : 0; };
+      const worth = o => lethal(o) + (o === src && !ownEtb ? 1000 : 0) + (comboPlan(g) && comboWanted(g, o.def) ? -1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o) + landWorth(o);
       // (house C23, Korvold: a land costs nothing to cast and was the first thing given up, turn after turn, until none were left: a
       // land is worth a cheap creature while lands are few, and still something once there are plenty)
       // (one permanent given up at a time: where a mass sacrifice keeps only a few, Balancing Act, a creature is kept over a spare land)
