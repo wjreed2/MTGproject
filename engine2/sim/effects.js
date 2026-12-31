@@ -26309,7 +26309,7 @@ function runList0(g, list, ctx) {
         if (later.rd && /end step/i.test(dl[2]) && /^(?:end|yourEnd)$/.test(later.rd.when || '')) later.rd = Object.assign({}, later.rd, { when: 'now' });   // T29: sacrificed then, not at the end step after (Mardu Siegebreaker)
         const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
         if (e.op === 'branch' && e.condition && /^flip a coin at the beginning of the next end step\. if you (?:win|lose) the flip$/i.test(String(e.condition.text || '').trim()) && ctx.picked) carry.aimed = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind);   // T326 (Goblin Kites): "that creature" then is the one targeted now
-        const evt0 = (later.rd && later.rd.gy || e.op === 'draw' && later.rd && later.rd.who === 'that') && ctx.evt ? ctx.evt : undefined;   // (c5c34c, Horn of Plenty: "they draw" then is the event's player)
+        const evt0 = (later.rd && later.rd.gy || e.op === 'draw' && later.rd && later.rd.who === 'that' || e.op === 'copy_permanent' && later.rd && later.rd.copy && later.rd.copy.of === 'evt') && ctx.evt ? ctx.evt : undefined;   // (c5c34c, Horn of Plenty: "they draw" then is the event's player; a368 game 3, Esoteric Duplicator: "a copy of that artifact" then is the one sacrificed now)
         // a graveyard return delayed by its own words takes the riders of its sentence with it ("… with an additional +1/+1 counter
         // on it at the beginning of the next end step. That creature is a black Zombie …", Grave Betrayal)
         const rest = later.rd && later.rd.gy ? list.slice(list.indexOf(e) + 1) : [];

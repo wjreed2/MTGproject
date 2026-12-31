@@ -1223,5 +1223,13 @@ row('Turtle Tracks', () => {
   check('one basic land for me, none for the opponent; no gap', g.you.battlefield.length === b + 1 && og.you.battlefield.length === ob && !H.skips().length, [g.you.battlefield.length - b, og.you.battlefield.length - ob, H.skips()]);
 });
 
+console.log('A delayed "copy of that artifact" copies the one sacrificed when it triggered (a368 game 3: Esoteric Duplicator paid {2} four times, "nothing to copy" each end step)');
+row('Esoteric Duplicator', () => {
+  const H = table(['Hill Giant', 'Esoteric Duplicator', 'Mind Stone', 'Island x20']); const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Island'); H.put('me:Esoteric Duplicator'); const ms = H.put('me:Mind Stone');
+  H.turn('me', { main1: () => { g.sacrifice(ms); H.settle(); } });
+  check('paid {2}; a Mind Stone token at the end step', H.log(/pays \{2\}/, 9).length === 1 && g.bf.some(o => o.isToken && o.def.name === 'Mind Stone') && !H.log(/nothing to copy/, 9).length, H.log(/Esoteric|copy|pays/, 9));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
