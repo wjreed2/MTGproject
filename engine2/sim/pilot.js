@@ -1833,7 +1833,9 @@ function makePilot(options) {
       // (u mix436 g2, Vorel of the Hull Clade's "Double the number of each kind of counter on target artifact, creature, or land" with
       // counters only on an opponent's Grenzo: activated, nothing chosen): a targeted doubling counts our own permanents' counters and
       // an opponent's harmful ones (COUNTERS_BAD), not an opponent's +1/+1 counters
-      if (dm && f) { const kind = dm[1] || null, tgt = !!(e.target && e.target.n_targets), mine = o => (o.home || g) === g;
+      // (a836 game 7, Solidarity of Heroes: "Choose any number of target creatures. Double the number of +1/+1 counters on each of them",
+      // filed with no target count, cast with counters only on an opponent's Thopters, nothing chosen): "any number of target" aims too
+      if (dm && f) { const kind = dm[1] || null, tgt = !!(e.target && (e.target.n_targets || /\bany number of target\b/i.test(String(e.text || '')))), mine = o => (o.home || g) === g;
         const has = o => Object.entries(o.counters || {}).some(([k, v]) => v > 0 && (!kind || k === kind) && (!tgt || mine(o) || COUNTERS_BAD.has(k)));
         let any = true;
         try { if (f.or_self && !(f.types || []).length && !f.sub) any = !!(ctx && ctx.src && has(ctx.src));

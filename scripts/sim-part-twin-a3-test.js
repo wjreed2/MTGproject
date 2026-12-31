@@ -1681,5 +1681,17 @@ row('Harrow', () => {
   check('five lands: Harrow paid, {2} paid to ignore the Arbiter, two Forests found', log.some(l => /pays \{2\} to ignore Leonin Arbiter/.test(l)) && !log.some(l => /can't search/.test(l)) && g.bf.filter(o => o.def.isLand).length === 6, log.filter(l => /Harrow|sacrifice|search|Arbiter/.test(l)));
 });
 
+console.log('"Choose any number of target creatures. Double the number of +1/+1 counters on each of them" counts only our counters (a836 game 7: Solidarity of Heroes cast with counters only on an opponent\'s creatures, nothing targeted)');
+row('Solidarity of Heroes', () => {
+  for (const ours of [false, true]) {
+    const { H, log } = turn(['Solidarity of Heroes', 'Hill Giant', 'Hallar, the Firefletcher', 'Forest x20'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 4); H.put('me:Hallar, the Firefletcher'); const hg = H.put('me:Hill Giant'); if (ours) hg.counters = Object.assign({}, hg.counters, { '+1/+1': 2 });
+      const w = H.put('op:Craw Wurm'); w.counters = Object.assign({}, w.counters, { '+1/+1': 2 }); H.put('me:Solidarity of Heroes', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const cast = log.some(l => /cast Solidarity of Heroes/.test(l));
+    check(ours ? 'Hill Giant with two counters: cast on it, four' : 'counters only on op\'s Craw Wurm: held', ours ? cast && H.ctr('me:Hill Giant') === 4 && H.ctr('op:Craw Wurm') === 2 : !cast, [log.filter(l => /Solidarity|target|counter/.test(l)), H.ctr('me:Hill Giant'), H.ctr('op:Craw Wurm')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
