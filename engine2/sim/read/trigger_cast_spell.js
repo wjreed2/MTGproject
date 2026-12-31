@@ -120,6 +120,9 @@ function readSpellWords(s0) {
     else if ((m = /\s+with power, toughness, or mana value (\d+)$/.exec(s))) out.adj.anyStatN = +m[1];   // T326 batch 11 (The Fantastic Four)
     else if ((m = /\s+(?:you|they) don'?t own$/.exec(s))) out.adj.notOwned = true;
     else if ((m = /\s+that doesn'?t share a creature type with a creature you control or a creature card in your graveyard$/.exec(s))) out.adj.newType = true;
+    // (a837: Invoke Prejudice, "Whenever an opponent casts a creature spell that doesn't share a color with a creature you control"):
+    // the source's controller's creatures as the spell is cast (a colourless spell shares a colour with none)
+    else if ((m = /\s+that doesn'?t share a colou?r with a creature you control$/.exec(s))) out.adj.noColYours = true;
     else if ((m = /\s+that'?s both ([a-z]+) and ([a-z]+)$/.exec(s)) && COLOURS[m[1]] && COLOURS[m[2]]) out.adj.both = [COLOURS[m[1]], COLOURS[m[2]]];
     else if ((m = /\s+that'?s (\w+) or more colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '>=', n: num(m[1]) };
     else if ((m = /\s+that'?s exactly (\w+) colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '=', n: num(m[1]) };
@@ -562,6 +565,7 @@ function adjFits(a, o, src, G) {
   if (a.card && o.castCopy) return false;
   if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
   if (a.newType && !d.isCreature) return false;
+  if (a.noColYours && G) { const H = (src && src.home) || G; if (H.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && H.isCreature(x) && F.colsOf(H, x).some(c => cols.includes(c)))) return false; }
   if (a.sharesSrc && !sharesType(G, o, src)) return false;
   if (a.sharesImprint) { const im = src && src.imprinted; if (!im || im.zone !== 'exile' || !((im.def.colors || []).some(c => cols.includes(c)) || (im.def.mv || 0) === mv)) return false; }   // T326 (Thought Prison)
   if (a.sharesCommander && !(G && G.commander && G.commander.def.subLc.some(s => subs.includes(s)))) return false;

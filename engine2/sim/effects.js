@@ -1690,8 +1690,11 @@ function chosenPlayer(g, e, ctx, ai) {
       const x = ownLossOnTp(e, ctx).find(x => x && x.op === 'lose_life' && x.target && x.target.who === 'you' && x.n && x.n.kind === 'count' && x.n.gyOf === 'tp');
       const cnt = p => { try { return F.quantity(g, x.n, Object.assign(Object.create(ctx), { tpNow: p }), 0) || 0; } catch (_) { return 0; } };
       const ps = [{ self: true }].concat(g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => ({ opp: o }))).map(p => [p, cnt(p)]);
-      const safe = ps.filter(([, v]) => v < g.you.life).sort((a, b) => b[1] - a[1])[0], least = ps.slice().sort((a, b) => a[1] - b[1])[0];
-      pick = (safe || least || [null])[0];
+      // (a837 game 89: Teysa Karlov at 5 life doubling Corpse Augur's trigger, both aimed at a graveyard of three: 6 lost, dead): the
+      // loss our triggers already on the stack were aimed for (ctx.ownTpLoss) counts too
+      const pend = (g.table.stack || []).reduce((k, it) => k + (it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.ownTpLoss > 0 ? it.ctx.ownTpLoss : 0), 0), room = g.you.life - pend;
+      const safe = ps.filter(([, v]) => v < room).sort((a, b) => b[1] - a[1])[0], least = ps.slice().sort((a, b) => a[1] - b[1])[0];
+      const pk = safe || least || [null]; pick = pk[0]; if (pick && pk[1] > 0) ctx.ownTpLoss = pk[1];
     }
     else if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
     else if (typeof ai === 'function' && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;   // (mix59: Phyrexian Grimoire's caller passes true, no chooser: the default pick below)
@@ -1770,7 +1773,13 @@ function chosenPlayer(g, e, ctx, ai) {
      one opponent on 2 life, all but two fizzled): the fixed life loss or damage the same source's items on the stack already aim at a player
      counts; one they will already kill is passed over for the opponent closest to dying (mix201 g44, Blood Artist's "target player
      loses 1 life", a batch of deaths all aimed at an opponent at 1 life: a target player aimed at an opponent too) */
-  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && e.n.kind === 'fixed' && e.n.value > 0) {
+  // (a410 game 51: five of Shalai and Hallar's "deals that much damage to target opponent" triggers, 3 each, at an opponent on 5, the
+  // three after the second fizzling, another opponent on 18): a variable amount as announced (ctx.tpAmt) counts the same way
+  let tpAmt = null;
+  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && ctx.announcing && (e.op === 'lose_life' || e.op === 'damage') && e.n && e.n.kind !== 'fixed' && !e.condition && /^that much(?: damage| life)?$/i.test(String(e.n.formula || '').trim())) {
+    try { tpAmt = e.op === 'damage' ? dmgAmount(g, e, e.rd || {}, ctx, ctx.src) : F.quantity(g, e.n, ctx, null); } catch (_) { tpAmt = null; }
+    if (!(tpAmt > 0)) tpAmt = null; }
+  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && ((e.n.kind === 'fixed' && e.n.value > 0) || tpAmt)) {
     // (r, mix853 g16: Tendrils of Agony's six storm copies all aimed at the opponent on 3 life, the four the original and the first
     // copy left fizzling while another opponent lived on 5): a copy of a spell (copyOf) is the same source as the spell and its other copies
     const fam = o => (o && o.isCopy && o.copyOf) || o, me = fam(ctx.src);
@@ -1779,12 +1788,14 @@ function chosenPlayer(g, e, ctx, ai) {
     // deal each opponent counts too)
     const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);
     const each = g.table.stack.reduce((n, it) => it && it.g === g && it.ctx !== ctx && !same(it) ? n + eachOf(it.effs) : n, 0) + (g.queue || []).reduce((n, q) => n + eachOf(q && q.rec && q.rec.a && q.rec.a.effects), 0);
-    const aimed = o => each + e.n.value * g.table.stack.filter(same).reduce((n, it) => n + [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
+    const per = it => (e.n.kind === 'fixed' ? e.n.value : it.ctx.tpAmt || 0);
+    const aimed = o => each + g.table.stack.filter(same).reduce((n, it) => n + per(it) * [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
     const left = o => { const h = o.game || o; return h && h.you ? h.you.life - aimed(o) : 1; };
     if ((pick.opp.game || pick.opp).you.life > 0 && aimed(pick.opp) > 0 && left(pick.opp) <= 0) {
       const alt = g.livingOpps().filter(o => o !== pick.opp && left(o) > 0 && playerLegal(g, { opp: o }, ctx.src)).sort((a, b) => left(a) - left(b))[0];
       if (alt) pick = { opp: alt };
     }
+    if (tpAmt) ctx.tpAmt = tpAmt;
   }
   if (pick && !playerLegal(g, pick, ctx && ctx.src)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
   // c5c34c (Infectious Curse, Game#spellCost targetIf.player): cast for less, the spell must target the enchanted player: that one
@@ -7623,7 +7634,10 @@ const OPS = {
             for (const p of g.livingOpps()) { const c = cands.filter(o => (o.home || g) === p.game); if (c.length) out.push(...g.pilot.chooseEnemyTargets(g, c, 1, 'gain_control', () => c, !rd.upTo, !!rd.upTo).slice(0, 1)); }
             return out;
           }
-          const c = cands.filter(o => (o.home || g) !== g);
+          // (a838 game 13: Welcome to the Fold cast for its mana cost at Mycoloth, toughness over 2, "control does not change"): with
+          // "if its toughness is N or less" (rd.tghLe), the creatures that fit are the choice while there are any
+          const c1 = cands.filter(o => (o.home || g) !== g), tFit = o => ((o.home || g).chars(o).toughness || 0) <= rd.tghLe;
+          const c = rd.tghLe != null && !(src && src.castMode === 'madness') && c1.some(tFit) ? c1.filter(tFit) : c1;
           // T326 (The Super Hero Civil War, read/gain_control.js totalMv): "up to two target creatures with total mana value 6 or
           // less": each next target among those that still fit the total (601.2c)
           if (rd.totalMv != null) { const out = []; let left = rd.totalMv;
@@ -22285,7 +22299,7 @@ function castPaidNow(g, o, rd, ctx) {
   // (mix110, Kaervek, the Punisher at 2 life: "You may cast the copy. If you do, you lose 2 life", Damnation copied): the AI's own
   // life gates (pilot.freeCastGate), and the "if you do" branch's fixed loss of ours when it is all of our life
   if (!g.isHuman && !g.pilot.mayCast) { const nx = ctx && ctx.next, rider = nx && nx.op === 'branch' ? (nx.sub || []).filter(x => x && x.op === 'lose_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')).reduce((k, x) => k + (+x.n.value || 0), 0) : 0;
-    if ((rider > 0 && rider >= g.you.life && !(g.lifeFrozen && g.lifeFrozen())) || (g.pilot.freeCastGate && g.pilot.freeCastGate(g, o))) { g.note(`    ${o.def.name} is not cast`); return false; } }
+    if ((rider > 0 && rider >= g.you.life && !(g.lifeFrozen && g.lifeFrozen())) || (g.pilot.freeCastGate && g.pilot.freeCastGate(g, o)) || (g.pilot.deadSpell && g.pilot.deadSpell(g, o))) { g.note(`    ${o.def.name} is not cast`); return false; } }
   if (rd.anyMana) o.anyMana = true;
   // T326: "copy it. You may cast the copy" of a PERMANENT card, paying for it (Jacob Frye; 707.10f: the copy of a permanent
   // spell becomes a token): the copy is cast, the card stays in exile (before: the card itself was cast onto the battlefield)
@@ -22652,6 +22666,10 @@ function castNow(g, e, ctx, rd, ff) {
       const mvEq = rd.mvEq ? mvCapOf({ mvCap: rd.mvEq }, ctx, g) : null;
       if (rd.mvEq && mvEq == null) return skip(g, ctx, 'cast from exile: X not known');
       let cands = (g.table ? g.table.games : [g]).filter(h => !rd.ownOnly || h === g).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && (!rd.types || rd.types.some(t => o.def.types.has(t))) && (mvEq == null || (o.def.mv || 0) === mvEq) && F.matches(h, ff, o, ctx.src)));
+      // (a842 game 32: Jeleva, Nephalia's Scourge cast an opponent's Extract from Darkness, then again from the stand-in Game#syncExiledWith
+      // had left in its own exile, the card then in its owner's graveyard and exile at once): a stand-in (o.stolen) is not a card of its
+      // own: the real card is the candidate, and one whose card has left exile is none
+      cands = cands.filter(o => !(o.stolen && o.stolen.held && o.stolen.card && (o.stolen.card.zone !== 'exile' || cands.includes(o.stolen.card))));
       if (!cands.length) return false;
       // T257: "choose one of them at random. You may cast it" (River Song's Diary): that one card only
       if (rd.random) { cands = [cands[Math.floor(g.rng() * cands.length)]]; if (cands[0].def.isLand) return false; }
@@ -24199,6 +24217,14 @@ function aimFits(g, a, o, src) {
  * chosen with the targets, at least 1 each (ctx.dmgSplit). Returns [{ pick, n? }] still legal on resolution, or null while
  * announcing.
  */
+// the fixed damage our own spells and abilities on the stack aim at creature o (their targets picked)
+function stackDmgOn(g, o) {
+  let n = 0;
+  for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
+    if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
+    for (const e of it.effs || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && !(e.target && e.target.object && e.target.object.all)) n += +e.n.value || 0; }
+  return n;
+}
 function dmgAims(g, e, rd, ctx, srcs) {
   const a = rd.aim, T = g.table, src = srcs[0] || ctx.src;
   const x = ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0;
@@ -24272,11 +24298,16 @@ function dmgAims(g, e, rd, ctx, srcs) {
     // permanents only: the AI takes what this much damage kills (chooseEnemyTargets); the person is asked
     const legal = () => permCands().filter(o => (o.home || g) !== g || a.filter && a.filter.controller === 'you');
     const per = amount != null ? amount : rd.prevAll && srcs.length > 1 ? srcs.reduce((t, o) => t + (dmgAmount(g, e, rd, ctx, o) || 0), 0) : dmgAmount(g, e, rd, ctx, src);   // T258: "they each deal": all of theirs
-    const lethal = o => { const h = o.home || g; if (per == null) return true; if (h.isCreature(o)) return h.chars(o).toughness - (o.damage || 0) <= per || (!!src && g.srcKw(src).has('deathtouch') && per > 0); return ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) <= per; };
-    const cands = legal().filter(lethal);
+    // tw a895 game 31 (Scattershot's two storm copies both aimed at the Wharf Infiltrator the spell already killed, both fizzling, with
+    // Sythis, Harvest's Hand a 1/2 there): the damage our own spells and abilities on the stack already aim at a creature counts toward
+    // it; one they already kill is the AI's last pick
+    const pend = o => (g.isHuman || !T || !(o.home || g).isCreature(o) ? 0 : stackDmgOn(g, o));
+    const lethal = o => { const h = o.home || g; if (per == null) return true; if (h.isCreature(o)) return h.chars(o).toughness - (o.damage || 0) - pend(o) <= per || (!!src && g.srcKw(src).has('deathtouch') && per > 0); return ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) <= per; };
+    const doomed = o => { const h = o.home || g; return pend(o) > 0 && h.isCreature(o) && !h.hasKw(o, 'indestructible') && h.chars(o).toughness - (o.damage || 0) - pend(o) <= 0; };
+    const cands0 = legal().filter(lethal), cands = cands0.some(o => !doomed(o)) ? cands0.filter(o => !doomed(o)) : cands0.filter(o => !doomed(o) || !legal().some(x => !doomed(x)));
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
     // (e3 Twinstrike: "each of two target creatures" needs two (min): the AI fills the rest from the other legal ones, the strongest first)
-    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }
+    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => (doomed(x) ? 1 : 0) - (doomed(y) ? 1 : 0)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }
   } else if (g.pilot.chooseDamageTargets) {
     // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
     // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target
@@ -27471,7 +27502,7 @@ function estimate(g, list, ctx) {
     // chosen, its 2/1 flier and two more held back by one Serra Angel; Icy Manipulator's "{1}, {T}: Tap target artifact, creature, or
     // land" never activated): tapping one target creature an opponent controls before our attack is declared, an untapped one of
     // theirs it could take and a creature of ours ready to attack, takes a blocker away
-    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle)
+    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle) && !(e.rd && e.rd.form === 'by')   // (a846 g23: Teferi, Who Slows the Sunset's tap is its untap's, read/tap.js)
       && ((e.target.object.types || []).includes('creature') || !(e.target.object.types || []).length) && g.foreignBf && g.table && g.table.active === g && !g.isHuman
       && (g.phase === 'main1' || (g.phase === 'combat' && g.combat && !(g.combat.attackers || []).length && !g.combat.declared))) {
       const f = Object.assign({}, e.target.object, { controller: null }), src = ctx && ctx.src;

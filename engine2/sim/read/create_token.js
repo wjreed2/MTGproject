@@ -428,6 +428,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     // that's a copy of that creature …" (Tempt with Reflections): the one effect with the target copies it; the others copy
     // the creature the first one copied ('chosen': ctx.copyOrig)
     if (/\bchoose target\b/.test(aw) && /^(?:that creature|the chosen creature)\b/.test(what)) of = e.target && e.target.n_targets ? 'target' : 'chosen';
+    // (a846 game 21, Rebuild the City: "Choose target land. Create three tokens that are copies of it, except …", "nothing to copy"): the
+    // effect's own words choose the target that "it" then names
+    if (of === 'evt' && /^it$/.test(what.trim()) && /^choose target [a-z -]+\. create\b/.test(t || '') && e.target && e.target.n_targets) of = 'target';
     // "For each opponent, choose a creature that player controls. Create a token that's a copy of one of those creatures,
     // except its power is equal to the total power of those creatures, its toughness … total toughness …" (Benthic Anomaly):
     // the choices are made as it resolves (not targets); one of them is copied, with the summed P/T ('opp_choice', sumPT)

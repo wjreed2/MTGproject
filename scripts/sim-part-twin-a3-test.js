@@ -1676,8 +1676,8 @@ row('Very Cryptic Command', () => {
 console.log('"Choose any number of target creatures. Double the number of +1/+1 counters on each of them" counts only our counters (a836 game 7: Solidarity of Heroes cast with counters only on an opponent\'s creatures, nothing targeted)');
 row('Solidarity of Heroes', () => {
   for (const ours of [false, true]) {
-    const { H, log } = turn(['Solidarity of Heroes', 'Hill Giant', 'Hallar, the Firefletcher', 'Forest x20'], ['Craw Wurm', 'Plains x8'], (H, g) => {
-      puts(H, 'me', 'Forest', 4); H.put('me:Hallar, the Firefletcher'); const hg = H.put('me:Hill Giant'); if (ours) hg.counters = Object.assign({}, hg.counters, { '+1/+1': 2 });
+    const { H, log } = turn(['Solidarity of Heroes', 'Hill Giant', 'Forest x20'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 4); const hg = H.put('me:Hill Giant'); if (ours) hg.counters = Object.assign({}, hg.counters, { '+1/+1': 2 });
       const w = H.put('op:Craw Wurm'); w.counters = Object.assign({}, w.counters, { '+1/+1': 2 }); H.put('me:Solidarity of Heroes', 'hand');
       g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
     const cast = log.some(l => /cast Solidarity of Heroes/.test(l));
@@ -1690,6 +1690,147 @@ row('Riku of Many Paths', () => {
   const { H, log } = turn(['Riku of Many Paths', 'Hill Giant', 'Island x20', 'Mountain x10'], ['Underworld Dreams', 'Plains x8'], (H, g) => {
     puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Island', 2); H.put('me:Riku of Many Paths'); H.put('me:Hill Giant', 'hand'); g.you.life = 3; H.put('op:Underworld Dreams'); });
   check('at 3 life under Underworld Dreams: Hill Giant cast, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.skips().length, [log, H.skips()]);
+});
+
+console.log('A defeated Siege whose back face a rule forbids casting (Arcane Laboratory, the Siege already the turn\'s spell) stays in exile with no gap (a411 game 2: Invasion of Theros)');
+row('Invasion of Theros', () => {
+  const H = table(['Invasion of Theros // Ephara, Ever-Sheltering', 'Arcane Laboratory', 'Plains x10']); const g = H.G('me');
+  H.put('me:Arcane Laboratory'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Invasion of Theros', { keepTurn: true });
+  const o = H.ref('me:Invasion of Theros').o; o.counters.defense = 0; g.siegeTrigger(o); H.settle();
+  check('exiled, Ephara not cast, a note and no gap', H.z('me', 'exile').some(n => /Invasion of Theros/.test(n)) && !H.bf('me').some(n => /Ephara/.test(n)) && H.log(/can't be cast: Arcane Laboratory/, 3).length > 0 && !H.skips().length, [H.bf('me'), H.skips()]);
+});
+
+console.log('"Gain control of target creature if its toughness is 2 or less" aims at one that fits (a838 game 13: Welcome to the Fold cast at Mycoloth, "control does not change")');
+row('Welcome to the Fold', () => {
+  const H = table(['Welcome to the Fold', 'Island x10'], ['Craw Wurm', 'Llanowar Elves', 'Plains x8']);
+  const w = H.put('op:Craw Wurm'); w.counters = Object.assign({}, w.counters, { '+1/+1': 6 }); H.put('op:Llanowar Elves');
+  H.cast('me:Welcome to the Fold');
+  check('Llanowar Elves taken, Craw Wurm left', H.bf('me').includes('Llanowar Elves') && H.bf('op').some(n => /Craw Wurm/.test(n)), [H.bf('me'), H.log(/Welcome|control|target/, 5)]);
+});
+
+console.log('A card "exiled with" our permanent and cast from another player\'s exile is cast once, its stand-in in our exile gone with it (a842 game 32: Jeleva cast an opponent\'s Extract from Darkness on two attacks; the card then in its owner\'s graveyard twice, a delve gap)');
+row("Jeleva, Nephalia's Scourge", () => {
+  const H = mk({ me: ['Plains x20'], op: ['Extract from Darkness', 'Hill Giant', 'Plains x20'], op2: ["Jeleva, Nephalia's Scourge", 'Island x10', 'Swamp x10', 'Mountain x10'] }, { ai: true, cards }); const g = H.G('op2'), op = H.G('op');
+  const ex = H.find('op:Extract from Darkness'); op.you.library = [ex].concat(op.you.library.filter(o => o !== ex));
+  H.put('op:Hill Giant', 'graveyard');
+  H.cast("op2:Jeleva, Nephalia's Scourge", { pool: ['U', 'B', 'R', 'C'] }); H.ref("op2:Jeleva, Nephalia's Scourge").o.sick = false;
+  g.syncExiledWith();
+  for (let i = 0; i < 2; i++) { H.turn('op2', { attack: [["op2:Jeleva, Nephalia's Scourge", 'op']] }); g.syncExiledWith(); }
+  const n = z => H.t.games.reduce((k, h) => k + h.you[z].filter(o => o.def.name === 'Extract from Darkness').length, 0);
+  check('cast once: in op\'s graveyard once, in no exile', H.log(/cast Extract from Darkness/, 9).length === 1 && op.you.graveyard.filter(o => o.def.name === 'Extract from Darkness').length === 1 && n('exile') === 0, [H.log(/cast Extract/, 9), n('graveyard'), n('exile')]);
+});
+
+console.log('A destroy that checks the mana value as it resolves is not aimed at one over the cap (a842 game 98: Fatal Push cast at an end step at Oracle of Mul Daya, mana value 4, no revolt; nothing destroyed)');
+row('Fatal Push', () => {
+  for (const foe of ['Oracle of Mul Daya', 'Hermit Druid']) {
+    const H = table(['Fatal Push', 'Swamp x20'], ['Plains x8'], [foe, 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Swamp', 3); H.put('me:Fatal Push', 'hand'); H.put('op2:' + foe);
+    H.turn('op2', {});
+    const cast = H.log(/cast Fatal Push/, 9).length > 0;
+    if (foe === 'Hermit Druid') check('Hermit Druid (mana value 2): pushed', cast && !H.bf('op2').includes(foe), H.log(/./, 20));
+    else check('Oracle of Mul Daya (mana value 4, no revolt): Fatal Push kept in hand', !cast && H.bf('op2').includes(foe), H.log(/./, 20));
+  }
+});
+
+console.log('A land given up as an additional cost of a spell after the mana is paid is a tapped one (a836 game 44: Harrow under Leonin Arbiter sacrificed an untapped Guildgate, then "can\'t search")');
+row('Harrow', () => {
+  const { H, g, log } = turn(['Harrow', 'Selesnya Guildgate', 'Forest x20', 'Plains x5', 'Island x5'], ['Leonin Arbiter', 'Plains x8'], (H, g) => {
+    H.put('me:Selesnya Guildgate'); H.put('me:Plains'); H.put('me:Island'); H.put('me:Forest'); H.put('me:Harrow', 'hand'); H.put('op:Leonin Arbiter');
+    g.you.library.filter(o => o.def.name !== 'Forest').forEach(o => g.move(o, 'exile')); });
+  check('five lands: Harrow paid, {2} paid to ignore the Arbiter, two Forests found', log.some(l => /pays \{2\} to ignore Leonin Arbiter/.test(l)) && !log.some(l => /can't search/.test(l)) && g.bf.filter(o => o.def.isLand).length === 6, log.filter(l => /Harrow|sacrifice|search|Arbiter/.test(l)));
+});
+
+console.log('"Destroy any number of target planeswalkers" with none on any battlefield is not cast (a842 game 40: The Elderspell cast after a Wrath, "no planeswalker of yours to choose", nothing destroyed)');
+row('The Elderspell', () => {
+  for (const pw of [false, true]) {
+    const { H, log } = turn(['The Elderspell', 'Swamp x20'], ['Liliana Vess', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:The Elderspell', 'hand'); if (pw) H.put('op:Liliana Vess');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const cast = log.some(l => /cast The Elderspell/.test(l));
+    if (pw) check("op's Liliana Vess out: cast, Liliana destroyed", cast && !H.bf('op').includes('Liliana Vess'), log);
+    else check('no planeswalker anywhere: kept in hand', !cast, log);
+  }
+});
+
+console.log('"Draw cards equal to the sacrificed creature\'s power" is not cast giving up a creature with no power (a846 game 22: Life\'s Legacy sacrificed Birds of Paradise, 0/1, and drew nothing)');
+row("Life's Legacy", () => {
+  for (const big of [false, true]) {
+    const { g, log } = turn(["Life's Legacy", 'Birds of Paradise', 'Hill Giant x2', 'Forest x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 2); H.put('me:Birds of Paradise'); const cmd = H.put('me:Hill Giant'); cmd.isCommander = true; if (big) H.put('me:Hill Giant'); H.put("me:Life's Legacy", 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const cast = log.some(l => /cast Life's Legacy/.test(l));
+    if (big) check('with a second Hill Giant: cast, that Giant given up, three cards', cast && log.some(l => /sacrifice Hill Giant/.test(l)) && g.bf.some(o => o.isCommander) && g.you.hand.length >= 3, [log, g.you.hand.length]);
+    else check('only Birds of Paradise (0 power) and the commander: kept in hand', !cast, log);
+  }
+});
+
+console.log('"Choose target land. Create three tokens that are copies of it, except …": "it" is that target (a846 game 21: Rebuild the City cast for 6, "nothing to copy")');
+row('Rebuild the City', () => {
+  const H = table(['Rebuild the City', 'Forest x20'], ['Plains x8']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Rebuild the City', 'hand');
+  H.cast('me:Rebuild the City', { pool: ['B', 'R', 'G', 'C', 'C', 'C'] });
+  const ts = g.bf.filter(o => o.isToken);
+  check('three 3/3 land creature copies with vigilance and menace', ts.length === 3 && ts.every(o => g.isCreature(o) && o.def.isLand && g.chars(o).power === 3 && g.chars(o).toughness === 3 && g.hasKw(o, 'vigilance') && g.hasKw(o, 'menace')), [H.log(/./, 6), H.bf('me')]);
+});
+
+console.log('"This ability costs {1} less to activate for each +1/+1 counter on the creature it targets" counts the target\'s counters (a850: Warrior\'s Blades, "ability cost reduction not read")');
+row("Warrior's Blades", () => {
+  const H = table(["Warrior's Blades", 'Hill Giant', 'Plains x20'], ['Plains x8']); const g = H.G('me');
+  H.put('me:Plains'); const wb = H.put("me:Warrior's Blades"); const hg = H.put('me:Hill Giant'); hg.counters = Object.assign({}, hg.counters, { '+1/+1': 2 });
+  const eq = (wb.def.activated || []).find(r => /^equip/i.test(String((r.a || r).text || '')));
+  const info = eq && g.activatable(wb, eq);
+  check('equip at Hill Giant with two +1/+1 counters: {1}, no gap', !!info && info.cost.generic === 1 && !H.skips().length, [info && info.cost, H.skips()]);
+});
+
+console.log('A tap another step does (Teferi, Who Slows the Sunset\'s "Tap the chosen permanents you don\'t control", its untap\'s) is not weighed on its own words (a846 game 23: "filter: chosen permanents you don\'t control" ×49)');
+row('Teferi, Who Slows the Sunset', () => {
+  const H = table(['Hill Giant', 'Island x20'], ['Teferi, Who Slows the Sunset', 'Hill Giant', 'Plains x8']); const op = H.G('op');
+  H.put('me:Hill Giant'); H.put('op:Teferi, Who Slows the Sunset'); H.put('op:Hill Giant'); H.put('op:Plains');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') op.pilot[k] = real[k];
+  H.turn('op', { main1: () => real.mainPhase(op) });
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A spell whose counters count none now and whose keyword is an attacker\'s, after our combat, is not cast (a854 game 35: Undercity Upheaval after the attack, no creature card in the graveyard: no counter, vigilance for nothing)');
+row('Undercity Upheaval', () => {
+  for (const gy of [0, 2]) {
+    const H = table(['Undercity Upheaval', 'Grizzly Bears', 'Hill Giant x3', 'Forest x20'], ['Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Forest', 3); const b = H.put('me:Grizzly Bears'); b.sick = false; H.put('me:Undercity Upheaval', 'hand');
+    for (let i = 0; i < gy; i++) H.put('me:Hill Giant', 'graveyard');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    H.turn('me', { main1: () => {}, main2: () => real.mainPhase(g) });
+    const cast = H.log(/cast Undercity Upheaval/, 9).length > 0;
+    if (gy) check('two creature cards in the graveyard: cast after combat, two counters on the Bears', cast && (b.counters || {})['+1/+1'] === 2, [H.log(/./, 9), b.counters]);
+    else check('none: kept in hand', !cast, H.log(/./, 9));
+  }
+});
+
+console.log('A cast trigger of the creature a spell\'s own sacrifice gives up is no payoff for it (a866 game 5: Infernal Plunge cast giving up Balmor, Battlemage Captain, about to attack, for {R}{R}{R} spent on nothing)');
+row('Infernal Plunge', () => {
+  const { H, log } = turn(['Infernal Plunge', 'Dualcaster Mage', 'Octopus Form', 'Balmor, Battlemage Captain', 'Island x10', 'Mountain x10'], ['Plains x8'], (H, g) => {
+    const b = H.put('me:Balmor, Battlemage Captain'); b.sick = false; H.put('me:Mountain');
+    for (const n of ['Infernal Plunge', 'Dualcaster Mage', 'Octopus Form']) H.put('me:' + n, 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+  check('Infernal Plunge kept, Balmor attacks', !log.some(l => /cast Infernal Plunge/.test(l)) && H.bf('me').some(n => /Balmor/.test(n)), log);
+});
+
+console.log('A ritual whose threshold line adds more mana instead is weighed as a ritual (a852 game 24: Cabal Ritual cast with nothing left in hand to spend it on)');
+row('Cabal Ritual', () => {
+  for (const [merchant, gy] of [[false, 7], [true, 4], [true, 7]]) {
+    const { log } = turn(['Cabal Ritual', 'Gray Merchant of Asphodel', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 1); H.put('me:Cabal Ritual', 'hand'); if (merchant) H.put('me:Gray Merchant of Asphodel', 'hand');
+      for (let i = 0; i < gy; i++) H.put('me:Swamp', 'graveyard');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const rit = log.some(l => /cast Cabal Ritual/.test(l)), gm = log.some(l => /cast Gray Merchant/.test(l));
+    if (!merchant) check('alone in hand: kept', !rit, log);
+    else if (gy < 7) check('Gray Merchant (5) and no threshold, two lands: three mana is not enough, kept', !rit && !gm, log);
+    else check('Gray Merchant and threshold: five mana, the Merchant cast', rit && gm, log);
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

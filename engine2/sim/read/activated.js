@@ -455,6 +455,9 @@ function cutOf(line) {
   if (!tail) return { n: +m[1] };
   if (tail === 'during your turn') return { n: +m[1], yourTurn: true };
   if (/^for each colou?r of the creature it targets$/.test(tail)) return { n: +m[1], colours: true };
+  // (a850, Warrior's Blades: "Equip {3}. This ability costs {1} less to activate for each +1/+1 counter on the creature it targets"):
+  // the target's counters of that kind, counted on the host as the colours are (Game#activatable, Game#equipHostCost: hostCtr)
+  { const hm = /^for each (\+1\/\+1|-1\/-1|[a-z]+) counter on the creature it targets$/.exec(tail); if (hm) return { n: +m[1], colours: true, hostCtr: hm[1] }; }
   if (/^for each /.test(tail)) {
     const each = tail.replace(/^for each /, '');
     // "for each legendary creature you control" (channel), "…other artifact you control": counted by its own words (the card
