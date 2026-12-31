@@ -2935,6 +2935,15 @@ function makePilot(options) {
   // where X is the number of Demons you control") an X its words count the same way
   const etbLoss = (g, obj) => { const d = obj && obj.def; if (!d) return 0;
     let n = 0;
+    // (a653 g5, Garruk's Uprising cast at 2 life: "When this enchantment enters, if you control a creature with power 4 or greater, draw a
+    // card", under an opponent's Scrawling Crawler and Princess Irulan Corrino): its own enters draws pay the draw tolls, its condition
+    // judged now
+    if (g.table && !lossMoot(g)) for (const r of d.triggers || []) { const t = r && r.a && r.a.trigger;
+      if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || t.subject.types || /\bmay\b/i.test(String(r.a.text || ''))) continue;
+      const k = (r.a.effects || []).reduce((z, x) => z + (x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
+      if (!k) continue;
+      if (t.condition) { let ok = false; try { ok = F.condition(g, t.condition, { src: obj }) === true; } catch (_) { ok = false; } if (!ok) continue; }
+      let per = 0; try { per = drawToll(g); } catch (_) { per = 0; } n += k * per; }
     for (const r of d.triggers || []) { const t = r && r.a && r.a.trigger;
       if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || t.subject.types || t.condition || /\bmay\b/i.test(String(r.a.text || ''))) continue;
       const xm = /\bwhere X is the number of ([A-Z][a-z]+?)s you control\b/.exec(String(r.a.text || ''));
