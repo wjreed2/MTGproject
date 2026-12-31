@@ -2460,5 +2460,18 @@ row('Corpse Augur', () => {
   check('5 life, two Corpse Augur triggers: still alive, lost at most 4', !g.eliminated && g.you.life >= 1, [g.you.life, H.log(/Corpse Augur|draws/, 6)]);
 });
 
+console.log('"X, the number of creatures they control of the chosen type" counts our own creatures (a891 game 37: Pact of the Serpent cast with no creature, nothing drawn)');
+row('Pact of the Serpent', () => {
+  for (const elves of [0, 2]) {
+    const { H, g, log } = turn(['Pact of the Serpent', 'Llanowar Elves x2', 'Hill Giant x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 3); puts(H, 'me', 'Llanowar Elves', elves); H.put('me:Pact of the Serpent', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Pact of the Serpent/.test(l));
+    if (!elves) check('no creature: Pact of the Serpent held', !cast, log);
+    else check('two Llanowar Elves: cast, two cards drawn', cast && g.you.life === 38, [log, g.you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

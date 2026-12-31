@@ -1806,6 +1806,12 @@ function makePilot(options) {
     const zeroWords = n => { const of = n && n.kind === 'count' && n.of && typeof n.of === 'object' ? n.of : null, t = of && String(of.text || '').trim(); if (!t) return null;
       const cm = of.or_self && !(of.types || []).length && !of.sub && /^([+\-\w/]+) counters? on (?:this (?:artifact|creature|enchantment|permanent|land)|it|~)$/i.exec(t);
       if (cm) { const src = ctx && ctx.src; return src ? !((src.counters || {})[cm[1].toLowerCase()] > 0) : null; }
+      // (a891 game 37: Pact of the Serpent, "Choose a creature type. Target player draws X cards and loses X life, where X is the number of
+      // creatures they control of the chosen type", cast by Edgar Markov with no creature): the type is chosen as it resolves, the player
+      // whose draws it counts is ours (an opponent's draws are no gain): our creatures of the type we have most of
+      if (/^creatures? (?:they|that player|you) controls? of the chosen (?:creature )?type$/i.test(t) && (of.types || []).includes('creature') && e.target && (e.target.who === 'target_player' || e.target.who === 'you') && (e.op === 'draw' || e.op === 'lose_life')) {
+        const by = new Map(); for (const o of g.bf) if (o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o)) for (const s0 of F.subsOf(g, o)) by.set(s0, (by.get(s0) || 0) + 1);
+        return by.size === 0; }
       if (/^entered (?:the battlefield )?(?:under your control )?this turn$/i.test(t) && (of.controller === 'you' || /under your control/i.test(t))) {
         let any = true; try { const ff = Object.assign({}, of, { text: null, zone: null, controller: null }); any = g.bf.some(o => o.zone === 'battlefield' && F.enteredNow(g, o) && F.matches(g, ff, o, ctx && ctx.src)); } catch (_) { any = true; }
         return !any; }
