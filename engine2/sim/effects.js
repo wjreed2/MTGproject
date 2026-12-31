@@ -1104,7 +1104,8 @@ function announce(g, list, ctx) {
         if (e && e.rdCond === 'next_draw') continue;   // T55: the replacement's targets are chosen as it applies, at the draw
         if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
           // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
-          if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const o = g.targetOpp(); (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
+          if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const w0 = g.tpTargeting; let o = null; g.tpTargeting = true; try { o = g.targetOpp(); } finally { g.tpTargeting = w0; }   // (twin-a1 a553 g2, Great Train Heist aimed at an opponent with The One Ring's protection: fizzled): a targetable one (702.11b, 702.16b)
+            (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
           continue;
         }
         if (e.op === 'modal' && e.modes && ['pay_or_top', 'reveal_hand_or_top', 'top_play_or_hand'].includes((RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def) || {}).form)) { ctx.announced.add(e); continue; }   // T115 / T190: chosen as it resolves, no modes

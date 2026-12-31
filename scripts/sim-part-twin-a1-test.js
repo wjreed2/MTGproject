@@ -1748,5 +1748,16 @@ row('Castle Locthwain', () => {
     check(`three in hand at ${life} life: ${life === 5 ? 'held' : 'activated'}`, life === 5 ? !act && g.you.life === 5 : act, [g.you.life, act]);
   }
 });
+console.log('"Choose target opponent. Whenever a creature you control deals combat damage to that player this turn" names an opponent who can be targeted (a553 game 2: Great Train Heist aimed at an opponent under The One Ring\'s protection, fizzled)');
+row('Great Train Heist', () => {
+  const H = table(['Grizzly Bears', 'Great Train Heist', 'Mountain x12']); const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Mountain');
+  H.G('op').you.protected = true; H.G('op').you.life = 10;
+  g.pilot.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e); return { picks: [2], cost: { generic: cs[2].generic, pips: cs[2].pips.slice() } }; };
+  const n0 = H.log(/./, 99999).length;
+  const ok = H.cast('me:Great Train Heist');
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('the protected opponent passed over: aimed at the other, not fizzled', !!ok && log.some(s => /targeting op2$/.test(s)) && !log.some(s => /fizzles/.test(s)), log);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
