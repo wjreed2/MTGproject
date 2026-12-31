@@ -587,8 +587,13 @@ function makePilot(options) {
     if (!rc || rc.unread || !rc.nth) return null; const cg = caster || h;
     try { return !!require('./read/trigger_cast_spell').fits(h, rc, { obj, controller: cg === h ? 'you' : 'opp', opp: { game: cg }, castLog: (cg.you.castLog || []).concat([{ def: obj.def, obj }]), index: (cg.you.spellsThisTurn || 0) + 1 }, src, F); } catch (_) { return null; } };
   // the subject of a cast trigger on `src` (controlled by `h`) fits this spell `obj` that `caster` casts
-  const castSubOk = (h, rec, src, obj, caster) => { const t = rec.a.trigger; if (!t.subject) return true; const n = castNthFits(h, rec, src, obj, caster); if (n !== null) return n; return F.matches(h, t.subject, obj, src, obj) !== false; };
+  const castSubOk = (h, rec, src, obj, caster) => { const t = rec.a.trigger; if (!t.subject) return true; if (t.subject.text && notCast(rec, src)) return false; const n = castNthFits(h, rec, src, obj, caster); if (n !== null) return n; return F.matches(h, t.subject, obj, src, obj) !== false; };
+  // (a410 game 14: Lullmage Mentor's "Whenever a spell or ability you control counters a spell", filed by the data as a cast trigger,
+  // its words matched against every spell we weighed: a filter gap each time): a record read/trigger_cast_spell.js aliases to another
+  // event (Game#aliasOf: countered_spell, play_from_exile) or reads as a copy watch is no cast trigger
+  const notCast = (rec, src) => { let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src && src.def); } catch (_) { rc = null; } return !!(rc && (rc.alias || rc.copyWatch)); };
   const castSubFits = (g, rec, src, obj) => { const t = rec.a.trigger; let sub = t.subject; if (!sub) return true;
+    if (sub.text && notCast(rec, src)) return false;
     { const n = castNthFits(g, rec, src, obj, g); if (n !== null) return n; }
     if (sub.text && /^(?:a spell )?(?:with a single target|that targets\b)/i.test(String(sub.text).trim())) {
       let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }

@@ -2291,5 +2291,13 @@ row('Sparkmage Apprentice', () => {
   check('the 1 damage goes to Hill Giant: Llanowar Elves and Sparkmage Apprentice live', H.bf('me').includes('Llanowar Elves') && H.bf('me').some(n => /Sparkmage/.test(n)) && H.bf('me').some(n => /Hill Giant/.test(n)), [H.bf('me'), H.log(/damage|targeting/, 4)]);
 });
 
+console.log('A "whenever a spell or ability you control counters a spell" trigger is no cast trigger in the AI\'s cast tolls (a410 game 14: Lullmage Mentor, a filter gap on every spell weighed)');
+row('Lullmage Mentor', () => {
+  const { H, log } = turn(['Lullmage Mentor', 'Hill Giant', 'Island x10', 'Mountain x10'], ['Underworld Dreams', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Lullmage Mentor'); H.put('me:Hill Giant', 'hand'); H.put('op:Underworld Dreams');   // (a draw toll: the cast tolls are weighed)
+  });
+  check('Hill Giant cast, no Merfolk, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.bf('me').some(n => /Merfolk/.test(n)) && H.skips().length === 0, [H.skips(), log.filter(l => /Giant|Merfolk/.test(l))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
