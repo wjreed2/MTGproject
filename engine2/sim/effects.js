@@ -838,8 +838,10 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   if (!change) return;
   const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null, tpMulti: null, aim: null, told: null });
   // a copy of a counterspell: the spell it counters is chosen again (AI: one not yet aimed at first)
+  // (a809 g75, Wandering Archaic copying an opponent's Mana Leak aimed at our Queen Marchesa): the spell copied is a target too,
+  // as the copy is another object (115.5)
   if (isCounter && ic.aim && ic.aim.kind === 'spell') {
-    const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
+    const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
     const freshC = cands.filter(it => !spread.has(it));
     const pool = g.pilot.chooseStackSpell && g.pilot.chooseStackSpell.length >= 3 ? cands : (freshC.length ? freshC : cands);
     const pick = pool.length && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, pool, cctx.src) : null;
@@ -23264,6 +23266,10 @@ function lifeAmount(g, e, ctx, rd, s) {
     if (eq) { const e2 = { op: e.op, n: { kind: 'variable', formula: eq[1] } }; n = F.quantity(g, e2.n, ctx, null); if (n == null) n = refQty(e2, ctx); if (n == null && !(ctx.last && ctx.last.length)) n = 0; }   // (nothing came back: no such card, no life, 608.2b)
     else if (ctx.dieResult != null && /\broll an? [a-z0-9]+-sided die\. if the result is \d+ or less, you lose that much life\b/i.test(at)) n = ctx.dieResult;
   }
+  // (a815 g47, Queen's Bay Paladin's enters trigger at 1 life: "return up to one target Vampire card from your graveyard to the
+  // battlefield … You lose life equal to its mana value", no card chosen): nothing came back, no life (not the source's own 5)
+  if (n == null && e.n && /^its mana value$/i.test(String(e.n.formula || '').trim()) && !(ctx.last && ctx.last.length)
+    && /\breturn up to one target [^.]*\bfrom your graveyard to the battlefield\b[^.]*\.\s*you lose life equal to its mana value\b/i.test(String(ctx.abilityText || ''))) n = 0;
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
   // r4 game 165 (Death: "Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value." with

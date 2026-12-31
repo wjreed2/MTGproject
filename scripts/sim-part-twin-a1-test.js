@@ -2070,5 +2070,135 @@ row('Timeless Witness', () => {
   }
 });
 
+console.log('"with mana value 4, 5, or 6": a list of mana values (a733: Kozilek\'s Unsealing, read as mana value 4 only, and a filter gap)');
+row("Kozilek's Unsealing", () => {
+  for (const nm of ['Air Elemental', 'Grizzly Bears']) {
+    const H = table(['Hill Giant', "Kozilek's Unsealing", 'Air Elemental', 'Grizzly Bears', 'Island x8'], ['Plains x8']); const g = H.G('me');
+    H.put("me:Kozilek's Unsealing");
+    H.cast('me:' + nm);
+    const spawn = H.bf('me').filter(n => /Eldrazi Spawn/.test(n)).length;
+    check(`${nm} (mana value ${nm === 'Air Elemental' ? 5 : 2}): ${nm === 'Air Elemental' ? 'two' : 'no'} Eldrazi Spawn, no gap`, spawn === (nm === 'Air Elemental' ? 2 : 0) && H.skips().length === 0, [H.bf('me'), H.skips()]);
+  }
+});
+
+console.log('A cast that gives an opponent a draw is weighed at that opponent\'s own draw pings (a757 game 17: Midnight Angel Armor and Masterwork of Ingenuity cast at 2 life into Mystic Remora beside Niv-Mizzet, Parun, both dead)');
+row('Mystic Remora', () => {
+  for (const life of [1, 20]) {
+    const { log } = turn(['Grizzly Bears', 'Darksteel Plate', 'Plains x10', 'Hill Giant'], ['Niv-Mizzet, Parun', 'Mystic Remora', 'Island x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 3); H.put('me:Darksteel Plate', 'hand'); H.put('me:Hill Giant'); H.put('op:Mystic Remora'); H.put('op:Niv-Mizzet, Parun'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Darksteel Plate/.test(s));
+    check(`${life} life (Remora's draw, Niv-Mizzet's 1): Darksteel Plate ${life > 1 ? 'cast' : 'held'}`, cast === (life > 1), log.filter(s => /cast|Remora|Niv|life/.test(s)));
+  }
+});
+
+console.log('A "destroy all creatures with power greater than target creature\'s power" weighed at the death tolls takes the creatures above the least power in play (a775 game 37: Fell the Mighty, a filter gap at every seat)');
+row('Fell the Mighty', () => {
+  const { H, log } = turn(['Grizzly Bears', 'Fell the Mighty', 'Plains x10', 'Hill Giant', 'Llanowar Elves'], ['Massacre Wurm', 'Air Elemental', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 5); H.put('me:Fell the Mighty', 'hand'); H.put('op:Air Elemental'); H.put('op:Massacre Wurm'); H.settle(); H.put('me:Llanowar Elves'); H.put('me:Hill Giant'); g.you.life = 20;
+  });
+  const gap = H.skips().filter(s => /Fell the Mighty/.test(s));
+  check('weighed with no filter gap', gap.length === 0, [gap, log.filter(s => /Fell|cast/.test(s))]);
+});
+
+console.log('"While attacking" is its own attacking (a409: Bolshack Dragon, a static condition gap)');
+row('Bolshack Dragon', () => {
+  const H = table(['Grizzly Bears', 'Bolshack Dragon', 'Hill Giant', 'Mountain x8'], ['Plains x8']); const g = H.G('me');
+  const b = H.put('me:Bolshack Dragon'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  const p0 = g.chars(b).power; b.attacking = true; g.dirty && g.dirty(); const p1 = g.chars(b).power;
+  check('6 at home, 7 attacking with one red card in our graveyard, no gap', p0 === 6 && p1 === 7 && H.skips().length === 0, [p0, p1, H.skips()]);
+});
+
+console.log('Treasure mana is weighed at an opponent\'s artifact-to-graveyard drains (a801 game 19: Willie Lumpkin at 1 life sacrificed three Treasures into Disciple of the Vault)');
+row('Disciple of the Vault', () => {
+  for (const disc of [true, false]) {
+    const r = turn(['Grizzly Bears', 'Hill Giant', 'Divination', 'Island x30'], ['Disciple of the Vault', 'Plains x8'], (H, g) => {
+      const TD = require(path.join(__dirname, '../engine2/sim/cards')).tokenDef;
+      for (let i = 0; i < 3; i++) g.createToken(TD({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+      if (disc) H.put('op:Disciple of the Vault');
+      const o = g.you.library.find(x => x.def.name === 'Divination'); g.move(o, 'hand');
+      g.you.life = 2; H.settle(); });
+    const cast = r.log.some(l => /cast Divination/.test(l));
+    check((disc ? 'under' : 'without') + ' Disciple: ' + (disc ? 'no' : 'a') + ' Divination off Treasures at 2 life', cast === !disc && r.g.you.life > 0, [cast, r.g.you.life, r.log.filter(l => /cast|sacrifice|life/.test(l)).slice(0, 8)]);
+  }
+});
+
+console.log('A copied counterspell we take over may aim at the spell it copies (a809 game 75: Wandering Archaic copied Mana Leak onto its own Queen Marchesa, a gap)');
+row('Wandering Archaic // Explore the Vastlands', () => {
+  const r = turn(['Grizzly Bears', 'Wandering Archaic // Explore the Vastlands', 'Shivan Dragon', 'Mountain x30'], ['Mana Leak', 'Island x8'], (H, g) => {
+    H.put('me:Wandering Archaic // Explore the Vastlands'); puts(H, 'me', 'Mountain', 6);
+    g.move(g.you.library.find(x => x.def.name === 'Shivan Dragon'), 'hand');
+    const og = H.G('op'); for (const o of og.bf.filter(o => /Island/.test(o.def.name))) og.move(o, 'library'); puts(H, 'op', 'Island', 2);
+    og.you.hand.slice().forEach(o => og.move(o, 'library')); og.move(og.you.library.find(x => x.def.name === 'Mana Leak'), 'hand'); const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') og.pilot[k] = real[k]; H.settle(); });
+  const L = r.log.filter(l => /Mana Leak|Shivan|countered|pay|targeting/i.test(l));
+  check('Shivan Dragon resolves, no gap', r.H.bf('me').some(n => /Shivan Dragon/.test(n)) && r.H.skips().length === 0, [L, r.H.skips()]);
+});
+
+console.log('Two discard-for-mana sources are not planned on one spare card (a811 game 32: Skirge Familiar and Bog Witch, a gap, Bog Witch\'s mana made free)');
+row('Bog Witch', () => {
+  for (const spare of [1, 2]) {
+    const H = table(['Grizzly Bears', 'Skirge Familiar', 'Bog Witch', 'Abyssal Specter', 'Divination', 'Opt', 'Swamp x30'], ['Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Skirge Familiar'); H.put('me:Bog Witch'); H.put('me:Swamp'); H.settle();
+    for (const nm of ['Abyssal Specter', 'Divination', 'Opt'].slice(0, 1 + spare)) g.move(g.you.library.find(x => x.def.name === nm), 'hand');
+    const sp = g.you.hand.find(x => x.def.name === 'Abyssal Specter');
+    let info = null; try { info = g.castable(sp, 'hand'); } catch (_) { info = null; }
+    check(spare + ' spare card(s): Abyssal Specter ' + (spare === 2 ? '' : 'not ') + 'castable off Swamp, Bog Witch and Skirge Familiar', !!info === (spare === 2), [!!info, info && info.plan && info.plan.tap]);
+  }
+});
+
+console.log('An "up to one target" return whose "you lose life equal to its mana value" would take all our life takes none (a815 game 47: Queen\'s Bay Paladin returned Voldaren Epicure at 1 life)');
+row("Queen's Bay Paladin", () => {
+  for (const life of [3, 1]) {
+    const H = table(['Grizzly Bears', "Queen's Bay Paladin", 'Voldaren Epicure', 'Swamp x30'], ['Plains x8']); const g = H.G('me');
+    H.put('me:Voldaren Epicure', 'graveyard'); g.you.life = life; H.settle();
+    H.cast("me:Queen's Bay Paladin", { pool: ['B', 'B', 'B', 'B', 'B'] }); H.settle();
+    const back = H.bf('me').some(n => /Voldaren Epicure/.test(n));
+    check('at ' + life + ' life: Voldaren Epicure ' + (life === 1 ? 'stays in the graveyard' : 'returns') + ', we live', back === (life !== 1) && g.you.life > 0 && !g.eliminated, [back, g.you.life, H.log(/Epicure|life|return/i, 6)]);
+  }
+});
+
+console.log('A spell whose only targets are "any number of target creatures" is not cast with none to aim at (a817 game 18: Hour of Need cast on an empty board, a gap)');
+row('Hour of Need', () => {
+  const r = turn(['Grizzly Bears', 'Hour of Need', 'Island x30'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 3); g.move(g.you.library.find(x => x.def.name === 'Hour of Need'), 'hand'); H.settle(); });
+  const cast = r.log.some(l => /cast Hour of Need/.test(l));
+  check('held on an empty board, no gap', !cast && r.H.skips().length === 0, [cast, r.H.skips()]);
+});
+
+console.log('An activation that makes a target opponent draw counts that opponent\'s draw pings (a819 game 78: Loran of the Third Path at 2 life into Niv-Mizzet, Parun)');
+row('Loran of the Third Path', () => {
+  for (const life of [1, 20]) {
+    const r = turn(['Grizzly Bears', 'Loran of the Third Path', 'Island x30'], ['Niv-Mizzet, Parun', 'Island x30'], (H, g) => {
+      const lo = H.put('me:Loran of the Third Path'); lo.sick = false; lo.summoningSick = false; H.put('op:Niv-Mizzet, Parun'); g.you.life = life; H.settle(); }, ['Niv-Mizzet, Parun', 'Island x30']);
+    const act = r.log.some(l => /activate Loran of the Third Path/.test(l));
+    check('at ' + life + ' life: Loran ' + (life === 1 ? 'not ' : '') + 'activated, we live', act === (life !== 1) && r.g.you.life > 0, [act, r.g.you.life, r.log.filter(l => /Loran|Niv|life|draw/i.test(l)).slice(0, 8)]);
+  }
+});
+
+console.log('A creature whose own enters trigger makes a creature token pays the enters tolls for the token too (a819 game 6: Slimefoot and Squee at 10 life into Rampaging Ferocidon beside Ojer Axonil)');
+row('Slimefoot and Squee', () => {
+  for (const life of [6, 20]) {
+    const r = turn(['Grizzly Bears', 'Slimefoot and Squee', 'Swamp x10', 'Mountain x10', 'Forest x10'], ['Rampaging Ferocidon', 'Ojer Axonil, Deepest Might // Temple of Power', 'Mountain x30'], (H, g) => {
+      H.put('me:Swamp'); H.put('me:Mountain'); H.put('me:Forest');
+      H.put('op:Rampaging Ferocidon'); H.put('op:Ojer Axonil, Deepest Might // Temple of Power');
+      g.move(g.you.library.find(x => x.def.name === 'Slimefoot and Squee'), 'hand'); g.you.life = life; H.settle(); });
+    const cast = r.log.some(l => /cast Slimefoot and Squee/.test(l));
+    check('at ' + life + ' life: ' + (life === 6 ? 'held' : 'cast') + ', we live', cast === (life !== 6) && r.g.you.life > 0, [cast, r.g.you.life, r.log.filter(l => /Slimefoot|Ferocidon|life|Saproling/i.test(l)).slice(0, 8)]);
+  }
+});
+
+console.log('A creature spell with power 4, 5, or 6 is read as the list (a821: Sarkhan\'s Unsealing, a filter gap)');
+row("Sarkhan's Unsealing", () => {
+  for (const nm of ['Craw Wurm', 'Grizzly Bears']) {
+    const H = table(['Hill Giant', "Sarkhan's Unsealing", 'Craw Wurm', 'Grizzly Bears', 'Forest x30'], ['Plains x8']); const g = H.G('me');
+    H.put("me:Sarkhan's Unsealing"); H.settle();
+    const tot = () => ['op', 'op2'].reduce((k, s) => k + H.G(s).you.life, 0), t0 = tot();
+    H.cast('me:' + nm, { pool: ['G', 'G', 'G', 'G', 'G', 'G'] }); H.settle();
+    const lost = t0 - tot();
+    check(nm + ': ' + (nm === 'Craw Wurm' ? '4 damage' : 'nothing') + ', no gap', lost === (nm === 'Craw Wurm' ? 4 : 0) && H.skips().length === 0, [lost, H.skips(), H.log(/Unsealing|damage/i, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -83,9 +83,13 @@ function readSpellWords(s0) {
   // after the noun
   for (let guard = 0; guard < 6; guard++) {
     let m;
-    if ((m = /\s+with mana value (\d+|x) or (greater|less)$/.exec(s))) out.adj.mv = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
+    // (twin-a1 a733, Kozilek's Unsealing: "a creature spell with mana value 4, 5, or 6", read as mana value 4): a list of them
+    if ((m = /\s+with mana value (\d+), (\d+),? or (\d+)$/.exec(s))) out.adj.mvIn = [+m[1], +m[2], +m[3]];
+    else if ((m = /\s+with mana value (\d+|x) or (greater|less)$/.exec(s))) out.adj.mv = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
     else if ((m = /\s+with mana value (\d+)$/.exec(s))) out.adj.mv = { op: '=', n: +m[1] };
     else if ((m = /\s+with an? (odd|even) mana value$/.exec(s))) out.adj[m[1] === 'odd' ? 'mvOdd' : 'mvEven'] = true;
+    // (twin-a1 a821, Sarkhan's Unsealing: "a creature spell with power 4, 5, or 6", a gap): a list of powers
+    else if ((m = /\s+with power (\d+), (\d+),? or (\d+)$/.exec(s))) out.adj.powIn = [+m[1], +m[2], +m[3]];
     else if ((m = /\s+with power (\d+) or (greater|less)$/.exec(s))) out.adj.power = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
     else if ((m = /\s+with power (\d+)$/.exec(s))) out.adj.power = { op: '=', n: +m[1] };
     else if ((m = /\s+with \{x\} in its mana cost$/.exec(s))) out.adj.xCost = true;
@@ -267,7 +271,7 @@ function headLine(text, def) {
 }
 // "whenever you cast an Aura, Equipment, or Vehicle spell, draw a card": the head runs to the comma after the list
 // (T180: the list "mana value, power, or toughness" is not a comma of the head)
-function cutHead(l) { const ps = l.replace(/\bmana value, power, or toughness\b/g, 'mana value\u0001 power\u0001 or toughness').replace(/\bpower, toughness, or mana value\b/g, 'power\u0001 toughness\u0001 or mana value').split(/,\s/).map(p => p.replace(/\u0001/g, ',')); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
+function cutHead(l) { const ps = l.replace(/\b(mana value|power) (\d+), (\d+)(,?) or (\d+)\b/g, (_, w, a, b, c, d) => `${w} ${a}\u0001 ${b}${c ? '\u0001' : ''} or ${d}`).replace(/\bmana value, power, or toughness\b/g, 'mana value\u0001 power\u0001 or toughness').replace(/\bpower, toughness, or mana value\b/g, 'power\u0001 toughness\u0001 or mana value').split(/,\s/).map(p => p.replace(/\u0001/g, ',')); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
   return (k ? ps.slice(0, k).join(', ') + ', ' + ps[k] : ps[0]).replace(/[.:]$/, '').trim(); }
 function headOf(text, def) { let l = headLine(text, def); for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~'); l = require('./compound_head').clause(l, /^casts? /) || l; return cutHead(l); }
 function readHead(text, def) {
@@ -534,9 +538,11 @@ function adjFits(a, o, src, G) {
   if (a.notSubs && a.notSubs.some(s => subs.includes(s))) return false;
   const mv = o.castX != null ? mvOf(o) : (d.mv || 0);
   if (a.mv && !cmp(mv, a.mv)) return false;
+  if (a.mvIn && !a.mvIn.includes(mv)) return false;
   if (a.mvOdd && mv % 2 !== 1) return false;
   if (a.mvEven && mv % 2 !== 0) return false;
   if (a.power && !(d.isCreature && cmp(d.basePower != null ? d.basePower : (d.power || 0), a.power))) return false;
+  if (a.powIn && !(d.isCreature && a.powIn.includes(+(d.basePower != null ? d.basePower : (d.power || 0)) || 0))) return false;
   if (a.xCost && !(d.cost && d.cost.x)) return false;
   if (a.pipCol && !(d.cost && [].concat(d.cost.pips || [], d.cost.phy || []).some(p => String(p).includes(a.pipCol)))) return false;   // T326 day D (Namor)
   if (a.mvGtPctr && !(G && mv > ((G.you.pcounters && G.you.pcounters[a.mvGtPctr]) || 0))) return false;   // T223 (Mizzix)
