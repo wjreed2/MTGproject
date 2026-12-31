@@ -139,6 +139,9 @@ function interpretText(text) {
   // c5 (Space Beleren -1 / -5): "in the sector of your choice": the sector its source chose as the ability resolved (Game#_ability)
   // c5 (Gideon's Triumph): "that attacked or blocked this turn" (eaten before the "or" and "that attacked" rules): Game#declareAttackers / blocks set foughtTurn
   eat(/\bthat attacked or blocked this turn\b/g, (g, o) => !!g.table && o.foughtTurn === g.table.turnId());   // c5 (Gideon's Triumph): Game#declareAttackers / blocks set foughtTurn
+  // (a379 g20, Aggressive Negotiations: "You choose a nonland card from it and exile that card", the data's "a nonland card chosen by you"):
+  // who chooses is the effect's chooser, no quality of the card
+  eat(/\bchosen by you\b/g, null);
   eat(/\bin the sector of your choice\b/g, (g, o, src) => !!(src && src.chosenSector) && (o.home || g).sectorOf(o) === src.chosenSector);
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": a card type or a subtype ("another" is the filter's
   // own `other`), either one fits
@@ -2325,7 +2328,10 @@ function ownAmount(g, r, ctx) {
   // T101: "… among creatures you controlled as you cast this spell": the values Game#cast recorded (obj.castCreatures); a spell not
   // cast (a copy, put onto the stack) had none
   if (r.what === 'among' && r.among === 'creatures you controlled as you cast this spell') {
-    const L = (src && src.castCreatures) || [], vals = L.map(x => x[r.stat]).filter(x => x != null);
+    // (a353 g36, Lifestream's Blessing cast for six with no creature: the AI weighs it before casting): a card not yet cast, our creatures now
+    // (and weighed with no source: pilot profile's estimate) our creatures now
+    const h0 = (src && src.home) || g, now = () => h0.bf.filter(o => o !== src && !o.phasedOut && h0.isCreature(o)).map(o => { const ch = h0.chars(o); return { power: ch.power, toughness: ch.toughness }; });
+    const L = (src && src.castCreatures) || (!src || src.zone !== 'stack' ? now() : []), vals = L.map(x => x[r.stat]).filter(x => x != null);
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(0, ...vals)) : 0;
   }
   // T303 (read/amount.js tpAmong): "among creatures they control": the player the effect is about (ctx.tpNow); none: no value
@@ -3156,9 +3162,14 @@ const STARTING_LIFE = 40;
  */
 /** T326 (Drizzt Do'Urden): the trigger's dying creature's last known power minus the source's power (null when either is unknown). */
 function evtPowGap(g, ctx, src) {
-  const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !src || src.zone !== 'battlefield') return null;
+  const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !src) return null;
+  // (a349 g10, Drizzt Do'Urden dying itself, a commander gone to the command zone): it is no greater than itself; a Drizzt that left
+  // at the same time as the creature is judged as it last existed (603.10a)
+  if (o === src) return 0;
+  const sp = src.zone === 'battlefield' ? (src.home || g).chars(src).power : src.lki && src.lki.power != null ? src.lki.power : src.lastPower;
+  if (sp == null) return null;
   const p = o.lki && o.lki.power != null ? o.lki.power : o.zone === 'battlefield' ? (o.home || g).chars(o).power : null;
-  return p == null ? null : p - (src.home || g).chars(src).power;
+  return p == null ? null : p - sp;
 }
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;

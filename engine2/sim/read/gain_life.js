@@ -169,9 +169,11 @@ function modOf(at) {
   // T326 (Rain of Gore): "If a spell or ability would cause its controller to gain life, that player loses that much life instead":
   // every player's gain from a spell or an ability (not lifelink: Game#lifeMods info.link)
   if (/^if a spell or ability would cause its controller to gain life, that player loses that much life instead\.?$/.test(t)) return { mod: { on: 'gain', whose: 'all', lose: true, spellOnly: true } };
-  const m = /^if (you|an opponent|a player) would (gain|lose) life( during your turn)?( while you have (\w+) or less life)?, (.+?)\.?$/.exec(t);
+  // (a404 g33, Selenia's Curse: "If enchanted player would lose life, they lose twice that much life instead"): the player the Aura
+  // enchants (Game#lifeMods 'enchanted')
+  const m = /^if (you|an opponent|a player|enchanted player) would (gain|lose) life( during your turn)?( while you have (\w+) or less life)?, (.+?)\.?$/.exec(t);
   if (!m) return { unread: 'life replacement: ' + t.slice(0, 70) };
-  const whose = m[1] === 'you' ? 'you' : m[1] === 'an opponent' ? 'opps' : 'all', on = m[2] === 'gain' ? 'gain' : 'loss';
+  const whose = m[1] === 'you' ? 'you' : m[1] === 'an opponent' ? 'opps' : m[1] === 'enchanted player' ? 'enchanted' : 'all', on = m[2] === 'gain' ? 'gain' : 'loss';
   const mod = { on, whose };
   if (m[3]) mod.yourTurn = true;
   if (m[4]) { const n = numOf(m[5]); if (n == null) return { unread: 'life replacement: ' + t.slice(0, 70) }; mod.lifeAtMost = n; }

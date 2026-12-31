@@ -1694,6 +1694,16 @@ function chosenPlayer(g, e, ctx, ai) {
       const os = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b.game) - n(a.game));
       const o0 = g.targetOpp(); pick = os.length && n(os[0].game) > (o0 && o0.game ? n(o0.game) : 0) ? { opp: os[0] } : o0 ? { opp: o0 } : null;
     }
+    // (a377 g14, Rootcast Apprenticeship's "Target opponent sacrifices a nontoken artifact of their choice" chosen three times, aimed at an
+    // opponent with no artifact while another had four): a sacrifice of a noncreature kind goes to an opponent who has one (the default
+    // opponent while it has any)
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && e.op === 'sacrifice_forced' && e.target && e.target.object && (e.target.object.types || []).length && !(e.target.object.types || []).includes('creature')) {
+      const f = Object.assign({}, e.target.object, { controller: null, text: undefined });
+      const n = o => { const h = o.game; if (!h) return 0; try { return h.bf.filter(x => !x.phasedOut && F.matches(h, f, x, ctx && ctx.src) !== false).length; } catch (_) { return 0; } };
+      const o0 = g.targetOpp();
+      const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));
+      pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
+    }
     else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && takesFromOpp(e, ctx)) {
       // house18 (Reins of Power: "… You and that opponent each gain control of all creatures the other controls until end of turn"):
       // the AI aimed it at the opponent with the least life, who had no creature, and took nothing: with nothing to take from that
@@ -7993,6 +8003,10 @@ const OPS = {
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     const made = makeTokens(g, def, n, rd, ctx, n);
+    if (rd.auraTp && made > 0) { const tp = playerPickOf(g, e, ctx);
+      for (const o of ctx.last || []) { if (!o || o.zone !== 'battlefield' || !o.def.isAura) continue;
+        if (!tp || tp.eliminated) { g.move(o, 'graveyard'); continue; }   // (303.4g: an Aura token with nothing it could enchant goes to the graveyard)
+        o.enchantsPlayer = tp; if (g.table) g.table.curses = true; g.dirty(); g.note(`    ${o.def.name} enters attached to ${tp.name}`); } }
     // e2 (Furygale Flocking, read/repeat_for_each.js attackEachOpp): each opponent's share attacks that player this turn if able
     if (rd.attackEachOpp && made > 0 && g.table) { const ops = g.livingOpps(), per = ops.length ? Math.max(1, Math.round(ctx.last.length / ops.length)) : 0;
       ctx.last.forEach((o, i) => { const p = ops[Math.min(ops.length - 1, Math.floor(i / per))]; if (p && p.game) o.attackAt = { game: p.game, key: g.table.turnId(), combat: null, by: cardName(ctx) }; }); }
@@ -22774,7 +22788,8 @@ function putOf(g, e, ctx, rd, f) {
     // (read/play_from_zone.js slots: "a creature card and/or a land card": up to one card of each kind, chosen a kind at a time)
     if (rd.slots) for (const t of rd.slots) { const cs = cands.filter(o => !picks.includes(o) && o.def.types.has(t) && !(o.def.isLegendary && picks.some(p => p.def.name === o.def.name)));
       const p = cs.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cs, 1, 'battlefield') : g.pilot.chooseCards(g, cs, 1, 'battlefield')) || []).find(o => cs.includes(o)) : null; if (p) picks.push(p); }
-    else for (const o of ((rd.upTo || rd.anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
+    // (a351 g19, Strefan, Maurer Progenitor: "you may put a Vampire card from your hand onto the battlefield"): a "may" is an up-to pick
+    else for (const o of ((rd.upTo || rd.anyNum || /^you may put\b/.test(String(rd.words || ''))) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
     if (!picks.length) return false;
     for (const pick of picks) {
       g.note(`    put ${pick.def.name} onto the battlefield`);
@@ -27336,7 +27351,9 @@ function estimate(g, list, ctx) {
         if (n === 0 && e.n && e.n.kind === 'count') break;
         // (mix207 g1: Return of the Wildspeaker's "Draw cards equal to the greatest power among non-Human creatures you control" cast with
         // only a Human: read/amount 'among', the greatest of a stat among permanents now, reads 0: it draws nothing)
-        if (n === 0 && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return !!r && r.what === 'among'; } catch (_) { return false; } })()) break;
+        // (a353 g36, Lifestream's Blessing: "Draw X cards, where X is the greatest power among creatures you controlled as you cast this
+        // spell", filed as an X with that formula, cast with no creature)
+        if (n === 0 && e.n && (e.n.kind === 'variable' || (e.n.kind === 'x' && e.n.formula)) && (() => { try { const r = require('./read/amount').read(e.n.kind === 'x' ? { kind: 'variable', formula: e.n.formula } : e.n); return !!r && r.what === 'among'; } catch (_) { return false; } })()) break;
         // (mix31 Dream Salvage, "draw cards equal to the number of cards target opponent discarded this turn", cast on turn one: the
         // amount is unknown until the opponent is chosen) the most any living opponent would give it; none: it draws nothing
         if (n == null && e.n && e.n.kind === 'variable' && g.table && g.opps) {

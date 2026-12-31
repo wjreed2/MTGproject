@@ -74,6 +74,7 @@ const RR = require('./read/replacement');   // P22: replacement abilities read o
 const RD_GK = require('./read/grant_keyword');
 const RS = require('./read/restriction');
 const RPZ_S = () => require('./read/play_from_zone');
+const OMNI_CREATURES = /\byou may cast spells with mana value less than or equal to the number of creatures you control from your hand without paying their mana costs\b/i;
 // T33: "Damage isn't removed from this creature during cleanup steps" (Ancient Adamantoise, def.rdr.keepsDamage; 514.2)
 const keepsDamage = o => !!(o && !o.neutered && !o.faceDown && o.def && RS.rdr(o.def).keepsDamage);
 const SA = require('./read/spend_any');   // T1: "spend mana as though it were mana of any color" (Game#spendAnyFor)
@@ -1001,6 +1002,7 @@ class Game {
         if (e.op === 'cost_reduction' && e.condition && /^if you paid life this way\b/i.test(String(e.condition.text || '')) && RC.defilerOf(rec.a.text || '')) continue;   // c5c34c (Defiler of Dreams / Instinct): Game#defilerOffers pays the life and takes the pip off (T32)
         if (e.op === 'damage' && (r => r.unbCreature || r.orggDivide)(e.rd || require('./read/damage').read(e, rec.a, d))) continue;   // e3e415 (Cunning Giant): the combat damage step runs it; c5c34c (Butcher Orgg): table.js duel divAny
         if ((e.op === 'grant_keyword' || e.op === 'play_from_zone') && /^during your main phase, each card in your graveyard has beam me up\b/i.test(String(rec.a.text || '').trim())) continue;   // c5c34c (Scotty, Miracle Worker): the main-phase grant, Game#returnAltKw
+        if (e.op === 'play_from_zone' && OMNI_CREATURES.test(String(rec.a.text || ''))) continue;   // (a337: Omnipresence, Game#spellCost)
         if (e.condition && !(e.rd && e.rd.exiledCtrKws) && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -3812,7 +3814,7 @@ class Game {
     for (const h of seats) for (const o of h.bf) {
       if (o.neutered || o.phasedOut || o.faceDown) continue;
       for (const m of RL.mods(o.def)) {
-        if (m.on !== on || (m.whose === 'you' && h !== this) || (m.whose === 'opps' && h === this)) continue;
+        if (m.on !== on || (m.whose === 'you' && h !== this) || (m.whose === 'opps' && h === this) || (m.whose === 'enchanted' && o.enchantsPlayer !== this)) continue;
         if (m.spellOnly && info && info.link) continue;   // T326 (Rain of Gore): a spell's or an ability's gain, not lifelink's
         if (m.yourTurn && h.table && h.table.active !== h) continue;
         if (m.lifeAtMost != null && !(h.you.life <= m.lifeAtMost)) continue;
@@ -8442,6 +8444,9 @@ class Game {
     // Dracogenesis / Rooftop Storm: spells of a kind for nothing, cast from hand or the command zone (commander tax is still owed)
     if ((mode === 'hand' || mode === 'command' || mode == null) && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && (!rk.mvLands || (d.mv || 0) <= this.bf.filter(x => x.def.isLand && !x.phasedOut).length) && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /(?<!until end of turn, )\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem (T326 batch 13: not Chandra, Flame's Catalyst's −8, a turn's: turnCuts fromHand)
+    // (a337 g5, Omnipresence: "You may cast spells with mana value less than or equal to the number of creatures you control from your hand
+    // without paying their mana costs"): a spell from hand up to our creature count, for nothing
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.bf.length && this._rulesText('omniCreatures', OMNI_CREATURES, true) && (d.mv || 0) <= this.bf.filter(x => !x.phasedOut && this.isCreature(x)).length) base = parseCost('');
     // T259: "the next … spell you cast this turn can be cast without paying its mana cost" (read/cost.js turnCutWords free):
     // instead of its mana cost only (118.9a: not with another alternative cost); used up as it is cast (Game#cast)
     // (T326 batch 13, Marshland Bloodcaster: a lifeMv cut is life equal to the mana value instead, taken while life stays well above it)
@@ -9771,6 +9776,16 @@ class Game {
       if (e.op === 'return_from_gy' && e.rd && e.rd.form === 'self' && e.rd.attachedTo === 'target creature') {
         if (!(this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(x => x !== obj && x.zone === 'battlefield' && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return false;
         continue;
+      }
+      // (a339 g7, Drown in the Loch's "Destroy target creature with mana value less than or equal to the number of cards in its
+      // controller's graveyard" cast with every opponent's graveyard empty: read/destroy.js mvMax, which the data's filter dropped):
+      // a creature within its controller's graveyard count
+      if (e.op === 'destroy' && e.target && e.target.n_targets && e.target.object && !e.target.up_to && !e.condition) {
+        let xr = null; try { xr = require('./read/destroy').read(e, null, obj && obj.def); } catch (_) { xr = null; }
+        if (xr && xr.mvMax === 'controller_gy') {
+          const F0 = require('./filter'), gs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+          if (!gs.some(h => h.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && (x.def.mv || 0) <= h.you.graveyard.length && F0.matches(this, Object.assign({}, e.target.object, { controller: e.target.object.controller || null }), x, obj) && effects.legalTarget(this, x, { src: obj })))) return false;
+        }
       }
       // tw a76 game 9 (Mages' Contest cast in its own main phase with nothing on the stack: "You and target spell's controller bid
       // life", read/lose_life.js bid_life): its target is a spell on the stack other than itself (601.2c)

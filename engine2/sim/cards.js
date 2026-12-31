@@ -2071,6 +2071,23 @@ function finishDef(def) {
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
+    // (a349, Vigorous Charge: "Target creature gains trample until end of turn. Whenever that creature deals combat damage this turn, if
+    // this spell was kicked, you gain life equal to that damage." filed as a gain_life whose condition is the trigger's head): the kicked
+    // spell's turn-long trigger on the creature it aimed at (read/grant_ability.js turn_trigger, bound 'that')
+    { const es = a.effects || [], ix = es.findIndex(x => x && x.op === 'gain_life' && x.condition && /^whenever that creature deals combat damage this turn, if this spell was kicked$/i.test(String(x.condition.text || '').trim()));
+      if (a.kind === 'static' && ix > 0 && /\byou gain life equal to that damage\.?$/i.test(String(a.text || '').trim()) && es.slice(0, ix).some(x => x && x.target && x.target.n_targets))
+        a.effects = es.slice(0, ix).concat([{ op: 'branch', condition: { text: 'if this spell was kicked' }, sub: [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], text: 'that creature' } }, duration: 'eot', granted: { kind: 'triggered', event: 'deal_combat_damage' },
+          sub: [{ op: 'gain_life', n: { kind: 'variable', formula: 'that much' }, target: { who: 'you' } }], text: 'Whenever that creature deals combat damage this turn, you gain that much life.' }] }], es.slice(ix + 1)); }
+    // (a387, Borg Queen, Perfection Manifest: "When Borg Queen enters, assimilate target creature card from an opponent's graveyard. (Put it
+    // onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature …)" filed as the reminder's three steps,
+    // the type change unread): the one assimilate return (read/reanimate.js rd.assimilate does the counter and the type)
+    { const es = a.effects || [], am = /(?:^|, |\. )(assimilate target [a-z ,'-]+?card from [a-z ,'-]+?graveyard)\.?$/i.exec(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim());
+      if (am && es.length === 3 && es[0] && es[0].op === 'reanimate' && /^put it onto the battlefield under your control$/i.test(String(es[0].text || '').trim()) && es[1] && es[1].op === 'put_counter' && /^with a \+1\/\+1 counter$/i.test(String(es[1].text || '').trim()) && es[2] && es[2].op === 'change_type' && /^it'?s a borg artifact creature and loses all other creature types\.?$/i.test(String(es[2].text || '').trim()))
+        a.effects = [Object.assign({}, es[0], { text: am[1] })]; }
+    // (a355, Robot Domination: "Whenever one or more creature cards are put into your graveyard from anywhere, …" filed under dies): a card
+    // put into a graveyard from anywhere is the mill event's head (read/trigger_mill.js), not a creature dying
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'dies' && /^whenever one or more [a-z]+ cards are put into (?:your|an opponent's) graveyard from anywhere, /i.test(String(a.text || '').trim()))
+      a.trigger = Object.assign({}, a.trigger, { event: 'mill', subject: Object.assign({}, a.trigger.subject || {}, { text: undefined }) });
     // e3e415 (Seek): "Search target opponent's library for a card and exile it. You gain life equal to its mana value. Then that
     // player shuffles." filed as one search_library effect of the last sentence's words: the search (read/search_library.js reads the
     // first sentence), then the life (its mana value: the exiled card, ctx.last; as The Aesir Escape Valhalla's data has it)
@@ -3953,6 +3970,13 @@ function tokenDef(spec) {
   if (tokAbs) for (const a of tokAbs) for (const k of a.equipGrants || []) if (!new RegExp('(?:^|[.]\\s*|it has )' + k + '\\b', 'i').test(String(spec.abilities_text || '').replace(/"[^"]*"/g, ''))) def.keywords.delete(k);
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));
+  // (a404 g33, Selenia, the Cursed Heart's Selenia's Curse: "The token has enchant player and \"If enchanted player would lose life, they
+  // lose twice that much life instead.\""): an Aura token with enchant player and that life replacement, as a card's data files them
+  { const cm = !(tokAbs && tokAbs.length) && !spec._predefAbilities && /^enchant player[;.]\s*(if enchanted player would (gain|lose) life, ((?:you|they|that player) (?:gain|lose)s? twice that much life instead)\.?)$/i.exec(String(spec.abilities_text || '').trim());
+    if (cm && /\baura\b/i.test(String(spec.types || ''))) { def.keywords.set('enchant', 'player');
+      def.abilities = [{ kind: 'static', effects: [{ op: 'attach', target: { who: 'any' }, text: 'Enchant player' }], text: 'Enchant player' },
+        { kind: 'replacement', replaces: { event: cm[2].toLowerCase() === 'gain' ? 'gain_life' : 'lose_life', scope: {} }, effects: [{ op: cm[2].toLowerCase() === 'gain' ? 'gain_life' : 'lose_life', n: { kind: 'variable', formula: 'twice that much' }, text: cm[3] }], text: cm[1].replace(/^i/, 'I').replace(/\.?$/, '.') }];
+      def.text = 'Enchant player\n' + def.abilities[1].text; tokAbs = def.abilities; kwUnbuilt = null; def._lifeCurse = true; } }
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
   // "*/*" or no P/T at all ("Beau, … with 'Beau's power and toughness are each equal to the number of lands you control'").
   // (a4 Mordenkainen's Dog Illusion: "each equal to twice the number of cards in your hand": F.quantity reads the "twice"; it was made
@@ -3975,6 +3999,7 @@ function tokenDef(spec) {
   { const bm = !tokAbs && /^["\u201c]?bands with other creatures named ([^."\u201d]+)\.?["\u201d]?$/i.exec(String(spec.abilities_text || '').trim());
     if (bm) { def.keywords.set('bands with other named:' + bm[1].trim().toLowerCase(), true); tokAbs = []; kwUnbuilt = null; } }
   finishDef(def);
+  if (def._lifeCurse) require('./read/gain_life').parse(def);   // (Selenia's Curse: its life replacement, read as a card's)
   // c5c34c (The Girl in the Fireplace's Human Noble): a token's own static prevention ("Prevent all damage that would be dealt to this
   // token."): read like a card's (def.rdPrev, prevent.js standing)
   if ((def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'prevent_damage'))) require('./read/prevent_damage').parse(def);

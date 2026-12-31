@@ -1401,5 +1401,235 @@ row('Queen Marchesa', () => {
     check(`${life} life: ${cast ? 'cast' : 'held'}`, cast === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|monarch|Irulan/.test(s))]);
   }
 });
+console.log('A mode\'s name with a comma before its dash is not read as part of its sacrifice (a337 game 12: Dathon and Picard at El-Adrel, "Shaka, When the Walls Fell — Each opponent sacrifices …")');
+row('Dathon and Picard at El-Adrel', () => {
+  const H = mk({ me: ['Dathon and Picard at El-Adrel', 'Plains x8'], op: ['Phyrexian Arena', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  for (let i = 0; i < 3; i++) H.put('me:Plains'); H.put('me:Dathon and Picard at El-Adrel', 'hand'); H.put('op:Phyrexian Arena');
+  H.cast('me:Dathon and Picard at El-Adrel', { modes: [1] });
+  check('the second mode: the opponent sacrifices Phyrexian Arena, no gap', !H.bf('op').includes('Phyrexian Arena') && H.skips().length === 0, [H.bf('op'), H.skips()]);
+});
+console.log('Omnipresence casts a spell from hand for nothing while its mana value is at most our creature count (a337 game 5: "static condition" gap)');
+row('Omnipresence', () => {
+  const CR = ['Savannah Lions', 'Hill Giant', 'Doomed Traveler', 'Fleecemane Lion', 'Charming Prince', 'Guide of Souls'];
+  for (const n of [5, 6]) {
+    const H = table(['Grizzly Bears', 'Omnipresence', 'Craw Wurm', 'Plains x8'].concat(CR)); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Omnipresence'); for (const c of CR.slice(0, n)) H.put('me:' + c); const w = H.put('me:Craw Wurm', 'hand');
+    const info = g.castable(w, 'hand');
+    check(`${n} creatures, no land: Craw Wurm (mana value 6) ${n === 6 ? 'castable' : 'not castable'}, no gap`, !!info === (n === 6) && H.skips().length === 0, [!!info, H.skips()]);
+  }
+});
+console.log('A flashback cost that sacrifices creatures pays an opponent\'s "that player loses" dies tolls (a339 game 14: Dread Return flashed back at 3 life under Massacre Wurm)');
+row('Dread Return', () => {
+  const CR = ['Savannah Lions', 'Doomed Traveler', 'Fleecemane Lion'];
+  for (const life of [6, 20]) {
+    const { g, log } = turn(['Grizzly Bears', 'Dread Return', 'Craw Wurm', 'Plains x8'].concat(CR), ['Massacre Wurm', 'Plains x8'], (H, g) => {
+      H.put('op:Massacre Wurm'); H.settle(); for (const c of CR) H.put('me:' + c); H.put('me:Dread Return', 'graveyard'); H.put('me:Craw Wurm', 'graveyard'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Dread Return/.test(s));
+    check(`${life} life: ${cast ? 'flashed back' : 'held'}`, cast === (life === 20) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Dread Return|Massacre/.test(s)).slice(0, 6)]);
+  }
+});
+console.log('Sphinx of the Second Sun cast before combat counts its extra beginning phase\'s draw at the draw tolls (a343 game 19: cast in the first main phase at 3 life under Nekusar, the Mindrazer and Spiteful Visions)');
+row('Sphinx of the Second Sun', () => {
+  for (const life of [4, 6]) {
+    const { g, log } = turn(['Grizzly Bears', 'Sphinx of the Second Sun', 'Island x8', 'Hill Giant', 'Craw Wurm', 'Savannah Lions', 'Doomed Traveler', 'Fleecemane Lion'], ['Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 6); puts(H, 'me', 'Plains', 2); H.put('me:Sphinx of the Second Sun', 'hand'); H.put('op:Sheoldred, the Apocalypse'); g.you.life = life;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const extra = log.some(s => /additional beginning phase after this phase/.test(s));
+    check(`${life} life: Sphinx cast, ${extra ? 'with' : 'without'} the extra beginning phase`, log.some(s => /cast Sphinx of the Second Sun/.test(s)) && extra === (life === 6) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Sphinx|beginning|Sheoldred/.test(s))]);
+  }
+});
+console.log('A destroy whose target\'s mana value is capped by its controller\'s graveyard has a legal target only within that cap (a339 game 7: Drown in the Loch cast with no fitting creature, its destroy mode fizzled)');
+row('Drown in the Loch', () => {
+  for (const theirs of [0, 2]) {
+    const { H, log } = turn(['Grizzly Bears', 'Drown in the Loch', 'Island x8', 'Hill Giant', 'Craw Wurm', 'Doomed Traveler'], ['Savannah Lions', 'Plains x8', 'Fleecemane Lion', 'Guide of Souls'], (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Swamp'); H.put('me:Drown in the Loch', 'hand'); H.put('op:Fleecemane Lion'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Craw Wurm', 'graveyard');
+      for (const c of ['Savannah Lions', 'Guide of Souls'].slice(0, theirs)) H.put('op:' + c, 'graveyard');
+    });
+    const cast = log.some(s => /cast Drown in the Loch/.test(s));
+    check(`opponent's graveyard ${theirs}: ${theirs ? 'cast, Fleecemane Lion destroyed' : 'held'}`, cast === (theirs === 2) && H.bf('op').includes('Fleecemane Lion') === !theirs, [H.bf('op'), log.filter(s => /Drown|target|destroy/.test(s))]);
+  }
+});
+console.log('Drizzt Do\'Urden\'s "if it had power greater than Drizzt\'s power" when Drizzt itself dies (a349 game 10: a "trigger condition" gap as the commander died)');
+row("Drizzt Do'Urden", () => {
+  const H = table(['Grizzly Bears', "Drizzt Do'Urden", 'Craw Wurm', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const d = H.put("me:Drizzt Do'Urden"); const w = H.put('me:Craw Wurm');
+  g.move(w, 'graveyard'); H.settle();
+  check('Craw Wurm (6 power) dies: Drizzt (3 power) gets 3 counters', ((d.counters || {})['+1/+1'] || 0) === 3, [d.counters, H.log(/Drizzt/, 6)]);
+  g.move(d, 'graveyard'); H.settle();
+  check('Drizzt itself dies: no gap', H.skips().length === 0, H.skips());
+});
+console.log('Vigorous Charge kicked: "Whenever that creature deals combat damage this turn, … you gain life equal to that damage" (a349: a "life amount" gap)');
+row('Vigorous Charge', () => {
+  for (const kick of [false, true]) {
+    const H = table(['Grizzly Bears', 'Vigorous Charge', 'Craw Wurm', 'Plains x8', 'Forest x8', 'Hill Giant']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Forest'); if (kick) H.put('me:Plains'); H.put('me:Craw Wurm'); H.put('me:Vigorous Charge', 'hand'); g.you.life = 20;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.turn('me', { main1: () => { const v = H.find('me:Vigorous Charge'); const info = g.castable(v, 'hand'); info.kicks = kick ? 1 : 0; g.cast(v, info); } });
+    check(`${kick ? 'kicked' : 'not kicked'}: Craw Wurm's 6 combat damage ${kick ? 'gains 6 life' : 'gains nothing'}, no gap`, g.you.life === (kick ? 26 : 20) && H.skips().length === 0, [g.you.life, H.skips(), H.log(/Charge|attack/, 6)]);
+  }
+});
+console.log('A "you may put a card from your hand onto the battlefield" passes over one whose enters-trigger loss takes all our life (a351 game 19: Strefan, Maurer Progenitor put Champion of Dusk in at 1 life)');
+row('Strefan, Maurer Progenitor', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Grizzly Bears', 'Strefan, Maurer Progenitor', 'Champion of Dusk', 'Swamp x8', 'Hill Giant', 'Craw Wurm', 'Savannah Lions', 'Doomed Traveler'], null, (H, g) => {
+      H.put('me:Strefan, Maurer Progenitor'); H.put('me:Champion of Dusk', 'hand');
+      for (let i = 0; i < 2; i++) { const t = g.newObj(require('../engine2/sim/cards').tokenDef({ name: 'Blood', types: 'Artifact', predefined: true }), 'battlefield'); t.isToken = true; g.bf.push(t); }
+      g.you.life = life;
+    });
+    const put = log.some(s => /put Champion of Dusk onto the battlefield/.test(s));
+    check(`${life} life: Champion of Dusk ${put ? 'put in' : 'kept in hand'}`, put === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Strefan|Champion|put/.test(s)).slice(0, 8)]);
+  }
+});
+console.log('A cast whose cost reductions leave nothing to pay is a cast with no mana spent (a353 game 24: Surgical Skullbomb for {0} beside Etherium Sculptor at 2 life into Roiling Vortex)');
+row('Surgical Skullbomb', () => {
+  for (const life of [5, 6]) {
+    const { g, log } = turn(['Grizzly Bears', 'Surgical Skullbomb', 'Etherium Sculptor', 'Island x8', 'Hill Giant', 'Craw Wurm'], ['Roiling Vortex', 'Plains x8'], (H, g) => {
+      H.put('me:Etherium Sculptor'); H.put('me:Surgical Skullbomb', 'hand'); H.put('op:Roiling Vortex'); g.you.life = life;
+    });
+    check(`${life} life (1 to the Vortex's upkeep): Skullbomb held`, !log.some(s => /cast Surgical Skullbomb/.test(s)) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|Vortex/.test(s))]);
+  }
+});
+console.log('"Draw X cards, where X is the greatest power among creatures you controlled as you cast this spell" is weighed by our creatures now (a353 game 36: Lifestream\'s Blessing cast for six with no creature, drew nothing)');
+row("Lifestream's Blessing", () => {
+  for (const cr of [false, true]) {
+    const { log } = turn(['Grizzly Bears', "Lifestream's Blessing", 'Craw Wurm', 'Forest x8', 'Hill Giant', 'Savannah Lions', 'Doomed Traveler'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 6); if (cr) H.put('me:Hill Giant'); H.put("me:Lifestream's Blessing", 'hand');
+    });
+    const cast = log.some(s => /cast Lifestream's Blessing/.test(s));
+    check(`${cr ? 'Hill Giant (3 power)' : 'no creature'}: ${cr ? 'cast, draws 3' : 'held'}`, cast === cr && (!cr || log.some(s => /draws 3/.test(s))), log.filter(s => /cast|draws/.test(s)));
+  }
+});
+console.log('"Whenever one or more creature cards are put into your graveyard from anywhere" filed as a dies trigger hears a card from any zone (a355: Robot Domination, a "filter" gap)');
+row('Robot Domination', () => {
+  const H = table(['Grizzly Bears', 'Robot Domination', 'Craw Wurm', 'Hill Giant', 'Savannah Lions', 'Forest x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Robot Domination'); const w = H.put('me:Craw Wurm'); const hg = H.put('me:Hill Giant', 'hand');
+  const l0 = g.you.life; g.move(w, 'graveyard'); H.settle(); g.move(hg, 'graveyard'); H.settle(); g.move(H.find('me:Savannah Lions'), 'graveyard'); H.settle();
+  // the gap came from the pilot weighing a sacrifice outlet's draws (sacEngine → dieDraws)
+  const r = turn(['Grizzly Bears', 'Robot Domination', "Ashnod's Altar", 'Hill Giant', 'Forest x8'], null, (H2, g2) => { H2.put('me:Robot Domination'); H2.put("me:Ashnod's Altar"); H2.put('me:Hill Giant'); });
+  check("beside Ashnod's Altar and Hill Giant: the pilot's turn records no gap", r.H.skips().length === 0, r.H.skips());
+  check('a creature dying, one discarded, one milled: three triggers, 3 life lost, three Robot Villains, no gap', l0 - g.you.life === 3 && H.bf('me').filter(n => /Robot Villain/.test(n)).length === 3 && H.skips().length === 0, [l0 - g.you.life, H.bf('me'), H.skips()]);
+});
+console.log('An edict mode whose words begin at "the greatest power among creatures they control" is the choice, not a filter (a359 game 8: Gix\'s Command, a "filter" gap as its modes were weighed)');
+row("Gix's Command", () => {
+  const H = table(["Gix's Command", 'Swamp x10'], ['Hill Giant', 'Savannah Lions', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.put('op:Hill Giant'); H.put('op:Savannah Lions');
+  H.cast("me:Gix's Command");
+  check('modes weighed with no gap', H.skips().length === 0, [H.skips(), H.log(/Gix|mode|sacrific/, 8)]);
+});
+console.log('An opponent\'s "Whenever an opponent casts a spell, that player draws seven cards" makes our cast pay the draw tolls (a361 game 9: a commander cast at 3 life into Forced Fruition beside Underworld Dreams)');
+row('Forced Fruition', () => {
+  for (const life of [7, 12]) {
+    const { g, log } = turn(['Grizzly Bears', 'Hill Giant', 'Mountain x8', 'Craw Wurm', 'Savannah Lions', 'Doomed Traveler', 'Fleecemane Lion', 'Guide of Souls', 'Charming Prince'], ['Forced Fruition', 'Underworld Dreams', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Hill Giant', 'hand'); H.put('op:Forced Fruition'); H.put('op:Underworld Dreams'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Hill Giant/.test(s));
+    check(`${life} life (1 to the draw step, 7 to the seven draws): ${life > 8 ? 'cast' : 'held'}`, cast === life > 8 && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|draws/.test(s))]);
+  }
+});
+console.log('A modal cast trigger\'s still-open mode that drains each opponent weighs on our cast (a363 game 14: Talisman of Hierarchy cast at 1 life into an opponent\'s Gollum, Riddle Master set to even)');
+row('Gollum, Riddle Master', () => {
+  for (const [life, par, want] of [[2, 'even', false], [5, 'even', true], [2, 'odd', true]]) {
+    const { g, log } = turn(['Grizzly Bears', 'Talisman of Hierarchy', 'Plains x8', 'Hill Giant', 'Craw Wurm', 'Savannah Lions'], ['Gollum, Riddle Master', 'Swamp x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 2); H.put('me:Talisman of Hierarchy', 'hand'); const go = H.put('op:Gollum, Riddle Master'); go.chosenParity = par; g.you.life = life;
+    });
+    const cast = log.some(s => /cast Talisman of Hierarchy/.test(s));
+    check(`${life} life, Gollum set to ${par}: Talisman ${want ? 'cast' : 'held'}`, cast === want && g.you.life > 0, [g.you.life, log.filter(s => /cast|Gollum|life/.test(s))]);
+  }
+});
+console.log('A pump past combat that the mana on hand cannot carry to the power its reflexive trigger waits for is not activated (a365 game 24: Inferno of the Star Mounts pumped from 9 to 15 after combat)');
+row('Inferno of the Star Mounts', () => {
+  for (const [lands, want] of [[6, false], [10, true]]) {
+    // (the lands untapped again after combat, as Sword of Feast and Famine did: the pilot's second main phase only)
+    const H = table(['Inferno of the Star Mounts', 'Mountain x12', 'Hill Giant'], ['Craw Wurm', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const f = H.put('me:Inferno of the Star Mounts'); g.addCounter(f, '+1/+1', 4); puts(H, 'me', 'Mountain', lands);
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => {}, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0), n = log.filter(s => /activate Inferno/.test(s)).length;
+    check(`${lands} Mountains (power 10), second main phase: ${want ? 'pumped to 20, its trigger' : 'not pumped'}`, want ? n >= 10 && log.some(s => /Inferno of the Star Mounts triggers/.test(s)) : n === 0, [n, log.filter(s => /attack|triggers/.test(s)).slice(0, 4)]);
+  }
+});
+console.log('A creature whose death our own dies triggers make cost all our life is the last one sacrificed (a371 game 15: Dreadfeast Demon\'s end-step sacrifice gave up a Zombie at 1 life beside our Undead Augur)');
+row('Undead Augur', () => {
+  for (const life of [1, 5]) {
+    const { g, log } = turn(['Dreadfeast Demon', 'Undead Augur', 'Diregraf Ghoul', 'Hill Giant', 'Swamp x8'], null, (H, g) => {
+      H.put('me:Dreadfeast Demon'); H.put('me:Undead Augur'); H.put('me:Diregraf Ghoul'); H.put('me:Hill Giant'); g.you.life = life;
+    });
+    const gave = (log.find(s => /^\[1\] sacrifice /.test(s)) || '').replace(/^\[1\] sacrifice /, '');
+    check(`${life} life: ${life === 1 ? 'Hill Giant sacrificed, alive' : 'Diregraf Ghoul sacrificed'}`, life === 1 ? gave === 'Hill Giant' && !g.eliminated && g.you.life > 0 : gave === 'Diregraf Ghoul', [gave, g.you.life, log.filter(s => /sacrifice|Augur|Dreadfeast/.test(s))]);
+  }
+});
+console.log('"Target opponent sacrifices a nontoken artifact" goes to an opponent who has one (a377 game 14: Rootcast Apprenticeship chose that mode three times at an opponent with no artifact)');
+row('Rootcast Apprenticeship', () => {
+  const H = table(['Rootcast Apprenticeship', 'Forest x10'], ['Hill Giant', 'Craw Wurm', 'Plains x8'], ['Etherium Sculptor', 'Breya, Etherium Shaper', 'Sol Ring', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.put('op2:Etherium Sculptor'); H.put('op2:Breya, Etherium Shaper'); H.put('op2:Sol Ring'); H.put('op:Craw Wurm'); H.put('op:Hill Giant');
+  H.cast('me:Rootcast Apprenticeship', { modes: [3, 3, 3] });
+  check('the artifact player sacrifices three nontoken artifacts, the Thopters stay', H.bf('op2').filter(n => n !== 'Thopter' && !/Plains/.test(n)).length === 0 && H.bf('op2').filter(n => n === 'Thopter').length === 2, [H.bf('op2'), H.bf('op')]);
+});
+console.log('"a nonland card chosen by you" is a nonland card, chosen by the caster (a379 game 20: Aggressive Negotiations, a "filter" gap)');
+row('Aggressive Negotiations', () => {
+  const H = table(['Hill Giant', 'Aggressive Negotiations', 'Swamp x10'], ['Craw Wurm', 'Sol Ring', 'Plains x8']); const o = H.G('op');
+  o.you.hand.slice().forEach(x => o.move(x, 'library'));
+  H.put('op:Craw Wurm', 'hand'); H.put('op:Plains', 'hand'); H.put('me:Hill Giant');
+  H.cast('me:Aggressive Negotiations');
+  check('Craw Wurm exiled from their hand, the Plains kept, no gap', o.you.exile.some(x => x.def.name === 'Craw Wurm') && o.you.hand.some(x => x.def.name === 'Plains') && H.skips().length === 0, [o.you.hand.map(x => x.def.name), H.skips()]);
+});
+console.log('A search of our library under a lock we cannot pay to ignore does nothing: not cast, not activated (a381 game 20: Final Parting and Oriq Loremage under an opponent\'s Ashiok, Dream Render)');
+row('Ashiok, Dream Render', () => {
+  for (const ash of [true, false]) {
+    const { log } = turn(['Oriq Loremage', 'Final Parting', 'Swamp x10', 'Hill Giant', 'Craw Wurm'], ['Ashiok, Dream Render', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 5); H.put('me:Oriq Loremage'); H.put('me:Final Parting', 'hand'); if (ash) H.put('op:Ashiok, Dream Render');
+    });
+    const used = log.filter(s => /cast Final Parting|activate Oriq Loremage/.test(s)).length;
+    check(`${ash ? 'under Ashiok: neither used' : 'no Ashiok: both used'}`, ash ? used === 0 : used === 2, log.filter(s => /cast|activate|search/.test(s)));
+  }
+});
+console.log('A converge spell cast with no mana spent draws nothing: not cast for free (a404 game 100: Painful Truths cast free from hand under Yusri, Fortune\'s Flame)');
+row('Painful Truths', () => {
+  for (const omni of [true, false]) {
+    const { log } = turn(['Grizzly Bears', 'Painful Truths', 'Omnipresence', 'Island x4', 'Swamp x4', 'Hill Giant', 'Savannah Lions', 'Craw Wurm'], null, (H, g) => {
+      puts(H, 'me', 'Island', 2); puts(H, 'me', 'Swamp', 1); H.put('me:Hill Giant'); H.put('me:Savannah Lions'); H.put('me:Craw Wurm'); if (omni) H.put('me:Omnipresence'); H.put('me:Painful Truths', 'hand');
+    });
+    const cast = log.find(s => /cast Painful Truths/.test(s)) || '';
+    check(`${omni ? 'under Omnipresence (free): not cast free' : 'three lands: cast for 3, draws'}`, omni ? !/for 0/.test(cast) : /for 3/.test(cast) && log.some(s => /draws 2/.test(s)), log.filter(s => /cast|draws/.test(s)));
+  }
+});
+console.log('Selenia\'s Curse is ours, attached to the target opponent, and doubles the life that player loses (a404 game 33: the token was made under the opponent with its rule an unbuilt "token ability" gap)');
+row('Selenia, the Cursed Heart', () => {
+  const H = table(['Selenia, the Cursed Heart', 'Swamp x10'], ['Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+  const s = H.put('me:Selenia, the Cursed Heart'); g.move(s, 'graveyard'); H.settle();
+  const cur = g.bf.find(x => /Selenia's Curse/.test(x.def.name));
+  const l0 = o.you.life; o.loseLife(3); const m0 = g.you.life; g.loseLife(3);
+  check('the Curse on our battlefield enchanting op; op loses 6 of 3, we lose 3; no gap', !!cur && cur.enchantsPlayer === o && l0 - o.you.life === 6 && m0 - g.you.life === 3 && H.skips().length === 0, [H.bf('me'), H.bf('op'), l0 - o.you.life, H.skips()]);
+});
+console.log('"assimilate target creature card from an opponent\'s graveyard" filed as its reminder\'s three steps is one assimilate (a387: Borg Queen, Perfection Manifest, a "change_type not read" gap)');
+row('Borg Queen, Perfection Manifest', () => {
+  const H = table(['Borg Queen, Perfection Manifest', 'Island x10'], ['Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+  o.move(H.find('op:Hill Giant'), 'graveyard');
+  H.put('me:Borg Queen, Perfection Manifest'); H.settle();
+  const x = g.bf.find(y => y.def.name === 'Hill Giant');
+  check('Hill Giant ours, a 6/4 artifact (3/3, the counter, the Queen\'s +2/+0), no gap', !!x && g.chars(x).power === 6 && g.chars(x).toughness === 4 && H.skips().length === 0, [H.bf('me'), x && g.chars(x).power, H.skips()]);
+});
+console.log('A modal double-faced card\'s back face is judged at the cast tolls as the card itself (a391 game 14: Harnfel, Horn of Bounty cast at 2 life into an opponent\'s Kambal, Consul of Allocation)');
+row('Birgi, God of Storytelling // Harnfel, Horn of Bounty', () => {
+  for (const life of [2, 9]) {
+    const { log } = turn(['Grizzly Bears', 'Birgi, God of Storytelling // Harnfel, Horn of Bounty', 'Mountain x10', 'Hill Giant'], ['Kambal, Consul of Allocation', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 7); H.put('me:Birgi, God of Storytelling // Harnfel, Horn of Bounty', 'hand'); H.put('op:Kambal, Consul of Allocation'); g.you.life = life;
+      // (only the back face may be cast here: the front's cast is taken away, so the pilot weighs Harnfel)
+      const c0 = g.castable.bind(g); g.castable = (o, m, ...r) => o && o.def && /^Birgi/.test(o.def.name) && m !== 'back' ? null : c0(o, m, ...r);
+    });
+    const cast = log.some(s => /cast Harnfel/.test(s));
+    check(`${life} life (2 to Kambal): Harnfel ${life > 2 ? 'cast' : 'held'}`, cast === (life > 2), log.filter(s => /cast|Kambal/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
