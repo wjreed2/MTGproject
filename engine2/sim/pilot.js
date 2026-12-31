@@ -8921,6 +8921,15 @@ function makePilot(options) {
     /** A free cast the engine offers (effects castFreeNow): held when a hand cast of it would be (castGate). */
     /** Game#hurtLife: the life a payment's damage may reach (woundLife; already cut inside a life gate). */
     hurtLife(g) { return woundOn ? g.you.life : woundLife(g); },
+    /** (a837 game 19: Chandra, Torch of Defiance's "You may cast that card. If you don't, Chandra deals 2 damage to each opponent",
+     *  Sweltering Suns cast with no creature on any battlefield): a spell every step of which does nothing on this board (deadNow). */
+    deadSpell(g, obj) { const d = obj && obj.def; if (!d || d.isPermanent || !g.you) return false;
+      const es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction');
+      try { if (deadNow(g, es, { src: obj })) return true; } catch (_) { return false; }
+      // (a spell only of steps on every creature, "deals 3 damage to each creature", with no creature on any battlefield)
+      if (g.table && es.length && es.every(e => e.target && (!e.target.who || e.target.who === 'any') && e.target.object && e.target.object.all && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.zone)
+        && !g.table.games.some(h => !h.eliminated && h.bf.some(o => o.zone === 'battlefield' && h.isCreature(o)))) return true;
+      return false; },
     freeCastGate(g, obj) { if (obj && freeExiles(obj.def)) return true; freeCastNow = true; try { return castGate(g, obj); } finally { freeCastNow = false; } },   // (castToll: a cast with no mana spent)
     respond(g, v) {
       const r = this.respond0(g, v);

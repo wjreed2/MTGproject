@@ -2401,5 +2401,19 @@ row('Gift of Growth', () => {
     else check('5 lands: cast kicked before combat (Hallar\'s trigger: 1 to each opponent)', ci >= 0 && /kicked/.test(log[ci]) && (ai < 0 || ci < ai) && H.G('op2').you.life <= 39, [log, H.life()]);
   }
 });
+console.log('A spell cast from a "you may cast that card. If you don\'t" choice that does nothing now is declined (a837 game 19: Chandra, Torch of Defiance cast Sweltering Suns with no creature anywhere)');
+row('Chandra, Torch of Defiance', () => {
+  for (const giant of [false, true]) {
+    const { H, log } = turn(['Chandra, Torch of Defiance', 'Sweltering Suns', 'Hill Giant x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Chandra, Torch of Defiance'); if (giant) H.put('op:Hill Giant');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      const o = g.you.library.find(x => x.def.name === 'Sweltering Suns'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.splice(1, 0, o);
+    });
+    const cast = log.some(l => /cast Sweltering Suns/.test(l));
+    if (giant) check('an opponent\'s Hill Giant: Sweltering Suns cast', cast && !H.bf('op').includes('Hill Giant'), [log, H.bf('op')]);
+    else check('no creature: not cast, 2 damage to each opponent', !cast && H.G('op').you.life === 38 && H.G('op2').you.life === 38, [log, H.life()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
