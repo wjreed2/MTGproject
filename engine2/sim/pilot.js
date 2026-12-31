@@ -3110,6 +3110,12 @@ function makePilot(options) {
         for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_opponent|target_player|any)$/.test(String(e.target.who || '')) && !(e.target.object && (e.target.object.types || []).length))
           n += (+e.n.value || 0) + (e.op === 'damage' ? dmgAmp(h, e, o, g) : 0); } }
     return n; };
+  // the damage an opponent h's own "whenever you draw a card" pings may aim at us, for one draw of theirs (Niv-Mizzet, Parun: any target)
+  const theirDrawPing = (h, g) => { let n = 0;
+    for (const o of h.bf) { if (o.phasedOut) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'draw' || t.condition || t.once_each_turn || t.controller_scope !== 'you') continue;
+        for (const e of r.a.effects || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:any|each_opponent|target_opponent)$/.test(e.target.who || '') && !(e.target.object && (e.target.object.types || []).length)) { let a = 0; try { a = dmgAmp(h, e, o, g) || 0; } catch (_) { a = 0; } n += (+e.n.value || 0) + a; } } }
+    return n; };
   const castToll = (g, obj) => {
     if (!g.table || !obj || !obj.def) return 0;
     let n = pendingCastToll(g);
@@ -3194,6 +3200,12 @@ function makePilot(options) {
           if (h !== g) { const drs = (r.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && !optional(r, e) && (() => { try { const q = require('./read/draw').read(e, r.a, o.def); return !!q && q.who === 'that'; } catch (_) { return false; } })());
             if (drs.length) { let fit = true; try { fit = castSubOk(h, r, o, obj, g); } catch (_) { fit = true; }
               if (fit) { const k = drs.reduce((z, e) => z + (+e.n.value || 0), 0); let per = 0; try { per = drawToll(g); } catch (_) { per = 0; } n += k * per + (k > g.you.library.length ? g.you.life : 0); } } }
+          // (twin-a1 a757 g17, Midnight Angel Armor and Masterwork of Ingenuity cast at 2 life into an opponent's Mystic Remora, "you may draw a
+          // card unless that player pays {4}", beside their Niv-Mizzet, Parun, "Whenever you draw a card, Niv-Mizzet deals 1 damage to any
+          // target": dead, twice): the cards the trigger draws its controller, at what that player's own draw pings deal us
+          if (h !== g) { const od = (r.a.effects || []).filter(e => e && e.op === 'draw' && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && (!e.condition || /^unless that player pays\b/i.test(String(e.condition.text || '').trim())));
+            if (od.length) { const ping = theirDrawPing(h, g);
+              if (ping > 0) { let fit = true; try { fit = castSubOk(h, r, o, obj, g); } catch (_) { fit = true; } if (fit) n += od.reduce((z, e) => z + (+e.n.value || 0), 0) * ping; } } }
           // (a363 g14, Talisman of Hierarchy cast at 1 life into an opponent's Gollum, Riddle Master, "Whenever an opponent casts a spell with
           // mana value of the chosen quality, choose one that hasn't been chosen — … • Each opponent loses 2 life and you gain 2 life …"):
           // a modal cast trigger's worst mode still open to its controller, a fixed loss to each opponent, that player or one they aim

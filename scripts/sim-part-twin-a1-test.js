@@ -2081,5 +2081,16 @@ row("Kozilek's Unsealing", () => {
   }
 });
 
+console.log('A cast that gives an opponent a draw is weighed at that opponent\'s own draw pings (a757 game 17: Midnight Angel Armor and Masterwork of Ingenuity cast at 2 life into Mystic Remora beside Niv-Mizzet, Parun, both dead)');
+row('Mystic Remora', () => {
+  for (const life of [1, 20]) {
+    const { log } = turn(['Grizzly Bears', 'Darksteel Plate', 'Plains x10', 'Hill Giant'], ['Niv-Mizzet, Parun', 'Mystic Remora', 'Island x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 3); H.put('me:Darksteel Plate', 'hand'); H.put('me:Hill Giant'); H.put('op:Mystic Remora'); H.put('op:Niv-Mizzet, Parun'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Darksteel Plate/.test(s));
+    check(`${life} life (Remora's draw, Niv-Mizzet's 1): Darksteel Plate ${life > 1 ? 'cast' : 'held'}`, cast === (life > 1), log.filter(s => /cast|Remora|Niv|life/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
