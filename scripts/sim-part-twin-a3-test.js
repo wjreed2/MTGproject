@@ -1241,5 +1241,16 @@ row('Omnipresence', () => {
   }
 });
 
+console.log('"A copy of target token you control that entered this turn" is no activation with no such token (a378 game 15: Ghired\'s ability tapped six creatures each turn for "nothing to copy")');
+row('Ghired, Mirror of the Wilds', () => {
+  const none = turn(['Hill Giant', 'Ghired, Mirror of the Wilds', 'Elvish Mystic', 'Forest x20'], null, (H) => { H.put('me:Ghired, Mirror of the Wilds'); H.put('me:Elvish Mystic'); puts(H, 'me', 'Forest', 2); });
+  check('no token: never activated', !none.log.some(l => /activate .*copy of target token/.test(l)) && !none.log.some(l => /nothing to copy/.test(l)), none.log.filter(l => /activate|copy/.test(l)));
+  const H = table(['Hill Giant', 'Ghired, Mirror of the Wilds', 'Elvish Mystic', 'Raise the Alarm', 'Plains x10']); const g = H.G('me');
+  H.put('me:Ghired, Mirror of the Wilds'); const em = H.put('me:Elvish Mystic'); puts(H, 'me', 'Plains', 2); H.put('me:Raise the Alarm', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Raise the Alarm'); H.settle();
+  const rec = em.def.activated.concat(g.grantedAbilities(em)).find(r => /copy of target token/i.test(r.a.text || ''));
+  check('a Soldier that entered this turn: activatable', !!rec && !!g.activatable(em, rec), [!!rec]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

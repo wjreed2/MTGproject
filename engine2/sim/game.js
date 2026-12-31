@@ -11488,6 +11488,10 @@ class Game {
       // (f301 game 12, Kiki-Jiki, Mirror Breaker's "… a copy of target nonlegendary creature you control" with only legendary ones: "nothing to copy")
       const nonLeg = ye && /^nonlegendary$/i.test(String(ye.target.object.text || '').trim());
       if (ye && this.table && !this.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && !this.isForeign(o) && (!ye.target.object.other || o !== obj) && !(nonLeg && o.def.isLegendary) && effects.legalTarget(this, o, { src: obj }))) return null; }
+    // a378 game 15 (Ghired, Mirror of the Wilds' "{T}: Create a token that's a copy of target token you control that entered this turn",
+    // six creatures tapped for it each turn, "nothing to copy"): with no such token of ours there is no activation (601.2c)
+    { const tm = /\bcopy of target token you control( that entered (?:the battlefield )?this turn)?\b/i.exec(String(a.text || ''));
+      if (tm && this.table && !this.bf.some(o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && !this.isForeign(o) && (!tm[1] || F.enteredNow(this, o)) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // b301 game 56 (Mishra's Foundry's "{1}, {T}: Target attacking Assembly-Worker gets +2/+2 until end of turn", activated in main 1):
     // a target that must be attacking, with no attacking creature of that kind, is no activation (601.2c)
     // (d301 game 21, Mishra's Factory's "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn" activated with none, aimed at
