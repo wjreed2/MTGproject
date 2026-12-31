@@ -8533,6 +8533,16 @@ function makePilot(options) {
             && F.matches(o.home || g, f, o, it.src) && effects.legalTarget(g, o, it.ctx));
           if (!others.length) return false;
         }
+        // tw a837 game 57 (Riku of Two Reflections paid {U}{R} to copy Shreds of Sanity, "Return up to one target instant card and up to one
+        // target sorcery card from your graveyard to your hand, then discard a card", whose only target, Call to Mind, the copy took first:
+        // the copy discarded Wild Ricochet, the spell fizzled): a copy of our spell whose every target is a card in our graveyard, with
+        // no other card there for any of them, only takes those cards ahead of the spell
+        if (!it) { const sp = g.table.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && x.obj && (!ev.obj || x.obj === ev.obj));
+          const tg = sp ? (sp.effs || []).filter(e => e && e.target && (e.target.n_targets || e.target.up_to) && e.target.object && !e.target.object.or_self) : [];
+          let cur = []; try { cur = sp ? effects.itemTargets(sp).objs : []; } catch (_) { cur = []; }
+          if (tg.length && cur.length && cur.every(o => o && o.zone === 'graveyard' && (o.home || g) === g) && tg.every(e => e.target.object.zone === 'graveyard' && e.target.who === 'you')) {
+            const fresh = e => g.you.graveyard.some(o => !cur.includes(o) && (() => { try { return F.matches(g, Object.assign({}, e.target.object, { zone: null, text: null }), o, sp.obj) !== false; } catch (_) { return true; } })());
+            if (!tg.some(fresh)) return false; } }
       }
       const cp = walk(list).find(e => (e.op === 'copy_permanent' || e.op === 'clone') && e.target && e.target.object && e.target.object.controller === 'you');
       if (!cp) return true;

@@ -2376,6 +2376,20 @@ row('Shamanic Revelation', () => {
   }
 });
 
+console.log('No pay to copy our spell whose only targets are cards in our graveyard the spell takes (a837 game 57: Riku of Two Reflections copied Shreds of Sanity onto its only target, Call to Mind; the copy discarded a card, the spell fizzled)');
+row('Riku of Two Reflections', () => {
+  for (const two of [false, true]) {
+    const { H, log } = turn(['Riku of Two Reflections', 'Shreds of Sanity', 'Call to Mind x2', 'Wild Ricochet', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 3); puts(H, 'me', 'Mountain', 3); H.put('me:Riku of Two Reflections'); H.put('me:Shreds of Sanity', 'hand'); H.put('me:Wild Ricochet', 'hand');
+      H.put('me:Call to Mind', 'graveyard'); if (two) H.put('me:Call to Mind', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(l => /cast Shreds of Sanity/.test(l)), copied = log.some(l => /copy Shreds of Sanity/.test(l));
+    if (two) check('two Call to Minds: cast and copied, both back', cast && copied && H.z('me', 'hand').filter(n => n === 'Call to Mind').length >= 1 && !log.some(l => /fizzles/.test(l)), [log, H.z('me', 'hand')]);
+    else check('one Call to Mind: cast, Riku does not pay to copy it', cast && !copied && !log.some(l => /fizzles/.test(l)), log);
+  }
+});
+
 console.log('Below 1 life, no overload that bounces the permanent keeping us in the game (a837 game 61: Cyclonic Rift overloaded at 0 or less life bounced the opponents\' Abyssal Persecutors, and every player below 1 lost)');
 row('Cyclonic Rift', () => {
   for (const life of [-2, 20]) {
