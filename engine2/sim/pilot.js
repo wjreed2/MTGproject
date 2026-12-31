@@ -4600,7 +4600,10 @@ function makePilot(options) {
         else if (ex('wall') && !indestructible && !killers.length && walled(p, a, bl, ap, A)) score = precious || pressure ? -Infinity : 6;   // it would only bounce off a blocker
         else if (!killers.length || indestructible) score = 20;
         else if (!freeKill.length && (a.isToken || (!ex('wall') && a.def.mv <= 2))) score = 5;
-        else if (ex('trade') && !freeKill.length && !a.isCommander && killers.every(b => threat(p.game, b) >= threat(g, a) * P.trade)) score = 4;   // any block is a trade we are happy with
+        // (a356 Steel Hellkite row, house report: a 5/5 sent at two untapped 5/5 fliers of each opponent, on the rng draws where it was
+        // not pumped first: a real card facing two or more blockers that each kill it is no trade on offer, the defender picks the
+        // block) a trade only against one killer
+        else if (ex('trade') && !freeKill.length && !a.isCommander && (a.isToken || killers.length < 2) && killers.every(b => threat(p.game, b) >= threat(g, a) * P.trade)) score = 4;   // any block is a trade we are happy with
         else score = -Infinity;
         if (score > -Infinity) {
           score += (cursedAttacked(g, p) ? 2 : 0) + (dying.has(p) ? 3 : 0) + (p === leader && ex('lead') ? P.lead : 0) + (p.life <= total ? 8 : 0) + g.rng() * 2 - tax * 4;

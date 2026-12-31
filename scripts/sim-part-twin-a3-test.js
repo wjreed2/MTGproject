@@ -1190,15 +1190,23 @@ row('Robot Domination', () => {
 
 console.log('A creature\'s own pump before combat waits for a creature the attack choice sends (a356 game 11: Steel Hellkite pumped five times, then did not attack)');
 row('Steel Hellkite, pump before combat', () => {
-  for (const big of [true, false]) {
-    const { H, log } = turn(['Hill Giant', 'Steel Hellkite', 'Island x30'], ['Plains x8', 'Shivan Dragon x2'], (H, g) => {
-      const hk = H.put('me:Steel Hellkite'); hk.sick = false; for (let i = 0; i < 8; i++) H.put('me:Island');
-      if (big) for (const s of ['op', 'op2']) for (let i = 0; i < 2; i++) { const d = H.put(s + ':Shivan Dragon'); d.sick = false; }
-    }, ['Plains x8', 'Shivan Dragon x2']);
+  // (house report: the row passed by rng luck; one extra draw before combat sent the unpumped 5/5 at the Dragons): every seed, with
+  // extra draws before combat, with and without mana to pump
+  const bad = [];
+  for (const seed of [1, 2, 3, 5, 8, 13]) for (const extra of [0, 1, 2]) for (const islands of [8, 0]) for (const big of [true, false]) {
+    const H = mk({ me: ['Hill Giant', 'Steel Hellkite', 'Island x30'], op: ['Plains x8', 'Shivan Dragon x2'], op2: ['Plains x8', 'Shivan Dragon x2'] }, { ai: true, cards, seed }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const hk = H.put('me:Steel Hellkite'); hk.sick = false; for (let i = 0; i < islands; i++) H.put('me:Island');
+    if (big) for (const s of ['op', 'op2']) for (let i = 0; i < 2; i++) { const d = H.put(s + ':Shivan Dragon'); d.sick = false; }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { for (let i = 0; i < extra; i++) g.rng(); real.mainPhase(g); for (let i = 0; i < extra; i++) g.rng(); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0);
     const pumps = log.filter(s => /activate Steel Hellkite: \{2\}/.test(s)).length, atk = log.some(s => /attack with Steel Hellkite/.test(s));
-    if (big) check('two Shivan Dragons at each opponent: no attack, at most one pump', !atk && pumps <= 1, [pumps, atk]);
-    else check('no blockers: pumped and attacked', atk && pumps >= 3, [pumps, atk]);
+    const ok = big ? !atk && pumps <= 1 : atk && (islands ? pumps >= 3 : true);
+    if (!ok) bad.push({ seed, extra, islands, big, pumps, atk });
   }
+  check('two untapped Shivan Dragons at each opponent: never an attack, at most one pump; no blockers: attacks (pumped with mana), on every seed', !bad.length, bad.slice(0, 4));
 });
 
 console.log('A granted "Cumulative upkeep {1}." is paid once for each age counter, or the creature is sacrificed; no gap (a358 game 38: Mana Chains on a Zendikon land, a gap each upkeep)');
