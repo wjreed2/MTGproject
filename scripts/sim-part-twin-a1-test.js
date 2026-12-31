@@ -1648,5 +1648,15 @@ row('Konstrari Charm', () => {
   });
   check('no flier, no creature, nothing to buy: not cast', !log.some(s => /cast Konstrari Charm/.test(s)), log.filter(s => /cast|play/.test(s)));
 });
+console.log('While the creatures attacking us would deal all our life, a removal goes at one of them first (a509 game 1: Green Slime\'s destroy aimed at Traxos while U.S.S. Enterprise-D attacked us for lethal)');
+row('Green Slime', () => {
+  for (const life of [3, 20]) {
+    const H = table(['Grizzly Bears', 'Swamp x10'], ['Craw Wurm', 'Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const w = H.put('op:Craw Wurm'), hg = H.put('op:Hill Giant'); hg.attacking = true; o.attackPlan = new Map([[hg, { game: g }]]); g.you.life = life;
+    const pick = g.pilot.chooseEnemyTargets(g, [w, hg], 1, 'destroy')[0];
+    check(`${life} life, Hill Giant (3) attacking us: ${life <= 3 ? 'Hill Giant' : 'Craw Wurm'} destroyed`, pick === (life <= 3 ? hg : w), pick && pick.def.name);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

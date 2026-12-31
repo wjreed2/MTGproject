@@ -7746,7 +7746,16 @@ function makePilot(options) {
       // nothing left over for their Ward {2}: each countered): a spell of ours whose every target would be a ward we can't pay is not
       // aimed (no target: its castable check fails, and it is not cast)
       { const sp = (g.casting && g.casting.obj) || src; if (sp && sp.def && !sp.def.isPermanent && sp.zone !== 'battlefield' && !g.isHuman && cands.length && cands.every(o => wardV.get(o) === Infinity)) return []; }
-      return cands.slice().sort((a, b) => (b === want) - (a === want) || lost(a) - lost(b) || shut(a) - shut(b) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
+      // (a509 g1, Green Slime flashed in at 4 life as U.S.S. Enterprise-D, a 4/5 artifact, attacked us: its enters destroy aimed at Traxos,
+      // Scourge of Kroog, and the attack killed us): while the creatures attacking us would deal all our life, a removal goes at one of them
+      // first (the greatest power)
+      const atMe = o => { if (!o || o.kind || !o.attacking || o.zone !== 'battlefield') return false; const h = o.home; if (!h || h === g) return false; const p = h.attackPlan && h.attackPlan.get(o); return !!p && p.game === g && !(h.walkerPlan && h.walkerPlan.get(o)); };
+      let doom = null;
+      if ((op === 'destroy' || op === 'exile' || op === 'bounce') && g.table && !lossMoot(g)) {
+        let inc = 0; const hs = new Set(); for (const o of cands) if (atMe(o)) hs.add(o.home);
+        for (const h of hs) for (const o of h.bf) if (atMe(o)) { try { inc += Math.max(0, h.combatPower ? h.combatPower(o) : h.chars(o).power); } catch (_) { /* none */ } }
+        if (inc >= g.you.life) doom = o => atMe(o) ? -((o.home.combatPower ? o.home.combatPower(o) : o.home.chars(o).power) || 0) - 1 : 0; }
+      return cands.slice().sort((a, b) => (b === want) - (a === want) || lost(a) - lost(b) || (doom ? doom(a) - doom(b) : 0) || shut(a) - shut(b) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
     },
     /**
      * You have priority. `v.top` is the top of the stack (null when it is empty), `v.step` the
