@@ -1401,5 +1401,13 @@ row('Flicker of Fate', () => {
   }
 });
 
+console.log('"You win the game if there are eight or more different names among unlocked doors" is no gap as the Room is cast (a3634 game 18: a "static branch" gap; Game#staticWins checks it)');
+row('Central Elevator // Promising Stairs', () => {
+  const H = table(['Central Elevator // Promising Stairs', 'Island x20']); const g = H.G('me');
+  puts(H, 'me', 'Island', 6); H.put('me:Central Elevator // Promising Stairs', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Central Elevator // Promising Stairs', { mode: 'back' }); H.settle();
+  check('cast as Promising Stairs: no gap, no win', H.log(/cast .*Promising Stairs/, 9).length > 0 && !H.skips().some(s => /Promising Stairs/.test(s)) && !g.over, [H.skips(), H.log(/Elevator|Stairs/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
