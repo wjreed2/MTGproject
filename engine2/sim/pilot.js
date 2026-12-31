@@ -1607,7 +1607,8 @@ function makePilot(options) {
     // in hand to pitch; Cathartic Pyre, Tersa Lightshatter, Greasewrench Goblin, Daretti's +2 the same words): a rummage of our own hand,
     // any number or up to N, does nothing when our own pick of what to discard as it resolves (chooseDiscardUpTo) is none; the "that
     // many" draw after a step that does nothing draws none
-    if (e.op === 'discard' && e.target && (e.target.who === 'you' || e.target.who === 'target_player') && (e.target.up_to || /^any number\b/i.test(String((e.n && e.n.formula) || '').trim())) && !g.isHuman && g.you && g.pilot && g.pilot.chooseDiscardUpTo) {
+    // (a random discard, Rites of Initiation: how many is chooseRandomDiscardN's, not this pick: the step below)
+    if (e.op === 'discard' && e.target && (e.target.who === 'you' || e.target.who === 'target_player') && (e.target.up_to || /^any number\b/i.test(String((e.n && e.n.formula) || '').trim())) && !/\bat random\b/i.test(String(e.text || '')) && !g.isHuman && g.you && g.pilot && g.pilot.chooseDiscardUpTo) {
       const src = ctx && ctx.src, n = e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : g.you.hand.length;
       let ps = [1]; try { ps = g.pilot.chooseDiscardUpTo(g, n, { src, only: o => o !== src }) || []; } catch (_) { ps = [1]; }
       if (!ps.length) return true; }

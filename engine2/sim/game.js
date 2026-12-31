@@ -9205,6 +9205,9 @@ class Game {
         if (rdS && rdS.whose === 'you' && rdS.find && rdS.find.mv && rdS.find.mv.n === 'x' && rdS.find.mv.op === '<=' && !d.isPermanent) {
           let top = -1; for (const c of this.you.library) { const cd = c.frontDef || c.def, mv = cd.mv || 0; if (mv <= x && mv > top && RSL.fits(Object.assign({}, rdS.find, { mv: null }), cd, { selfName: d.name })) top = mv; }
           if (top >= 0) x = Math.max(xLo, Math.min(x, top));
+          // (tw a3672 game 23, Nature's Rhythm cast for X=1 with no creature card of mana value 1 or less in the deck: nothing found): no
+          // card there the search can find for the X it pays, and the search all the spell does: not cast
+          else if ((d.statics || []).flatMap(r => (r.a && r.a.effects) || []).length === 1 && !(d.triggers || []).length) return null;
         } }
       // mix18 (Gadwick, the Wizened cast for X=36 with 36 cards left drew its library out): "draw X cards" of the caster's own, on the
       // spell or its enters trigger: the AI keeps ten cards in its library (pilot.js keeps the same margin for its other draws)
