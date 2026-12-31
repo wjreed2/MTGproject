@@ -27,6 +27,10 @@ function srcRunX(g, src) {
   for (const G of T.games) if (G !== g && G._runX != null && (G.bf.includes(src) || ['graveyard', 'hand', 'exile', 'library', 'command'].some(z => (G.you[z] || []).includes(src)))) return G._runX;
   return null;
 }
+// (v, mix727 g19: Geth, Lord of the Vault's {X} for 5 aimed at an opponent's graveyard, its Angelic Overseer read against X=0, the
+// cast X of the permanent: nothing put back): the X of an ability its controller's seat is announcing or resolving comes before the
+// X the source was cast with, as it does on that seat's own objects (g._runX first)
+function runXOther(g, src) { const x = srcRunX(g, src); return x != null ? x : src && src.xPaid != null ? src.xPaid : null; }
 // Whose turn it is: at a table the active player; a lone goldfish game marks the other turns with phase 'opp'.
 const myTurn = g => (g.table ? g.table.active === g : g.phase !== 'opp');
 // Creatures that died this turn, any player's (each seat counts its own; every seat resets at the start of each turn).
@@ -911,12 +915,12 @@ function interpretText(text) {
   // T326 (Sanguine Praetor): "each creature with the same mana value as the sacrificed creature": the creature its cost sacrificed (last known)
   eat(/\bwith the same mana value as the sacrificed creature\b/g, (g, o, src) => { const c = (g.table || g).runCtx, sc = (c && (c.sacrificed || (c.src && c.src.sacrificedFor))) || (src && src.sacrificedFor) || null; return !!sc && !!sc.def && (o.def.mv || 0) === (sc.def.mv || 0); });
   // "with mana value X plus 1" (Sidisi, Regent of the Mire: X the sacrificed creature's mana value)
-  eat(/\bwith mana value x (plus|minus) (\d+)\b/g, (g, o, src) => { const m = /\bwith mana value x (plus|minus) (\d+)\b/.exec(key), d = m[1] === "plus" ? +m[2] : -m[2]; if (g._xOpen != null) return o.def.mv <= g._xOpen + d; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return o.def.mv === x + d; });
+  eat(/\bwith mana value x (plus|minus) (\d+)\b/g, (g, o, src) => { const m = /\bwith mana value x (plus|minus) (\d+)\b/.exec(key), d = m[1] === "plus" ? +m[2] : -m[2]; if (g._xOpen != null) return o.def.mv <= g._xOpen + d; const x = g._runX != null ? g._runX : runXOther(g, src); if (x == null) return false; return o.def.mv === x + d; });
   // trip3 (Ent-Draught Basin): "target creature with power X": X paid (the same X as "mana value X")
-  eat(/\bwith power x\b(?! or)/g, (g, o, src) => { if (g._xOpen != null) return (o.zone === 'battlefield' ? (o.home || g).chars(o).power : +o.def.power) <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return (o.zone === 'battlefield' ? (o.home || g).chars(o).power : +o.def.power) === x; });
+  eat(/\bwith power x\b(?! or)/g, (g, o, src) => { if (g._xOpen != null) return (o.zone === 'battlefield' ? (o.home || g).chars(o).power : +o.def.power) <= g._xOpen; const x = g._runX != null ? g._runX : runXOther(g, src); if (x == null) return false; return (o.zone === 'battlefield' ? (o.home || g).chars(o).power : +o.def.power) === x; });
   // online 24 Dec (Scrap Welder: "Return target artifact card with mana value less than X", X the sacrificed artifact's mana value): Game's sac_mv_x tries each X
-  eat(/\bwith mana value less than x\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv < g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return (o.def.mv || 0) < x; });
-  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
+  eat(/\bwith mana value less than x\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv < g._xOpen; const x = g._runX != null ? g._runX : runXOther(g, src); if (x == null) return false; return (o.def.mv || 0) < x; });
+  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : runXOther(g, src); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   // T8: "with mana value X or less …, where X is this creature's power" (Guardian Scalelord, Julian Bashir, Unforgiving One):
   // X is counted by the effect's reader (read/reanimate.js rd.xAmt -> effects.js g._runX); the clause itself filters nothing
   if (/\bmana value x or less\b/.test(key)) eat(/,? where x is [a-z0-9 ~'{}+-]+$/g, () => true);

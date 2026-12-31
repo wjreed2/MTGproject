@@ -494,6 +494,9 @@ function makePilot(options) {
     for (const rec of def.triggers || []) {
       const tr = rec.a.trigger, ev = tr.event;
       if (tr.controller_scope === 'opponent') continue;
+      // (mix675 g16, Agent of Treachery held seven turns at twelve cards: "At the beginning of your end step, if you control three or
+      // more permanents you don't own, draw three cards", with none of ours not ours): a trigger whose own "if" fails now draws nothing now
+      if (tr.condition && ex('drawif')) { let ok = null; try { ok = F.condition(g, tr.condition, { src: src || null }); } catch (_) { ok = null; } if (ok === false) continue; }
       for (const e of rec.a.effects || []) {
         if ((e.op !== 'draw' && e.op !== 'mill') || optional(rec, e)) continue;
         const who = e.target && e.target.who;

@@ -740,6 +740,14 @@ function mvXTarget(effs) {
   return (effs || []).findIndex(e => e && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.condition
     && (!e.target.object.zone || e.target.object.zone === 'battlefield' || e.target.object.zone === 'graveyard') && /(?:^|\bwith )mana value x\b(?! or (?:less|greater|more))(?! (?:plus|minus)\b)/i.test(String(e.target.object.text || '')) && !/\bexiled with\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')));
 }
+/** The target whose words ask power or toughness exactly X ("target creature with power X") on the battlefield: { i, stat } or null. */
+function statXTarget(effs) {
+  for (let i = 0; i < (effs || []).length; i++) { const e = effs[i];
+    if (!e || !e.target || !e.target.n_targets || !e.target.object || e.target.object.all || e.condition || (e.target.object.zone && e.target.object.zone !== 'battlefield')) continue;
+    const m = /^(?:that has |with )?(power|toughness) x$/i.exec(String(e.target.object.text || '').trim());
+    if (m) return { i, stat: m[1].toLowerCase() }; }
+  return null;
+}
 /** a.rd for an ability of `def` (cached). */
 function read(a, def) {
   if (!a) return null;
@@ -764,6 +772,9 @@ function read(a, def) {
   // Linessa, Hearth Kami, Sequence Engine, Lazav, Likeness Looter the same words): an {X} cost whose target must have mana value
   // exactly X (rd.tgtMvX): Game#activatable sets X to the most it pays that some legal target has
   if (/\{x\}/i.test(String((a.cost && a.cost.mana) || ''))) { const ti = mvXTarget(a.effects); if (ti >= 0) rd.tgtMvX = ti + 1; }
+  // (v, mix626 g16: Ent-Draught Basin's "{X}, {T}: Put a +1/+1 counter on target creature with power X" activated for the most X with
+  // no creature of that power): the same for a target creature with power (or toughness) exactly X (rd.tgtStatX: index, stat)
+  if (/\{x\}/i.test(String((a.cost && a.cost.mana) || '')) && !rd.tgtMvX) { const ti = statXTarget(a.effects); if (ti) rd.tgtStatX = ti; }
   try { Object.defineProperty(a, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); } catch (_) { a.rd = rd; }
   return rd;
 }

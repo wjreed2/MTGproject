@@ -12190,6 +12190,15 @@ class Game {
       // (u mix498 g18, Geth, Lord of the Vault: read/activated.js rd.tgtMvX): the AI's X is the most it pays that a legal target's mana
       // value is; with no such target, no activation (601.2c: X is chosen before the target, so the target must fit it)
       if (rd.tgtMvX && !this.isHuman && x >= 1) { const k = this.xFitTarget((a.effects || [])[rd.tgtMvX - 1], obj, x); if (k == null) return null; x = k; }
+      // (v, mix626 g16: Ent-Draught Basin, read/activated.js rd.tgtStatX): a target creature with power / toughness exactly X: the most X it
+      // pays that a legal target has, none, no activation
+      if (rd.tgtStatX && !this.isHuman && x >= 0) { const te = (a.effects || [])[rd.tgtStatX.i], f = te && te.target && te.target.object, st = rd.tgtStatX.stat;
+        const vs = []; for (const h of this.table ? this.table.games.filter(q => !q.eliminated) : [this]) for (const o of h.bf) {
+          if (o.zone !== 'battlefield' || o.phasedOut || !h.isCreature(o) || (f && f.controller === 'you' && h !== this) || (f && f.controller === 'opp' && h === this)) continue;
+          if (!effects.legalTarget(this, o, { src: obj })) continue; const v = h.chars(o)[st]; if (Number.isFinite(v) && v >= 0 && v <= x) vs.push({ v, mine: h === this }); }
+        // (a counter or a pump: one of ours when one fits)
+        const good = te && (te.op === 'put_counter' || te.op === 'pump') && vs.some(w => w.mine) ? vs.filter(w => w.mine) : vs;
+        if (!good.length) return null; x = Math.max(...good.map(w => w.v)); }
       if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
       // c5c34c (Bargaining Table: "X is the number of cards in an opponent's hand"): X is that count, for the opponent its controller
       // names (the fewest cards: the cheapest); not payable: not activatable. X = 0 is a real activation here

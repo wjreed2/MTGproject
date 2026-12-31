@@ -4994,6 +4994,21 @@ row('an edict of a fixed number above one takes that many: Blasphemous Edict ("e
     check(mine + ' of ours, ' + theirs + ' of theirs: ' + (theirs > mine ? 'cast' : 'held'), theirs > mine ? cast : !cast, r.log.filter(s => /cast|sacrifice/.test(s)));
   }
 });
+row('an {X} ability whose target creature must have power X takes the X of one that is there: Ent-Draught Basin puts its counter on Runeclaw Bear (v, mix626 g16)', () => {
+  for (const bear of [false, true]) {
+    const { log } = turn(['Ent-Draught Basin', 'Runeclaw Bear', 'Forest x12'], ['Plains x8'], H => { lands(H, 6, 'Forest'); H.put('me:Ent-Draught Basin'); if (bear) H.put('me:Runeclaw Bear').sick = false; });
+    const act = did(log, /activate Ent-Draught Basin/);
+    check(bear ? 'Runeclaw Bear out: activated on it' : 'no creature: not activated', bear ? act && did(log, /targeting Runeclaw Bear/) : !act, log.slice(0, 8));
+  }
+});
+
+row('a turn trigger\'s draws whose own "if" fails now are no deck-out risk now: Agent of Treachery ("… if you control three or more permanents you don\'t own, draw three cards") cast with twelve cards left at an opponent\'s Craw Wurm (mix675 g16: held seven turns)', () => {
+  const r = turn(['Agent of Treachery', 'Island x8', 'Island x12'], ['Craw Wurm', 'Forest x8'], (H, g) => {
+    lands(H, 7, 'Island'); H.put('op:Craw Wurm');
+    g.move(g.you.library.find(o => nm(o) === 'Agent of Treachery'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand).slice(12)) g.move(o, 'exile'); });
+  check('cast', did(r.log, /cast Agent of Treachery/), r.log.filter(s => /cast|control of/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

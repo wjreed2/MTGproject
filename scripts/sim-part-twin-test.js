@@ -3731,5 +3731,11 @@ row('"becomes a copy of a second target" needs two different permanents that fit
   }
 });
 
+row('an {X} ability\'s "with mana value X" on a card in an opponent\'s zone reads the X being paid, not the X the source was cast with: Geth, Lord of the Vault (cast for X=0) takes the Hill Giant (X=4) from an opponent\'s graveyard (v, mix727 g19)', () => {
+  const { H, log } = turn(['Geth, Lord of the Vault', 'Swamp x20'], ['Plains x8', 'Hill Giant'], (H, g) => { puts(H, 'me', 'Swamp', 6); const s = H.put('me:Geth, Lord of the Vault'); s.xPaid = 0;
+    const o = H.G('op'); o.move(o.you.library.concat(o.you.hand, o.you.command).find(x => x.def.name === 'Hill Giant'), 'graveyard'); });
+  check('Geth takes Hill Giant', H.bf('me').some(x => x.replace('(T)', '') === 'Hill Giant'), log.filter(s => /activate|targeting|return|mills/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
