@@ -2227,6 +2227,15 @@ function makePilot(options) {
       const n = pool.reduce((t, o) => t + (g.pilot.chooseCountersToRemove(g, o, 99, true) || []).reduce((a, x) => a + (x[1] || 0), 0), 0);
       if (n < 2) return -1;
     }
+    // a831 game 43 (Visions of Ruin, "Each opponent sacrifices an artifact. For each artifact sacrificed this way, you create a Treasure
+    // token", cast with no artifact on any opponent's side: nothing): a spell whose steps are an opponents' sacrifice of a kind and what
+    // counts that sacrifice ("this way") is held while no opponent controls one of that kind
+    if (!obj.def.isPermanent && g.table) { const es = spellEffects(obj.def);
+      const edict = e => e && e.op === 'sacrifice_forced' && !e.condition && e.target && (e.target.who === 'each_opponent' || e.target.who === 'target_opponent') && e.target.object && (e.target.object.types || []).length && !e.target.object.text;
+      const thisWay = e => e && !e.condition && e.n && /\bsacrificed this way\b/i.test(String(e.n.formula || (e.n.of && e.n.of.text) || ''));
+      if (es.length && es.some(edict) && es.every(e => edict(e) || thisWay(e) || (e && e.op === 'cost_reduction'))) {
+        const has = e => { const f = Object.assign({}, e.target.object, { controller: null }); return g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (() => { try { return F.matches(p.game, f, o, obj) !== false; } catch (_) { return true; } })())); };
+        if (!es.filter(edict).some(has)) return -1; } }
     { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
     /* tw a61 game 23 (Flicker of Fate cast in a main phase at an opponent's Niv-Mizzet, Visionary): a blink whose target is anyone's
        goes to an opponent's permanent (effects.js), which comes straight back: worth it only on a token (gone for good) or one

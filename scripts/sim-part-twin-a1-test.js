@@ -2257,5 +2257,17 @@ row('Golgari Grave-Troll', () => {
   }
 });
 
+console.log('An opponents\' sacrifice of a kind none of them controls is not cast (a831 game 43: Visions of Ruin with no artifact on any opponent\'s side)');
+row('Visions of Ruin', () => {
+  for (const art of [false, true]) {
+    const { H, log } = turn(['Visions of Ruin', 'Mountain x20'], ['Mind Stone', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 5); H.put('me:Visions of Ruin', 'hand'); if (art) H.put('op:Mind Stone');
+    });
+    const cast = log.some(l => /cast Visions of Ruin/.test(l));
+    if (art) check('an opponent\'s Mind Stone: cast, it is sacrificed, a Treasure for us', cast && !H.bf('op').includes('Mind Stone') && H.bf('me').some(n => /Treasure/.test(n)), [log.filter(l => /Visions|Mind Stone|Treasure/.test(l)), H.bf('op')]);
+    else check('no artifact: not cast', !cast, log.filter(l => /Visions/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
