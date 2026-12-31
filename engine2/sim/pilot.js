@@ -3957,7 +3957,10 @@ function makePilot(options) {
           const tot = self + perCtr + handLoss + barbs + mentor + dpc * drewAll + gpc * toGy + eachDmg + backLoss + srch + gac * allGy + tokT + exl;
           // (a525 g20, Asmodeus the Archfiend's return of four cards at 6 life, its {B} paid with 2 life through K'rrik: dead): the life the
           // activation's own cost pays (Phyrexian mana, Game#activatable cost.life) comes off first
-          const payL = tot > 0 ? (() => { try { const i0 = g.activatable(obj, rec); return +((i0 && i0.cost && i0.cost.life) || 0); } catch (_) { return 0; } })() : 0;
+          // (a551 g6, Castle Locthwain at 5 life with three cards in hand, its {B} paid by Talisman of Indulgence's 1 damage): the damage
+          // its mana plan takes too (Game#planHurt)
+          const payL = tot > 0 ? (() => { try { const i0 = g.activatable(obj, rec); if (!i0) return 0; let h0 = +((i0.cost && i0.cost.life) || 0);
+            if (i0.plan) h0 += g.planHurt(i0.plan, g.sourcesFor({ abilityOf: obj, rec })) || 0; return h0; } catch (_) { return 0; } })() : 0;
           if (tot > 0 && tot + payL >= woundLife(g) && !lossMoot(g)) continue;   // (Wound Reflection: woundLife)
           // (mix96 g14, Vislor Turlough at 2 life: "At the beginning of your end step, draw a card, then you lose life equal to the number
           // of cards in your hand"): the cards this ability adds to our hand raise this turn's end-step loss (endToll); held when that

@@ -1734,5 +1734,19 @@ row('Big Game Hunter', () => {
     check(`${drain} at ${life} life: ${life === 1 ? 'held' : 'cast'}`, life === 1 ? !cast && g.you.life === 1 : cast && H.bf('op').every(n => !/Craw Wurm/.test(n)), [g.you.life, cast]);
   }
 });
+console.log('"Draw a card, then you lose life equal to the number of cards in your hand" counts the damage its mana takes (a551 game 6: Castle Locthwain at 5 life, three cards in hand and Talisman of Indulgence\'s 1, dead)');
+row('Castle Locthwain', () => {
+  for (const life of [5, 9]) {
+    const H = table(['Hill Giant', 'Castle Locthwain', 'Talisman of Indulgence', 'Mind Stone', 'Craw Wurm', 'Air Elemental', 'Colossal Dreadmaw', 'Swamp x12']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Castle Locthwain', 'Talisman of Indulgence', 'Mind Stone', 'Swamp']) H.put('me:' + n);
+    for (const n of ['Craw Wurm', 'Air Elemental', 'Colossal Dreadmaw']) H.put('me:' + n, 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; g.you.hand.filter(o => o.def.isLand || !['Craw Wurm', 'Air Elemental', 'Colossal Dreadmaw'].includes(o.def.name)).forEach(o => g.move(o, 'library')); real.mainPhase(g); }, main2: () => {} });
+    const act = H.log(/./, 99999).slice(n0).some(s => /activate Castle Locthwain/.test(s));
+    check(`three in hand at ${life} life: ${life === 5 ? 'held' : 'activated'}`, life === 5 ? !act && g.you.life === 5 : act, [g.you.life, act]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
