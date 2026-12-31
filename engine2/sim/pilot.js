@@ -385,7 +385,11 @@ function makePilot(options) {
       // (mix256 g7, Toph holding Earthbending Lesson, "Earthbend 4", for eight turns with lands to spare: its estimate was 0): an earthbend
       // makes a land of ours a hasty creature of that many +1/+1 counters, worth what such a creature is
       for (const rec of def.statics) for (const e of rec.a.effects || []) if (e && e.rdEb && g.bf && g.bf.some(o => o.def.isLand && !o.phasedOut)) v += 1 + Math.max(1, +e.rdEb.n || 2) / 2;
-      if (v < -10) p.sweeper = true;
+      // (Council's Judgment, held in all 29 games it sat in: "each player votes for a nonland permanent you don't control. Exile each
+      // permanent with the most votes", filed as an exile of all of theirs whose words match none, a sweeper of nothing): a vote's
+      // removal takes one thing of theirs, the one our vote picks (enemyTargetValue)
+      if (def.statics.some(rec => (rec.a.effects || []).some(votedOf))) { p.needsOpposingTarget = true; v = 0; }
+      else if (v < -10) p.sweeper = true;
       else if (ex('sweep3') && g.table && sweepShape(def)) p.sweeper = true;                // All Is Dust, a mass -X/-X
       // An edict ("each opponent sacrifices a creature"), however the data nests it: cast at what the opponents would lose.
       else if (ex('edict') && isEdict(def)) { p.needsOpposingTarget = true; v = 0; }
@@ -1003,8 +1007,11 @@ function makePilot(options) {
     try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(x)) || null;
       const rd = x.rd && x.rd.form ? x.rd : require('./read/sacrifice_forced').read(x, a, d, undefined);
       return rd && rd.form === 'rest' && rd.f && rd.keep && (rd.keep.kinds || []).includes('creature') ? rd : null; } catch (_) { return null; } };
-  const sweepShape = d => spellEffects(d).some(x => keepEachRd(d, x)) || spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
-    && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && (x.target.object.types || []).some(t => /creature|permanent/i.test(t))
+  // (mix456 g20, Spectral Deluge held at five Islands, "Return each creature your opponents control with toughness X or less …"; Ruinous
+  // Ultimatum, "Destroy all nonland permanents your opponents control", held in all 146 snapshots it sat in): a one-sided mass bounce or
+  // tuck is a sweeper too, and so is one whose kind is only in its words ("nonland permanents": no types)
+  const sweepShape = d => spellEffects(d).some(x => keepEachRd(d, x)) || spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (/^(bounce|tuck)$/.test(x.op) && x.target && x.target.object && x.target.object.controller === 'opp') || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
+    && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && ((x.target.object.types || []).some(t => /creature|permanent/i.test(t)) || (!(x.target.object.types || []).length && x.target.object.controller === 'opp' && /\bpermanents?\b/i.test(String(x.target.object.text || ''))))
     && (!x.target.object.zone || x.target.object.zone === 'battlefield') && (!x.zone_from || x.zone_from === 'battlefield'));   // (mix23 Crypt Incursion: "exile all creature cards from target player's graveyard" is no sweeper)
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
   function sweepToll(g, d, only, x) {
@@ -1018,14 +1025,15 @@ function makePilot(options) {
     const shrink = x => ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t < 0 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))));
     const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t)) || (x.op === 'destroy' && x.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t)))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1'))) || effs.find(x => keepEachRd(d, x));
     if (!e) return null;
-    const oneSided = e.target.object.controller === 'opp';
+    const eo = e.target.object || {};   // (a keep-one-of-each sacrifice targets players, with no object)
+    const oneSided = eo.controller === 'opp';
     // mix437 g13 (Tragic Arrogance held eight turns with the opponents' boards three times ours: "For each player, you choose ... a
     // creature ... Then each player sacrifices all other nonland permanents they control", toll 0 / 0, its "not chosen" words
     // matching nothing): the sacrifice read/sacrifice_forced.js files as 'spared_rest' takes what its filter names, less the one
     // creature the caster keeps for each player (ours the best, an opponent's the least: chooseSpared)
     let spared = null;
     if (e.op === 'sacrifice_forced') { try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(e)) || null; const rd = e.rd && e.rd.form ? e.rd : require('./read/sacrifice_forced').read(e, a, d, undefined); if (rd && rd.f && (rd.form === 'spared_rest' || (rd.form === 'rest' && keepEachRd(d, e)))) spared = rd; } catch (_) { spared = null; } }
-    const f = spared ? Object.assign({}, spared.f, { all: null, controller: null, zone: null }) : Object.assign({}, e.target.object, { all: null, controller: null, zone: null });
+    const f = spared ? Object.assign({}, spared.f, { all: null, controller: null, zone: null }) : Object.assign({}, eo, { all: null, controller: null, zone: null });
     let n = null;
     if (e.op === 'damage') { if (x != null && e.n && e.n.kind === 'x') n = x; else { try { n = F.quantity(g, e.n, {}, null); } catch (_) { n = null; } } }
     if (shrink(e)) { let k = null; if (e.n && e.n.kind !== 'x') { try { k = F.quantity(g, e.n, {}, null); } catch (_) { k = null; } } n = e.pump ? -e.pump.t * (e.n ? (k == null ? 1 : k) : 1) : (e.n && e.n.kind === 'x' ? null : k); }
@@ -1033,7 +1041,7 @@ function makePilot(options) {
     // that destroys all artifacts or all enchantments has a toll too (each one its mana value, at least 1, at most 6)
     // (tw, Cleansing Meditation "Destroy all enchantments" cast with none on the battlefield at 99: the whole boards were its toll):
     // a plain spell's too, not only a mode's
-    const things = (e.target.object.types || []).length > 0 && e.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t));
+    const things = (eo.types || []).length > 0 && eo.types.every(t => /^(?:artifact|enchantment)$/i.test(t));
     // house C8 (Sunblast Angel, "destroy all tapped creatures", cast by tapping the caster's own Giada for mana): an untapped
     // creature of ours whose mana the spell needs (our other untapped sources fall short of its mana value) is tapped by then
     let dorks = null;
@@ -1127,7 +1135,11 @@ function makePilot(options) {
   // player) and was held all game: it is removal of what that much damage kills
   const burnOf = e => !!(e && e.op === 'damage' && e.n && e.n.kind === 'fixed' && +e.n.value > 0 && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.zone
     && e.target.object.controller !== 'you' && (e.target.object.types || []).length && e.target.object.types.every(t => t === 'creature' || t === 'planeswalker') && (!e.rd || !e.rd.from || e.rd.from === 'self'));
-  const biteOf = e => !!(e && e.op === 'damage' && !e.condition && e.rd && e.rd.from === 'aim_own' && e.rd.amount === 'stat' && e.rd.stat === 'power' && e.target && e.target.object && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature'));
+  const votedOf = e => !!(e && (e.op === 'exile' || e.op === 'destroy') && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'opp' && /\bwith the most votes\b/i.test(String(e.target.object.text || '')));
+  // (Punishing Punch, "Target creature you control deals damage equal to twice its power to target creature an opponent controls", held
+  // in all 35 games it sat in: its amount read as no stat): twice the power is a bite too, of double the damage
+  const biteTwice = e => !!(e && e.rd && e.rd.amount == null && e.n && e.n.kind === 'variable' && /^(?:equal to )?twice its power$/i.test(String(e.n.formula || '').trim()));
+  const biteOf = e => !!(e && e.op === 'damage' && !e.condition && e.rd && e.rd.from === 'aim_own' && ((e.rd.amount === 'stat' && e.rd.stat === 'power') || biteTwice(e)) && e.target && e.target.object && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature'));
   function enemyTargetValue(g, def) {
     const mvCap = destroyMvCap(g, def, null);
     let best = 0;
@@ -1155,13 +1167,17 @@ function makePilot(options) {
       // creature an opponent controls", worth nothing by estimate): a bite (read/damage rd.from 'aim_own', the power of ours) is worth
       // the opponent's creature our strongest one, or two, would kill
       if (biteOf(e)) { const ps = g.bf.filter(o => (o.home || g) === g && g.isCreature(o) && !o.phasedOut).map(o => Math.max(0, g.chars(o).power || 0)).sort((a, b) => b - a);
-        const dmg = ps.slice(0, Math.max(1, (e.rd.fromAim && e.rd.fromAim.n) || 1)).reduce((a, b) => a + b, 0), f = Object.assign({}, e.target && e.target.object, { controller: null });
+        const dmg = ps.slice(0, Math.max(1, (e.rd.fromAim && e.rd.fromAim.n) || 1)).reduce((a, b) => a + b, 0) * (biteTwice(e) ? 2 : 1), f = Object.assign({}, e.target && e.target.object, { controller: null });
         if (dmg > 0) for (const o of g.foreignBf()) { const h = o.home || g; if (!h.isCreature(o) || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud') || g.hasKw(o, 'indestructible')) continue; let ok = false; try { ok = F.matches(g, f, o, null) !== false; } catch (_) { ok = false; }
           if (ok && h.chars(o).toughness - (o.damage || 0) <= dmg) best = Math.max(best, threat(g, o)); }
         continue; }
       // (mix443 g17, Tranquilize, "Tap target creature an opponent controls and put three stun counters on it", held nine turns into a
       // 6/6 and Syr Konrad): a tap that stuns its target two or more untaps is removal for those turns, not a tap for one combat
       const lock = e.op === 'tap' && (rec.a.effects || []).some(x => x && x !== e && x.op === 'put_counter' && x.counter_kind === 'stun' && x.n && x.n.kind === 'fixed' && +x.n.value >= 2);
+      if (votedOf(e)) { const f = Object.assign({}, e.target.object, { all: null, controller: null, text: null });
+        for (const o of g.foreignBf()) { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || o.def.isLand) continue; let ok = false; try { ok = F.matches(h, f, o, null) !== false; } catch (_) { ok = false; }
+          if (ok && !(e.op === 'destroy' && h.chars(o).keywords.has('indestructible'))) best = Math.max(best, threat(g, o)); }
+        continue; }
       if (burnOf(e)) { const n = +e.n.value, f = Object.assign({}, e.target.object, { controller: null });
         const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
         for (const o of g.foreignBf()) { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud') || prot(o)) continue;

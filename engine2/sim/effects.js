@@ -1444,6 +1444,9 @@ function counterItem(g, T, it, rd, ctx) {
   const ok = T.counter(it, g, { dest: miss ? 'graveyard' : rd.dest, notCounter: !!rd.notCounter, bySpell: ctx.spell && ctx.src && ctx.src.zone === 'stack' ? ctx.src : null });
   // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
   if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g, miss: miss || undefined };
+  // (u mix454: Reinterpret countering an opponent's demonstrate copy of Creative Technique, its free cast then capped at nothing, a gap): a
+  // copy of a spell has the mana value of what it copies (707.2), as it last existed on the stack; it goes nowhere, so it is no ctx.countered
+  if (ok && it.copy && it.obj && it.obj.def) ctx.counteredMv = (it.obj.def.mv || 0) + (it.obj.castX || 0);
   if (ok) ctx.counteredN = (ctx.counteredN || 0) + 1;
   if (ok && it.kind === 'spell' && it.obj) ctx.counteredIt = it;   // T326 (Psychic Rebuttal): "copy the spell countered this way" (707.10: as it last existed on the stack)
   return ok;
@@ -22234,7 +22237,8 @@ function mvCapOf(rd, ctx, g) {
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
   if (rd.mvCap === 'last_mv') { const o = [].concat(ctx.removedAll || [], ctx.last || []).find(x => x && x.def); if (o) return o.def.mv || 0; }   // T249 (Press the Enemy)
-  if (rd.mvCap === 'last_mv' && ctx.countered && ctx.countered.obj && ctx.countered.obj.def) { const o = ctx.countered.obj; return (o.def.mv || 0) + (o.castX || 0); }   // tw a34 (Reinterpret: "Counter target spell. You may cast a spell with equal or lesser mana value": the spell countered, as it last existed on the stack)
+  if (rd.mvCap === 'last_mv' && ctx.countered && ctx.countered.obj && ctx.countered.obj.def) { const o = ctx.countered.obj; return (o.def.mv || 0) + (o.castX || 0); }
+  if (rd.mvCap === 'last_mv' && ctx.counteredMv != null) return ctx.counteredMv;   // (counterItem: a copy countered)   // tw a34 (Reinterpret: "Counter target spell. You may cast a spell with equal or lesser mana value": the spell countered, as it last existed on the stack)
   // online decks 24 Dec (Kellan, the Kid: "whenever you cast a spell from anywhere other than your hand, you may cast a spell
   // with equal or lesser mana value"): with no step before it, the cap is the spell that set off the trigger
   if (rd.mvCap === 'last_mv' || rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
@@ -22636,7 +22640,7 @@ function castNow(g, e, ctx, rd, ff) {
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
       // T326 (Counterpoint): the countered spell's mana value; a spell that can't be countered is still "that spell" (the target)
       const that = rd.mvCap === 'countered_mv' ? ((ctx.countered && ctx.countered.obj) || (ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'stack') : null)) : null;
-      const cap = that && that.def ? that.def.mv || 0 : null;
+      const cap = that && that.def ? that.def.mv || 0 : rd.mvCap === 'countered_mv' && ctx.counteredMv != null ? ctx.counteredMv : null;   // (counterItem: a copy countered)
       if (rd.mvCap === 'countered_mv' && cap == null) { g.note('    nothing was countered: no free cast'); return false; }
       let cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
       // house A39 (read/play_from_zone.js amongMilled, Summons of Saruman): the cards this ability milled, of those kinds, mana value ≤ X
@@ -27390,7 +27394,15 @@ function estimate(g, list, ctx) {
         // online b17 (Getaway Glamer's "Exile target nontoken creature. Return it … at the beginning of the next end step." chosen beside
         // its destroy mode, on the same creature): the return of a card an earlier step of this list exiled is the end of a blink, not a
         // reanimation; the creature comes back to whoever had it (worth something only when it is surely one of ours)
-        if (e.op === 'reanimate' && e.zone_from === 'exile' && !e.target) { const ex = (list || []).slice(0, (list || []).indexOf(e)).find(x => x && x.op === 'exile' && x.target && x.target.n_targets);
+        if (e.op === 'reanimate' && e.zone_from === 'exile' && (!e.target || (!e.target.n_targets && !e.target.object && (e.target.who === 'owner' || e.target.who === 'you')))) { const ex = (list || []).slice(0, (list || []).indexOf(e)).find(x => x && x.op === 'exile' && x.target && x.target.n_targets);
+          // (u mix447 g4: Elrond, Moon-Reader's "Exile up to two other target nonland permanents you control. Return those cards …"
+          // activated three times running for 7 mana each, nothing of ours worth a blink, none chosen): an "up to" blink of ours is
+          // worth nothing when our own pick (pilot chooseOwnTargets, as the step will ask) is none
+          if (ex && !g.isHuman && ex.target.up_to && (ex.target.who === 'you' || (ex.target.object || {}).controller === 'you') && !(ex.target.object || {}).all && g.pilot && g.pilot.chooseOwnTargets && g.bf) {
+            const xf = ex.target.object || {}, src = ctx && ctx.src;
+            let none = false; try { const cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!xf.other || o !== src) && F.matches(g, xf, o, src) && legalTarget(g, o, { src }));
+              none = !cs.length || !(g.pilot.chooseOwnTargets(g, cs, ex.target.n_targets || 1, { op: 'exile', optional: true, src }) || []).some(o => cs.includes(o)); } catch (_) { none = false; }
+            if (none) break; }
           if (ex) { const xf = ex.target.object || {}; v += ex.target.who === 'you' || xf.controller === 'you' ? 3 : 0.5; break; } }
         // b63 (Assassin's Trophy into an Avacyn board, every permanent indestructible: "Destroy target permanent an opponent controls.
         // Its controller may search …" weighed as our own search, +3): the search of the removed permanent's controller, after a
@@ -27408,6 +27420,11 @@ function estimate(g, list, ctx) {
         // a209 game 26 (Road of Return's "Put your commander into your hand from the command zone" chosen with the commander on the
         // battlefield and an empty graveyard): worth something only with a commander of ours in the command zone
         if (e.op === 'return_from_gy' && e.zone_from === 'command' && g.you && g.you.command && !g.you.command.some(o => o && o.isCommander)) break;
+        // (u mix456 g11, mix430 g3: Enhanced Surveillance's "Exile this enchantment: Shuffle your graveyard into your library." and
+        // Campfire's "… from your graveyard into your hand. Then shuffle …" activated with nothing in our graveyard): a move out of our
+        // own graveyard is worth nothing while it holds no card
+        if (e.op === 'return_from_gy' && (e.zone_from || 'graveyard') === 'graveyard' && e.target && e.target.who === 'you' && (!e.target.object || e.target.object.controller === 'you' || !e.target.object.controller)
+          && g.you && g.you.graveyard && !g.you.graveyard.length) break;
         // (y301 games 10, 56: Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your graveyard …"
         // chosen with none there: the data gives it no n_targets, the reader marks it targeted; not an X one, Dance of the Manse,
         // whose "mana value X or less" is judged at the X it is cast for)
@@ -27429,6 +27446,11 @@ function estimate(g, list, ctx) {
         // anywhere): damage aimed only at opponents' creatures is worth nothing while none is there (and "dealt damage this way" counts none)
         else if (f && !f.all && (w === 'each_opponent' || w === 'target_opponent') && (f.types || []).length && f.types.every(t => t === 'creature')
           && g.livingOpps && !g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && p.game.isCreature(o) && legalTarget(g, o, { src: ctx && ctx.src })))) dmgNone = true;
+        // (u mix457 g14: Clarion Spirit's granted "{T}: This creature deals 1 damage to each opponent." activated into Flare of Fortitude):
+        // damage only to opponents, every one of whose life totals can't change now, changes nothing (infect and lifelink sources aside)
+        else if ((w === 'each_opponent' || w === 'target_opponent') && !f && g.livingOpps && (() => { const ps = g.livingOpps(); const s = ctx && ctx.src;
+          const kw = k => { try { return !!(s && s.def && s.zone === 'battlefield' && g.hasKw(s, k)); } catch (_) { return false; } };
+          return ps.length > 0 && !['infect', 'lifelink', 'toxic'].some(kw) && ps.every(p => p.game && p.game.noLoss && p.game.noLoss()); })()) dmgNone = true;
         else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
       case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
         // (b79 Calming Verse: "then … destroy all enchantments you control" with none of ours: it costs us nothing, and is no sweeper)
@@ -27631,6 +27653,10 @@ function estimate(g, list, ctx) {
         // cast on turn two with no creature: the AI names itself (who target_player), so the amount is read for us)
         if (n == null && e.n && e.n.kind !== 'fixed' && e.target && e.target.who === 'target_player' && g.you) try { n = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpNow: { self: true } }), 1); } catch (_) { n = null; }
         if (n !== 0) v += 0.25; break; }
+      // (mix462 g15, There's Coffee in that Nebula held at 8-9 mana: "Look at the top five … You may reveal a Plains card or nonland
+      // permanent card … and put it into your hand"; Commune with Nature the same): a pick from our library into our hand is a card,
+      // a little under a draw (it may find nothing)
+      case 'reveal': if ((e.zone_from === 'library' || (e.target && e.target.object && e.target.object.zone === 'library')) && e.zone_to === 'hand' && (!e.target || !e.target.who || e.target.who === 'you') && g.you && g.you.library && g.you.library.length > 0) v += 1.5; break;
       case 'scry': case 'surveil': case 'mill': case 'attach': {
         // (u mix306 g22: Gnostro, Voice of the Crags' "{T}: Choose one. X is the number of spells you've cast this turn. • Scry X."
         // taken with no spell cast, Gnostro tapped for nothing): a look at the library counted off something that counts 0 now (an X the

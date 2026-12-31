@@ -3552,5 +3552,23 @@ row('a step whose own words begin "When you discard a card this way," after the 
   }
 });
 
+row('a copy of a spell countered has the mana value of what it copies: Reinterpret countering a copy of Hill Giant casts our Hill Giant free, with no gap (mix454: a demonstrate copy of Creative Technique countered, "free cast: mana value cap not known (last_mv)")', () => {
+  const H = table(['Reinterpret', 'Craw Wurm', 'Hill Giant', 'Island x15', 'Mountain x15'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Island', 2); puts(H, 'me', 'Mountain', 2); H.put('me:Reinterpret', 'hand'); H.put('me:Craw Wurm', 'hand'); H.put('me:Hill Giant', 'hand');
+  const sp = H.put('op:Hill Giant', 'hand'); op.move(sp, 'stack'); H.t.stack.push({ kind: 'spell', copy: true, g: op, obj: sp, label: 'Hill Giant', ctx: {}, resolve: () => op.move(sp, 'battlefield') });
+  H.cast('me:Reinterpret'); H.settle();
+  check('our Hill Giant (4) is cast free, Craw Wurm (6) is not', H.bf('me').some(n => /^Hill Giant/.test(n)) && H.z('me', 'hand').includes('Craw Wurm'), [H.bf('me'), H.z('me', 'hand'), H.log(/./, 6)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+row('a pick from our library into our hand ("look at the top five … reveal … and put it into your hand") is worth a card: There\'s Coffee in that Nebula and Commune with Nature are cast with mana to spare (mix462 g15)', () => {
+  for (const [card, land] of [["There's Coffee in that Nebula", 'Plains'], ['Commune with Nature', 'Forest']]) {
+    const { g, log } = turn([card, land + ' x20', 'Grizzly Bears x10'], null, (H, g) => { puts(H, 'me', land, 6); g.move(g.you.library.find(o => o.def.name === card), 'hand'); });
+    const o = g.you.graveyard.concat(g.you.hand).find(x => x.def.name === card) || null;
+    check(card + ': estimate above 0', o && ER.estimate(g, o.def.statics.flatMap(r => r.a.effects || []), { src: o }) > 0);
+    check(card + ': cast', did(log, new RegExp('cast ' + card.replace(/'/g, '.'))), log.filter(s => /cast/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

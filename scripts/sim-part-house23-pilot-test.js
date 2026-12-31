@@ -4666,6 +4666,52 @@ row('a sweeper whose players each keep one permanent of each kind is weighed by 
   check('cast into the three Wurms: two sacrificed, our Giant kept', did(a.log, /cast Mythos of Snapdax/) && a.H.G('op').you.battlefield.filter(o => nm(o) === 'Craw Wurm').length === 1 && a.H.G('me').you.battlefield.some(o => nm(o) === 'Hill Giant'), a.log.filter(s => /cast|sacrifice|keeps/.test(s)));
   check('held into our four Giants', !did(b.log, /cast Mythos of Snapdax/), b.log.filter(s => /cast/.test(s)));
 });
+row('a one-sided mass bounce, and a one-sided sweep whose kind is only in its words, are sweepers: Spectral Deluge at six Islands and Ruinous Ultimatum into three Craw Wurms (mix456 g20)', () => {
+  const run = (card, ls) => turn([card, 'Island x8', 'Plains x8', 'Swamp x8', 'Mountain x8', 'Hill Giant x10'], ['Craw Wurm x3', 'Sol Ring x2', 'Island x8'], (H, g) => {
+    for (const [l, n] of ls) lands(H, n, l); const o = H.put('me:Hill Giant'); o.sick = false;
+    for (let i = 0; i < 3; i++) H.put('op:Craw Wurm'); H.put('op:Sol Ring'); g.move(g.you.library.find(o => nm(o) === card), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run('Spectral Deluge', [['Island', 6]]), b = run('Ruinous Ultimatum', [['Plains', 3], ['Swamp', 3], ['Mountain', 3]]);
+  check('Spectral Deluge cast: the three Wurms bounced', did(a.log, /cast Spectral Deluge/) && a.H.G('op').you.battlefield.every(o => nm(o) !== 'Craw Wurm'), a.log.filter(s => /cast|bounce/.test(s)));
+  check('Ruinous Ultimatum cast: the Wurms and the Sol Ring destroyed', did(b.log, /cast Ruinous Ultimatum/) && b.H.G('op').you.battlefield.every(o => nm(o) !== 'Craw Wurm' && nm(o) !== 'Sol Ring'), b.log.filter(s => /cast|destroy/.test(s)));
+});
+row('an "up to" blink of our own permanents is worth nothing when our own pick would be none: Elrond, Moon-Reader not activated beside only a Hill Giant; beside Mulldrifter, activated on it (mix447 g4: three activations for 7 mana each, nothing exiled)', () => {
+  for (const other of ['Hill Giant', 'Mulldrifter']) {
+    const r = turn(['Elrond, Moon-Reader', other, 'Gilded Lotus x5', 'Forest x10'], ['Plains x8'], (H, g) => {
+      for (let i = 0; i < 5; i++) H.put('me:Gilded Lotus'); const e = H.put('me:Elrond, Moon-Reader'); e.enteredTurn = -5; const o = H.put('me:' + other); o.enteredTurn = -5; });
+    const act = r.log.filter(s => /activate Elrond/.test(s)).length;
+    check(other === 'Mulldrifter' ? 'Mulldrifter: activated, Mulldrifter exiled' : 'only a Hill Giant: not activated', other === 'Mulldrifter' ? act >= 1 && did(r.log, /exile Mulldrifter/) : act === 0, r.log);
+  }
+});
+row('damage to each opponent is worth nothing while every opponent\'s life total can\'t change: Thermo-Alchemist not activated with both opponents\' life frozen; with one free, activated (mix457 g14: Clarion Spirit and Relic Retriever tapped into Flare of Fortitude)', () => {
+  for (const frozen of [2, 1]) {
+    const r = turn(['Thermo-Alchemist', 'Mountain x10'], ['Plains x8'], (H, g) => { const t = H.put('me:Thermo-Alchemist'); t.sick = false; t.enteredTurn = -5;
+      H.G('op').lifeLock = 1e9; if (frozen === 2) H.G('op2').lifeLock = 1e9; });
+    const act = did(r.log, /activate Thermo-Alchemist/);
+    check(frozen === 2 ? 'both frozen: not activated' : 'one opponent free: activated', frozen === 2 ? !act : act, r.log);
+  }
+});
+row('a vote whose removal takes the permanent with the most votes is removal of one thing of theirs: Council\'s Judgment at four Plains into three Craw Wurms', () => {
+  const { H, log } = turn(["Council's Judgment", 'Plains x8', 'Hill Giant x10'], ['Craw Wurm x3', 'Sol Ring x2', 'Island x8'], (H, g) => {
+    lands(H, 4, 'Plains'); for (let i = 0; i < 3; i++) H.put('op:Craw Wurm'); g.move(g.you.library.find(o => nm(o) === "Council's Judgment"), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('cast: one Craw Wurm exiled', did(log, /cast Council's Judgment/) && H.G('op').you.battlefield.filter(o => nm(o) === 'Craw Wurm').length === 2, log.filter(s => /cast|vote|exile/.test(s)));
+});
+row('a bite of twice our creature\'s power is removal of what that kills: Punishing Punch beside a ready Hill Giant into an opponent\'s Craw Wurm', () => {
+  const { log } = turn(['Punishing Punch', 'Forest x8', 'Hill Giant x10'], ['Craw Wurm', 'Island x8'], (H, g) => {
+    lands(H, 4, 'Forest'); const o = H.put('me:Hill Giant'); o.sick = false; H.put('op:Craw Wurm');
+    g.move(g.you.library.find(o => nm(o) === 'Punishing Punch'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('cast: the Giant deals 6 to the Craw Wurm', did(log, /cast Punishing Punch/) && did(log, /Hill Giant deals 6 damage to op's Craw Wurm/), log.filter(s => /cast|damage/.test(s)));
+});
+row('a move out of our own graveyard is worth nothing while it is empty: Enhanced Surveillance ("Exile this enchantment: Shuffle your graveyard into your library.") not activated with an empty graveyard; with three cards there, activated (mix456 g11, mix430 g3 Campfire)', () => {
+  for (const k of [0, 3]) {
+    const r = turn(['Enhanced Surveillance', 'Hill Giant x5', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Enhanced Surveillance');
+      for (let i = 0; i < k; i++) g.move(g.you.library.find(o => nm(o) === 'Hill Giant'), 'graveyard'); });
+    const act = did(r.log, /activate Enhanced Surveillance/);
+    check(k ? 'three cards there: activated' : 'empty graveyard: not activated', k ? act : !act, r.log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
