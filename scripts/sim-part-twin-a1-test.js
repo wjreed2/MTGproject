@@ -2483,5 +2483,18 @@ row('Blowfly Infestation', () => {
   check('five triggers: four kill Craw Wurm, the fifth and the Wurm\'s own go to Hill Giant (two counters), none fizzles', !H.bf('op').includes('Craw Wurm') && ((giant.counters || {})['-1/-1'] || 0) === 2 && fz === 0, [H.bf('op'), giant.counters, fz]);
 });
 
+console.log('An Aura that raises a creature card never raises Worldgorger Dragon, whose entering exiles the Aura with all else (a893 game 91: Dance of the Dead on it, 5,000 loops to the trigger cap)');
+row('Dance of the Dead', () => {
+  for (const giant of [false, true]) {
+    const { H, log } = turn(['Dance of the Dead', 'Worldgorger Dragon', 'Hill Giant', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 2); H.put('me:Worldgorger Dragon', 'graveyard'); if (giant) H.put('me:Hill Giant', 'graveyard'); H.put('me:Dance of the Dead', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const loop = H.skips().some(x => /trigger cap/.test(x));
+    if (giant) check('Hill Giant in the graveyard too: Dance of the Dead raises Hill Giant, no loop', H.bf('me').some(n => /^Hill Giant/.test(n)) && !loop, [log.slice(0, 6), H.bf('me')]);
+    else check('only Worldgorger Dragon: Dance of the Dead held, no loop', !log.some(l => /cast Dance of the Dead/.test(l)) && !loop, [log.slice(0, 6), H.skips().slice(0, 2)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

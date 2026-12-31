@@ -378,6 +378,8 @@ function doomedOnStack(g, o) {
   const ind = h.hasKw(o, 'indestructible');
   return ch.toughness - shrink <= 0 || (!ind && (kill || ch.toughness - shrink - (o.damage || 0) - dmg <= 0));
 }
+// a creature card whose entering exiles every other permanent of ours (Worldgorger Dragon): an Aura that raises it is exiled with the rest
+const WORLDGORGE = /\benters\b[^.]*\bexile all other permanents you control\b/i;
 function targetDoomed(g, o) {
   if (!g || !o || !(o.home || g).isCreature(o)) return false;
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
@@ -2700,7 +2702,7 @@ function makePilot(options) {
     // of Alara: our only creature was shrouded by Lightning Greaves) an Aura that only pumps its host, with no host of ours to enchant
     if (d.isAura && wantsHost(d) && !shutsDown(d) && !hurtsHost(d) && !d.rdSteal && !d.goadsHost && g.enchantHosts && RKWp.enchantOf(d)
       && /\benchanted (?:creature|permanent) (?:gets \+|has |gains )/i.test(String(d.text || '')) && !g.enchantHosts(obj).some(o => (o.home || g) === g)) return -1;
-    if (d.isAura && (RKWp.enchantOf(d) || {}).card && !g.enchantHosts(obj).length) return -1;      // Animate Dead with nothing to raise (any graveyard)
+    if (d.isAura && (RKWp.enchantOf(d) || {}).card && !g.enchantHosts(obj).some(o => !(o.def && WORLDGORGE.test(String(o.def.text || ''))))) return -1;      // Animate Dead with nothing to raise (any graveyard; a893 g91: Worldgorger Dragon is nothing)
     // (u mix308 g19: Necromancy with no creature card in any graveyard): a noncreature permanent that is only its enters-effect (no
     // activated or mana ability, no trigger but that and its leaving, no static beyond its own casting) with that effect dead now
     if (d.isPermanent && !d.isAura && !d.types.has('creature') && !d.types.has('land') && g.you && !(d.activated || []).length && !(d.manaAbilities || []).length && (d.triggers || []).length
@@ -8563,7 +8565,10 @@ function makePilot(options) {
     chooseAuraHost0(g, aura) {
       // "Enchant creature card in a graveyard" (Animate Dead, Dance of the Dead): the card it will bring back, from any graveyard.
       if ((RKWp.enchantOf(aura.def) || {}).card) {
-        const cands = g.enchantHosts(aura);
+        // (a893 game 91: Dance of the Dead on Worldgorger Dragon, "When Worldgorger Dragon enters, exile all other permanents you
+        // control", the Aura exiled and back on it 5,000 times until the loop cap): never a card whose entering exiles the Aura with
+        // the rest of our permanents
+        const cands = g.enchantHosts(aura).filter(o => !(o.def && WORLDGORGE.test(String(o.def.text || ''))));
         return cands.length ? this.chooseCards(g, cands, 1, 'battlefield')[0] || null : null;
       }
       // A goad Aura (the Impetus cycle): on an opponent's biggest creature, which must then attack someone else.
