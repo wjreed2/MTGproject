@@ -7981,6 +7981,10 @@ const OPS = {
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     const made = makeTokens(g, def, n, rd, ctx, n);
+    if (rd.auraTp && made > 0) { const tp = playerPickOf(g, e, ctx);
+      for (const o of ctx.last || []) { if (!o || o.zone !== 'battlefield' || !o.def.isAura) continue;
+        if (!tp || tp.eliminated) { g.move(o, 'graveyard'); continue; }   // (303.4g: an Aura token with nothing it could enchant goes to the graveyard)
+        o.enchantsPlayer = tp; if (g.table) g.table.curses = true; g.dirty(); g.note(`    ${o.def.name} enters attached to ${tp.name}`); } }
     // e2 (Furygale Flocking, read/repeat_for_each.js attackEachOpp): each opponent's share attacks that player this turn if able
     if (rd.attackEachOpp && made > 0 && g.table) { const ops = g.livingOpps(), per = ops.length ? Math.max(1, Math.round(ctx.last.length / ops.length)) : 0;
       ctx.last.forEach((o, i) => { const p = ops[Math.min(ops.length - 1, Math.floor(i / per))]; if (p && p.game) o.attackAt = { game: p.game, key: g.table.turnId(), combat: null, by: cardName(ctx) }; }); }

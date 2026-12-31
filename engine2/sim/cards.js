@@ -3927,6 +3927,13 @@ function tokenDef(spec) {
   if (tokAbs) for (const a of tokAbs) for (const k of a.equipGrants || []) if (!new RegExp('(?:^|[.]\\s*|it has )' + k + '\\b', 'i').test(String(spec.abilities_text || '').replace(/"[^"]*"/g, ''))) def.keywords.delete(k);
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));
+  // (a404 g33, Selenia, the Cursed Heart's Selenia's Curse: "The token has enchant player and \"If enchanted player would lose life, they
+  // lose twice that much life instead.\""): an Aura token with enchant player and that life replacement, as a card's data files them
+  { const cm = !(tokAbs && tokAbs.length) && !spec._predefAbilities && /^enchant player[;.]\s*(if enchanted player would (gain|lose) life, ((?:you|they|that player) (?:gain|lose)s? twice that much life instead)\.?)$/i.exec(String(spec.abilities_text || '').trim());
+    if (cm && /\baura\b/i.test(String(spec.types || ''))) { def.keywords.set('enchant', 'player');
+      def.abilities = [{ kind: 'static', effects: [{ op: 'attach', target: { who: 'any' }, text: 'Enchant player' }], text: 'Enchant player' },
+        { kind: 'replacement', replaces: { event: cm[2].toLowerCase() === 'gain' ? 'gain_life' : 'lose_life', scope: {} }, effects: [{ op: cm[2].toLowerCase() === 'gain' ? 'gain_life' : 'lose_life', n: { kind: 'variable', formula: 'twice that much' }, text: cm[3] }], text: cm[1].replace(/^i/, 'I').replace(/\.?$/, '.') }];
+      def.text = 'Enchant player\n' + def.abilities[1].text; tokAbs = def.abilities; kwUnbuilt = null; def._lifeCurse = true; } }
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
   // "*/*" or no P/T at all ("Beau, … with 'Beau's power and toughness are each equal to the number of lands you control'").
   // (a4 Mordenkainen's Dog Illusion: "each equal to twice the number of cards in your hand": F.quantity reads the "twice"; it was made
@@ -3949,6 +3956,7 @@ function tokenDef(spec) {
   { const bm = !tokAbs && /^["\u201c]?bands with other creatures named ([^."\u201d]+)\.?["\u201d]?$/i.exec(String(spec.abilities_text || '').trim());
     if (bm) { def.keywords.set('bands with other named:' + bm[1].trim().toLowerCase(), true); tokAbs = []; kwUnbuilt = null; } }
   finishDef(def);
+  if (def._lifeCurse) require('./read/gain_life').parse(def);   // (Selenia's Curse: its life replacement, read as a card's)
   // c5c34c (The Girl in the Fireplace's Human Noble): a token's own static prevention ("Prevent all damage that would be dealt to this
   // token."): read like a card's (def.rdPrev, prevent.js standing)
   if ((def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'prevent_damage'))) require('./read/prevent_damage').parse(def);

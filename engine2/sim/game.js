@@ -3813,7 +3813,7 @@ class Game {
     for (const h of seats) for (const o of h.bf) {
       if (o.neutered || o.phasedOut || o.faceDown) continue;
       for (const m of RL.mods(o.def)) {
-        if (m.on !== on || (m.whose === 'you' && h !== this) || (m.whose === 'opps' && h === this)) continue;
+        if (m.on !== on || (m.whose === 'you' && h !== this) || (m.whose === 'opps' && h === this) || (m.whose === 'enchanted' && o.enchantsPlayer !== this)) continue;
         if (m.spellOnly && info && info.link) continue;   // T326 (Rain of Gore): a spell's or an ability's gain, not lifelink's
         if (m.yourTurn && h.table && h.table.active !== h) continue;
         if (m.lifeAtMost != null && !(h.you.life <= m.lifeAtMost)) continue;

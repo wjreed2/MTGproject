@@ -1603,5 +1603,13 @@ row('Painful Truths', () => {
     check(`${omni ? 'under Omnipresence (free): not cast free' : 'three lands: cast for 3, draws'}`, omni ? !/for 0/.test(cast) : /for 3/.test(cast) && log.some(s => /draws 2/.test(s)), log.filter(s => /cast|draws/.test(s)));
   }
 });
+console.log('Selenia\'s Curse is ours, attached to the target opponent, and doubles the life that player loses (a404 game 33: the token was made under the opponent with its rule an unbuilt "token ability" gap)');
+row('Selenia, the Cursed Heart', () => {
+  const H = table(['Selenia, the Cursed Heart', 'Swamp x10'], ['Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+  const s = H.put('me:Selenia, the Cursed Heart'); g.move(s, 'graveyard'); H.settle();
+  const cur = g.bf.find(x => /Selenia's Curse/.test(x.def.name));
+  const l0 = o.you.life; o.loseLife(3); const m0 = g.you.life; g.loseLife(3);
+  check('the Curse on our battlefield enchanting op; op loses 6 of 3, we lose 3; no gap', !!cur && cur.enchantsPlayer === o && l0 - o.you.life === 6 && m0 - g.you.life === 3 && H.skips().length === 0, [H.bf('me'), H.bf('op'), l0 - o.you.life, H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
