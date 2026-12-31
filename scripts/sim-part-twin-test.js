@@ -3758,5 +3758,19 @@ row('a station ability the data gives as its reminder words only ("… Station o
   check('with only the 0-power Ornithopter left: not activatable', !g.activatable(s, rec), (g.activatable(s, rec) || {}).tapOther);
 });
 
+console.log('"for each other creature on the battlefield that shares a creature type with it" counted by groups (Coat of Arms, a3688 g94)');
+row('Coat of Arms', () => {
+  const H = table(['Coat of Arms', 'Savannah Lions x2', 'Changeling Outcast', 'Ornithopter', 'Plains x20'], ['Savannah Lions', 'Plains x20']);
+  H.put('me:Coat of Arms'); H.put('me:Savannah Lions'); H.put('me:Savannah Lions'); H.put('me:Changeling Outcast'); H.put('me:Ornithopter'); H.put('op:Savannah Lions');
+  const pts = () => { const g = H.G('me'), o = H.G('op'), at = (h, n) => h.bf.filter(x => x.def.name === n).map(x => h.chars(x).power + '/' + h.chars(x).toughness);
+    return { mine: at(g, 'Savannah Lions'), out: at(g, 'Changeling Outcast')[0], orn: at(g, 'Ornithopter')[0], op: at(o, 'Savannah Lions')[0] }; };
+  const a = pts(), b = pts();   // (the second read comes from the kept answer)
+  const ok = x => x.mine.join() === '5/4,5/4' && x.out === '5/5' && x.orn === '1/3' && x.op === '5/4';
+  check('each Lion gets +1/+1 for the two other Lions and the changeling; the changeling for the three Lions and the Thopter; Ornithopter (a Thopter) for the changeling', ok(a) && ok(b), [a, b]);
+  H.G('op').move(H.G('op').bf.find(x => x.def.name === 'Savannah Lions'), 'graveyard'); H.settle();
+  const c = pts();
+  check('the opponent\'s Lion dies: my Lions are 4/3, the changeling 4/4', c.mine.join() === '4/3,4/3' && c.out === '4/4' && c.orn === '1/3', c);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
