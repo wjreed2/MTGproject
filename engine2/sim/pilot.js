@@ -4244,7 +4244,10 @@ function makePilot(options) {
     }
     if (g.syncExiledWith) g.syncExiledWith();
     for (const o of g.you.exile) if (!o.def.isLand && g.exilePlayable(o)) add(o, 'exile');
-    for (const c of g.castFromOptions()) { if (c.extra && !spareExtra(c.extra, c.obj)) continue; if (castGate(g, c.obj)) continue; const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
+    // (twin-a1 a709 g32, Bolas's Citadel paying 4 life twice from 21 under an opponent's Archfiend of Despair, "At the beginning of each
+    // end step, each opponent loses life equal to the life they lost this turn": dead at its end step): the life a cast from the top
+    // pays keeps Game#castFromOptions's margin against what this turn's end-step losses leave us (woundLife)
+    for (const c of g.castFromOptions()) { if (c.extra && !spareExtra(c.extra, c.obj)) continue; if (castGate(g, c.obj)) continue; if (c.life && !g.isHuman && woundLife(g) <= c.life + 8) continue; const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && !castGate(g, o) && handCast(g, o); if (info) out.push({ obj: o, info, pr }); }
     // Prowl, after combat damage: cheaper than the mana cost.
     if (g.prowlKey === g.turnKey) for (const o of g.you.hand) {

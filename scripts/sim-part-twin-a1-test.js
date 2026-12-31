@@ -2013,5 +2013,17 @@ row('Combustible Gearhulk', () => {
   }
 });
 
+console.log('A cast paid with life from the top of the library keeps its margin against this turn\'s end-step "life lost this turn" losses (a709 game 32: Bolas\'s Citadel paid 4 life twice from 21 under an opponent\'s Archfiend of Despair, dead at the end step)');
+row("Bolas's Citadel", () => {
+  for (const arch of [true, false]) {
+    const { log } = turn(['Grizzly Bears', "Bolas's Citadel", 'Swamp x10', 'Hill Giant'], ['Archfiend of Despair', 'Plains x8'], (H, g) => {
+      H.put("me:Bolas's Citadel"); if (arch) H.put('op:Archfiend of Despair'); g.you.life = 14;
+      const o = g.you.library.find(x => x.def.name === 'Hill Giant'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.splice(1, 0, o);
+    });
+    const cast = log.some(s => /cast Hill Giant without paying/.test(s));
+    check(`14 life${arch ? ', their Archfiend of Despair' : ''}: Hill Giant off the top ${arch ? 'held' : 'cast for 4 life'}`, cast === !arch, log.filter(s => /cast|life|draws/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
