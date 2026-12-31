@@ -117,6 +117,11 @@ function interpretText(text) {
   // (u mix422 g13, Gorbag of Minas Morgul: "Whenever a Goblin or Orc you control deals combat damage to a player, you may sacrifice it":
   // the data's gloss "it — the Goblin or Orc that dealt the damage", a gap each time): the creature the trigger is about, the same way
   eat(/^\s*it — the [a-z ]+? that dealt (?:the |combat )?damage\s*$/g, (g, o, src, ref) => !ref || o === ref);
+  // (u mix441-444, King Solomon's Frogs: "for each opponent, up to one target permanent that player controls", a gap 27 to 42 times a
+  // game; Tri-Sentinel, Haytham Kenway and the like the same words): the reader picks one per opponent (read/exile.js eachOpp); as a
+  // filter, the words say an opponent's permanent of that kind
+  eat(/^\s*for each opponent, (?:up to one )?target (?:(?:nonland |nontoken )?(?:creature|permanent|artifact|enchantment|planeswalker|land)(?: or (?:creature|permanent|artifact|enchantment|planeswalker|land))?) that (?:player|opponent) controls\b/g,
+    (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; return h !== me; });
   // (e3 Detention Vortex: "enchanted permanent's activated abilities": the ban's subject is the enchanted permanent; read/restriction.js reads the ban)
   eat(/(?<=\benchanted (?:permanent|creature|artifact|land))'s activated abilities$/g, null);
   // e3 (City in a Bottle, Golgothian Sylex, Apocalypse Chime): "with a name originally printed in the <set> expansion": a name first printed

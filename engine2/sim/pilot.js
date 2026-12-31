@@ -371,7 +371,11 @@ function makePilot(options) {
       if (def.isCreature) v += 1 + Math.max(0, def.basePower || 0) / 2;
       if (def.manaAbilities.length || (def.manaBonus || []).some(sp => !sp.freeze) || def.manaMult > 1) v += 2;
     } else {
-      const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom));
+      // (mix440 g20, Power of Persuasion held all game: "Choose target creature an opponent controls, then roll a d20. 1—9 | Return it
+      // to its owner's hand. 10—19 | … top or bottom of their library. 20 | Gain control of it …", worth 0 by estimate): a spell whose
+      // every step is a row of its own die roll, a row aimed at an opponent's permanent, is removal as a plain one is
+      const rollRows = es => es.length > 0 && es.every(e => e && e.op === 'branch' && e.condition && /^d20_(?:roll|row)$/.test(String(e.condition.metric || '')) && (e.sub || []).length) && es.some(e => e.sub.some(effects.isPhantom));
+      const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom) || rollRows(rec.a.effects || []));
       // (house C4, Blue Sun's Zenith held 30 rounds: a spell with {X} in its cost is judged at an X of three, never at an unknown X)
       for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, def.cost && def.cost.x ? { phantomList, x: 3, estDef: def } : { phantomList, estDef: def });   // (estDef: mix27, the spell weighed, for chooseSacAny)
       // (mix256 g7, Toph holding Earthbending Lesson, "Earthbend 4", for eight turns with lands to spare: its estimate was 0): an earthbend
@@ -384,6 +388,7 @@ function makePilot(options) {
       // "Target creature gets -5/-5 until end of turn" (Dismember): removal, not a pump of our own.
       else if (ex('shrink') && shrinkSpell(def)) { p.needsOpposingTarget = true; v = 0; }
       else if (v <= 0 && def.statics.some(rec => (rec.a.effects || []).some(biteOf))) { p.needsOpposingTarget = true; v = 0; }   // a bite at an opponent's creature: removal (enemyTargetValue)
+      else if (v <= 0 && def.statics.some(rec => (rec.a.effects || []).some(e => burnOf(e) && !e.condition))) { p.needsOpposingTarget = true; v = 0; }   // burn at a creature or planeswalker only: removal (enemyTargetValue)
       // A spell that must target something only an opponent could own has no legal target.
       // (mix219 g2, Lathril holding Casualties of War from turn 2 to 12: "choose one or more", every mode a "destroy target …"): a modal
       // spell whose every option must target something only an opponent could own, worth nothing by estimate, is that too
@@ -1003,7 +1008,13 @@ function makePilot(options) {
     const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t)) || (x.op === 'destroy' && x.target.object.types.every(t => /^(?:artifact|enchantment)$/i.test(t)))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1')));
     if (!e) return null;
     const oneSided = e.target.object.controller === 'opp';
-    const f = Object.assign({}, e.target.object, { all: null, controller: null, zone: null });
+    // mix437 g13 (Tragic Arrogance held eight turns with the opponents' boards three times ours: "For each player, you choose ... a
+    // creature ... Then each player sacrifices all other nonland permanents they control", toll 0 / 0, its "not chosen" words
+    // matching nothing): the sacrifice read/sacrifice_forced.js files as 'spared_rest' takes what its filter names, less the one
+    // creature the caster keeps for each player (ours the best, an opponent's the least: chooseSpared)
+    let spared = null;
+    if (e.op === 'sacrifice_forced') { try { const a = ['statics', 'triggers', 'activated'].flatMap(k => d[k] || []).map(r => r && r.a).find(a => a && (a.effects || []).includes(e)) || null; const rd = e.rd && e.rd.form ? e.rd : require('./read/sacrifice_forced').read(e, a, d, undefined); if (rd && rd.form === 'spared_rest' && rd.f) spared = rd; } catch (_) { spared = null; } }
+    const f = spared ? Object.assign({}, spared.f, { all: null, controller: null, zone: null }) : Object.assign({}, e.target.object, { all: null, controller: null, zone: null });
     let n = null;
     if (e.op === 'damage') { if (x != null && e.n && e.n.kind === 'x') n = x; else { try { n = F.quantity(g, e.n, {}, null); } catch (_) { n = null; } } }
     if (shrink(e)) { let k = null; if (e.n && e.n.kind !== 'x') { try { k = F.quantity(g, e.n, {}, null); } catch (_) { k = null; } } n = e.pump ? -e.pump.t * (e.n ? (k == null ? 1 : k) : 1) : (e.n && e.n.kind === 'x' ? null : k); }
@@ -1033,7 +1044,7 @@ function makePilot(options) {
     // opponent holding one creature: nothing destroyed): each player keeps one, the one worth most of those it would lose
     const keepOne = /\beach player chooses an? (?:creature|nonland permanent|permanent) they control\b[^.]*\. destroy the rest\b/i.test(String(e.text || d.text || ''));
     const lost = game => { const vs = game.bf.map(o => dies(game, o) ? (things ? Math.max(1, Math.min(6, o.def.mv || 0)) : Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) + (game === g && o.isCommander ? 6 : 0)) : null).filter(v => v != null);
-      return vs.reduce((t, v) => t + v, 0) - (keepOne && vs.length ? Math.max(...vs) : 0); };
+      return vs.reduce((t, v) => t + v, 0) - (keepOne && vs.length ? Math.max(...vs) : 0) - (spared && !things && vs.length ? (game === g ? Math.max(...vs) : Math.min(...vs)) : 0); };
     // A spell in our hand has left it by the time it resolves ("the number of cards in your hand": Nightmare Unmaking): out while counted.
     const hand = g.you.hand, at = d.isPermanent ? -1 : hand.findIndex(o => o.def === d), held = at >= 0 ? hand.splice(at, 1)[0] : null;
     try { return { mine: oneSided ? 0 : lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) }; }
@@ -1100,6 +1111,11 @@ function makePilot(options) {
     if (k && (src && src.kicked != null ? src.kicked > 0 : kc && g.available() >= (def.mv || 0) + +kc[1])) cap = Math.max(cap, +k[1]);
     return cap;
   }
+  // (mix443 g17 Lithomantic Barrage, held nine turns; Flame Slash cast in 1 game of 39, Chandra's Outrage in none of 7): a fixed amount of
+  // damage to one target creature or planeswalker, never a player, was worth nothing by estimate (its +1.5 is for spells that can hit a
+  // player) and was held all game: it is removal of what that much damage kills
+  const burnOf = e => !!(e && e.op === 'damage' && e.n && e.n.kind === 'fixed' && +e.n.value > 0 && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.zone
+    && e.target.object.controller !== 'you' && (e.target.object.types || []).length && e.target.object.types.every(t => t === 'creature' || t === 'planeswalker') && (!e.rd || !e.rd.from || e.rd.from === 'self'));
   const biteOf = e => !!(e && e.op === 'damage' && !e.condition && e.rd && e.rd.from === 'aim_own' && e.rd.amount === 'stat' && e.rd.stat === 'power' && e.target && e.target.object && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature'));
   function enemyTargetValue(g, def) {
     const mvCap = destroyMvCap(g, def, null);
@@ -1129,7 +1145,17 @@ function makePilot(options) {
         if (dmg > 0) for (const o of g.foreignBf()) { const h = o.home || g; if (!h.isCreature(o) || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud') || g.hasKw(o, 'indestructible')) continue; let ok = false; try { ok = F.matches(g, f, o, null) !== false; } catch (_) { ok = false; }
           if (ok && h.chars(o).toughness - (o.damage || 0) <= dmg) best = Math.max(best, threat(g, o)); }
         continue; }
-      if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'tap') continue;
+      // (mix443 g17, Tranquilize, "Tap target creature an opponent controls and put three stun counters on it", held nine turns into a
+      // 6/6 and Syr Konrad): a tap that stuns its target two or more untaps is removal for those turns, not a tap for one combat
+      const lock = e.op === 'tap' && (rec.a.effects || []).some(x => x && x !== e && x.op === 'put_counter' && x.counter_kind === 'stun' && x.n && x.n.kind === 'fixed' && +x.n.value >= 2);
+      if (burnOf(e)) { const n = +e.n.value, f = Object.assign({}, e.target.object, { controller: null });
+        const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
+        for (const o of g.foreignBf()) { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud') || prot(o)) continue;
+          let ok = false; try { ok = F.matches(h, f, o, null) !== false; } catch (_) { ok = false; } if (!ok) continue;
+          const dies = h.isCreature(o) ? !h.chars(o).keywords.has('indestructible') && h.chars(o).toughness - (o.damage || 0) <= n : o.def.types && o.def.types.has('planeswalker') && ((o.counters || {}).loyalty || 0) <= n;
+          if (dies) best = Math.max(best, threat(g, o)); }
+        continue; }
+      if (!effects.isPhantom(e) || e.op === 'counter_spell' || (e.op === 'tap' && !lock)) continue;
       if (e.op === 'fight' && !g.bf.some(o => g.isCreature(o))) continue;
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
       // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
@@ -2340,7 +2366,9 @@ function makePilot(options) {
     }
     if (d.isAura && shutsDown(d)) { if (!g.table) return -1; const t = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')); return t.some(o => threat(g, o) >= 5) ? 45 : -1; }
     if (d.isAura && !shutsDown(d) && hurtsHost(d) && g.enchantHosts && !g.enchantHosts(obj).some(o => (o.home || g) !== g)) return -1;   // T293: only our own to hurt
-    if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
+    // mix437 g18 (Ghoulish Impetus held seven turns with no creature of ours, the opponents' out): a goad Aura goes on an opponent's
+    // creature (chooseAuraTarget), so having none of our own is no reason to hold it
+    if (d.isAura && wantsHost(d) && !d.goadsHost && !g.bf.some(o => g.isCreature(o))) return -1;
     // (a211 g20: Strong Back, "Enchanted creature gets +2/+2 for each Aura and Equipment attached to it", went on an opponent's Child
     // of Alara: our only creature was shrouded by Lightning Greaves) an Aura that only pumps its host, with no host of ours to enchant
     if (d.isAura && wantsHost(d) && !shutsDown(d) && !hurtsHost(d) && !d.rdSteal && !d.goadsHost && g.enchantHosts && RKWp.enchantOf(d)

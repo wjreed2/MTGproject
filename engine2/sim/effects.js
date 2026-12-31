@@ -8170,6 +8170,21 @@ const OPS = {
         return its.length > 0;
       }
       if (f.controller !== 'you' && ((e.target && e.target.n_targets) || rd.targetWord)) {
+        // (read/pump.js chooser 'evt_ctl', Death Match): the entering creature's controller chooses among the creatures of the others,
+        // this ability's controller's included; this ability's controller is still the one targeting (hexproof)
+        const chG = rd.chooser === 'evt_ctl' && ctx.evt && ctx.evt.obj && ctx.evt.obj.home && ctx.evt.obj.home !== g && !ctx.evt.obj.home.eliminated ? ctx.evt.obj.home : null;
+        if (chG) {
+          const picks = chosen(g, e, ctx, () => {
+            const cands = chG.foreignBf().filter(o => hit(o) && !hexBars(g, o) && !g.hasKw(o, 'shroud'));
+            const dies = cands.filter(o => (o.home || g).chars(o).toughness - (o.damage || 0) + t <= 0);
+            const pool = dies.length ? dies : cands.slice().sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power);
+            const pk = [].concat(chG.pilot.chooseEnemyTargets ? chG.pilot.chooseEnemyTargets(chG, pool, 1, 'destroy', () => cands) || [] : []).filter(o => cands.includes(o)).slice(0, 1);
+            return pk;
+          });
+          for (const o of picks) { put(o); g.note(`    ${(o.home || g).name}'s ${o.def.name} gets ${p}/${t}`); }
+          if (picks.length) { g.sba(); g.table.settle(); }
+          return picks.length > 0;
+        }
         const picks = chosen(g, e, ctx, () => {
           const cands = g.foreignBf().filter(o => hit(o) && !hexBars(g, o) && !g.hasKw(o, 'shroud'));
           // the person may aim it at any legal creature, their own included (115.1); the AI aims it at opponents'

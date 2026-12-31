@@ -4603,6 +4603,42 @@ row('a targeted doubling of counters counts our own counters and an opponent\'s 
     check(ours ? 'our Bears with counters: activated' : 'only the opponent\'s Bears with counters: not activated', ours ? act : !act, r.log);
   }
 });
+row('a sweeper that spares one creature the caster picks for each player is weighed by what goes: Tragic Arrogance cast into three Craw Wurms beside our Hill Giant, held into our four Giants beside one Wurm (mix437 g13)', () => {
+  const run = (giants, wurms) => turn(['Tragic Arrogance', 'Plains x8', 'Hill Giant x10'], ['Craw Wurm x3', 'Sol Ring x2', 'Island x8'], (H, g) => {
+    lands(H, 6, 'Plains'); for (let i = 0; i < giants; i++) { const o = H.put('me:Hill Giant'); o.sick = false; }
+    for (let i = 0; i < wurms; i++) H.put('op:Craw Wurm'); H.put('op:Sol Ring'); H.put('op:Sol Ring');
+    g.move(g.you.library.find(o => nm(o) === 'Tragic Arrogance'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run(1, 3), b = run(4, 1);
+  check('cast into the three Wurms: two of them and a Sol Ring sacrificed, our Giant kept', did(a.log, /cast Tragic Arrogance/) && a.H.G('op').you.battlefield.filter(o => nm(o) === 'Craw Wurm').length === 1 && a.H.G('me').you.battlefield.some(o => nm(o) === 'Hill Giant'), a.log.filter(s => /cast|sacrifice|chosen/.test(s)));
+  check('held into our four Giants', !did(b.log, /cast Tragic Arrogance/), b.log.filter(s => /cast/.test(s)));
+});
+row('a goad Aura is cast on an opponent\'s creature with no creature of ours out: Ghoulish Impetus at four Swamps, an opponent\'s Craw Wurm (mix437 g18)', () => {
+  const { log } = turn(['Ghoulish Impetus', 'Swamp x8', 'Hill Giant x10'], ['Craw Wurm', 'Island x8'], (H, g) => {
+    lands(H, 4, 'Swamp'); H.put('op:Craw Wurm'); g.move(g.you.library.find(o => nm(o) === 'Ghoulish Impetus'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('cast onto the Craw Wurm, goading it', did(log, /cast Ghoulish Impetus/) && did(log, /enchants op's Craw Wurm/), log.filter(s => /cast|enchant/.test(s)));
+});
+row('a spell whose every step is a row of its die roll aimed at an opponent\'s creature is removal: Power of Persuasion at four Islands into an opponent\'s Craw Wurm (mix440 g20)', () => {
+  const { log } = turn(['Power of Persuasion', 'Island x8', 'Hill Giant x10'], ['Craw Wurm', 'Island x8'], (H, g) => {
+    lands(H, 4, 'Island'); H.put('op:Craw Wurm'); g.move(g.you.library.find(o => nm(o) === 'Power of Persuasion'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('cast at the Craw Wurm', did(log, /cast Power of Persuasion/) && did(log, /targeting op's Craw Wurm/), log.filter(s => /cast|target/.test(s)));
+});
+row('a tap that puts two or more stun counters on an opponent\'s creature is removal: Tranquilize at four Islands into an opponent\'s Craw Wurm (mix443 g17)', () => {
+  const { log } = turn(['Tranquilize', 'Island x8', 'Hill Giant x10'], ['Craw Wurm', 'Island x8'], (H, g) => {
+    lands(H, 4, 'Island'); H.put('op:Craw Wurm'); g.move(g.you.library.find(o => nm(o) === 'Tranquilize'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('cast at the Craw Wurm: tapped with three stun counters', did(log, /cast Tranquilize/) && did(log, /3 stun counters on Craw Wurm/), log.filter(s => /cast|target|stun/.test(s)));
+});
+row('a fixed amount of damage to a target creature or planeswalker only is removal of what it kills: Lithomantic Barrage into an opponent\'s Serra Angel (5 to a white one), Flame Slash held into a Colossal Dreadmaw (mix443 g17)', () => {
+  const run = (card, foe) => turn([card, 'Mountain x8', 'Hill Giant x10'], [foe, 'Island x8'], (H, g) => {
+    lands(H, 5, 'Mountain'); H.put('op:' + foe); g.move(g.you.library.find(o => nm(o) === card), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run('Lithomantic Barrage', 'Serra Angel'), b = run('Flame Slash', 'Colossal Dreadmaw');
+  check('Lithomantic Barrage cast: 5 damage to the Serra Angel', did(a.log, /cast Lithomantic Barrage/) && did(a.log, /5 damage to op's Serra Angel/), a.log.filter(s => /cast|damage/.test(s)));
+  check('Flame Slash held: 4 damage does not kill a 6/6', !did(b.log, /cast Flame Slash/), b.log.filter(s => /cast/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

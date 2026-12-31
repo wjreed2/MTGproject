@@ -3511,5 +3511,29 @@ row('the data\'s gloss "it — the <kind> that dealt the damage" is the creature
   check('the one that dealt the damage, not the other', F.matches(g, f, p, null, p) && !F.matches(g, f, r, null, p));
 });
 
+row('"for each opponent, up to one target <kind> that player controls" as a filter is an opponent\'s permanent of that kind: King Solomon\'s Frogs exiles one of each opponent\'s (mix441-444, a gap 27 to 42 times a game)', () => {
+  const RF = require('../engine2/sim/read/filter');
+  for (const t of ['for each opponent, up to one target permanent that player controls', 'for each opponent, up to one target creature or planeswalker that player controls', 'for each opponent, target creature that player controls'])
+    check('read: ' + t, RF.qualifierUnread({ types: ['creature'], text: t }) == null, RF.qualifierUnread({ types: ['creature'], text: t }));
+  const H = mk({ me: ["King Solomon's Frogs", 'Serra Angel', 'Island x8'], op: ['Serra Angel', 'Plains x8'], op2: ['Hill Giant', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const mine = H.put('me:Serra Angel'), a = H.put('op:Serra Angel'), b = H.put('op2:Hill Giant');
+  const f = { types: ['permanent'], controller: 'opp', mv_cmp: { op: '>=', n: 3 }, text: 'for each opponent, up to one target permanent that player controls' };
+  check('an opponent\'s Serra Angel matches, ours does not', F.matches(g, f, a, null) && !F.matches(g, f, mine, null));
+  H.cast("me:King Solomon's Frogs"); H.settle();
+  check('each opponent\'s permanent exiled', a.zone === 'exile' && b.zone === 'exile' && mine.zone === 'battlefield', H.log(/Frogs|exile|draws/, 8));
+});
+
+row('"that creature\'s controller may have target creature of their choice get -N/-N": the entering creature\'s controller chooses, among the others\' creatures: Death Match (mix444 g22, its controller shrank every creature an opponent played)', () => {
+  const PUMP = require('../engine2/sim/read/pump');
+  const dm = cards.find(c => c.name === 'Death Match'), e = dm.ir.faces[0].abilities[0].effects[0];
+  check('read: chooser evt_ctl', PUMP.of(e, dm.ir.faces[0].abilities[0].text).chooser === 'evt_ctl');
+  const H = mk({ me: ['Death Match', 'Hill Giant', 'Swamp x8'], op: ['Grizzly Bears', 'Forest x8'], op2: ['Llanowar Elves', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  H.put('me:Death Match'); const hg = H.put('me:Hill Giant'); hg.enteredTurn = -5;
+  for (let i = 0; i < 2; i++) H.put('op:Forest');
+  const b = o.you.library.concat(o.you.hand, o.you.command).find(x => x.def.name === 'Grizzly Bears'); if (b.zone !== 'hand') o.move(b, 'hand');
+  H.cast('op:Grizzly Bears'); H.settle();
+  check('the Bears\' controller aimed it at Hill Giant, not at its own Bears', hg.zone !== 'battlefield' && b.zone === 'battlefield', H.log(/Death Match|targeting|gets/, 8));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
