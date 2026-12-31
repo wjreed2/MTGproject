@@ -1829,5 +1829,13 @@ row('River Song', () => {
     check(`at ${life} life: ${life === 3 ? 'held' : 'searched'}`, life === 3 ? !act && g.you.life === 3 : act, [g.you.life, act]);
   }
 });
+console.log('A removal spell whose every target asks a ward life payment counts it with the cast tolls (a605 game 5: Pongify at 3 life on Valgavoth, "Ward—Pay 2 life", into Gleeful Arsonist, dead; here Spellshock)');
+row('Pongify', () => {
+  for (const life of [3, 10]) {
+    const { H, g, log } = turn(['Hill Giant', 'Pongify', 'Island x12'], ['Valgavoth, Harrower of Souls', 'Spellshock', 'Swamp x8'], (H, g) => { H.put('me:Island'); H.put('op:Valgavoth, Harrower of Souls'); H.put('op:Spellshock'); H.put('me:Pongify', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Pongify/.test(s));
+    check(`at ${life} life: ${life === 3 ? 'held' : 'cast'}`, life === 3 ? !cast && g.you.life === 3 : cast, [g.you.life, log.filter(s => /Pongify|ward|life/.test(s)).slice(0, 5)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

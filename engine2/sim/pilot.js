@@ -3336,6 +3336,12 @@ function makePilot(options) {
       const own = es.reduce((k, e) => k + (e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you' || (tpDraw && e.target.who === 'target_player')) && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
       if (own > 0 && toll + own >= g.you.life) return true; }
     if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return true;
+    // (a605 g5, Pongify at 3 life on Valgavoth, Harrower of Souls, "Ward—Pay 2 life", into an opponent's Gleeful Arsonist and Manabarbs):
+    // a spell with one target among the opponents' permanents, every one of them costing our life with the toll (wardLife, aimBlow)
+    if (!obj.def.isPermanent) { const e = spellEffects(obj.def).find(x => x && x.target && x.target.n_targets === 1 && !x.target.up_to && x.target.object && !x.target.object.all && x.target.object.controller !== 'you' && /^(?:destroy|exile|bounce|tuck|gain_control|damage|sacrifice_forced)$/.test(x.op));
+      if (e) { const f = Object.assign({}, e.target.object, { zone: null, text: null, controller: null });
+        let cs = []; try { cs = g.livingOpps().flatMap(p => p.game ? p.game.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(p.game, f, o, obj) && effects.legalTarget(g, o, { src: obj })) : []); } catch (_) { cs = []; }
+        if (cs.length && cs.every(o => { const w = wardLife(g, o) + aimBlow(g, o, obj, true); return w > 0 && w + toll >= g.you.life; })) return true; } }
     // (mix221 g38, Amphibian Downpour at 3 life with Thunderbreak Regent its only host: aimBlow) an Aura spell whose every host would
     // take our life as it is targeted is not cast
     if (obj.def.isAura && !obj.def.bestowed && g.enchantHosts) { let hs = []; try { hs = g.enchantHosts(obj).filter(o => o.zone === 'battlefield'); } catch (_) { hs = []; }
