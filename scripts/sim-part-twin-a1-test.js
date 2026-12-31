@@ -2427,5 +2427,17 @@ row('Chain Reaction', () => {
   }
 });
 
+console.log('An enters sweep counts our own death-trigger life loss (a837 game 15: Rakdos, the Showstopper cast at 1 life beside Kothophed, Soul Hoarder; Kothophed\'s loss killed us)');
+row('Rakdos, the Showstopper', () => {
+  for (const life of [1, 5]) {
+    const { H, g, log } = turn(['Kothophed, Soul Hoarder', 'Rakdos, the Showstopper', 'Swamp x20', 'Mountain x20'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); puts(H, 'me', 'Mountain', 3); H.put('me:Kothophed, Soul Hoarder'); H.put('me:Rakdos, the Showstopper', 'hand'); puts(H, 'op', 'Hill Giant', 3); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Rakdos, the Showstopper/.test(l));
+    if (life === 1) check('at 1 life: Rakdos held, still in the game', !cast && !g.eliminated, log);
+    else check('at 5 life: Rakdos cast', cast, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

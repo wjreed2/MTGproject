@@ -3761,8 +3761,11 @@ function makePilot(options) {
   // (a541 g9, Big Game Hunter cast at 1 life, its enters trigger killing an opponent's creature beside their Funeral Room, "Whenever a
   // creature you control dies, each opponent loses 1 life": dead): a permanent whose own enters trigger must destroy a target creature,
   // with an opponent's creature there for it
+  // (a837 game 15: Rakdos, the Showstopper cast at 1 life beside our own Kothophed, Soul Hoarder, "Whenever a permanent owned by another
+  // player is put into a graveyard from the battlefield, you draw a card and you lose 1 life": its enters sweep, "Destroy each creature
+  // whose coin comes up tails", killed us): an enters sweep's destroy of every creature counts as well
   const etbKills = (g, d) => !!d && d.isPermanent && !!g.table && (d.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb' && !/\byou may\b/i.test(String(r.a.text || ''))
-    && (r.a.effects || []).some(e => e && e.op === 'destroy' && !e.condition && e.target && e.target.object && !e.target.object.all && !e.target.up_to && (e.target.object.types || []).includes('creature') && e.target.object.controller !== 'you'))
+    && (r.a.effects || []).some(e => e && e.op === 'destroy' && !e.condition && e.target && e.target.object && !e.target.up_to && (e.target.object.types || []).includes('creature') && e.target.object.controller !== 'you'))
     && g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && p.game.isCreature(o)));
   const killsCreature = d => !d.isPermanent && spellEffects(d).some(e => e && ((e.op === 'destroy' && e.target && e.target.object && (e.target.object.types || []).some(x => x === 'creature' || x === 'permanent')) || shrinkOf(e) > 0 || ctrShrink(e)));
   // mix157 g36 (Copy Artifact copying Archaeomancer's Map at 1 life, "search your library for up to two basic Plains cards", under an
