@@ -2351,6 +2351,20 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('A search for a coloured kind of card our library lacks is not cast (a901 game 16: Merchant Scroll, "a blue instant card", cast with none left: "finds nothing")');
+row('Merchant Scroll', () => {
+  for (const opt of [false, true]) {
+    const { H, log } = turn(['Merchant Scroll', 'Opt', 'Lightning Bolt', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Merchant Scroll', 'hand');
+      g.you.library.filter(o => o.def.isLand || (!opt && o.def.name === 'Opt')).forEach(o => g.move(o, 'exile'));
+      for (const n of ['Opt', 'Lightning Bolt']) { const c = g.you.library.find(o => o.def.name === n); if (c) { g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.push(c); } }
+    });
+    const cast = log.some(l => /cast Merchant Scroll/.test(l));
+    if (opt) check('Opt in the library: cast, finds it', cast && !log.some(l => /finds nothing/.test(l)), log);
+    else check('only a red instant: held', !cast, log);
+  }
+});
+
 console.log('A blink is not taken on a permanent whose own enters-trigger draws from a library too small (a901 game 30: Displacer Kitten blinked Spelunking, "draw a card, then you may put a land card …", with one card left: decked)');
 row('Displacer Kitten', () => {
   for (const lib of [2, 20]) {
