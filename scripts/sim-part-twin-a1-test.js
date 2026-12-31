@@ -2299,5 +2299,14 @@ row('Lullmage Mentor', () => {
   check('Hill Giant cast, no Merfolk, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.bf('me').some(n => /Merfolk/.test(n)) && H.skips().length === 0, [H.skips(), log.filter(l => /Giant|Merfolk/.test(l))]);
 });
 
+console.log('"That much damage to target opponent" triggers spread past an opponent they already kill (a410 game 51: Shalai and Hallar, five triggers at an opponent on 5, three fizzled)');
+row('Shalai and Hallar', () => {
+  const H = table(['Shalai and Hallar', "Basri's Solidarity", 'Llanowar Elves x6', 'Plains x20']); const g = H.G('me');
+  H.put('me:Shalai and Hallar'); puts(H, 'me', 'Llanowar Elves', 5);
+  H.G('op').you.life = 3; H.G('op2').you.life = 20; H.settle();
+  H.cast("me:Basri's Solidarity", { pool: ['W', 'W'] }); H.settle();
+  check('six 1-damage triggers: three kill the opponent on 3, three go to the other', H.G('op').you.life <= 0 && H.G('op2').you.life === 17 && !H.log(/fizzles/, 99).length, [H.life(), H.log(/fizzles/, 3)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

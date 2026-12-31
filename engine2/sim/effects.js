@@ -1770,18 +1770,26 @@ function chosenPlayer(g, e, ctx, ai) {
      one opponent on 2 life, all but two fizzled): the fixed life loss or damage the same source's items on the stack already aim at a player
      counts; one they will already kill is passed over for the opponent closest to dying (mix201 g44, Blood Artist's "target player
      loses 1 life", a batch of deaths all aimed at an opponent at 1 life: a target player aimed at an opponent too) */
-  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && e.n.kind === 'fixed' && e.n.value > 0) {
+  // (a410 game 51: five of Shalai and Hallar's "deals that much damage to target opponent" triggers, 3 each, at an opponent on 5, the
+  // three after the second fizzling, another opponent on 18): a variable amount as announced (ctx.tpAmt) counts the same way
+  let tpAmt = null;
+  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && ctx.announcing && (e.op === 'lose_life' || e.op === 'damage') && e.n && e.n.kind !== 'fixed' && !e.condition && /^that much(?: damage| life)?$/i.test(String(e.n.formula || '').trim())) {
+    try { tpAmt = e.op === 'damage' ? dmgAmount(g, e, e.rd || {}, ctx, ctx.src) : F.quantity(g, e.n, ctx, null); } catch (_) { tpAmt = null; }
+    if (!(tpAmt > 0)) tpAmt = null; }
+  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && ((e.n.kind === 'fixed' && e.n.value > 0) || tpAmt)) {
     const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && it.obj === ctx.src) || (it.src && it.src === ctx.src) || (it.ctx.src && it.ctx.src === ctx.src));
     // (mix208 g32, Blood Artist beside Bastion of Remembrance: the fixed loss our other triggers on the stack, or waiting to go on it,
     // deal each opponent counts too)
     const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);
     const each = g.table.stack.reduce((n, it) => it && it.g === g && it.ctx !== ctx && !same(it) ? n + eachOf(it.effs) : n, 0) + (g.queue || []).reduce((n, q) => n + eachOf(q && q.rec && q.rec.a && q.rec.a.effects), 0);
-    const aimed = o => each + e.n.value * g.table.stack.filter(same).reduce((n, it) => n + [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
+    const per = it => (e.n.kind === 'fixed' ? e.n.value : it.ctx.tpAmt || 0);
+    const aimed = o => each + g.table.stack.filter(same).reduce((n, it) => n + per(it) * [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
     const left = o => { const h = o.game || o; return h && h.you ? h.you.life - aimed(o) : 1; };
     if ((pick.opp.game || pick.opp).you.life > 0 && aimed(pick.opp) > 0 && left(pick.opp) <= 0) {
       const alt = g.livingOpps().filter(o => o !== pick.opp && left(o) > 0 && playerLegal(g, { opp: o }, ctx.src)).sort((a, b) => left(a) - left(b))[0];
       if (alt) pick = { opp: alt };
     }
+    if (tpAmt) ctx.tpAmt = tpAmt;
   }
   if (pick && !playerLegal(g, pick, ctx && ctx.src)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
   // c5c34c (Infectious Curse, Game#spellCost targetIf.player): cast for less, the spell must target the enchanted player: that one
