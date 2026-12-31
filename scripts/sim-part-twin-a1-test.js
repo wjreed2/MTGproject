@@ -1773,5 +1773,18 @@ row('Viscid Lemures', () => {
   const n = log.filter(s => /activate Viscid Lemures/.test(s)).length;
   check('activated at most once', n <= 1, [n, log.filter(s => /Viscid/.test(s)).slice(0, 6)]);
 });
+console.log('"Two target players each draw a card" counts our own draw\'s toll (a575 game 2: Gleaming Splendor at 1 life under an opponent\'s Orcish Bowmasters, dead)');
+row('Gleaming Splendor', () => {
+  for (const life of [1, 10]) {
+    const H = table(['Hill Giant', 'Gleaming Splendor', 'Plains x12'], ['Orcish Bowmasters', 'Swamp x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Gleaming Splendor'); for (let i = 0; i < 3; i++) H.put('me:Plains'); H.put('op:Orcish Bowmasters');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.life = life; g.you.hand.forEach(o => g.move(o, 'library')); real.mainPhase(g); }, main2: () => {} });
+    const act = H.log(/./, 99999).slice(n0).some(s => /activate Gleaming Splendor/.test(s));
+    check(`at ${life} life: ${life === 1 ? 'held' : 'activated'}`, life === 1 ? !act && g.you.life === 1 : act, [g.you.life, act]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -3925,7 +3925,9 @@ function makePilot(options) {
           // ability of an artifact, creature, or land …, this creature deals 2 damage to that player")
           const mentor = actToll(g, obj);
           // (mix98, Clues cracked at 2 and 1 life under an opponent's Kederekt Parasite): the draws' toll, as drawToll prices one draw
-          const dpc = drawToll(g), drew = dpc > 0 ? effs.filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n).reduce((k, e) => { if (e.n.kind === 'fixed') return k + (+e.n.value || 0);
+          // (a575 g2, Gleaming Splendor's "Two target players each draw a card" at 1 life under an opponent's Orcish Bowmasters: the AI
+          // names itself, effects.js PLAYER_SELF_OPS): a target player's draw is ours too
+          const dpc = drawToll(g), drew = dpc > 0 ? effs.filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you' || e.target.who === 'target_player') && e.n).reduce((k, e) => { if (e.n.kind === 'fixed') return k + (+e.n.value || 0);
             const cm = /^a card for each (\S+) counter on (?:it|this|~)\b/i.exec(String(e.n.formula || '')); return k + (cm ? ctrAfter(cm[1].toLowerCase()) : 0); }, 0) : 0;
           // (mix198 g33, Alexander, Ship's Fool with Illusionist's Bracers beside Black Widow and Trouble in Pairs under Kederekt Parasite):
           // an "each player draws" is ours too and every opponent's, the copies of the ability draw again, and our draw triggers add theirs
