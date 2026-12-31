@@ -5322,6 +5322,51 @@ row('an attack trigger\'s "lose X life, where X is the number of opponents you a
     check(`Kurn at ${life} life: ${att ? 'attacks' : 'stays home'}, alive`, did(r.log, /attack with Kurn/) === att && r.g.you.life > 0, r.log.filter(x => /attack|out|life/.test(x)).slice(0, 4));
   }
 });
+row('an X spell whose only payoff is an amount of X waits while the mana left buys X=1 and our untapped sources would buy more: Exsanguinate with three of six Swamps tapped is held; with three Swamps in all, or an opponent on 1 life, it is cast (r, mix831 g1 / mix850 g18: Exsanguinate for X=1)', () => {
+  for (const [n, tapped, oLife, want] of [[6, 3, 40, false], [3, 0, 40, true], [6, 3, 1, true]]) {
+    const H = mk({ me: ['Exsanguinate', 'Swamp x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of [g, H.G('op'), H.G('op2')]) x.you.command.slice().forEach(c => x.move(c, 'exile'));
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const sw = []; for (let i = 0; i < n; i++) sw.push(H.put('me:Swamp')); for (let i = 0; i < tapped; i++) sw[i].tapped = true;
+    const ex = H.put('me:Exsanguinate', 'hand'); H.G('op').you.life = oLife;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const pr = g.pilot.priority(g, ex);
+    check(`${n} Swamps, ${tapped} tapped, opponent on ${oLife}: ${want ? 'cast' : 'held'}`, want ? pr > 0 : pr <= 0, pr);
+  }
+});
+row('our own second-main trigger that loses us X life, X the opponents our attackers hit, is an attack toll: Estinien Varlineau does not attack at 1 life, attacks at 5 (mix864 g1: attacked at 1 life, out in main 2)', () => {
+  for (const [life, att] of [[1, false], [5, true]]) {
+    const r = turn(['Estinien Varlineau', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); const k = H.put('me:Estinien Varlineau'); k.sick = false; k.enteredTurn = -5; g.you.life = life; });
+    check(`Estinien at ${life} life: ${att ? 'attacks' : 'stays home'}, alive`, did(r.log, /attack with Estinien/) === att && r.g.you.life > 0, r.log.filter(x => /attack|out|life/.test(x)).slice(0, 4));
+  }
+});
+row('a blink that returns at once brings a tapped mana artifact back untapped and a permanent back without its age counters: Displacer Kitten off Shock blinks our tapped Sol Ring, and Mystic Remora with an age counter; an untapped Sol Ring alone is left (r, mix866 g14: Kitten never blinked with a tapped Arcane Signet and Remora out)', () => {
+  for (const [what, want] of [['tapped', 'Sol Ring'], ['untapped', null], ['remora', 'Mystic Remora']]) {
+    const H = mk({ me: ['Displacer Kitten', 'Sol Ring', 'Mystic Remora', 'Shock', 'Mountain x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of [g, H.G('op'), H.G('op2')]) x.you.command.slice().forEach(c => x.move(c, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Displacer Kitten'); if (what === 'remora') { const r = H.put('me:Mystic Remora'); r.counters = Object.assign({}, r.counters, { age: 1 }); } else { const s = H.put('me:Sol Ring'); s.tapped = what === 'tapped'; }
+    const n0 = H.log(/./, 9999).length; H.cast('me:Shock');
+    const ex = H.log(/./, 9999).slice(n0).filter(s => /^\s*\[1\]\s+exile /.test(s)).map(s => s.trim());
+    check(`${what}: ${want ? want + ' blinked' : 'nothing blinked'}`, want ? ex.some(s => s.includes(want)) : ex.length === 0, ex);
+  }
+});
+row('under an opponent\'s The Sensational She-Hulk ("Whenever a creature you control is dealt damage, you may have The Sensational She-Hulk deal that much damage to any target. Do this only once each turn") any blocker of theirs sends an attacker\'s damage back: Gigantosaurus (10/10) stays home at 10 life, attacks at 11 (mix866 g13: Black Panther sent at 2 life into a blocker under a She-Hulk copy, out)', () => {
+  for (const [life, att] of [[10, false], [11, true]]) {
+    const r = turn(['Gigantosaurus', 'Forest x10'], ['Jennifer Walters', 'Grizzly Bears', 'Plains x8'], (H, g) => { const o = H.put('me:Gigantosaurus'); o.sick = false; o.enteredTurn = -5;
+      const op = H.G('op'), j = H.put('op:Jennifer Walters'); op.transform(j); j.tapped = true; H.put('op:Grizzly Bears'); H.G('op2').eliminated = true; g.you.life = life; op.you.life = 30;
+      op.pilot.chooseBlocks = (h, atts) => { const m = new Map(), b = h.bf.find(x => nm(x) === 'Grizzly Bears'); if (atts[0] && b) m.set(atts[0], [b]); return m; }; });
+    check(`${life} life: ${att ? 'attacks' : 'stays home'}, alive`, did(r.log, /attack with Gigantosaurus/) === att && r.g.you.life > 0, r.log.filter(x => /attack|block|trigger|out|life/.test(x)));
+  }
+});
+row('a "{T}: untap target land / another target permanent" untaps a tapped land of ours when the one more mana casts a card in hand: Voyaging Satyr and Vizier of Tumbling Sands (no type in its filter) with five Forests and three Runeclaw Bears in hand cast all three; with two Bears the untapper is not used (r: Vizier never activated in 21 games, Satyr in 6)', () => {
+  for (const u of ['Voyaging Satyr', 'Vizier of Tumbling Sands']) for (const nb of [3, 2]) {
+    const r = turn([u, 'Runeclaw Bear x3', 'Ornithopter x20'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); const s = H.put('me:' + u); s.sick = false; s.enteredTurn = -5;
+      for (let i = 0; i < nb; i++) g.move(g.you.library.find(o => o.def.name === 'Runeclaw Bear'), 'hand'); g.move(g.you.library.find(o => o.def.name === 'Forest'), 'hand'); });
+    const bears = r.log.filter(x => /^\[1\] cast Runeclaw Bear/.test(x)).length, used = did(r.log, new RegExp('activate ' + u));
+    check(`${u}, ${nb} Bears: ${nb} cast${nb === 3 ? ', untapper used' : ', untapper not used'}`, bears === nb && used === (nb === 3), [bears, used, r.log.filter(x => /cast|activate|untap/.test(x)).slice(0, 8)]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

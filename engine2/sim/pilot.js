@@ -261,6 +261,26 @@ function upkeepToll(g, obj) {
 }
 // mix207 g10 (Earthquake X=5 cast from Outpost Siege's exile at 2 life): a cast of the AI's own from any zone caps X as handCast's does
 function ownCast(g, o, mode) { const was = g._xCapAsk; g._xCapAsk = true; try { return g.castable(o, mode); } finally { g._xCapAsk = was; } }
+// r: an instant or sorcery with {X} whose every step that counts is an amount of X (Exsanguinate, Torment of Hailfire, Secure the
+// Wastes, Stroke of Genius), with no search, removal or counter in it (Green Sun's Zenith, Pest Infestation: X is a limit there)
+const X_AMT = new Set(['drain', 'damage', 'lose_life', 'draw', 'create_token', 'gain_life', 'mill', 'repeat_for_each', 'put_counter']);
+function xAmountOnly(d) {
+  if (!d || d.isPermanent || !d.cost || !d.cost.x) return false;
+  const es = (d.statics || []).flatMap(rec => (rec.a && rec.a.effects) || []);
+  return es.some(e => e && X_AMT.has(e.op) && e.n && e.n.kind === 'x') && es.every(e => e && (e.op === 'branch' || (X_AMT.has(e.op) && e.n && e.n.kind === 'x')));
+}
+// that X's life loss or damage to each opponent (or a target one) takes an opponent's last life
+function xLethalNow(g, d, x) {
+  const es = (d.statics || []).flatMap(rec => (rec.a && rec.a.effects) || []);
+  if (!es.some(e => e && (e.op === 'drain' || e.op === 'damage' || e.op === 'lose_life' || e.op === 'repeat_for_each') && e.n && e.n.kind === 'x')) return false;
+  return (g.opps || []).some(o => !o.dead && o.game && o.game.you && o.game.you.life <= Math.max(1, x));
+}
+// the X our mana would buy with every mana source of ours untapped: what is available now and one for each tapped land or mana permanent
+function fullX(g, obj) {
+  const c = obj.def.cost, per = +c.x || 1;
+  const tapped = g.bf.filter(o => o.tapped && !o.phasedOut && (o.def.isLand || (o.def.manaAbilities || []).length)).length;
+  return Math.floor(((g.available(obj) || 0) + tapped - (c.generic || 0) - (c.pips || []).length) / per);
+}
 function handCast(g, o) {
   if (o && o.def && !o.def.isPermanent && pactUnpayable(g, o.def)) return null;
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
@@ -970,6 +990,16 @@ function makePilot(options) {
     return (c.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'dealt_damage' && t.subject && t.subject.or_self && !t.condition
       && (r.a.effects || []).some(e => e && e.op === 'damage' && !e.condition && e.n && /^that much(?: damage)?$/i.test(String(e.n.formula || '').trim()) && e.target && /^(?:target_opponent|any|target_player)$/.test(String(e.target.who || ''))); });
   }
+  // (p, mix866 g13: The Sensational She-Hulk, "Whenever a creature you control is dealt damage, you may have The Sensational She-Hulk
+  // deal that much damage to any target. Do this only once each turn"): a permanent of h's whose trigger sends back the damage any
+  // creature of h's is dealt; 0 when none, 1 when only once each turn, 2 when each time
+  function reflGroup(h) { let n = 0;
+    for (const o of h.bf) { if (o.phasedOut) continue;
+      for (const r of o.def.triggers || []) { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'dealt_damage' || !t.subject || t.subject.or_self || t.subject.all || t.subject.controller !== 'you' || t.condition) continue;
+        if ((t.subject.types || []).length && !(t.subject.types || []).includes('creature')) continue;
+        if (!(r.a.effects || []).some(e => e && e.op === 'damage' && !e.condition && e.n && /^that much(?: damage)?$/i.test(String(e.n.formula || '').trim()) && e.target && /^(?:target_opponent|any|target_player)$/.test(String(e.target.who || '')))) continue;
+        n = Math.max(n, t.once_each_turn ? 1 : 2); } }
+    return n; }
   // A Repercussion ("Whenever a creature is dealt damage, Repercussion deals that much damage to that creature's controller") in play
   function reperOn(T) {
     return !!T && T.games.some(h => !h.eliminated && h.bf.some(o => !o.phasedOut && (o.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'dealt_damage' && t.subject && t.subject.all && !t.subject.or_self
@@ -2475,6 +2505,10 @@ function makePilot(options) {
     // (house C4, Dance of the Manse: "each with mana value X or less" is read with the X the mana would buy now, never an unknown X)
     let xNow; if (v > 0 && !obj.def.isPermanent && obj.def.cost && obj.def.cost.x && g.you) { let xi = null; try { xi = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { xi = null; } xNow = xi && typeof xi.x === 'number' ? xi.x : undefined; }
     if (v > 0 && !obj.def.isPermanent && g.you && !effects.graveyardReady(g, spellEffects(obj.def), xNow != null ? { src: obj, x: xNow } : { src: obj }, ex('reanim') && landsInPlay(g) < 7 ? 4 : 0)) return 0;
+    // (r, mix831 g1 / mix850 g18: Exsanguinate cast for X=1 with the mana spent elsewhere first, Torment of Hailfire and Finale of
+    // Glory the same): a spell whose only payoff is an amount of X is held while the mana left buys an X of 1 or less and our
+    // mana sources untapped would buy two more, unless that X already takes an opponent's last life
+    if (v > 0 && xNow != null && xNow <= 1 && xAmountOnly(obj.def) && !xLethalNow(g, obj.def, xNow) && fullX(g, obj) >= xNow + 2) return 0;
     return l && l.cast && v > 0 ? Math.max(1, v + l.cast) : v;
   }
   /** Cast a sweeper now? Its priority by what it removes from our board (`mine`) and the opponents' (`theirs`), else -1. */
@@ -5338,16 +5372,29 @@ function makePilot(options) {
           const info = g.activatable(obj, rec);
           if (info) { out.push({ obj, rec, info, v: 50 }); continue; }
         }
+        let manaUntap = false;
         if (untapOnly) {
           // Worth it only to re-use a tapped creature's tap ability (Krenko + Thousand-Year Elixir).
+          // (r, mix83x-87x: Vizier of Tumbling Sands, "{T}: Untap another target permanent", its filter with no type, never activated in 21
+          // games; Voyaging Satyr's "{T}: Untap target land" never in six): or to untap a tapped land or mana artifact of ours when the one
+          // more mana casts a card in hand the mana left can't
           const f = effs[0].target && effs[0].target.object;
-          if (!f || !(f.types || []).some(t => /creature|permanent/.test(t))) continue;
-          if (!g.bf.some(o => o !== obj && o.tapped && g.isCreature(o) && reuseTap(g, o) && F.matches(g, f, o, obj))) continue;
+          if (!f) continue;
+          const anyT = !(f.types || []).length || (f.types || []).some(t => /permanent/.test(t));
+          const reuse = (anyT || (f.types || []).some(t => /creature/.test(t))) && g.bf.some(o => o !== obj && o.tapped && g.isCreature(o) && reuseTap(g, o) && F.matches(g, f, o, obj));
+          if (!reuse) {
+            const manaSrc = o => o !== obj && o.tapped && !o.phasedOut && (g.isLandObj(o) ? (anyT || (f.types || []).includes('land')) : (!g.isCreature(o) && (o.def.manaAbilities || []).length > 0 && (anyT || (f.types || []).includes('artifact'))));
+            const tgt = g.bf.some(o => manaSrc(o) && (() => { try { return F.matches(g, f, o, obj) !== false; } catch (_) { return false; } })());
+            const short = () => g.you.hand.some(h => { if (!h.def || h.def.isLand || (h.def.cost && h.def.cost.x)) return false; const need = +h.def.mv || 0, av = g.available(h) || 0; return need > av && need <= av + 1; });
+            if (!tgt || !(g.phase === 'main1' || g.phase === 'main2') || !short()) continue;
+            manaUntap = true;
+          }
           // T205: a per-turn guard as well: the same untap-only ability twice a turn at most, so no pair of untappers can cycle.
           if (untapUses(g, obj, rec) >= 2) continue;
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
         if (!isAttach && v <= 0) v = Math.max(v, ownBounceWorth(g, effs, obj), exileToPlayWorth(g, effs, obj));
+        if (manaUntap && v <= 0) v = 2;
         // mix370 g17 (Rogue's Passage's "{4}, {T}: Target creature can't be blocked this turn" left up with six Forests, an 80/79 Titanbones
         // and the last opponent at 15 behind one blocker, no attack): making a creature of ours unblockable is worth it when its hit then kills
         if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;
@@ -6872,7 +6919,13 @@ function makePilot(options) {
         const decks = o => { if (info.op !== 'exile' || !g.you || !g.you.library) return false; let n = 0, f = null;
           try { f = forcedDraws(g); n = entryDrawsOf(g, o) + ((o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self) ? forcedDrawsOf(g, o.def, o).chain : 0); } catch (_) { return false; }
           return n > 0 && g.you.library.length - n < 1 + (f ? f.turn : 1); };
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
+        // (r, mix866 g14: Displacer Kitten's "exile up to one target nonland permanent you control, then return that card" never taken with
+        // a tapped Arcane Signet and Mystic Remora's age counter beside it): a blink that returns at once brings a tapped mana artifact
+        // back untapped, mana again, and a permanent with age counters back without them (cumulative upkeep paid from none again)
+        const backNow = info.op === 'exile' && info.src && info.src.def && /\bexile\b[^.]*\bthen return (?:it|that card|them|those cards)\b(?![^.]*\btapped\b)(?![^.]*\bnext end step\b)/i.test(String(info.src.def.text || ''));
+        const resetBack = o => { if (!backNow || o.isToken || o.isCommander || g.bf.some(a => a.attachedTo === o)) return 0; const cs = o.counters || {}, kept = Object.keys(cs).some(k => k !== 'age' && cs[k] > 0);
+          if (kept) return 0; return (cs.age > 0 ? cs.age : 0) + (o.tapped && !g.isCreature(o) && !g.isLandObj(o) && (o.def.manaAbilities || []).length && !(() => { try { return !!(g._entersTapped && g._entersTapped(o)); } catch (_) { return true; } })() ? 1 : 0); };
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {
@@ -9997,11 +10050,15 @@ function makePilot(options) {
       // Noble, Boros Reckoner): each untapped damage reflector of the defending player can block one attacker and send its damage back
       // at us; while the attackers they can block (the strongest, one per reflector) would send back our life, the strongest stays home
       if (Array.isArray(l) && l.length && g.table && g.table.active === g && !lossMoot(g)) { const T = g.table;
-        const refl = h => h.bf.filter(b => !b.phasedOut && !b.tapped && h.isCreature(b) && reflBlocker(h, b));
+        // (p, mix866 g13: Spider-Man, To the Rescue sent Black Panther at 2 life into a blocker under an opponent's copy of The
+        // Sensational She-Hulk, which sends back the damage any creature of theirs is dealt: out) under such a permanent each untapped
+        // creature of theirs is one; once each turn, only one of them
+        const grp = new Map(), refl = h => { const k = reflGroup(h); grp.set(h, k); return h.bf.filter(b => !b.phasedOut && !b.tapped && h.isCreature(b) && (k > 0 || reflBlocker(h, b))); },
+          cap = (h, R) => grp.get(h) === 1 ? Math.min(R.length, 1 + R.filter(b => reflBlocker(h, b)).length) : R.length;
         const dmg = a => { try { return Math.max(0, g.combatPower(a)) * (g.chars(a).keywords.has('double strike') ? 2 : 1); } catch (_) { return 0; } };
         const Rs = new Map(g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated).map(h => [h, refl(h)]).filter(x => x[1].length));
         const meets = (a, h) => { const q = g.attackPlan && g.attackPlan.get && g.attackPlan.get(a); return (!q || q.game === h) && Rs.get(h).some(b => { try { return T.canBlock(h, b, g, a); } catch (_) { return true; } }); };
-        const back = list => { let n = 0; for (const [h, R] of Rs) n += list.filter(a => meets(a, h)).map(dmg).sort((x, y) => y - x).slice(0, R.length).reduce((z, v) => z + v, 0); return n; };
+        const back = list => { let n = 0; for (const [h, R] of Rs) n += list.filter(a => meets(a, h)).map(dmg).sort((x, y) => y - x).slice(0, cap(h, R)).reduce((z, v) => z + v, 0); return n; };
         let guard = 0; while (Rs.size && l.length && back(l) >= g.you.life && guard++ < 40) { const top = l.filter(a => [...Rs.keys()].some(h => meets(a, h))).sort((x, y) => dmg(y) - dmg(x))[0]; if (!top) break; l = l.filter(a => a !== top); if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(top); }
         // (p, mix715 g19: Syr Konrad sent at 2 life into a blocker under an opponent's Repercussion, "Whenever a creature is dealt
         // damage, Repercussion deals that much damage to that creature's controller": the blocker's 5 damage to Syr Konrad dealt to us,
@@ -10101,6 +10158,19 @@ function makePilot(options) {
             // (mix149 Krydle of Baldur's Gate, "whenever you attack": a subject this check cannot read is not a gap of the card)
             const s0 = g.skip; let fit = hit; if (!hit) { g.skip = () => {}; try { fit = !t.subject || F.matches(g, other ? Object.assign({}, t.subject, { zone: null }) : t.subject, a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; } }
             if (fit) n += k; } }
+        // (p, mix864 g1: Estinien Varlineau attacking at 1 life, "At the beginning of your second main phase, you draw X cards and lose X
+        // life, where X is the number of your opponents who were dealt combat damage by Estinien Varlineau or a Dragon this turn": out
+        // in main 2): our own second-main triggers that count the opponents our attackers hit, one for each attacker their words take
+        if (!ends) for (const o of g.bf) { if (o.phasedOut) continue;
+          for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'main_phase' || t.controller_scope !== 'you' || t.once_each_turn) continue;
+            if (!/\b(?:second|postcombat) main phase\b/i.test(String((t.condition && t.condition.text) || r.a.text || ''))) continue;
+            for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n || (e.target && e.target.who !== 'you')) continue;
+              if (!(e.op === 'lose_life' ? !cards : e.op === 'draw')) continue;
+              const m = /\bopponents? who (?:were|was) dealt combat damage by (.+?) this turn$/i.exec(String(e.n.formula || '').trim()); if (!m) continue;
+              const by = m[1].split(/,? or |, /).some(w => { w = w.trim(); if (w === o.def.name || /^(?:this creature|it)$/i.test(w)) return a === o;
+                if (/^(?:a )?creatures? you control$/i.test(w)) return true;
+                const q = /^an? ([A-Z][a-z]+)$/.exec(w); return !!q && F.hasSub(g, a, q[1]); });
+              if (by) n += e.op === 'draw' ? (cards ? 1 : per) : 1; } } }
         // (a305 seed-77305 g13, Aminatou at 10 life attacking with six Zombies and The Void into an opponent's Elesh Norn, "Whenever a
         // source an opponent controls deals damage to you or a permanent you control, that source's controller loses 2 life unless they
         // pay {1}"): each attacker sent at that player deals it damage, blocked or not (unlessPay: the mana that buys them off)
