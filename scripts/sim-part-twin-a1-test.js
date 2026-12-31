@@ -2200,5 +2200,104 @@ row("Sarkhan's Unsealing", () => {
   }
 });
 
+console.log('An optional search that puts the card into our graveyard is declined when an opponent\'s graveyard toll would kill us (a821 game 63: Corpse Connoisseur at 2 life into Bloodchief Ascension)');
+row('Corpse Connoisseur', () => {
+  for (const life of [2, 20]) {
+    const H = table(['Corpse Connoisseur', 'Hill Giant', 'Swamp x20'], ['Bloodchief Ascension', 'Plains x8']); const g = H.G('me');
+    H.put('op:Bloodchief Ascension'); const ba = H.ref('op:Bloodchief Ascension').o; ba.counters = Object.assign({}, ba.counters, { quest: 3 });
+    g.you.life = life; H.settle();
+    H.cast('me:Corpse Connoisseur', { pool: ['B', 'B', 'B', 'B', 'B'] }); H.settle();
+    const gy = H.z('me', 'graveyard').includes('Hill Giant');
+    check('at ' + life + ' life: ' + (life === 2 ? 'no search, we live' : 'Hill Giant searched into the graveyard'), life === 2 ? !gy && g.you.life > 0 : gy, [gy, g.you.life, H.log(/Connoisseur|search|life/i, 6)]);
+  }
+});
+
+console.log('Two target players who lose an unknown amount of life are the opponents when we are low (a821 game 74: Parker Luck aimed at its controller on 3 life, dead)');
+row('Parker Luck', () => {
+  for (const life of [3, 40]) {
+    const H = table(['Parker Luck', 'Hill Giant', 'Island x20'], ['Craw Wurm', 'Plains x8'], ['Craw Wurm', 'Plains x8']); const g = H.G('me');
+    H.put('me:Parker Luck'); g.you.life = life;
+    H.turn('me', { main1: () => { for (const s of ['op', 'op2']) { const h = H.G(s), c = h.you.library.find(o => o.def.name === 'Craw Wurm'); h.you.library.splice(h.you.library.indexOf(c), 1); h.you.library.unshift(c); } } });
+    const hit = ['op', 'op2'].filter(s => H.z(s, 'hand').includes('Craw Wurm'));
+    if (life === 3) check('at 3 life: both opponents targeted, we live', hit.length === 2 && g.you.life === 3, [hit, H.life()]);
+    else check('at 40 life: itself and one opponent, as before', hit.length === 1 && g.you.life === 34, [hit, H.life()]);
+  }
+});
+
+console.log('A target player\'s hand revealed for a pick is aimed at an opponent holding cards (tw a3678 game 26: Divest at an opponent with an empty hand)');
+row('Divest', () => {
+  const H = table(['Divest', 'Swamp x20'], ['Plains x8'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); }
+  H.G('op').you.life = 5; H.put('op2:Hill Giant', 'hand'); H.settle();
+  H.cast('me:Divest', { pool: ['B'] }); H.settle();
+  check('Divest makes the opponent holding Hill Giant discard it', H.z('op2', 'graveyard').includes('Hill Giant'), [H.z('op2', 'hand'), H.z('op2', 'graveyard'), H.log(/Divest|reveal|discard/i, 5)]);
+});
+
+console.log('A permanent that phases out when a spell targets it is not what our spell aims at (a831 game 8: Unsubstantiate at King of the Oathbreakers, fizzled)');
+row('King of the Oathbreakers', () => {
+  for (const other of [true, false]) {
+    const { H, log } = turn(['Unsubstantiate', 'Island x20'], ['King of the Oathbreakers', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 3); H.put('me:Unsubstantiate', 'hand'); H.put('op:King of the Oathbreakers'); if (other) H.put('op2:Hill Giant');
+    }, ['Hill Giant', 'Plains x8']);
+    const fz = log.some(l => /fizzles/.test(l)), cast = log.some(l => /cast Unsubstantiate/.test(l));
+    if (other) check('with Hill Giant out: Unsubstantiate goes at Hill Giant, no fizzle', !fz && H.z('op2', 'hand').includes('Hill Giant'), [log.filter(l => /Unsub|target|phase|fizz/.test(l))]);
+    else check('King alone: Unsubstantiate not cast at it', !fz && !log.some(l => /targeting .*King of the Oathbreakers/.test(l)), [cast, log.filter(l => /Unsub|target|phase|fizz/.test(l))]);
+  }
+});
+
+console.log('A 0/0 that enters with a +1/+1 counter for each card of a count that is now 0 is not cast (a831 game 75: Golgari Grave-Troll with no creature card in the graveyard died at once)');
+row('Golgari Grave-Troll', () => {
+  for (const gy of [false, true]) {
+    const { H, log } = turn(['Golgari Grave-Troll', 'Hill Giant', 'Forest x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 5); H.put('me:Golgari Grave-Troll', 'hand'); if (gy) H.put('me:Hill Giant', 'graveyard');
+    });
+    const cast = log.some(l => /cast Golgari Grave-Troll/.test(l)), died = log.some(l => /Grave-Troll dies/.test(l));
+    if (gy) check('a creature card in the graveyard: cast, a 1/1', cast && !died && H.bf('me').some(n => /Grave-Troll/.test(n)), [log.filter(l => /Troll/.test(l)), H.bf('me')]);
+    else check('none: not cast', !cast && !died, log.filter(l => /Troll/.test(l)));
+  }
+});
+
+console.log('An opponents\' sacrifice of a kind none of them controls is not cast (a831 game 43: Visions of Ruin with no artifact on any opponent\'s side)');
+row('Visions of Ruin', () => {
+  for (const art of [false, true]) {
+    const { H, log } = turn(['Visions of Ruin', 'Mountain x20'], ['Mind Stone', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 5); H.put('me:Visions of Ruin', 'hand'); if (art) H.put('op:Mind Stone');
+    });
+    const cast = log.some(l => /cast Visions of Ruin/.test(l));
+    if (art) check('an opponent\'s Mind Stone: cast, it is sacrificed, a Treasure for us', cast && !H.bf('op').includes('Mind Stone') && H.bf('me').some(n => /Treasure/.test(n)), [log.filter(l => /Visions|Mind Stone|Treasure/.test(l)), H.bf('op')]);
+    else check('no artifact: not cast', !cast, log.filter(l => /Visions/.test(l)));
+  }
+});
+
+console.log('A destroy that checks the target\'s mana value as it resolves is cast only at one it destroys (a831 game 46: Fatal Push at the end of a turn at The Beamtown Bullies, mana value 4, no revolt)');
+row('Fatal Push', () => {
+  for (const nm of ['Hill Giant', 'Grizzly Bears']) {
+    const H = table(['Fatal Push', 'Swamp x20'], [nm, 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Swamp', 2); H.put('me:Fatal Push', 'hand'); H.put('op:' + nm); H.ref('op:' + nm).o.counters = { '+1/+1': 4 };
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.turn('op', {});
+    const cast = H.log(/cast Fatal Push/, 99).length > 0;
+    if (nm === 'Hill Giant') check('Hill Giant (mana value 4): Fatal Push held', !cast && H.bf('op').includes('Hill Giant'), [H.log(/Fatal Push|destroy/, 4)]);
+    else check('Grizzly Bears (mana value 2): Fatal Push destroys it', cast && !H.bf('op').includes('Grizzly Bears'), [H.log(/Fatal Push|destroy/, 4)]);
+  }
+});
+
+console.log('Damage that must go to one of our own permanents goes to one that lives through it (a831 game 29: Lightning Bolt with every opponent out of reach, at our Rose Room Treasurer)');
+row('Sparkmage Apprentice', () => {
+  const H = table(['Sparkmage Apprentice', 'Llanowar Elves', 'Hill Giant', 'Mountain x20'], ['Leyline of Sanctity', 'Plains x8'], ['Leyline of Sanctity', 'Plains x8']); const g = H.G('me');
+  H.put('me:Llanowar Elves'); H.put('me:Hill Giant'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity'); H.settle();
+  H.cast('me:Sparkmage Apprentice', { pool: ['R', 'R'] }); H.settle();
+  check('the 1 damage goes to Hill Giant: Llanowar Elves and Sparkmage Apprentice live', H.bf('me').includes('Llanowar Elves') && H.bf('me').some(n => /Sparkmage/.test(n)) && H.bf('me').some(n => /Hill Giant/.test(n)), [H.bf('me'), H.log(/damage|targeting/, 4)]);
+});
+
+console.log('A "whenever a spell or ability you control counters a spell" trigger is no cast trigger in the AI\'s cast tolls (a410 game 14: Lullmage Mentor, a filter gap on every spell weighed)');
+row('Lullmage Mentor', () => {
+  const { H, log } = turn(['Lullmage Mentor', 'Hill Giant', 'Island x10', 'Mountain x10'], ['Underworld Dreams', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Lullmage Mentor'); H.put('me:Hill Giant', 'hand'); H.put('op:Underworld Dreams');   // (a draw toll: the cast tolls are weighed)
+  });
+  check('Hill Giant cast, no Merfolk, no gap', log.some(l => /cast Hill Giant/.test(l)) && !H.bf('me').some(n => /Merfolk/.test(n)) && H.skips().length === 0, [H.skips(), log.filter(l => /Giant|Merfolk/.test(l))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
