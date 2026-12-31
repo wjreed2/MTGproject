@@ -1252,5 +1252,14 @@ row('Ghired, Mirror of the Wilds', () => {
   check('a Soldier that entered this turn: activatable', !!rec && !!g.activatable(em, rec), [!!rec]);
 });
 
+console.log('"If it had a counter on it" of a creature blinked and back is read as it left (a380 game 8: Claim Jumper Cloudshifted, Leader\'s Talent gap)');
+row("Leader's Talent, Cloudshift", () => {
+  const H = table(['Hill Giant', "Leader's Talent", 'Cloudshift', 'Serra Angel', 'Plains x10']); const g = H.G('me');
+  const lt = H.put("me:Leader's Talent"); lt.level = 2; const sa = H.put('me:Serra Angel'); g.putCounters ? g.putCounters(sa, '+1/+1', 1) : (sa.counters = { '+1/+1': 1 });
+  puts(H, 'me', 'Plains', 2); H.put('me:Cloudshift', 'hand'); const life = g.you.life;
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Cloudshift', { aim: sa }); H.settle();
+  check('Serra Angel blinked: 2 life; no gap', sa.zone === 'battlefield' && g.you.life === life + 2 && !H.skips().length, [sa.zone, g.you.life - life, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
