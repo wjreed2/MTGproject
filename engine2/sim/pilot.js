@@ -3055,6 +3055,12 @@ function makePilot(options) {
         for (const e of r.a.effects || []) if (e && e.op === 'pump' && !e.condition && e.pump && +e.pump.t < 0 && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature')) k += -e.pump.t; } }
     if (!k) return null;
     return (h, pred) => h === g ? 0 : h.bf.filter(o => !o.phasedOut && h.isCreature(o) && (!pred || pred(o)) && h.chars(o).toughness - (o.damage || 0) <= k).length; };
+  // (a541 g9, Big Game Hunter cast at 1 life, its enters trigger killing an opponent's creature beside their Funeral Room, "Whenever a
+  // creature you control dies, each opponent loses 1 life": dead): a permanent whose own enters trigger must destroy a target creature,
+  // with an opponent's creature there for it
+  const etbKills = (g, d) => !!d && d.isPermanent && !!g.table && (d.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb' && !/\byou may\b/i.test(String(r.a.text || ''))
+    && (r.a.effects || []).some(e => e && e.op === 'destroy' && !e.condition && e.target && e.target.object && !e.target.object.all && !e.target.up_to && (e.target.object.types || []).includes('creature') && e.target.object.controller !== 'you'))
+    && g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && p.game.isCreature(o)));
   const killsCreature = d => !d.isPermanent && spellEffects(d).some(e => e && ((e.op === 'destroy' && e.target && e.target.object && (e.target.object.types || []).some(x => x === 'creature' || x === 'permanent')) || shrinkOf(e) > 0 || ctrShrink(e)));
   // mix157 g36 (Copy Artifact copying Archaeomancer's Map at 1 life, "search your library for up to two basic Plains cards", under an
   // opponent's Ob Nixilis, Unshackled, "Whenever an opponent searches their library, that player sacrifices a creature … and loses 10
@@ -3296,7 +3302,7 @@ function makePilot(options) {
       const fbN = fb ? (w => ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 })[w] || +w || 1)(/^sacrifice (\S+)/i.exec(String(fb.text).trim())[1].toLowerCase()) : 0;
       const live = g.bf.filter(o => !o.phasedOut && o.zone === 'battlefield' && g.isCreature(o)).length;
       return (a && live ? Math.max(1, +a.n || 1) : 0) + (fbN && live >= fbN ? fbN : 0); })();
-    const tap = per * taps, toll = (sacK ? sacK * (deathToll(g, null) + ownDeathToll(g)) : 0) + castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (() => { const w = enterShrink(g, obj); return w ? deathToll(g, w) : 0; })() + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0) + spellToks(g, obj);   // (an instant or sorcery goes to our graveyard: gyToll)
+    const tap = per * taps, toll = (sacK ? sacK * (deathToll(g, null) + ownDeathToll(g)) : 0) + castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : etbKills(g, obj.def) ? deathToll(g, null) : 0) + (() => { const w = enterShrink(g, obj); return w ? deathToll(g, w) : 0; })() + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0) + spellToks(g, obj);   // (an instant or sorcery goes to our graveyard: gyToll)
     // (a305 seed-77405 g86, Night's Whisper at 3 life into an opponent's The Frightful Four: "You draw two cards and you lose 2 life"
     // beside the 2 its cast takes): a toll adds to the spell's own fixed loss of ours
     // (a315 game 34, Sign in Blood at 4 life into an opponent's Bloodchief Ascension: "Target player draws two cards and loses 2 life",
@@ -3445,7 +3451,7 @@ function makePilot(options) {
     // by paying 4 life rather than its mana cost: dead): a grant's "pay life equal to its mana value" (Game#castable obj.playLife)
     const playLife = mode === 'exile' && !!obj.playLife && !obj.def.isLand ? (obj.def.mv || 0) : 0;
     // (mix114, Enduring Innocence at 4 life paid with Ancient Tomb's 2 damage into an opponent's Suture Priest): any toll the cast meets
-    const anyToll = () => !!g.table && castToll(g, obj) + tapToll(g) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) > 0;
+    const anyToll = () => !!g.table && castToll(g, obj) + tapToll(g) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : etbKills(g, obj.def) ? deathToll(g, null) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) > 0;
     if (!selfLossy(obj.def) && !lifeAlt && !playLife && !anyToll()) return false;
     let info = null; try { info = g.castable(obj, mode || 'hand'); } catch (_) { info = null; } if (!info) return false;
     const alt = lifeAlt && (obj.def.alternative || []).find(x => x && x.name === mode), am = alt && /\bpay (\d+) life\b/i.exec(String(alt.cost || '') + ' ' + String(alt.text || ''));

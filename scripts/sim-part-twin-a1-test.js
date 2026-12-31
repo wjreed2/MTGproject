@@ -1726,5 +1726,13 @@ row('Zo-Zu the Punisher', () => {
     check(`at ${life} life: ${life === 4 ? 'held' : 'played'}`, life === 4 ? !played && g.you.life === 4 : played && g.you.life === 6, [g.you.life, played]);
   }
 });
+console.log('A creature whose enters trigger must destroy an opponent\'s creature counts that opponent\'s dies drains (a541 game 9: Big Game Hunter at 1 life beside Funeral Room, dead)');
+row('Big Game Hunter', () => {
+  for (const [drain, life] of [['Zulaport Cutthroat', 1], ['Funeral Room // Awakening Hall', 1], ['Zulaport Cutthroat', 10]]) {
+    const { H, g, log } = turn(['Big Game Hunter', 'Swamp x12'], [drain, 'Craw Wurm', 'Plains x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Swamp'); H.put('op:' + drain); H.put('op:Craw Wurm'); H.put('me:Big Game Hunter', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Big Game Hunter/.test(s));
+    check(`${drain} at ${life} life: ${life === 1 ? 'held' : 'cast'}`, life === 1 ? !cast && g.you.life === 1 : cast && H.bf('op').every(n => !/Craw Wurm/.test(n)), [g.you.life, cast]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
