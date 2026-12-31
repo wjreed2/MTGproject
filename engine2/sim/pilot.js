@@ -3788,6 +3788,16 @@ function makePilot(options) {
       for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
         const effs = a.effects || [];
+        // (a365 g24, Inferno of the Star Mounts, "{R}: … gets +1/+0 until end of turn. When its power becomes 20 this way, it deals 20 damage
+        // to any target", pumped from 9 to 15 after combat with nothing left to hit): a pump past combat that the mana on hand cannot carry
+        // to the number its reflexive trigger waits for does nothing that lasts
+        if (g.table && (g.phase === 'main2' || g.phase === 'end') && effs.some(e => e && e.op === 'pump' && e.pump && +e.pump.p > 0 && e.duration === 'eot' && !e.target)) {
+          const pb = effs.find(e => e && e.op === 'branch' && e.condition && /^when its power becomes (\d+) this way$/i.test(String(e.condition.text || '').trim()));
+          if (pb) { const N = +/(\d+)/.exec(pb.condition.text)[1], per = effs.filter(e => e && e.op === 'pump' && e.pump && !e.target).reduce((k, e) => k + (+e.pump.p || 0), 0);
+            const each = String(c.mana || '').match(/\{[^}]+\}/g) || [], cost = each.reduce((k, m) => k + (/^\{\d+\}$/.test(m) ? +m.slice(1, -1) : /^\{X\}$/i.test(m) ? 0 : 1), 0);
+            let pw = 0; try { pw = g.chars(obj).power || 0; } catch (_) { pw = 0; }
+            const can = cost > 0 ? Math.floor((g.available ? g.available() : 0) / cost) : Infinity;
+            if (per > 0 && pw < N && pw + can * per < N) continue; } }
         // twin a128 (Currency Converter: "{T}: Put a card exiled with this artifact into its owner's graveyard. If it's a land card, …"):
         // with no card exiled with it, the ability does nothing (its loot was left unused, turn after turn)
         if (effs[0] && effs[0].op === 'mill' && effs[0].zone_from === 'exile' && /\bexiled with (?:this|~)\b/i.test(String(effs[0].text || ''))

@@ -1543,5 +1543,19 @@ row('Gollum, Riddle Master', () => {
     check(`${life} life, Gollum set to ${par}: Talisman ${want ? 'cast' : 'held'}`, cast === want && g.you.life > 0, [g.you.life, log.filter(s => /cast|Gollum|life/.test(s))]);
   }
 });
+console.log('A pump past combat that the mana on hand cannot carry to the power its reflexive trigger waits for is not activated (a365 game 24: Inferno of the Star Mounts pumped from 9 to 15 after combat)');
+row('Inferno of the Star Mounts', () => {
+  for (const [lands, want] of [[6, false], [10, true]]) {
+    // (the lands untapped again after combat, as Sword of Feast and Famine did: the pilot's second main phase only)
+    const H = table(['Inferno of the Star Mounts', 'Mountain x12', 'Hill Giant'], ['Craw Wurm', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const f = H.put('me:Inferno of the Star Mounts'); g.addCounter(f, '+1/+1', 4); puts(H, 'me', 'Mountain', lands);
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => {}, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0), n = log.filter(s => /activate Inferno/.test(s)).length;
+    check(`${lands} Mountains (power 10), second main phase: ${want ? 'pumped to 20, its trigger' : 'not pumped'}`, want ? n >= 10 && log.some(s => /Inferno of the Star Mounts triggers/.test(s)) : n === 0, [n, log.filter(s => /attack|triggers/.test(s)).slice(0, 4)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
