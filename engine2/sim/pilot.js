@@ -1373,6 +1373,10 @@ function makePilot(options) {
     if (!e || !g || !g.bf) return false;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
+    // tw a408 game 41 (Self-Destruct, "Target creature you control deals X damage to any other target and X damage to itself, where X is
+    // its power", cast with only PuPu UFO, a 0/4): damage dealt by a creature of ours, by its power, with none of ours that has power
+    if (e.op === 'damage' && e.rd && ((e.rd.from === 'aim_own' && e.rd.fromAim && e.rd.fromAim.mine) || (e.rd.from === 'prev' && e.rd.ownQual && prevDead)) && !e.rd.amount && /\bwhere x is its power\b/i.test(String((e.n && e.n.formula) || ''))
+      && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && g.chars(o).power > 0)) return true;
     // a3636 game 33 (Shared Roots cast on turn 2 for its whole mana under an opponent's Leonin Arbiter: "can't search"): our own search
     // that a lock stops, its price to ignore it not left over once the spell is paid, does nothing
     if (e.op === 'search_library' && g.table && g.table.locked && (!e.target || !e.target.who || e.target.who === 'you')) {

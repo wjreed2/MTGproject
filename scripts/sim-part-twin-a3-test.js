@@ -1481,5 +1481,14 @@ row('Vision of Love', () => {
   check('Hill Giant discarded, two cards drawn', hg.zone === 'graveyard' && g.you.hand.length === 2, [hg.zone, g.you.hand.map(o => o.def.name), log.filter(l => !/Δ/.test(l))]);
 });
 
+console.log('Self-Destruct is not cast with no creature of ours that has power (a408 game 41: cast with only PuPu UFO, a 0/4: nothing dealt)');
+row('Self-Destruct', () => {
+  for (const mine of ['PuPu UFO', 'Hill Giant']) {
+    const { log } = turn(['Self-Destruct', mine, 'Mountain x20'], ['Plains x8', 'Grizzly Bears'], (H) => { puts(H, 'me', 'Mountain', 2); H.put('me:' + mine).sick = false; H.put('me:Self-Destruct', 'hand'); H.put('op:Grizzly Bears'); });
+    const cast = log.some(l => /cast Self-Destruct/.test(l));
+    check(mine === 'PuPu UFO' ? 'PuPu UFO (power 0): not cast' : 'Hill Giant: cast', mine === 'PuPu UFO' ? !cast : cast, log.filter(l => /Self-Destruct|deals|target/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
