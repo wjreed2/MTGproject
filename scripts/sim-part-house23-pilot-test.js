@@ -4770,6 +4770,35 @@ row('a sorcery pump of one creature of ours is cast only on one that, pumped, at
     check(walls ? 'four Craw Wurms: not cast' : 'open boards: cast, Bears attack', walls ? !cast : cast && atk, log);
   }
 });
+row('a fixed pump of all our creatures is bought before combat only when, pumped, one attacks: Dwarven Provisioner ("Creatures you control get +1/+1") and Castle Embereth ("+1/+0") not activated facing four Craw Wurms; with open boards, activated and attacking (mix475 g19, mix466 g14)', () => {
+  for (const [src, land] of [['Dwarven Provisioner', 'Plains'], ['Castle Embereth', 'Mountain']]) for (const walls of [true, false]) {
+    const H = mk({ me: [src, land + ' x12'], op: ['Craw Wurm', 'Craw Wurm', 'Plains x8'], op2: ['Craw Wurm', 'Craw Wurm', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, land); for (const n of [src, 'Grizzly Bears']) { const o = H.put('me:' + n); o.sick = false; o.enteredTurn = -5; }
+    if (walls) { H.put('op:Craw Wurm'); H.put('op:Craw Wurm'); H.put('op2:Craw Wurm'); H.put('op2:Craw Wurm'); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, new RegExp('activate ' + src)), atk = did(log, /attack with/);
+    check(src + (walls ? ': four Craw Wurms: not activated' : ': open boards: activated, attacking'), walls ? !act : act && atk, log);
+  }
+});
+row('an Aura that takes control of what it enchants is cast with no creature of ours: Control Magic onto a Craw Wurm, held with no creature anywhere (mix474 g22)', () => {
+  const run = wurm => turn(['Control Magic', 'Island x8', 'Hill Giant x10'], ['Craw Wurm x2', 'Island x8'], (H, g) => {
+    lands(H, 5, 'Island'); if (wurm) H.put('op:Craw Wurm');
+    g.move(g.you.library.find(o => nm(o) === 'Control Magic'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run(true), b = run(false);
+  check('cast onto the Wurm, the Wurm ours', did(a.log, /cast Control Magic/) && a.H.G('me').you.battlefield.some(o => nm(o) === 'Craw Wurm'), a.log.filter(s => /cast|control/.test(s)));
+  check('held with no creature to take', !did(b.log, /cast Control Magic/), b.log.filter(s => /cast/.test(s)));
+});
+row('an Aura that enchants a creature card in a graveyard is no harm to its host: Animate Dead returns the Craw Wurm in our own graveyard (mix476 g13)', () => {
+  const r = turn(['Animate Dead', 'Craw Wurm', 'Swamp x8', 'Hill Giant x10'], ['Island x8'], (H, g) => {
+    lands(H, 3, 'Swamp'); g.move(g.you.library.find(o => nm(o) === 'Craw Wurm'), 'graveyard');
+    g.move(g.you.library.find(o => nm(o) === 'Animate Dead'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('cast; the Wurm back on our battlefield', did(r.log, /cast Animate Dead/) && r.H.G('me').you.battlefield.some(o => nm(o) === 'Craw Wurm'), r.log.filter(s => /cast|return|enchant/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

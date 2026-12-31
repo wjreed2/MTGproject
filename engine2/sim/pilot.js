@@ -2471,7 +2471,10 @@ function makePilot(options) {
     if (d.isAura && !shutsDown(d) && hurtsHost(d) && g.enchantHosts && !g.enchantHosts(obj).some(o => (o.home || g) !== g)) return -1;   // T293: only our own to hurt
     // mix437 g18 (Ghoulish Impetus held seven turns with no creature of ours, the opponents' out): a goad Aura goes on an opponent's
     // creature (chooseAuraTarget), so having none of our own is no reason to hold it
-    if (d.isAura && wantsHost(d) && !d.goadsHost && !g.bf.some(o => g.isCreature(o))) return -1;
+    // (mix474 g22, Control Magic held from turn 5 with no creature of ours and six of the opponents' out): an Aura that takes control of
+    // what it enchants (def.rdSteal) goes on an opponent's creature too; held only when there is none it can enchant
+    if (d.isAura && d.rdSteal && wantsHost(d) && !g.bf.some(o => g.isCreature(o)) && g.enchantHosts && !g.enchantHosts(obj).some(o => (o.home || g) !== g)) return -1;
+    if (d.isAura && wantsHost(d) && !d.goadsHost && !d.rdSteal && !g.bf.some(o => g.isCreature(o))) return -1;
     // (a211 g20: Strong Back, "Enchanted creature gets +2/+2 for each Aura and Equipment attached to it", went on an opponent's Child
     // of Alara: our only creature was shrouded by Lightning Greaves) an Aura that only pumps its host, with no host of ours to enchant
     if (d.isAura && wantsHost(d) && !shutsDown(d) && !hurtsHost(d) && !d.rdSteal && !d.goadsHost && g.enchantHosts && RKWp.enchantOf(d)
@@ -2546,6 +2549,9 @@ function makePilot(options) {
    */
   const hurtsHost = d => {
     if (!d.isAura || shutsDown(d) || d.rdSteal) return !!(d.isAura && shutsDown(d));
+    // (mix476 g13, Animate Dead held at five mana over Gray Merchant and Mikaeus in our graveyard: its "enchanted creature gets -1/-0"
+    // read as harm, so it waited for an opponent's creature card): an Aura that enchants a creature card in a graveyard returns it
+    if ((RKWp.enchantOf(d) || {}).card) return false;
     const tx = String(d.text || '').replace(/\([^)]*\)/g, '');
     if (/^enchant [^\n]*\byou control\b/im.test(tx) || /\byou control enchanted\b/i.test(tx)) return false;
     const pt = /\benchanted (?:creature|permanent) gets ([+-]\d+)\/([+-]?\d+)(?! for each)/i.exec(tx);
@@ -4678,9 +4684,7 @@ function makePilot(options) {
         // first main phase, then left home; Nirkana Revenant, Rosnakht, Steel Hellkite, Chameleon Colossus the same): a fixed pump or
         // keyword only on the creature itself, before our attack, is tried on our own attack choice first (pumpAttacks, as crewAttacks
         // tries a crew): a creature that still stays home is not pumped
-        // (u mix472 g21: Dragon Mantle's granted "{R}: This creature gets +1/+0 until end of turn", read with no target, pumped twice on
-        // Quicksilver, Brash Blur, then home): an untargeted pump whose text names the creature itself the same
-        if (effs.length && g.isCreature(obj) && g.phase === 'main1' && !obj.attacking && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all) || (!e.target && selfSubject(a.text, obj))))
+        if (effs.length && g.isCreature(obj) && g.phase === 'main1' && !obj.attacking && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
           && !pumpAttacks(g, obj, effs)) continue;
         // (a302 game 47 / a303 game 18, Inkmoth Nexus: "{1}: This land becomes a 1/1 … creature with flying and infect until end of
         // turn" activated twice a turn, after combat, the turn it was played, or paid for by tapping itself, and it never attacked):
@@ -4761,16 +4765,31 @@ function makePilot(options) {
         if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && g.phase === 'main1' && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))
           && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || '')))) {
           // (u-105 row on the merge: Charix, the Raging Isle, 0/17, "+X/-X … where X is the number of Islands you control", never in the
-          // plan unpumped): the plan is asked with this one activation's pump on the creature (a fixed pump, an +X/-X read off its count,
-          // one keyword), as pumpAttacks does
-          const mod = { p: 0, t: 0 }; let kws = 0;
-          for (const e of effs) {
-            if (e.op === 'pump') { if (e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)) { mod.p += +e.pump.p; mod.t += +e.pump.t; }
-              else if (e.n && /\+X\/-X\b/.test(String(e.text || a.text || ''))) { let q = 0; try { q = F.quantity(g, e.n, { src: obj }, 0); } catch (_) { q = 0; } if (Number.isFinite(q) && q > 0) { mod.p += q; mod.t -= q; } } }
-            else if (e.keyword && !kws++) mod.kw = String(e.keyword).toLowerCase(); }
-          const ap = g.attackPlan, wp = g.walkerPlan, had = obj.mods, rng = g.rng, pulled = g._pulled; let plan = null;
-          try { obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { obj.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); }
+          // plan unpumped): the plan is asked as it is first (as before: the same draws of the game's rng); only for a creature with no
+          // power now, which no plan sends unpumped, is it asked again with this activation's pump on it (a fixed pump or an +X/-X read
+          // off its count, one keyword; the rng held at 0.5 so no draw is taken)
+          const ap = g.attackPlan, wp = g.walkerPlan; let plan = null;
+          try { plan = expertAttack(g); } catch (_) { plan = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+          if (plan && !plan.includes(obj) && !(Math.max(0, g.combatPower ? g.combatPower(obj) : g.chars(obj).power) > 0)) {
+            const mod = { p: 0, t: 0 }; let kws = 0;
+            for (const e of effs) {
+              if (e.op === 'pump') { if (e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)) { mod.p += +e.pump.p; mod.t += +e.pump.t; }
+                else if (e.n && /\+X\/-X\b/.test(String(e.text || a.text || ''))) { let q = 0; try { q = F.quantity(g, e.n, { src: obj }, 0); } catch (_) { q = 0; } if (Number.isFinite(q) && q > 0) { mod.p += q; mod.t -= q; } } }
+              else if (e.keyword && !kws++) mod.kw = String(e.keyword).toLowerCase(); }
+            if (mod.p > 0) { const had = obj.mods, rng = g.rng, pulled = g._pulled;
+              try { obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { obj.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); } } }
           if (plan && !plan.includes(obj)) continue; }
+        // (u mix475 g19: Dwarven Provisioner's "{3}{W}: Creatures you control get +1/+1 until end of turn" before combat, then no attack;
+        // Castle Embereth mix466 g14 the same): a fixed pump of all our creatures, on our own turn before combat, only when the attack
+        // plan, asked with that pump on each of them, sends one; after combat (no further combat) never
+        if (effs.length && g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && effs.every(e => e && e.op === 'pump' && e.duration === 'eot' && e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)
+          && ((e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you' && (e.target.object.types || []).includes('creature') && !(e.target.object.text || '').trim()) || (!e.target && /^creatures you control get [+-]\d+\/[+-]\d+ until end of turn\.?$/i.test(String(e.text || '').trim()))))) {
+          if (g.phase === 'main2' && !(g.extraCombats > 0)) continue;
+          const mod = { p: effs.reduce((k, e) => k + +e.pump.p, 0), t: effs.reduce((k, e) => k + +e.pump.t, 0) };
+          const ours = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (o.home || g) === g), had = new Map(ours.map(o => [o, o.mods]));
+          const ap = g.attackPlan, wp = g.walkerPlan, rng = g.rng, pulled = g._pulled; let plan = null;
+          try { for (const o of ours) o.mods = (o.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { for (const [o, m] of had) o.mods = m; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); }
+          if (plan && !plan.length) continue; }
         // tw a186 g2 (Yue, the Moon Spirit: "Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana
         // cost" activated with only Fierce Guardianship, nothing to counter, and Mox Diamond, no land to discard): a cast from hand only
         // with a card there worth casting now
