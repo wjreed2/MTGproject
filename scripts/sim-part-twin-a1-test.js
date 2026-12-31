@@ -2473,5 +2473,15 @@ row('Pact of the Serpent', () => {
   }
 });
 
+console.log('A batch of our "-1/-1 counter on target creature" triggers passes over a creature the ones before already kill (a891 game 94: Blowfly Infestation, three fizzled at a dead Firbolg Flutist)');
+row('Blowfly Infestation', () => {
+  const H = table(['Blowfly Infestation', 'Llanowar Elves x5', 'Forest x20'], ['Hill Giant', 'Craw Wurm', 'Plains x8']); const g = H.G('me');
+  H.put('me:Blowfly Infestation'); const giant = H.put('op:Hill Giant'); H.put('op:Craw Wurm');
+  const es = []; for (let i = 0; i < 5; i++) es.push(H.put('me:Llanowar Elves'));
+  for (const o of es) o.counters = { '-1/-1': 1 }; g.dirty(); H.settle();
+  const fz = H.log(/fizzles|no legal target/, 99).length;
+  check('five triggers: four kill Craw Wurm, the fifth and the Wurm\'s own go to Hill Giant (two counters), none fizzles', !H.bf('op').includes('Craw Wurm') && ((giant.counters || {})['-1/-1'] || 0) === 2 && fz === 0, [H.bf('op'), giant.counters, fz]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

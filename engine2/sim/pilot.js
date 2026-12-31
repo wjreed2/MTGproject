@@ -365,6 +365,19 @@ function evasiveNow(g, obj) {
 // moment it is targeted is no host for our own aura, equipment or pump
 // (a837 game 92: Lightning Greaves equipped twice under an opponent's Cowardice, "… return that creature to its owner's hand": both hosts bounced)
 const DOOM_TGT = /^whenever a creature becomes the target of a spell or ability, (?:destroy|exile|return) (?:that creature|it)\b/i;
+/** An opponent's creature our own spells and abilities on the stack already aim enough at to kill: fixed damage, -1/-1 counters, a destroy. */
+function doomedOnStack(g, o) {
+  if (!g || !g.table || !o || !o.def || o.zone !== 'battlefield') return false; const h = o.home || g; if (!h.isCreature(o)) return false;
+  let dmg = 0, shrink = 0, kill = false;
+  for (const it of g.table.stack || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
+    if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
+    for (const e of it.effs || []) { if (!e || e.condition || (e.target && e.target.object && e.target.object.all)) continue; const n = e.n ? (e.n.kind === 'fixed' ? +e.n.value || 0 : 0) : 1;
+      if (e.op === 'put_counter' && e.counter_kind === '-1/-1') shrink += n; else if (e.op === 'damage' && e.n) dmg += n; else if (e.op === 'destroy' && !e.n) kill = true; } }
+  if (!dmg && !shrink && !kill) return false;
+  let ch; try { ch = h.chars(o); } catch (_) { return false; }
+  const ind = h.hasKw(o, 'indestructible');
+  return ch.toughness - shrink <= 0 || (!ind && (kill || ch.toughness - shrink - (o.damage || 0) - dmg <= 0));
+}
 function targetDoomed(g, o) {
   if (!g || !o || !(o.home || g).isCreature(o)) return false;
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
@@ -8866,6 +8879,12 @@ function makePilot(options) {
       if (!g.isHuman && g.table) { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj);
         const dodge = o => !!(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') && aimDodge(g, o, sp);
         if (cands.some(dodge)) { const rest = cands.filter(o => !dodge(o)); cands = rest; } }
+      // (a891 game 94: Blowfly Infestation's "put a -1/-1 counter on target creature", a batch of its triggers all at Firbolg Flutist,
+      // three fizzling once the first ones killed it): an opponent's creature our own triggers and spells on the stack already kill is
+      // passed over while there is another
+      if (!g.isHuman && g.table && /^(?:damage|counters|put_counter|destroy|exile|pump|bounce|tuck|fight)$/.test(String(op || ''))) {
+        const gone = o => !!(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') && doomedOnStack(g, o);
+        if (cands.some(gone)) { const rest = cands.filter(o => !gone(o)); if (rest.length) cands = rest; } }
       const want = g.wantTarget                                // cast at instant speed with one thing in mind
         || (op === 'tap' && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker)
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
