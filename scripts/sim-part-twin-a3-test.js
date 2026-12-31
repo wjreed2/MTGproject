@@ -1470,5 +1470,16 @@ row('Swords to Plowshares, Adrix and Nev ward', () => {
   }
 });
 
+console.log('Vision of Love discards the one card left to draw two (a408 game 63: cast with Bedlam the only other card, "declines", the spell did nothing)');
+row('Vision of Love', () => {
+  const H = table(['Vision of Love', 'Hill Giant', 'Mountain x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const hg = H.put('me:Hill Giant', 'hand'); const n0 = H.log(/./, 99999).length;
+  H.cast('me:Vision of Love');
+  const log = H.log(/./, 99999).slice(n0);
+  check('Hill Giant discarded, two cards drawn', hg.zone === 'graveyard' && g.you.hand.length === 2, [hg.zone, g.you.hand.map(o => o.def.name), log.filter(l => !/Δ/.test(l))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

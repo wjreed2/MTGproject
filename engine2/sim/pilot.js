@@ -6690,7 +6690,9 @@ function makePilot(options) {
       let best = null;
       ways.forEach((w, i) => {
         if (w.act === 'sacrifice') { for (const o of w.cands) { const v = o === src || o.isCommander ? null : worth(o); if (v != null && (!best || v < best.v)) best = { way: i, obj: o, v }; } }
-        else if (w.cands.length && g.you.hand.length >= 2) { const d = (this.chooseDiscard(g, 1, null, { only: o => w.cands.includes(o) }) || []).find(o => w.cands.includes(o)) || w.cands[0]; if (!best || best.v > 2) best = { way: i, obj: d, v: 2 }; }
+        // tw a408 game 63 (Vision of Love cast with Bedlam the one card left: "Magar declines", the spell did nothing): a spell
+        // whose whole point is the payment discards the last card too, when there is no land or small creature to give up instead
+        else if (w.cands.length && (g.you.hand.length >= 2 || spellOnly)) { const d = (this.chooseDiscard(g, 1, null, { only: o => w.cands.includes(o) }) || []).find(o => w.cands.includes(o)) || w.cands[0]; const v = g.you.hand.length >= 2 ? 2 : 7; if (!best || best.v > v) best = { way: i, obj: d, v }; }
       });
       return best ? { way: best.way, obj: best.obj } : null;
     },
