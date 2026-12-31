@@ -1336,5 +1336,15 @@ row("Talara's Bane", () => {
   check('aimed at the hand with Avenger of Zendikar: discarded, 5 life', o2.you.graveyard.some(o => o.def.name === 'Avenger of Zendikar') && g.you.life === 45, [H.log(/revealed|discard|gains/, 9), g.you.life]);
 });
 
+console.log('Elkin Lair at the upkeep of a player with an empty hand: nothing exiled, nothing to put away; no gap (a3602 game 99: "condition" gap)');
+row('Elkin Lair, empty hand', () => {
+  const H = table(['Hill Giant', 'Elkin Lair', 'Mountain x10']); const og = H.G('op');
+  H.put('me:Elkin Lair'); og.you.hand.slice().forEach(o => og.move(o, 'library'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') og.pilot[k] = real[k];
+  og.pilot.mainPhase = () => {};
+  H.turn('op', {});
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

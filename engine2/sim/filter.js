@@ -3491,7 +3491,8 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_piles': return !!(ctx && ctx.pileTake);   // T326 (Boneyard Parley): effects.js runList separated them
     case 'searched_not_named': { const c = ctx && [].concat(ctx.last || [])[0]; if (!c || !c.def || !ctx.tpName) return false; return c.def.types.has(rd.type) && c.def.name !== ctx.tpName; }   // T326 (Sphinx Ambassador)
     // e3 (Grinning Totem, Elkin Lair): the card the permission is for is still in exile (played, it left)
-    case 'unplayed': { const c = ctx && [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def); return c ? c.zone === 'exile' : undefined; }
+    // (a3602 game 99, Elkin Lair: the upkeep's player had an empty hand, nothing exiled: no card unplayed, the delayed step does nothing)
+    case 'unplayed': { const c = ctx && [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def); return c ? c.zone === 'exile' : ctx && ctx.carried ? false : undefined; }
     case 'bid_won': if (ctx && ctx.announcing) return true; return ctx && ctx.bidWon != null ? !!ctx.bidWon : undefined;   // T326 (Mages' Contest: as it is cast, the counter's target is chosen, 601.2c)
     case 'secret_match': return ctx && ctx.secretMatch != null ? !!ctx.secretMatch : undefined;   // T326 (Expert-Level Safe)
     case 'self_dealt_pl': { const o = src || (ctx && ctx.src), ev = ctx && ctx.evt, v = ev && ev.victim; if (!o || !v) return undefined; const k = g.dmgKey(); return (o.dealtPlKey === k && o.dealtPl ? o.dealtPl.get(v.game || v) || 0 : 0) >= rd.n; }   // trip3 (Vessel of the All-Consuming)
