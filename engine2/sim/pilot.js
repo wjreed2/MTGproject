@@ -1513,6 +1513,11 @@ function makePilot(options) {
     if (e.n && e.n.kind === 'variable' && e.target && e.target.who === 'target_opponent' && /\bthose opponents\b/i.test(String(e.n.formula || ''))
       && zero(Object.assign({}, e.n, { formula: String(e.n.formula).replace(/\bthose opponents\b/gi, 'your opponents') }))) return true;
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
+    // tw a3670 game 92 (Lifestream's Blessing cast for six mana after Time Wipe left no creature: "Draw X cards, where X is the greatest
+    // power among creatures you controlled as you cast this spell"): an X the words define (no X in the cost) counted now that is 0
+    if (DEAD_MAG.has(e.op) && e.n && e.n.kind === 'x' && /^the (?:greatest|highest) power among creatures you control(?:led as you cast this spell)?$/i.test(String(e.n.formula || '').trim())
+      && !(ctx && ctx.src && ctx.src.def && ctx.src.def.cost && ctx.src.def.cost.x)
+      && zero({ kind: 'variable', formula: String(e.n.formula).trim().replace(/controlled as you cast this spell$/i, 'control') })) return true;
     // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && (!/\bx\b/i.test(String(e.n.formula || '')) || /^x,? where x is (?:the|equal to)\b/i.test(String(e.n.formula || '').trim())))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
     // (u mix242 g6, 64 of 67 activations in mix: Willowdusk, Essence Seer's "Put a number of +1/+1 counters on it equal to the amount of
@@ -1663,6 +1668,9 @@ function makePilot(options) {
           if (!other && (mana < sp.def.mv || (mana === sp.def.mv && !castTriggers(g, sp)))) return true; } catch (_) { /* leave it */ } }
       return false; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
+      // (tw a3670 game 92, Lifestream's Blessing: "If this spell was cast from exile, you gain twice X life", cast from the hand): a
+      // branch on the zone the spell is cast from, another zone
+      if (rb && rb.k === 'cast_from' && !rb.instead && rb.zone && ctx && ctx.src && /^(?:hand|graveyard|exile|command|library)$/.test(String(ctx.src.zone || '')) && ctx.src.zone !== rb.zone) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
       const ct = String((e.condition && e.condition.text) || '').toLowerCase();

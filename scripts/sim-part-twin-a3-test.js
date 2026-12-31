@@ -1589,5 +1589,14 @@ row('Rites of Initiation', () => {
   }
 });
 
+console.log("Lifestream's Blessing is not cast with no creature of ours (a3670 game 92: cast for six mana after Time Wipe left none: nothing drawn)");
+row("Lifestream's Blessing", () => {
+  for (const crt of [false, true]) {
+    const { log } = turn(["Lifestream's Blessing", 'Hill Giant', 'Forest x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Forest', 5); if (crt) H.put('me:Hill Giant').sick = false; H.put("me:Lifestream's Blessing", 'hand'); });
+    const cast = log.some(l => /cast Lifestream's Blessing/.test(l));
+    check(crt ? 'Hill Giant: cast, 3 drawn' : 'no creature: not cast', crt ? cast && log.some(l => /draws 3$/.test(l)) : !cast, log.filter(l => /Lifestream|draw/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
