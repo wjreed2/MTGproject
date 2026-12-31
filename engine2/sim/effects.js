@@ -2486,8 +2486,11 @@ function ownTargets(g, e, ctx, opts) {
     // "Put … counters on target creature" with no controller named (opts.anyController): any creature on the table is a legal
     // target (115.1); the person is offered all of them. The AI still picks among its own.
     const wide = opts && opts.anyController && g.isHuman && g.table && f && !f.controller && who === 'any' && isTargeted(e);
+    // a384 game 15 (Agility Bobblehead's "Up to X target creatures you control each gain haste …", the data's effect with no words or
+    // count of its own: Dogmeat under Lightning Greaves chosen, the ability fizzled): the ability's words say target, a legal one (702.18a)
+    const wordlessAim = !String(e.text || '').trim() && !!(e.target && e.target.up_to) && /\btargets?\b/i.test(String(ctx.abilityText || ''));
     // (every candidate, the person's own included, passes the target's own filter: Animal Sanctuary, The Ozolith)
-    let cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
+    let cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!(isTargeted(e) || wordlessAim) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
     // T326: a target the words require ("put a flood counter on another target creature or land", The Flood of Mars): the AI with
     // none of its own that fits still has to choose one where one exists (603.3d, 601.2c): an opponent's, by the chooser's rule
     if (!cands.length && !g.isHuman && opts && opts.anyController && g.table && f && !f.controller && !f.all && !f.up_to && who === 'any' && isTargeted(e) && !(e.target && e.target.up_to)

@@ -9726,6 +9726,12 @@ class Game {
       if (e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || RB.reflexPay(e.condition))))) break;
       if (e.op === 'branch' && (RB.reflexPayEff(e) || RB.reflexAct(e))) continue;
       if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
+      // a384 game 28 (Drown in the Loch's "Destroy target creature with mana value less than or equal to the number of cards in its
+      // controller's graveyard", cast on turn 2 with every graveyard empty): a creature within its controller's graveyard size (read/destroy.js mvMax)
+      if (e.op === 'destroy' && e.target && e.target.n_targets && /\bwith mana value less than or equal to the number of cards in its controller'?s graveyard\b/i.test(String(e.text || ''))) {
+        const xr = e.rd && e.rd.form ? e.rd : require('./read/destroy').read(e, null, obj && obj.def);
+        if (xr && xr.mvMax === 'controller_gy' && !this.bf.concat(this.foreignBf()).some(x => x.zone === 'battlefield' && !x.phasedOut && (x.home || this).isCreature(x) && (x.def.mv || 0) <= ((x.home || this).you.graveyard || []).length && effects.legalTarget(this, x, { src: obj }))) return false;
+      }
       // T326 day A (Gryff's Boon): "Return this card from your graveyard to the battlefield attached to target creature" (read/
       // reanimate.js rd.attachedTo): its target is a creature on the battlefield, not a card in a graveyard
       // T326 (Vengeful Strangler, read/reanimate.js rd.attachTgt): "… attached to target creature or planeswalker an opponent controls"

@@ -4126,6 +4126,9 @@ function makePilot(options) {
         // times the turn it was cast): a pump with no target whose text names the source itself ("This creature", its name) too
         if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && ((!e.target && selfSubject(a.text, obj)) || (e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)))
           && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || ''))) && !canAttack(g, obj)) continue;
+        // a384 game 15 (Agility Bobblehead: "Up to X target creatures you control each gain haste …", the one creature under Lightning
+        // Greaves): with no creature of ours it could target, the activation does nothing (up to zero targets)
+        if (/^[^:]*:\s*up to (?:x|\w+) target creatures? you control\b/i.test(String(a.text || '')) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && effects.legalTarget(g, o, { src: obj }))) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;

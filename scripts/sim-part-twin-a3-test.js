@@ -1270,5 +1270,24 @@ row('Riveteers Charm', () => {
   check('Serra Angel (mana value 5) sacrificed, Grizzly Bears stays; no gap', sa.zone === 'graveyard' && gb.zone === 'battlefield' && !H.skips().length, [sa.zone, gb.zone, H.skips()]);
 });
 
+console.log('"Up to X target creatures you control": a shrouded creature is no target; with none, no activation (a384 game 15: Agility Bobblehead aimed at Dogmeat under Lightning Greaves, fizzled three times)');
+row('Agility Bobblehead, Lightning Greaves', () => {
+  const r = turn(['Hill Giant', 'Agility Bobblehead', 'Serra Angel', 'Lightning Greaves', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 4); H.put('me:Agility Bobblehead'); const sa = H.put('me:Serra Angel'); const lg = H.put("me:Lightning Greaves"); lg.attachedTo = sa; });
+  check('not activated, no fizzle', !r.log.some(l => /activate Agility Bobblehead: \{3\}/.test(l) || /fizzles/.test(l)), r.log.filter(l => /Bobblehead|fizzle/.test(l)));
+});
+
+console.log('A modal spell whose only target mode has no creature within its controller\'s graveyard size is not cast (a384 game 28: Drown in the Loch cast on turn 2 for nothing)');
+row('Drown in the Loch', () => {
+  for (const gy of [0, 5]) {
+    const r = turn(['Hill Giant', 'Drown in the Loch', 'Island x10', 'Swamp x10'], ['Plains x20', 'Serra Angel'], (H, g) => {
+      H.put('me:Island'); H.put('me:Swamp'); H.put('op:Serra Angel'); H.put('me:Drown in the Loch', 'hand');
+      for (const h of H.t.games) h.you.graveyard.slice().forEach(o => h.move(o, 'exile'));
+      const og = H.G('op'); for (let i = 0; i < gy; i++) og.move(og.you.library.find(o => o.def.name === 'Plains'), 'graveyard'); });
+    const cast = r.log.some(l => /cast Drown in the Loch/.test(l)), sa = r.H.find('op:Serra Angel') || r.H.G('op').you.graveyard.find(o => o.def.name === 'Serra Angel');
+    if (!gy) check('empty graveyards: not cast', !cast, r.log.filter(l => /Drown|mode/.test(l)));
+    else check('five cards in its graveyard: cast, Serra Angel destroyed', cast && r.H.G('op').you.graveyard.some(o => o.def.name === 'Serra Angel'), r.log.filter(l => /Drown|mode|destroy/.test(l)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
