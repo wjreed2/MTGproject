@@ -2101,5 +2101,13 @@ row('Fell the Mighty', () => {
   check('weighed with no filter gap', gap.length === 0, [gap, log.filter(s => /Fell|cast/.test(s))]);
 });
 
+console.log('"While attacking" is its own attacking (a409: Bolshack Dragon, a static condition gap)');
+row('Bolshack Dragon', () => {
+  const H = table(['Grizzly Bears', 'Bolshack Dragon', 'Hill Giant', 'Mountain x8'], ['Plains x8']); const g = H.G('me');
+  const b = H.put('me:Bolshack Dragon'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  const p0 = g.chars(b).power; b.attacking = true; g.dirty && g.dirty(); const p1 = g.chars(b).power;
+  check('6 at home, 7 attacking with one red card in our graveyard, no gap', p0 === 6 && p1 === 7 && H.skips().length === 0, [p0, p1, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -4547,6 +4547,9 @@ function condition(g, cond, ctx) {
   // (read/trigger_damage.js, its head) heard exactly that already
   { const t0 = lc(String(cond.text || '').trim()).replace(/[.,]$/, '').replace(/;\s*you may$/, ''), tr = ctx && ctx.triggerRec, TDMG = require('./read/trigger_damage');
     if (tr && tr.a && tr.a.trigger && TDMG.EVENTS.has(tr.a.trigger.event) && /^deals? (?:combat )?damage to [a-z ]+$/.test(t0)) { const h = TDMG.headOf(String(tr.a.text || '')); if (h && h.endsWith(t0)) return true; } }
+  // (twin-a1 a409, Bolshack Dragon: "While attacking, this creature gets +10/+0 for each …", a static condition gap): the source
+  // is attacking
+  if (/^while attacking$/i.test(String(cond.text || '').trim().replace(/[.,]$/, ''))) return !!(src && src.zone === 'battlefield' && src.attacking);
   // T326 (Moonshadow): a trigger's "while this creature has a -1/-1 counter on it" (read/trigger_leave.js): the same test as its "if"
   { const wc = /^while ((?:this creature|~) has an? [+-]\d\/[+-]\d counter on it)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
