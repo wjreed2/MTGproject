@@ -2992,7 +2992,7 @@ function makePilot(options) {
         if (h === g ? ctl === 'opp' : ctl === 'you') continue;
         // (a531 g20, a Forest played at 1 life into an opponent's Polluted Bonds, "that player loses 2 life and you gain 2 life"): an
         // opponent's drain of the land's controller too
-        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || (e.op === 'drain' && h !== g)) && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && (e.target.who === 'controller' || (h === g && e.target.who === 'you')) && !optional(r, e)) n += +e.n.value || 0;
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || (e.op === 'drain' && h !== g)) && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && (e.target.who === 'controller' || (h === g && e.target.who === 'you')) && !optional(r, e)) n += (+e.n.value || 0) + dmgAmp(h, e, o, g);   // (a537 g33, a539 g25: Zo-Zu's 2 beside Torbran's +2, dmgAmp)
         // (a306 seed-77306 g100, a land played at 1 life beside our own Nissa, Leyline Tamer, "Landfall — Whenever a land you control
         // enters, draw a card", under an opponent's Scrawling Crawler, "Whenever an opponent draws a card, that player loses 1 life"):
         // our landfall's own draws pay the draw tolls

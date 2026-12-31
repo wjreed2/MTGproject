@@ -1718,5 +1718,13 @@ row('Cyclonic Rift', () => {
     check(`at ${life} life: ${life === 2 ? 'held' : 'cast'}`, life === 2 ? !cast && g.you.life === 2 : cast, [g.you.life, log.filter(s => /Cyclonic/.test(s))]);
   }
 });
+console.log('A land drop into an opponent\'s Zo-Zu the Punisher counts that opponent\'s Torbran, Thane of Red Fell (a539 game 25: a land played at 4 life, Zo-Zu\'s 2 made 4, dead)');
+row('Zo-Zu the Punisher', () => {
+  for (const life of [4, 10]) {
+    const { H, g, log } = turn(['Grizzly Bears', 'Forest x12'], ['Zo-Zu the Punisher', 'Torbran, Thane of Red Fell', 'Mountain x8'], (H, g) => { H.put('op:Zo-Zu the Punisher'); H.put('op:Torbran, Thane of Red Fell'); H.put('me:Forest', 'hand'); g.you.life = life; });
+    const played = log.some(s => /play Forest/.test(s));
+    check(`at ${life} life: ${life === 4 ? 'held' : 'played'}`, life === 4 ? !played && g.you.life === 4 : played && g.you.life === 6, [g.you.life, played]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
