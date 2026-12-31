@@ -1231,5 +1231,15 @@ row('Esoteric Duplicator', () => {
   check('paid {2}; a Mind Stone token at the end step', H.log(/pays \{2\}/, 9).length === 1 && g.bf.some(o => o.isToken && o.def.name === 'Mind Stone') && !H.log(/nothing to copy/, 9).length, H.log(/Esoteric|copy|pays/, 9));
 });
 
+console.log('Omnipresence: spells from the hand with mana value up to your creature count are free; no gap (a370 game 10: "static condition" gap)');
+row('Omnipresence', () => {
+  for (const n of [6, 5]) {
+    const H = table(['Hill Giant', 'Omnipresence', 'Craw Wurm', 'Serra Angel x6', 'Forest x20']); const g = H.G('me');
+    H.put('me:Omnipresence'); puts(H, 'me', 'Serra Angel', n); const cw = H.put('me:Craw Wurm', 'hand');
+    const c = g.spellCost(cw, 'hand');
+    check(n + ' creatures: Craw Wurm costs ' + (n >= 6 ? 'nothing' : 'its mana cost') + '; no gap', (n >= 6 ? c.mv === 0 && !c.pips.length && !c.generic : c.mv === 6) && !H.skips().length, [c.raw, H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
