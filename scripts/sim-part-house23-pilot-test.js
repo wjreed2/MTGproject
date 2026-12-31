@@ -4799,6 +4799,80 @@ row('an Aura that enchants a creature card in a graveyard is no harm to its host
     for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
   check('cast; the Wurm back on our battlefield', did(r.log, /cast Animate Dead/) && r.H.G('me').you.battlefield.some(o => nm(o) === 'Craw Wurm'), r.log.filter(s => /cast|return|enchant/.test(s)));
 });
+row('a choose-two sweep is weighed by its best two modes, and a mode that would be cast on its own under the gun is chosen: Austere Command into a Craw Wurm and a Grizzly Bears, and with our two Wurms into four and a Bears (mix479 g13)', () => {
+  const run = (ours, theirs) => turn(['Austere Command', 'Plains x8', 'Hill Giant x10', 'Craw Wurm x2'], ['Craw Wurm x4', 'Grizzly Bears', 'Island x8'], (H, g) => {
+    lands(H, 6, 'Plains'); for (let i = 0; i < ours; i++) { const o = H.put('me:Craw Wurm'); o.sick = false; o.tapped = true; }
+    for (let i = 0; i < theirs; i++) H.put('op:Craw Wurm'); H.put('op:Grizzly Bears');
+    g.move(g.you.library.find(o => nm(o) === 'Austere Command'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run(0, 1), b = run(2, 4);
+  const gone = r => !r.H.G('op').you.battlefield.some(o => /^(Craw Wurm|Grizzly Bears)$/.test(nm(o)));
+  check('no creature of ours, a Wurm and a Bears: cast, both modes on creatures', did(a.log, /cast Austere Command/) && gone(a), a.log.filter(s => /cast|choosing|destroy/.test(s)));
+  check('our two Wurms into four and a Bears: cast, every Wurm gone', did(b.log, /cast Austere Command/) && gone(b), b.log.filter(s => /cast|choosing|destroy/.test(s)));
+});
+row('an edict on each player is removal while we have no creature: Innocent Blood cast into a Craw Wurm, held beside our Hill Giant', () => {
+  const run = giant => turn(['Innocent Blood', 'Swamp x8', 'Hill Giant x10'], ['Craw Wurm x2', 'Island x8'], (H, g) => {
+    lands(H, 3, 'Swamp'); if (giant) { const o = H.put('me:Hill Giant'); o.sick = false; } H.put('op:Craw Wurm');
+    g.move(g.you.library.find(o => nm(o) === 'Innocent Blood'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run(false), b = run(true);
+  check('cast with no creature of ours: the Wurm sacrificed', did(a.log, /cast Innocent Blood/) && !a.H.G('op').you.battlefield.some(o => nm(o) === 'Craw Wurm'), a.log.filter(s => /cast|sacrifice/.test(s)));
+  check('held beside our Giant', !did(b.log, /cast Innocent Blood/), b.log.filter(s => /cast/.test(s)));
+});
+row('a tap of all creatures whose words leave out every attacker of ours clears the way: Blinding Light taps the Craw Wurm before our three Savannah Lions attack, held for our colourless Bronze Sables', () => {
+  const run = mine => turn(['Blinding Light', 'Plains x8', 'Hill Giant x10', mine + ' x4'], ['Craw Wurm x2', 'Island x8'], (H, g) => {
+    lands(H, 4, 'Plains'); for (let i = 0; i < 3; i++) { const o = H.put('me:' + mine); o.sick = false; } H.put('op:Craw Wurm');
+    g.move(g.you.library.find(o => nm(o) === 'Blinding Light'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const a = run('Savannah Lions'), b = run('Bronze Sable');
+  check('cast before the Lions attack, the Wurm tapped', did(a.log, /cast Blinding Light/) && a.log.findIndex(s => /cast Blinding Light/.test(s)) < a.log.findIndex(s => /attack with/.test(s)), a.log.filter(s => /cast|tap|attack/.test(s)));
+  check('held for our nonwhite Sables', !did(b.log, /cast Blinding Light/), b.log.filter(s => /cast/.test(s)));
+});
+row('a planeswalker with no ramp role is worth its loyalty abilities, not a stax piece: Vraska, Golgari Queen cast at six mana ahead of a Craw Wurm (mix485 g22)', () => {
+  const r = turn(['Vraska, Golgari Queen', 'Swamp x8', 'Forest x8', 'Craw Wurm x4'], ['Craw Wurm x2', 'Island x8'], (H, g) => {
+    lands(H, 3, 'Swamp'); lands(H, 3, 'Forest'); H.put('op:Craw Wurm');
+    g.move(g.you.library.find(o => nm(o) === 'Vraska, Golgari Queen'), 'hand'); g.move(g.you.library.find(o => nm(o) === 'Craw Wurm'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('Vraska cast ahead of the Wurm', did(r.log, /cast Vraska, Golgari Queen/), r.log.filter(s => /cast/.test(s)));
+});
+row('a play of the cards exiled with a permanent does nothing with none exiled with it: Urianger Augurelt\'s Play Arcanum not activated with nothing exiled with it; with a Hill Giant exiled with it, activated (mix489 g15: five activations, nothing ever exiled)', () => {
+  for (const ex of [false, true]) {
+    const r = turn(['Urianger Augurelt', 'Hill Giant', 'Island x12'], ['Plains x8'], (H, g) => { lands(H, 4, 'Island'); const u = H.put('me:Urianger Augurelt'); u.sick = false; u.enteredTurn = -5;
+      if (ex) { const hg = g.you.library.find(o => nm(o) === 'Hill Giant'); g.move(hg, 'exile'); hg.exiledWith = u; hg.faceDown = true; } });
+    const act = did(r.log, /activate Urianger Augurelt: Play Arcanum/);
+    check(ex ? 'Hill Giant exiled with it: activated' : 'nothing exiled with it: not activated', ex ? act : !act, r.log);
+  }
+});
+row('a choose-one pump of the creature itself ("+1/-1 or -1/+1") is bought only before an attack it makes, never into toughness 0: Endling with open boards pumps, lives and attacks; facing four Craw Wurms, not activated (mix490 g15: Endling and Mairsil, the Pretender pumped after combat; three pumps to 0 on a probe)', () => {
+  for (const walls of [false, true]) {
+    const H = mk({ me: ['Endling', 'Swamp x12'], op: ['Craw Wurm', 'Craw Wurm', 'Plains x8'], op2: ['Craw Wurm', 'Craw Wurm', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Swamp'); const e = H.put('me:Endling'); e.sick = false; e.enteredTurn = -5;
+    if (walls) { H.put('op:Craw Wurm'); H.put('op:Craw Wurm'); H.put('op2:Craw Wurm'); H.put('op2:Craw Wurm'); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, /activate Endling: \{1\}/), alive = g.bf.some(o => nm(o) === 'Endling');
+    check(walls ? 'four Craw Wurms: not activated' : 'open boards: pumped, alive, attacking', walls ? !act && alive : act && alive && did(log, /attack with Endling/), log);
+  }
+});
+row('exiling our own top card is worth a card when the source plays cards exiled with it: Urianger Augurelt\'s Draw Arcanum and Kayla\'s Music Box activated with nothing exiled with them, the card exiled with them (mix489 g15: Draw Arcanum never activated, Play Arcanum never had a card)', () => {
+  for (const kay of [false, true]) {
+    const name = kay ? 'Kayla\'s Music Box' : 'Urianger Augurelt';
+    let src = null;
+    const r = turn([name, kay ? 'Plains x12' : 'Island x12'], ['Plains x8'], (H, g) => { lands(H, 4, kay ? 'Plains' : 'Island'); src = H.put('me:' + name); src.sick = false; src.enteredTurn = -5; });
+    const act = did(r.log, kay ? /activate Kayla's Music Box: \{W\}, \{T\}: Look at the top card/ : /activate Urianger Augurelt: Draw Arcanum/);
+    check(name + ': activated', act, r.log);
+    check(name + ': a card exiled with it', r.g.you.exile.some(o => o.exiledWith === src), r.log);
+  }
+});
+row('a discard of our own hand, then "if you do, draw", with no card in hand does nothing: Gristle Glutton not activated (its blight cost for nothing) with an empty hand, activated with a card to pitch (u mix428 g7)', () => {
+  for (const hand of [false, true]) {
+    const { log } = turn(['Gristle Glutton', 'Hill Giant', 'Mountain'], ['Plains x8'], (H, g) => { H.put('me:Mountain'); H.put('me:Gristle Glutton').sick = false;
+      for (const o of g.you.library.slice()) if (o.def.name === 'Mountain' || (!hand && o.def.name === 'Hill Giant')) g.move(o, 'exile'); if (hand) g.move(g.you.library.find(o => o.def.name === 'Hill Giant'), 'hand'); });
+    check(hand ? 'activated with Hill Giant in hand' : 'not activated with an empty hand', did(log, /activate Gristle Glutton/) === hand, log.filter(s => /activate|cast/.test(s)));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
