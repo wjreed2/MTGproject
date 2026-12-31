@@ -316,7 +316,7 @@ function pickModes(g, e, ctx) {
     const tp = [].concat(...e.modes.options.map(o => [].concat(o))).map(x => ctx && ctx.tpPick && ctx.tpPick.get(x)).find(p => p && p.opp);
     const ch = tp && !tp.opp.dead && tp.opp.game && !tp.opp.game.eliminated && playerLegal(g, tp, ctx.src) ? tp.opp.game : null;
     const n = F.quantity(g, [].concat(e.modes.options[0])[0].n, ctx, 1) || 1;
-    const yes = !!(ch && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, g), n, ctx));
+    const yes = !!(ch && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, g), n, ctx, [].concat(e.modes.options[1] || [])));   // (the other mode: what refusing costs)
     g.note(`    ${ch ? ch.name : 'no opponent'} ${yes ? 'lets' : 'does not let'} ${g.name} ${rd.mayWords.replace(/^have you /, '')}`);
     if (yes && ctx) ctx.mayAsked = ctx.punisherYes = [].concat(e.modes.options[0])[0];   // (the chosen mode's own "may" is this choice: effects.js mayDraw; punisherYes: not a generic run-list ask)
     return [yes ? 0 : 1];

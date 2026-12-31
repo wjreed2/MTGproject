@@ -8315,7 +8315,16 @@ function makePilot(options) {
     chooseDrawCount(g, max, ctx) { let k = max; while (k > 0 && this.declineDraw(g, k)) k--; return k; },
     /** "You may have target opponent draw a card. If you do, …" / "Target opponent may have you draw": let `seat` draw n? The AI
      * lets another player draw only when its own ability needs it (the "if you do" after it); an opponent's offer is refused. */
-    letOppDraw(g, seat, n, ctx) { return seat === g; },
+    letOppDraw(g, seat, n, ctx, alt) {
+      if (seat === g) return true;
+      // (twin-a1 a699 g19, an opponent's Combustible Gearhulk at 3 life: "target opponent may have you draw three cards. If the player
+      // doesn't, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards",
+      // refused, 10 damage, dead): the draw is let through when the other mode's damage or life loss to us takes all our life (an
+      // amount only known as it resolves: once we are at 10 or less)
+      let hurt = 0, unknown = false;
+      for (const x of alt || []) if (x && (x.op === 'damage' || x.op === 'lose_life') && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { if (x.n && x.n.kind === 'fixed') hurt += x.n.value || 0; else unknown = true; }
+      return (hurt > 0 && hurt >= g.you.life) || (unknown && g.you.life <= 10);
+    },
     declineDraw(g, n) {
       // (mix192 g27, Seshiro the Anointed at 2 life: "Whenever a Snake you control deals combat damage to a player, you may draw a card"
       // under an opponent's Scrawling Crawler, "Whenever an opponent draws a card, that player loses 1 life"): an optional draw whose

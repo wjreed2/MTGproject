@@ -2001,5 +2001,17 @@ row("Lantern Bearer // Lanterns' Lift", () => {
   }
 });
 
+console.log('A punisher\'s "may have you draw" is let through when the other mode\'s damage to us could take all our life (a699 game 19: an opponent\'s Combustible Gearhulk refused at 3 life, 10 damage, dead)');
+row('Combustible Gearhulk', () => {
+  for (const life of [3, 30]) {
+    const H = table(['Grizzly Bears', 'Combustible Gearhulk', 'Mountain x8', 'Hill Giant x3'], ['Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+    g.you.library.slice().forEach(x => { if (x.def.name === 'Hill Giant') { g.you.library.splice(g.you.library.indexOf(x), 1); g.you.library.unshift(x); } });
+    o.you.life = life;
+    H.cast('me:Combustible Gearhulk', { pool: ['R','R','C','C','C','C'] });
+    const lets = H.log(/./, 99999).some(s => /\blets me draw/.test(s));
+    check(`at ${life} life: the draw ${life <= 10 ? 'let through, alive' : 'refused'}`, life <= 10 ? lets && o.you.life === life : !lets, [life, o.you.life, H.log(/let|draw|damage/, 5)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
