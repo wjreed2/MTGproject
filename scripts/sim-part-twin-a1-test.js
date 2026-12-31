@@ -2364,6 +2364,28 @@ row('Demonic Pact', () => {
   }
 });
 
+console.log('An enters trigger dealing X to each player is not brought in at X or less life (a909 game 27: Electroduplicate copied Themberchaud at 8 life with 8 Mountains and its own trigger killed it)');
+row('Themberchaud', () => {
+  for (const life of [8, 20]) {
+    const { log } = turn(['Electroduplicate', 'Themberchaud', 'Craw Wurm x20'], ['Grizzly Bears', 'Hill Giant x20'], (H, g) => {
+      puts(H, 'me', 'Mountain', 8); H.put('me:Themberchaud', 'battlefield'); H.put('me:Electroduplicate', 'hand'); H.put('op:Grizzly Bears', 'battlefield');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Electroduplicate/.test(l));
+    if (life > 8) check('20 life: Electroduplicate copies it', cast, log);
+    else check('8 life, 8 Mountains: Electroduplicate held', !cast, log);
+  }
+  for (const life of [7, 20]) {
+    const { log } = turn(['Themberchaud', 'Craw Wurm x20'], ['Grizzly Bears', 'Hill Giant x20'], (H, g) => {
+      puts(H, 'me', 'Mountain', 7); H.put('me:Themberchaud', 'hand'); H.put('op:Grizzly Bears', 'battlefield');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Themberchaud/.test(l));
+    if (life > 7) check('20 life: cast', cast, log);
+    else check('7 life, 7 Mountains: held', !cast, log);
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

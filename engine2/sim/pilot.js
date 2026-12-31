@@ -3277,6 +3277,21 @@ function makePilot(options) {
           const burns = es.some(e => { if (!e || e.op !== 'damage' || !e.target || !e.target.object || !e.target.object.all || !(e.target.object.types || []).includes('creature')) return false;
             try { if (F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null, text: null }), keep, obj) === false) return false; const q = F.quantity(g, e.n, { src: obj, announcing: true }, 0); return Number.isFinite(q) && q >= left; } catch (_) { return false; } });
           if (burns && !h.hasKw(keep, 'indestructible')) return true; } } }
+    // (tw a909 game 27: Electroduplicate copied Themberchaud, "When Themberchaud enters, he deals X damage to each other creature without
+    // flying and each player, where X is the number of Mountains you control", at 8 life with 8 Mountains; cast itself the same): the
+    // damage to each player of its own enters trigger as large as our life, unless every opponent dies of it too — for a spell that
+    // copies a creature of ours, when every creature it could copy does that
+    { const eachEtb = (cd, src) => { let n = 0; for (const r of (cd && cd.triggers) || []) { const t = r && r.a && r.a.trigger;
+          if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || t.subject.types || t.condition || /\bmay\b/i.test(String(r.a.text || ''))) continue;
+          for (const x of r.a.effects || []) { if (!x || x.op !== 'damage' || x.condition || !x.target || x.target.who !== 'each_player' || x.target.object || !x.n) continue;
+            if (x.n.kind === 'fixed') n += +x.n.value || 0;
+            else if (x.n.kind === 'count') { const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src, phantom: true }, 0); n += Number.isFinite(v) ? v : 0; } catch (_) { /* unknown */ } finally { g.skip = s0; } } } }
+        return n; };
+      const kills = n => n > 0 && n >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= n));
+      if (d.isPermanent && kills(eachEtb(d, obj))) return true;
+      if (!d.isPermanent) { const cl = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.op === 'clone' && x.target && x.target.n_targets && x.target.object && x.target.object.controller === 'you');
+        if (cl) { let cands = []; try { cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, cl.target.object, o, obj)); } catch (_) { cands = []; }
+          if (cands.length && cands.every(o => kills(eachEtb(o.def, o)))) return true; } } }
     // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
     // with an unconditional fixed loss of ours as large as our life
     if (d.isPermanent) {
