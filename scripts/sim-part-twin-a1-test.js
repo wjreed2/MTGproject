@@ -2376,6 +2376,17 @@ row('Shamanic Revelation', () => {
   }
 });
 
+console.log('Storm copies of a 1-damage spell spread past a creature the spell already kills (a895 game 31: Scattershot and both copies aimed at Wharf Infiltrator, two fizzled)');
+row('Scattershot', () => {
+  const { H, log } = turn(['Scattershot', 'Ornithopter', 'Memnite', 'Craw Wurm x20'], ['Wharf Infiltrator', "Sythis, Harvest's Hand", 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('op:Wharf Infiltrator'); H.put("op:Sythis, Harvest's Hand");
+    for (const n of ['Ornithopter', 'Memnite', 'Scattershot']) H.put('me:' + n, 'hand');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('cast with storm 2', log.some(l => /copy Scattershot ×2/.test(l)), log);
+  check('no copy fizzles: the Infiltrator and Sythis both die', !log.some(l => /fizzles/.test(l)) && !H.bf('op').some(n => /Wharf Infiltrator|Sythis/.test(n)), [log, H.bf('op')]);
+});
+
 console.log('"Destroy any number of target planeswalkers" with no planeswalker anywhere is not cast (a895 game 6: The Elderspell cast with none: "no planeswalker of yours to choose")');
 row('The Elderspell', () => {
   for (const pw of [false, true]) {

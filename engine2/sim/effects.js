@@ -24181,6 +24181,14 @@ function aimFits(g, a, o, src) {
  * chosen with the targets, at least 1 each (ctx.dmgSplit). Returns [{ pick, n? }] still legal on resolution, or null while
  * announcing.
  */
+// the fixed damage our own spells and abilities on the stack aim at creature o (their targets picked)
+function stackDmgOn(g, o) {
+  let n = 0;
+  for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
+    if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
+    for (const e of it.effs || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && !(e.target && e.target.object && e.target.object.all)) n += +e.n.value || 0; }
+  return n;
+}
 function dmgAims(g, e, rd, ctx, srcs) {
   const a = rd.aim, T = g.table, src = srcs[0] || ctx.src;
   const x = ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0;
@@ -24254,11 +24262,16 @@ function dmgAims(g, e, rd, ctx, srcs) {
     // permanents only: the AI takes what this much damage kills (chooseEnemyTargets); the person is asked
     const legal = () => permCands().filter(o => (o.home || g) !== g || a.filter && a.filter.controller === 'you');
     const per = amount != null ? amount : rd.prevAll && srcs.length > 1 ? srcs.reduce((t, o) => t + (dmgAmount(g, e, rd, ctx, o) || 0), 0) : dmgAmount(g, e, rd, ctx, src);   // T258: "they each deal": all of theirs
-    const lethal = o => { const h = o.home || g; if (per == null) return true; if (h.isCreature(o)) return h.chars(o).toughness - (o.damage || 0) <= per || (!!src && g.srcKw(src).has('deathtouch') && per > 0); return ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) <= per; };
-    const cands = legal().filter(lethal);
+    // tw a895 game 31 (Scattershot's two storm copies both aimed at the Wharf Infiltrator the spell already killed, both fizzling, with
+    // Sythis, Harvest's Hand a 1/2 there): the damage our own spells and abilities on the stack already aim at a creature counts toward
+    // it; one they already kill is the AI's last pick
+    const pend = o => (g.isHuman || !T || !(o.home || g).isCreature(o) ? 0 : stackDmgOn(g, o));
+    const lethal = o => { const h = o.home || g; if (per == null) return true; if (h.isCreature(o)) return h.chars(o).toughness - (o.damage || 0) - pend(o) <= per || (!!src && g.srcKw(src).has('deathtouch') && per > 0); return ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) <= per; };
+    const doomed = o => { const h = o.home || g; return pend(o) > 0 && h.isCreature(o) && !h.hasKw(o, 'indestructible') && h.chars(o).toughness - (o.damage || 0) - pend(o) <= 0; };
+    const cands0 = legal().filter(lethal), cands = cands0.some(o => !doomed(o)) ? cands0.filter(o => !doomed(o)) : cands0.filter(o => !doomed(o) || !legal().some(x => !doomed(x)));
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
     // (e3 Twinstrike: "each of two target creatures" needs two (min): the AI fills the rest from the other legal ones, the strongest first)
-    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }
+    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => (doomed(x) ? 1 : 0) - (doomed(y) ? 1 : 0)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }
   } else if (g.pilot.chooseDamageTargets) {
     // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
     // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target
