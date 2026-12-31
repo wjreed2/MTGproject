@@ -2351,5 +2351,17 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('A defeated Siege whose free cast an opponent\'s tax makes cost mana we lack stays in exile, no gap (a835 game 63: Invasion of Ikoria under Grand Arbiter Augustin IV)');
+row('Invasion of Ikoria // Zilortha, Apex of Ikoria', () => {
+  for (const mana of [0, 1]) {
+    const H = table(['Invasion of Ikoria // Zilortha, Apex of Ikoria', 'Forest x20'], ['Grand Arbiter Augustin IV', 'Plains x8']); const g = H.G('me');
+    H.put('op:Grand Arbiter Augustin IV'); if (mana) H.put('me:Forest');
+    const o = H.put('me:Invasion of Ikoria // Zilortha, Apex of Ikoria'); o.counters = { defense: 0 }; H.settle();
+    const bf = H.bf('me').some(n => /Zilortha, Apex/.test(n));
+    if (mana) check('a Forest open: Zilortha cast for the {1} tax', bf && H.skips().length === 0, [H.bf('me'), H.skips()]);
+    else check('no mana: Zilortha stays in exile, no gap', !bf && H.z('me', 'exile').some(n => /Ikoria/.test(n)) && H.skips().length === 0, [H.z('me', 'exile'), H.skips(), H.log(/Zilortha|Ikoria/, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

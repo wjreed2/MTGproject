@@ -4343,7 +4343,12 @@ class Game {
       if (o.zone !== 'exile' || !o.def.backDef) return;
       const front = o.def; o.def = front.backDef;
       let info = null; try { info = this.castable(o, 'free'); } finally { o.def = front; }
-      if (!info) { this.skip(front.name, 'a defeated Siege: its back face could not be cast'); return; }
+      // (a835 game 63: Zilortha, Apex of Ikoria under an opponent's Grand Arbiter Augustin IV, "Spells your opponents cast cost {1} more",
+      // with no mana open in its own combat: a cost increase applies to a cast without paying the mana cost too, 601.2f): a tax that
+      // can't be paid is no gap; the card stays in exile
+      if (!info) { let sc = null; o.def = front.backDef; try { sc = this.spellCost ? this.spellCost(o, 'free') : null; } catch (_) { sc = null; } finally { o.def = front; }
+        if (sc && ((sc.generic || 0) > 0 || (sc.pips || []).length)) { this.note(`    ${front.backDef.name} would cost ${sc.generic ? '{' + sc.generic + '}' : ''}${(sc.pips || []).map(p => '{' + p + '}').join('')} to cast, which can't be paid: it stays in exile`); return; }
+        this.skip(front.name, 'a defeated Siege: its back face could not be cast'); return; }
       if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `cast ${front.backDef.name} (${front.name} transformed) without paying its mana cost`)) return;
       info.transformed = true; this.cast(o, info);
     } });
