@@ -7703,6 +7703,15 @@ function makePilot(options) {
       });
       return best ? { way: best.way, obj: best.obj } : null;
     },
+    /** a821 game 63 (Corpse Connoisseur's "you may search your library for a creature card, put that card into your graveyard" at 2
+     *  life under an opponent's Bloodchief Ascension, 2 life a card): an optional search of our own library (effects.js search_library
+     *  rd.may) whose known tolls take all our life (the opponents' search triggers, searchToll; the card it puts into our graveyard,
+     *  gyToll) is declined. True: decline. */
+    declineSearch(g, e, rd, ctx) {
+      if (!g.table || lossMoot(g) || !rd || (rd.whose && rd.whose !== 'you')) return false;
+      let t = 0; try { t = searchToll(g) + (rd.to === 'graveyard' ? gyToll(g) : 0); } catch (_) { t = 0; }
+      return t > 0 && t >= g.you.life;
+    },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
       // T19: and when 2 life would kill it, the least valuable permanent rather than losing the game
@@ -8485,6 +8494,11 @@ function makePilot(options) {
         const lifeO = p => (p.opp.game ? p.opp.game.you.life : p.opp.life || 0), top = opps.slice().sort((a, b) => lifeO(b) - lifeO(a))[0];
         return self.length && top && lifeO(top) > g.you.life ? [self[0], top] : [];
       }   // P46: "any number of target players each mill …" (T75: and discard; T71: lose life, exile): the opponents
+      // (a821 game 74: Parker Luck's "two target players each reveal the top card of their library. They each lose life equal to the
+      // mana value of the card revealed by the other player" aimed at itself on 3 life, a 3 revealed: dead): when a later effect of the
+      // same ability makes the chosen players lose an unknown amount of life and we are on 10 or less, the opponents fill the targets
+      if (self.length && opps.length >= Math.max(1, min) && g.you.life <= 10) { const effs = (((ctx && (ctx.triggerRec || ctx.rec)) || {}).a || {}).effects || [];
+        if (effs.some(x => x && x.op === 'lose_life' && !x.condition && x.target && x.target.who === 'target_player' && x.n && x.n.kind !== 'fixed')) return opps.slice(0, max); }
       const out = self.slice(0, Math.min(1, max));
       for (const p of opps) if (out.length < min) out.push(p);
       return out.slice(0, max);

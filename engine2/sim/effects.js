@@ -10224,7 +10224,7 @@ const OPS = {
       if (rd.may && !(ctx.mayAsked === e && who === g)) {   // T226: runList already asked this "you may search" (OPT.askedByRun): not again
         const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
         // no chooser: a seat already rich in lands lets a land go by (the tempting offer's restraint)
-        const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, ask) : !((rd.whose === 'opps' || rd.whose === 'each') && rd.to === 'battlefield' && rd.find.alts && rd.find.alts.every(x => x.types.includes('land')) && who.bf.filter(o => o.def.isLand).length >= 9);
+        const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, ask) : (lib === who && who.pilot.declineSearch && who.pilot.declineSearch(who, e, rd, ctx)) ? false : !((rd.whose === 'opps' || rd.whose === 'each') && rd.to === 'battlefield' && rd.find.alts && rd.find.alts.every(x => x.types.includes('land')) && who.bf.filter(o => o.def.isLand).length >= 9);
         if (!yes) { g.note(`    ${who.name} doesn't search`); continue; }
       }
       searchers++; ctx.searched = true;

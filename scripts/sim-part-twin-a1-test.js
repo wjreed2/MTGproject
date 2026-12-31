@@ -2200,5 +2200,29 @@ row("Sarkhan's Unsealing", () => {
   }
 });
 
+console.log('An optional search that puts the card into our graveyard is declined when an opponent\'s graveyard toll would kill us (a821 game 63: Corpse Connoisseur at 2 life into Bloodchief Ascension)');
+row('Corpse Connoisseur', () => {
+  for (const life of [2, 20]) {
+    const H = table(['Corpse Connoisseur', 'Hill Giant', 'Swamp x20'], ['Bloodchief Ascension', 'Plains x8']); const g = H.G('me');
+    H.put('op:Bloodchief Ascension'); const ba = H.ref('op:Bloodchief Ascension').o; ba.counters = Object.assign({}, ba.counters, { quest: 3 });
+    g.you.life = life; H.settle();
+    H.cast('me:Corpse Connoisseur', { pool: ['B', 'B', 'B', 'B', 'B'] }); H.settle();
+    const gy = H.z('me', 'graveyard').includes('Hill Giant');
+    check('at ' + life + ' life: ' + (life === 2 ? 'no search, we live' : 'Hill Giant searched into the graveyard'), life === 2 ? !gy && g.you.life > 0 : gy, [gy, g.you.life, H.log(/Connoisseur|search|life/i, 6)]);
+  }
+});
+
+console.log('Two target players who lose an unknown amount of life are the opponents when we are low (a821 game 74: Parker Luck aimed at its controller on 3 life, dead)');
+row('Parker Luck', () => {
+  for (const life of [3, 40]) {
+    const H = table(['Parker Luck', 'Hill Giant', 'Island x20'], ['Craw Wurm', 'Plains x8'], ['Craw Wurm', 'Plains x8']); const g = H.G('me');
+    H.put('me:Parker Luck'); g.you.life = life;
+    H.turn('me', { main1: () => { for (const s of ['op', 'op2']) { const h = H.G(s), c = h.you.library.find(o => o.def.name === 'Craw Wurm'); h.you.library.splice(h.you.library.indexOf(c), 1); h.you.library.unshift(c); } } });
+    const hit = ['op', 'op2'].filter(s => H.z(s, 'hand').includes('Craw Wurm'));
+    if (life === 3) check('at 3 life: both opponents targeted, we live', hit.length === 2 && g.you.life === 3, [hit, H.life()]);
+    else check('at 40 life: itself and one opponent, as before', hit.length === 1 && g.you.life === 34, [hit, H.life()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
