@@ -5942,7 +5942,7 @@ function makePilot(options) {
       const edictHits = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && (x.target.who === 'each_opponent' || x.target.who === 'target_opponent') && x.target.object && (!x.n || x.n.kind === 'fixed'))) return 0;
         // (a311 game 53, Riveteers Charm: "… sacrifices a creature or planeswalker they control with the greatest mana value among creatures
         // and planeswalkers they control": the words are the choice, not a filter, read as one they were a gap; with any of that kind it hits)
-        const t0 = xs[0].target.object.text, choice = /\bwith the (?:greatest|highest|least|lowest) (?:mana value|power|toughness)\b/i.test(String(t0 || ''));
+        const t0 = xs[0].target.object.text, choice = /(?:^|\bwith )the (?:greatest|highest|least|lowest) (?:mana value|power|toughness)\b/i.test(String(t0 || ''));   // (a359 g8, Gix's Command: the data's words begin at "the greatest power")
         const f = Object.assign({}, xs[0].target.object, { controller: null }, choice ? { text: null } : {}); return g.livingOpps().filter(p => p.game.bf.some(c => { try { return c.zone === 'battlefield' && !c.phasedOut && F.matches(p.game, f, c, ctx && ctx.src); } catch (_) { return true; } })).length; };
       // (r1 replay of a307 game 75: Cathartic Pyre's "Discard up to two cards, then draw that many cards" chosen on turn 2 with a hand of
       // lands and spells it would keep: nothing discarded, nothing drawn): a loot of "up to" cards with no card it would give up

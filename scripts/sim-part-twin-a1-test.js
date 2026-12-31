@@ -1515,5 +1515,13 @@ row('Robot Domination', () => {
   check("beside Ashnod's Altar and Hill Giant: the pilot's turn records no gap", r.H.skips().length === 0, r.H.skips());
   check('a creature dying, one discarded, one milled: three triggers, 3 life lost, three Robot Villains, no gap', l0 - g.you.life === 3 && H.bf('me').filter(n => /Robot Villain/.test(n)).length === 3 && H.skips().length === 0, [l0 - g.you.life, H.bf('me'), H.skips()]);
 });
+console.log('An edict mode whose words begin at "the greatest power among creatures they control" is the choice, not a filter (a359 game 8: Gix\'s Command, a "filter" gap as its modes were weighed)');
+row("Gix's Command", () => {
+  const H = table(["Gix's Command", 'Swamp x10'], ['Hill Giant', 'Savannah Lions', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.put('op:Hill Giant'); H.put('op:Savannah Lions');
+  H.cast("me:Gix's Command");
+  check('modes weighed with no gap', H.skips().length === 0, [H.skips(), H.log(/Gix|mode|sacrific/, 8)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
