@@ -2757,7 +2757,10 @@ function makePilot(options) {
           // (mix190 g41, Valgavoth cast free off its own Knowledge Pool at 7 life beside its own Roiling Vortex, "if no mana was spent to
           // cast that spell, this enchantment deals 5 damage to that player", and Tokka & Rahzar): a free cast, or a spell costing {0}
           if (t.condition && /^if no mana was spent to cast (?:that spell|it)$/i.test(String(t.condition.text || '').trim())) { let sj = true; try { sj = castSubOk(h, r, o, obj, g); } catch (_) { sj = true; }
-            const zero = !!obj.def.cost && (+obj.def.mv || 0) === 0 && !obj.def.cost.x; ok = sj && (freeCastNow || zero); }
+            // (a353 g24, Surgical Skullbomb cast at 2 life for {0} under its own Etherium Sculptor, "Artifact spells you cast cost {1} less",
+            // into an opponent's Roiling Vortex): a cast whose cost the reductions take to nothing spends no mana either
+            const cut0 = () => { if (obj.zone !== 'hand' || !g.spellCost) return false; let c = null; try { c = g.spellCost(obj, 'hand'); } catch (_) { c = null; } return !!c && !c.x && (c.generic || 0) === 0 && !(c.pips || []).length; };
+            const zero = (!!obj.def.cost && (+obj.def.mv || 0) === 0 && !obj.def.cost.x) || cut0(); ok = sj && (freeCastNow || zero); }
           // (house39, Beast Within at 2 life into Shadow in the Warp: "their first noncreature spell each turn"): words the cast reader
           // reads (rd.nth), judged by its spellFits (a first spell of that kind counted whether or not one was cast before)
           if (!ok && t.subject && t.subject.text) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table && rc.nth.n === 1) ok = !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F); } catch (_) { /* as F.matches said */ } }

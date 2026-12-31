@@ -1485,5 +1485,14 @@ row('Strefan, Maurer Progenitor', () => {
     check(`${life} life: Champion of Dusk ${put ? 'put in' : 'kept in hand'}`, put === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Strefan|Champion|put/.test(s)).slice(0, 8)]);
   }
 });
+console.log('A cast whose cost reductions leave nothing to pay is a cast with no mana spent (a353 game 24: Surgical Skullbomb for {0} beside Etherium Sculptor at 2 life into Roiling Vortex)');
+row('Surgical Skullbomb', () => {
+  for (const life of [5, 6]) {
+    const { g, log } = turn(['Grizzly Bears', 'Surgical Skullbomb', 'Etherium Sculptor', 'Island x8', 'Hill Giant', 'Craw Wurm'], ['Roiling Vortex', 'Plains x8'], (H, g) => {
+      H.put('me:Etherium Sculptor'); H.put('me:Surgical Skullbomb', 'hand'); H.put('op:Roiling Vortex'); g.you.life = life;
+    });
+    check(`${life} life (1 to the Vortex's upkeep): Skullbomb held`, !log.some(s => /cast Surgical Skullbomb/.test(s)) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|Vortex/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
