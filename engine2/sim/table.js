@@ -81,6 +81,8 @@ function protHits(g, w, from, fc, obj) {
   // T190 (Emrakul, the World Anew): "from spells" — a spell on the stack (its damage, its targets; an ability is not a spell);
   // "from permanents that were cast this turn" — a permanent that entered from the stack this turn (its wasCast, enteredTid)
   if (w === 'spells') return from.zone === 'stack';
+  // a669 (Emrakul, the Aeons Torn: "protection from spells that are one or more colors"): a coloured spell on the stack
+  if (/^spells that are one or more colou?rs$/.test(w)) return from.zone === 'stack' && (fc || []).length > 0;
   // T326 day B (Geyadrone Dihada): "from permanents with corruption counters on them": a permanent source with that counter now
   { const pc = /^permanents with ([a-z+\/0-9-]+) counters on them$/.exec(w); if (pc) return from.zone === 'battlefield' && ((from.counters || {})[pc[1]] || 0) > 0; }
   if (/^permanents that were cast this turn$/.test(w)) { const fh = (from.home || g); return from.zone === 'battlefield' && !!from.wasCast && from.enteredTid === (fh.table ? fh.table.turnId() : fh.turnKey); }

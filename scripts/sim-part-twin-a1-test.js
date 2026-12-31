@@ -1949,5 +1949,12 @@ row("Garruk's Uprising", () => {
     check(`at ${life} life: ${life === 1 ? 'held' : 'cast'}`, life === 1 ? !cast && g.you.life === 1 : cast, [life, g.you.life, cast]);
   }
 });
+console.log('"Protection from spells that are one or more colors" is read: a coloured spell can\'t target it (a669: Emrakul, the Aeons Torn, a "keyword: protection (wording not read)" gap)');
+row('Emrakul, the Aeons Torn', () => {
+  const H = table(['Hill Giant', 'Lightning Bolt', 'Mountain x8'], ['Emrakul, the Aeons Torn', 'Plains x8']);
+  const e = H.put('op:Emrakul, the Aeons Torn'); H.cast('me:Lightning Bolt', { aim: e });
+  const gap = H.skips().filter(s => /protection/.test(s));
+  check('no protection gap; Emrakul not dealt damage', !gap.length && !(e.damage > 0) && !H.log(/./, 99999).some(s => /3 damage to op's Emrakul/.test(s)), [gap, e.damage, H.log(/Bolt|Emrakul/, 5)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
