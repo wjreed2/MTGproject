@@ -2233,5 +2233,17 @@ row('Divest', () => {
   check('Divest makes the opponent holding Hill Giant discard it', H.z('op2', 'graveyard').includes('Hill Giant'), [H.z('op2', 'hand'), H.z('op2', 'graveyard'), H.log(/Divest|reveal|discard/i, 5)]);
 });
 
+console.log('A permanent that phases out when a spell targets it is not what our spell aims at (a831 game 8: Unsubstantiate at King of the Oathbreakers, fizzled)');
+row('King of the Oathbreakers', () => {
+  for (const other of [true, false]) {
+    const { H, log } = turn(['Unsubstantiate', 'Island x20'], ['King of the Oathbreakers', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 3); H.put('me:Unsubstantiate', 'hand'); H.put('op:King of the Oathbreakers'); if (other) H.put('op2:Hill Giant');
+    }, ['Hill Giant', 'Plains x8']);
+    const fz = log.some(l => /fizzles/.test(l)), cast = log.some(l => /cast Unsubstantiate/.test(l));
+    if (other) check('with Hill Giant out: Unsubstantiate goes at Hill Giant, no fizzle', !fz && H.z('op2', 'hand').includes('Hill Giant'), [log.filter(l => /Unsub|target|phase|fizz/.test(l))]);
+    else check('King alone: Unsubstantiate not cast at it', !fz && !log.some(l => /targeting .*King of the Oathbreakers/.test(l)), [cast, log.filter(l => /Unsub|target|phase|fizz/.test(l))]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

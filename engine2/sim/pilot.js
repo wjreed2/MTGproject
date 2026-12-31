@@ -3726,6 +3726,20 @@ function makePilot(options) {
         if (hit) for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that' || e.rd.who === 'that_player')) n += +e.n.value || 0; } }
     return n;
   };
+  // (a831 game 8, Unsubstantiate at King of the Oathbreakers, "Whenever King of the Oathbreakers or another Spirit you control becomes the
+  // target of a spell, it phases out": fizzled): an opponent's permanent that one of its controller's becomes-target triggers phases out
+  // (or bounces, or blinks) the moment our spell or ability `sp` aims at it, so it dodges what we aim
+  const aimDodge = (g, o, sp, isSpell) => {
+    const TBT = require('./read/trigger_becomes_target'), h = o.home; if (!h || h === g) return false;
+    const spell = sp && (isSpell || (g.casting && g.casting.obj === sp) || (sp.def && !sp.def.isPermanent && sp.zone !== 'battlefield')) ? sp : null, entry = { spell, ability: spell ? null : 'activated', caster: g, copy: false, aimed: [o] };
+    const evt = Object.assign({ obj: o, player: null, controller: 'opp', entry, log: [entry] }, entry);
+    for (const s of h.bf) { if (s.phasedOut || s.neutered) continue;
+      for (const r of s.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'becomes_target' || r.keyword || t.condition) continue;
+        const es = r.a.effects || []; if (!es.length || !es.every(e => e && e.op === 'phase_out' && !e.condition)) continue;
+        let hit = false; try { const rd = TBT.read(r, s.def); hit = !!rd && !rd.unread && TBT.fits(h, rd, evt, s, F); } catch (_) { hit = false; }
+        if (hit) return true; } }
+    return false;
+  };
   const exilesIn = es => (es || []).some(e => e && e.op === 'exile' && !e.condition && e.target && !['hand', 'library', 'stack'].includes((e.target.object || {}).zone));
   const exilesNow = d => { if (!d) return false; const ex = exilesIn;
     if (!d.isPermanent) return ex(spellEffects(d));
@@ -8721,6 +8735,11 @@ function makePilot(options) {
       // triggers would take our life is not aimed at
       if (!lossMoot(g)) { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj);
         cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') || aimBlow(g, o, sp) < g.you.life); }
+      // (a831 game 8: Unsubstantiate at King of the Oathbreakers, which phased out and the spell fizzled): an opponent's permanent that
+      // phases out as our spell or ability aims at it (aimDodge) is passed over while there is another
+      if (!g.isHuman && g.table) { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj);
+        const dodge = o => !!(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') && aimDodge(g, o, sp);
+        if (cands.some(dodge)) { const rest = cands.filter(o => !dodge(o)); cands = rest; } }
       const want = g.wantTarget                                // cast at instant speed with one thing in mind
         || (op === 'tap' && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker)
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
