@@ -1756,6 +1756,16 @@ function makePilot(options) {
       // (tw a891 game 19: Fabricate, "Search your library for an artifact card", cast after Skyship Weatherlight exiled every artifact
       // from the library: its filter also names the zone searched)
       if (ks.length && ks.every(k => k === 'types' || k === 'sub' || k === 'super' || (k === 'zone' && f.zone === 'library')) && !g.you.library.some(c => { try { return F.matches(g, f, c, ctx && ctx.src) !== false; } catch (_) { return true; } })) return true; }
+    // tw a891 game 28 (Summoner's Pact, "Search your library for a green creature card", cast with no creature left in the library; its
+    // card data names no object, the words do): the words' kinds of card (read/search_library.js find.alts), none in our library; the
+    // card's own reveal and its pact payment ride on that search
+    if (e.op === 'search_library' && e.target && e.target.who === 'you' && !e.target.object && !e.condition && g.you && g.you.library.length) {
+      let rd = null; try { rd = e.rd && e.rd.form ? e.rd : require('./read/search_library').read(e, null, null); } catch (_) { rd = null; }
+      const RSL = require('./read/search_library');
+      if (rd && rd.form === 'search' && !rd.may && Array.isArray(rd.zones) && rd.zones.length === 1 && rd.zones[0] === 'library' && rd.whose === 'you' && rd.find && Object.keys(rd.find).every(k => k === 'alts') && (rd.find.alts || []).length
+        && !g.you.library.some(c => { try { return RSL.fits(rd.find, c.def, {}); } catch (_) { return true; } })) return true; }
+    if (prevDead && e.op === 'reveal' && !e.text && e.target && e.target.who === 'you') return true;
+    if (prevDead && e.op === 'branch' && e.condition && /^at the beginning of your next upkeep, pay [^.]*\. if you don't, you lose the game\.?$/i.test(String(e.condition.text || '').trim())) return true;
     if (prevDead && e.op === 'branch' && e.condition && /^if (?:it's|it is|that card is|you put|you do)\b/i.test(String(e.condition.text || '').trim())) return true;
     // (a404 g100, Painful Truths cast for nothing from hand under Yusri, Fortune's Flame's five won flips: "Converge — You draw X cards and
     // lose X life, where X is the number of colors of mana spent to cast this spell"): a count of the mana spent on a cast that spends none

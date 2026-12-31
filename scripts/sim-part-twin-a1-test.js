@@ -2351,6 +2351,20 @@ row('Last One Standing', () => {
     check('at ' + life + ' life: no filter gap', !H.skips().some(s => /Last One Standing/.test(s)), H.skips());
   }
 });
+console.log('A search for a kind of card the words name and our library lacks is not cast (a891 game 28: Summoner\'s Pact cast with no creature left in the library, "finds nothing")');
+row("Summoner's Pact", () => {
+  for (const wurm of [false, true]) {
+    const { H, log } = turn(["Summoner's Pact", 'Craw Wurm', 'Opt x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 4); H.put("me:Summoner's Pact", 'hand');
+      g.you.library.filter(o => o.def.isLand || (!wurm && o.def.name === 'Craw Wurm')).forEach(o => g.move(o, 'exile'));
+      const w = g.you.library.find(o => o.def.name === 'Craw Wurm'); if (w) { g.you.library.splice(g.you.library.indexOf(w), 1); g.you.library.push(w); }
+    });
+    const cast = log.some(l => /cast Summoner's Pact/.test(l));
+    if (wurm) check('Craw Wurm in the library: cast, finds it', cast && !log.some(l => /finds nothing/.test(l)), log);
+    else check('no creature in the library: held', !cast, log);
+  }
+});
+
 console.log('A spell cast in the middle of another passes over the permanents of an opponent it already put at 0 life (a899 game 19: Electrodominance put Doctor Doom, King of Latveria at -2, then its free Cyclonic Rift aimed at Doom\'s Loki, the Deceiver and fizzled)');
 row('Electrodominance', () => {
   const { H, log } = turn(['Electrodominance', 'Cyclonic Rift', 'Craw Wurm x20'], ['Craw Wurm x3', 'Serra Angel x2', 'Plains x8'], (H, g) => {
