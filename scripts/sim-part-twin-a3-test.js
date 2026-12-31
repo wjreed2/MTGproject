@@ -1626,5 +1626,25 @@ row("Oketra's Last Mercy", () => {
   }
 });
 
+console.log('"Squirrellink (Damage dealt by this creature also causes you to create that many …)": a trigger of its own damage (a832 game 28: Earl of Squirrel, a "damage trigger not read" gap)');
+row('Earl of Squirrel', () => {
+  const H = table(['Earl of Squirrel', 'Forest x8']);
+  H.put('me:Earl of Squirrel');
+  H.turn('me', { attack: [['me:Earl of Squirrel', 'op']] });
+  const sq = H.G('me').bf.filter(o => o.isToken && /Squirrel/.test(o.def.name));
+  check('4 combat damage: four Squirrel tokens (2/2 beside the Earl), no gap', H.G('op').you.life === 36 && sq.length === 4 && sq.every(o => H.G('me').chars(o).power === 2) && !H.skips().length, [H.life(), H.bf('me'), H.skips()]);
+});
+
+console.log('"Return up to one target Vampire card … to the battlefield with a finality counter on it": the counter is the return\'s, not a second target (Queen\'s Bay Paladin: the counter landed on a Vampire already on the battlefield)');
+row("Queen's Bay Paladin", () => {
+  for (const inGy of [false, true]) {
+    const H = table(['Grizzly Bears', "Queen's Bay Paladin", 'Voldaren Epicure', 'Swamp x30'], ['Voldaren Epicure', 'Plains x8']); const g = H.G('me');
+    H.put('me:Voldaren Epicure', inGy ? 'graveyard' : 'battlefield'); H.put('op:Voldaren Epicure');
+    H.cast("me:Queen's Bay Paladin", { pool: ['B', 'B', 'B', 'B', 'B'] }); H.settle();
+    const fin = H.t.games.flatMap(x => x.bf.filter(o => o.counters && o.counters.finality).map(o => x.name + ':' + o.def.name + ':' + o.counters.finality));
+    check(inGy ? 'Epicure in the graveyard: it returns with one finality counter, nothing else gets one' : 'no Vampire card in the graveyard: no finality counter anywhere', inGy ? fin.length === 1 && fin[0] === 'me:Voldaren Epicure:1' : fin.length === 0, [fin, H.log(/Paladin|target|return/, 6)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
