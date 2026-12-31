@@ -4558,6 +4558,18 @@ function makePilot(options) {
       for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
         const effs = (a.effects || []).map(e => selfAimed(e, obj));
+        // (a831 game 85: The One Ring, "{T}: Put a burden counter on The One Ring, then draw …", activated at 1 life with five burden
+        // counters under its own "At the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring": dead at that
+        // upkeep): a counter of a kind its own upkeep trigger charges us life for is not put on when that charge takes all our life
+        if (g.table && !lossMoot(g) && (obj.home || g) === g) { const nm = String(obj.def.name || '').split(' // ')[0].toLowerCase(); let capped = false;
+          for (const e of effs) { if (!e || e.op !== 'put_counter' || e.condition || !e.counter_kind || !e.n || e.n.kind !== 'fixed' || (e.target && e.target.object && !e.target.object.or_self)) continue;
+            const k = e.counter_kind, up = (obj.def.triggers || []).some(r => { const t = r.a && r.a.trigger; if (!t || t.event !== 'upkeep' || t.condition || (t.controller_scope && t.controller_scope !== 'you')) return false;
+              return (r.a.effects || []).some(x => { if (!x || x.op !== 'lose_life' || x.condition || (x.target && x.target.who !== 'you') || !x.n) return false;
+                const m = /^(\d+) for each ([a-z+\/-]+) counter on (.+)$/i.exec(String(x.n.formula || '').trim()); if (!m || m[2].toLowerCase() !== k.toLowerCase()) return false;
+                const who = m[3].toLowerCase(); if (!(who === nm || who === '~' || /^(?:this|it)\b/.test(who))) return false;
+                return +m[1] * (((obj.counters || {})[k] || 0) + (+e.n.value || 0)) >= g.you.life; }); });
+            if (up) { capped = true; break; } }
+          if (capped) continue; }
         // (a365 g24, Inferno of the Star Mounts, "{R}: … gets +1/+0 until end of turn. When its power becomes 20 this way, it deals 20 damage
         // to any target", pumped from 9 to 15 after combat with nothing left to hit): a pump past combat that the mana on hand cannot carry
         // to the number its reflexive trigger waits for does nothing that lasts

@@ -2319,5 +2319,16 @@ row('Shabraz, the Skyshark', () => {
   }
 });
 
+console.log('A counter that our own upkeep trigger charges life for is not added when the charge would take all our life (a831 game 85: The One Ring activated at 1 life with five burden counters)');
+row('The One Ring', () => {
+  for (const life of [3, 30]) {
+    const { H, log } = turn(['The One Ring', 'Plains x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 2); H.put('me:The One Ring'); H.ref('me:The One Ring').o.counters = { burden: 2 }; g.you.life = life + 2;   // (the upkeep takes 2)
+    });
+    const act = log.some(l => /activate The One Ring/.test(l));
+    check('at ' + life + ' life after the upkeep, two burden counters: ' + (life === 3 ? 'not activated' : 'activated'), act === (life !== 3), [act, H.G('me').you.life, log.filter(l => /One Ring/.test(l)).slice(0, 3)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
