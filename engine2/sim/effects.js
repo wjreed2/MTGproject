@@ -27464,7 +27464,7 @@ function estimate(g, list, ctx) {
     // chosen, its 2/1 flier and two more held back by one Serra Angel; Icy Manipulator's "{1}, {T}: Tap target artifact, creature, or
     // land" never activated): tapping one target creature an opponent controls before our attack is declared, an untapped one of
     // theirs it could take and a creature of ours ready to attack, takes a blocker away
-    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle)
+    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle) && !(e.rd && e.rd.form === 'by')   // (a846 g23: Teferi, Who Slows the Sunset's tap is its untap's, read/tap.js)
       && ((e.target.object.types || []).includes('creature') || !(e.target.object.types || []).length) && g.foreignBf && g.table && g.table.active === g && !g.isHuman
       && (g.phase === 'main1' || (g.phase === 'combat' && g.combat && !(g.combat.attackers || []).length && !g.combat.declared))) {
       const f = Object.assign({}, e.target.object, { controller: null }), src = ctx && ctx.src;

@@ -1785,5 +1785,14 @@ row("Warrior's Blades", () => {
   check('equip at Hill Giant with two +1/+1 counters: {1}, no gap', !!info && info.cost.generic === 1 && !H.skips().length, [info && info.cost, H.skips()]);
 });
 
+console.log('A tap another step does (Teferi, Who Slows the Sunset\'s "Tap the chosen permanents you don\'t control", its untap\'s) is not weighed on its own words (a846 game 23: "filter: chosen permanents you don\'t control" ×49)');
+row('Teferi, Who Slows the Sunset', () => {
+  const H = table(['Hill Giant', 'Island x20'], ['Teferi, Who Slows the Sunset', 'Hill Giant', 'Plains x8']); const op = H.G('op');
+  H.put('me:Hill Giant'); H.put('op:Teferi, Who Slows the Sunset'); H.put('op:Hill Giant'); H.put('op:Plains');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') op.pilot[k] = real[k];
+  H.turn('op', { main1: () => real.mainPhase(op) });
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
