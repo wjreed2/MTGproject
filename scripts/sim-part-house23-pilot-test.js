@@ -5234,6 +5234,65 @@ row('a cast toll of "life equal to that spell\'s mana value" counts an X spell\'
     check(`${life} life: X=${want}, alive`, new RegExp('X=' + want + '\\b').test(c) && g.you.life > 0, log.filter(x => /Zenith|life/.test(x)).slice(0, 4));
   }
 });
+row('a sacrifice prices our own death trigger\'s life gain as loss under an opponent\'s gain-to-loss replacement: Nasty End (sacrificing Runeclaw Bear) beside our Zulaport Cutthroat under the opponent\'s Plague Drone is held at 1 life and cast at 5 (q, mix845 g6: cast at 1 life, dead)', () => {
+  for (const [life, cast] of [[1, false], [5, true]]) {
+    const { g, log } = turn(['Nasty End', 'Zulaport Cutthroat', 'Runeclaw Bear', 'Swamp x20'], ['Plague Drone', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp');
+      H.put('me:Zulaport Cutthroat'); H.put('me:Runeclaw Bear'); H.put('op:Plague Drone'); g.you.life = life;
+      g.move(g.you.library.find(o => nm(o) === 'Nasty End'), 'hand'); });
+    check(`${life} life: ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Nasty End/) === cast && g.you.life > 0, log.filter(x => /Nasty End|sacrifice|life/.test(x)).slice(0, 5));
+  }
+});
+row('our next upkeep\'s own losses lower the life we judge at: Night\'s Whisper ("you lose 2 life") beside Phyrexian Arena (lose 1 each upkeep) held from 4 life (3 after this upkeep), cast from 5; Grizzly Bears chumps Craw Wurm at 8 life beside a Descent into Avernus with 2 counters (4 at our upkeep), not without one (mix829 g1, mix842 g1, mix100 g12)', () => {
+  for (const [life, cast] of [[4, false], [5, true]]) {
+    const r = turn(["Night's Whisper", 'Phyrexian Arena', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put("me:Night's Whisper", 'hand'); H.put('me:Phyrexian Arena'); g.you.life = life; });
+    check(`Night's Whisper at ${life} life beside Phyrexian Arena: ${cast ? 'cast' : 'held'}`, did(r.log, /cast Night's Whisper/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|life|out/.test(x)));
+  }
+  for (const [desc, want] of [[true, 'Grizzly Bears'], [false, null]]) {
+    const H = mk({ me: ['Craw Wurm', 'Forest x10'], op: ['Grizzly Bears', 'Descent into Avernus', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    for (const x of [g, op, H.G('op2')]) x.you.command.slice().forEach(c => x.move(c, 'exile'));
+    const a = H.put('me:Craw Wurm'); a.sick = false; a.enteredTurn = -5; H.put('op:Grizzly Bears'); if (desc) H.put('op:Descent into Avernus').counters = { descent: 2 }; H.G('op2').eliminated = true; op.you.life = 8;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') op.pilot[k] = real[k];
+    const m = op.pilot.chooseBlocks(op, [a], { attacker: g, table: H.t, cmdDmg: new Map() }), bs = (m.get(a) || []).map(nm);
+    check(`Craw Wurm at 8 life${desc ? ' beside Descent into Avernus' : ''}: ${want || 'no block'}`, want ? bs.length === 1 && bs[0] === want : bs.length === 0, bs);
+  }
+});
+row('an ability that adds counters our upkeep losses count is not used while two more of those upkeeps would take our life: The One Ring with 5 burden counters ("you lose 1 life for each burden counter" each upkeep) not activated at 11 life (6 after this upkeep), activated at 30 (mix106 g5, mix101 g24)', () => {
+  for (const [life, act] of [[11, false], [30, true]]) {
+    const r = turn(['The One Ring', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Swamp'); H.put('me:The One Ring').counters = { burden: 5 }; g.you.life = life; });
+    check(`The One Ring at ${life} life: ${act ? 'activated' : 'not activated'}`, did(r.log, /activate The One Ring/) === act && r.g.you.life > 0, r.log.filter(x => /activate|life|out/.test(x)).slice(0, 6));
+  }
+});
+row('an attacker that an opponent\'s attack trigger makes us pay for stays home while the loss is our life: Hill Giant under the opponent\'s Parasitic Impetus ("Whenever enchanted creature attacks, its controller loses 2 life") does not attack at 2 life, attacks at 3 (mix839 g16: Maha sent at 1 life, out)', () => {
+  for (const [life, att] of [[2, false], [3, true]]) {
+    const r = turn(['Hill Giant', 'Swamp x10'], ['Parasitic Impetus', 'Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); const hg = H.put('me:Hill Giant'); hg.sick = false; hg.enteredTurn = -5;
+      H.put('op:Parasitic Impetus').attachedTo = hg; g.you.life = life; });
+    check(`Hill Giant at ${life} life: ${att ? 'attacks' : 'stays home'}, alive`, did(r.log, /attack with Hill Giant/) === att && r.g.you.life > 0, r.log.filter(x => /attack|out/.test(x)));
+  }
+});
+row('a cast prices our own cast trigger\'s scry against an opponent\'s scry punisher: Runeclaw Bear (a Bear, as our commander Grizzly Bears) beside our Path of Ancestry under the opponent\'s River Song (2/2) is held at 3 life and cast at 10 (q, mix847 g12: Bloodtithe Harvester cast at 3 life, dead)', () => {
+  for (const [life, cast] of [[3, false], [10, true]]) {
+    const H = mk({ me: ['Runeclaw Bear', 'Path of Ancestry', 'Forest x20'], op: ['River Song', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));   // (the commander stays in the command zone: Path of Ancestry asks for its types)
+    lands(H, 2, 'Forest'); H.put('me:Path of Ancestry'); H.put('op:River Song'); g.you.life = life; g.move(g.you.library.find(o => nm(o) === 'Runeclaw Bear'), 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`${life} life: ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Runeclaw Bear/) === cast && g.you.life > 0, log.filter(x => /Runeclaw|Grizzly|scry|River Song|life/.test(x)).slice(0, 6));
+  }
+});
+row('under a Repercussion attackers are trimmed while what the blockers they meet send back is our life: Craw Wurm and Hill Giant at 4 life into the opponent\'s Grizzly Bears and Hill Giant beside their Repercussion ("Whenever a creature is dealt damage, … that much damage to that creature\'s controller"): Hill Giant stays home; with no Repercussion both go (mix715 g19, mix305 g13)', () => {
+  for (const [rep, want] of [[true, 'Craw Wurm'], [false, 'Craw Wurm,Hill Giant']]) {
+    const H = mk({ me: ['Craw Wurm', 'Hill Giant', 'Forest x10'], op: ['Grizzly Bears', 'Hill Giant', 'Repercussion', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    for (const x of [g, op, H.G('op2')]) x.you.command.slice().forEach(c => x.move(c, 'exile'));
+    const as = ['Craw Wurm', 'Hill Giant'].map(n => { const o = H.put('me:' + n); o.sick = false; o.enteredTurn = -5; return o; });
+    H.put('op:Grizzly Bears'); H.put('op:Hill Giant'); if (rep) H.put('op:Repercussion'); H.G('op2').eliminated = true; g.you.life = 4; H.t.active = g;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    g.pilot.chooseAttackersT = () => as.slice(); g.pilot.endAttackers = (h, l) => l;
+    const l = g.pilot.chooseAttackers(g).map(nm).join(',');
+    check(`${rep ? 'Repercussion' : 'no Repercussion'}: ${want}`, l === want, l);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
