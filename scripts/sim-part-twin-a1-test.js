@@ -2025,5 +2025,15 @@ row("Bolas's Citadel", () => {
   }
 });
 
+console.log('"except for commanders" spares the commanders, and the wipe is weighed so (a711 game 21: Slash the Ranks, a filter gap, never cast)');
+row('Slash the Ranks', () => {
+  const { H, log } = turn(['Grizzly Bears', 'Slash the Ranks', 'Plains x10', 'Hill Giant'], ['Grizzly Bears', 'Llanowar Elves', 'Air Elemental', 'Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 5); H.put('me:Slash the Ranks', 'hand'); H.put('op:Llanowar Elves'); H.put('op:Air Elemental'); H.put('op:Hill Giant');
+    const o = H.G('op'); if (o.commander.zone !== 'battlefield') o.move(o.commander, 'battlefield');
+  });
+  const op = H.bf('op');
+  check('cast into three of theirs: their commander (Grizzly Bears) stays, the rest destroyed', log.some(s => /cast Slash the Ranks/.test(s)) && op.some(n => /Grizzly/.test(n)) && !op.some(n => /Llanowar|Air Elemental|Hill Giant/.test(n)), [log, op]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

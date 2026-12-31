@@ -682,6 +682,7 @@ function interpretText(text) {
       preds.push((g, o) => ws.some(x => CT.includes(x) ? ((o.zone === 'battlefield' ? ((o.home || g).chars(o).types || o.def.types) : o.def.types).has(x)) : (o.zone === 'battlefield' ? hasSub(o.home || g, o, x) : o.def.subLc.includes(x)))); } }
   eat(/\binstant or sorcery\b/g, (g, o) => o.def.types.has('instant') || o.def.types.has('sorcery'));
   eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);
+  eat(/\b(?:except for|other than) commanders\b/g, (g, o) => !o.isCommander);   // (twin-a1 a711 g21, Slash the Ranks: "Destroy all creatures and planeswalkers except for commanders", a gap)
   eat(/\bnon-?walls?\b/g, (g, o) => !hasSub(o.home || g, o, 'wall'));   // T326 (Maddening Imp: "Non-Wall creatures")
   eat(/\bthe active player controls\b/g, (g, o) => { const T = g.table; return !T || !T.active || (o.home || g) === T.active; });   // T326 (Maddening Imp)   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => enteredNow(g, o));
