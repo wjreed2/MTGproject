@@ -27375,6 +27375,18 @@ function estimate(g, list, ctx) {
       let theirs = true; try { theirs = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && F.matches(o.home || g, f, o, ctx && ctx.src)); } catch (_) { theirs = true; }
       if (!theirs) { v -= 0.5; continue; }
     }
+    // (u mix513 g8: Dreamshackle Geist's "At the beginning of combat on your turn, choose up to one — Tap target creature. …" never
+    // chosen, its 2/1 flier and two more held back by one Serra Angel; Icy Manipulator's "{1}, {T}: Tap target artifact, creature, or
+    // land" never activated): tapping one target creature an opponent controls before our attack is declared, an untapped one of
+    // theirs it could take and a creature of ours ready to attack, takes a blocker away
+    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle)
+      && ((e.target.object.types || []).includes('creature') || !(e.target.object.types || []).length) && g.foreignBf && g.table && g.table.active === g && !g.isHuman
+      && (g.phase === 'main1' || (g.phase === 'combat' && g.combat && !(g.combat.attackers || []).length && !g.combat.declared))) {
+      const f = Object.assign({}, e.target.object, { controller: null }), src = ctx && ctx.src;
+      const ready = g.bf.some(o => o !== src && o.zone === 'battlefield' && !o.phasedOut && !o.tapped && g.isCreature(o) && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender'));
+      let blocker = false; if (ready) try { blocker = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || g).isCreature(o) && F.matches(o.home || g, f, o, src) && legalTarget(g, o, ctx)); } catch (_) { blocker = false; }
+      if (blocker) { v += 1; continue; }
+    }
     switch (e.op) {
       case 'create_token': if (dmgNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'dealtWay'; } catch (_) { return false; } })()) break;   // (mix22 Shellshock: no creature dealt damage this way)
         // house29 (Curious Herd): tokens counted on a target opponent's things: none for any opponent, nothing made
@@ -27667,6 +27679,12 @@ function estimate(g, list, ctx) {
         }
         v += 1; break; }
       case 'extra_turn': v += 6; break;
+      // (v, Chronatog mix474 g9: "{0}: This creature gets +3/+3 until end of turn. You skip your next turn" activated on the turn it was
+      // cast, no attack): a skip of our own next turn / steps costs what an extra turn gives, the draw or combat a card's worth
+      case 'skip_step': { let rd = e.rd || null; if (!rd) try { rd = RSK.read(e, { text: e.text || '' }, ctx && ctx.src && ctx.src.def); } catch (_) { rd = null; }
+        if (!rd || rd.form !== 'next' || rd.who !== 'you') break;
+        const n = typeof rd.n === 'number' ? rd.n : 1;
+        v -= n * (rd.step === 'turn' ? 6 : rd.step === 'untap' ? 2 : rd.step === 'upkeep' ? 0 : 1); break; }
       case 'monstrosity': { const o = ctx && ctx.src;          // nothing once monstrous; else the counters, plus what becoming monstrous does
         if (!o || o.monstrous || o.zone !== 'battlefield') break;
         const n = e.n && e.n.kind === 'fixed' ? e.n.value : 2;

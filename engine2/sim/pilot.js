@@ -8374,7 +8374,8 @@ function makePilot(options) {
       // triggers would take our life is not aimed at
       if (!lossMoot(g)) { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj);
         cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') || aimBlow(g, o, sp) < g.you.life); }
-      const want = g.wantTarget;                               // cast at instant speed with one thing in mind
+      const want = g.wantTarget                                // cast at instant speed with one thing in mind
+        || (op === 'tap' && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker)
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
       }
@@ -8544,6 +8545,7 @@ function makePilot(options) {
         return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked });
       }
       if (g === v.active) return null;
+      if (v.step === 'combat' && !v.top) { const ta = P.tapAttacker(g, v.active); if (ta) return ta; }
       if (v.step === 'end_combat') return P.endCombatAct(g, v.active);   // T326 (Desert)
       if (v.step === 'attackers') return P.instantAction(g, { kind: 'attack', active: v.active });
       if (v.step === 'end') return P.instantAction(g, { kind: 'end', active: v.active, next: g.table.nextLiving(v.active) === g });
@@ -8710,6 +8712,41 @@ function makePilot(options) {
         incoming += n; if (att.isCommander) cmd = Math.max(cmd, n + (p.cmdDmg || 0));
       }
       return incoming >= g.you.life || cmd >= 21 || (incoming >= 7 && incoming * 2 >= g.you.life) || losses >= 8;
+    },
+    /**
+     * (v: Icy Manipulator, Gideon's Lawkeeper and the like were worth nothing on an opponent's turn, the pilot had no window before
+     * their attack) Another player's beginning of combat, nothing declared yet: an activated ability of ours that only taps one target
+     * creature (riders on it allowed, no cost but mana and {T}) taps their strongest creature that could attack us, 3 power or more
+     * (a commander 2), when the mana it takes leaves enough for the instant-speed cards in hand.
+     */
+    tapAttacker(g, ag) {
+      if (!g.table || !ag || ag === g || !ag.combat || (ag.combat.declared || []).length || (ag.combat.attackers || []).length || ag.eliminated) return null;
+      const me = ag.livingOpps().find(p => p.game === g); if (!me) return null;
+      const pw = a => { const c = ag.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
+      const ready = ag.bf.filter(a => a.zone === 'battlefield' && !a.phasedOut && ag.isCreature(a) && !ag.cantAttackWhy(a) && (!ag.mayAttackAt || ag.mayAttackAt(a, me)) && pw(a) >= (a.isCommander ? 2 : 3)
+        && !ag.hasKw(a, 'hexproof') && !ag.hasKw(a, 'shroud')).sort((x, y) => pw(y) - pw(x));
+      if (!ready.length) return null;
+      const RIDER = new Set(['put_counter', 'restriction', 'draw', 'scry']);
+      const tapOne = e => e && e.op === 'tap' && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle) && !e.condition
+        && (!(e.target.object.types || []).length || e.target.object.types.includes('creature') || e.target.object.types.includes('permanent'));
+      const keep = Math.max(0, ...g.you.hand.filter(o => o.def && !o.def.isLand && isInstant(o.def)).map(o => o.def.mv || 0));
+      for (const o of g.bf) {
+        if (o.phasedOut || o.zone !== 'battlefield') continue;
+        for (const rec of o.def.activated || []) {
+          const a = rec.a, es = (a && a.effects) || [], c = (a && a.cost) || {};
+          if (!es.length || es.filter(tapOne).length !== 1 || !es.every(e => tapOne(e) || (e && RIDER.has(e.op) && !(e.target && e.target.n_targets)))) continue;
+          if (Object.keys(c).some(k => k !== 'mana' && k !== 'tap' && c[k])) continue;
+          const f = Object.assign({}, es.find(tapOne).target.object, { controller: null });
+          const want = ready.find(x => { try { return F.matches(ag, f, x, o) !== false; } catch (_) { return false; } });
+          if (!want) continue;
+          const info = g.activatable(o, rec); if (!info) continue;
+          const spent = info.cost ? (info.cost.generic || 0) + (info.cost.pips || []).length : 0;
+          if (spent && g.available() - spent < keep) continue;
+          g.tapWant = { o: want, key: g.table.turnId() };
+          return { obj: o, rec, info };
+        }
+      }
+      return null;
     },
     /**
      * Another player's turn, at one of the table's windows. `w.kind` is 'attack' (their attackers

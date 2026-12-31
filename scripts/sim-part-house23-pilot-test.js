@@ -4873,6 +4873,30 @@ row('a discard of our own hand, then "if you do, draw", with no card in hand doe
     check(hand ? 'activated with Hill Giant in hand' : 'not activated with an empty hand', did(log, /activate Gristle Glutton/) === hand, log.filter(s => /activate|cast/.test(s)));
   }
 });
+row('a tap of one target creature an opponent controls, before our attack, takes a blocker away: Dreamshackle Geist taps Serra Angel at the beginning of combat, Icy Manipulator in the main phase (u mix513 g8)', () => {
+  { const { H, log } = turn(['Plains x8', 'Dreamshackle Geist', 'Grizzly Bears', 'Hill Giant'], ['Plains x8', 'Serra Angel'], H => { for (const s of ['me:Dreamshackle Geist', 'me:Grizzly Bears', 'me:Hill Giant', 'op:Serra Angel']) H.put(s); lands(H, 3, 'Plains'); });
+    check('Dreamshackle Geist taps Serra Angel', did(log, /\] +tap op's Serra Angel$/), log.slice(0, 12));
+    check('and the attack follows', did(log, /\] attack with /), log.slice(0, 12)); }
+  { const { H, log } = turn(['Plains x8', 'Icy Manipulator', 'Grizzly Bears', 'Hill Giant'], ['Plains x8', 'Serra Angel'], H => { for (const s of ['me:Icy Manipulator', 'me:Grizzly Bears', 'me:Hill Giant', 'op:Serra Angel']) H.put(s); lands(H, 3, 'Plains'); });
+    check('Icy Manipulator taps Serra Angel before the attack', did(log, /\] activate Icy Manipulator/) && did(log, /\] attack with /), log.slice(0, 12)); }
+});
+
+row("a tap of one target creature is used at an opponent's beginning of combat on their strongest would-be attacker: Icy Manipulator taps Craw Wurm, not Runeclaw Bear (v)", () => {
+  for (const big of [true, false]) {
+    const H = mk({ me: ['Icy Manipulator', 'Plains x8'], op: ['Craw Wurm', 'Runeclaw Bear', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+    H.put('me:Icy Manipulator'); H.put('me:Plains'); H.put('me:Plains'); H.put(big ? 'op:Craw Wurm' : 'op:Runeclaw Bear').sick = false;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 9999).length; H.turn('op', {}); const log = H.log(/./, 9999).slice(n0).map(s => s.trim());
+    check(big ? 'Craw Wurm tapped before its attack' : 'a 2/2 is not worth it', did(log, /tap op's Craw Wurm$/) === big && !did(log, /tap op's Runeclaw Bear$/), log.slice(0, 8));
+  }
+});
+
+row('a skip of our own next turn costs what an extra turn gives: Chronatog\'s "+3/+3 ... You skip your next turn" is not activated for a plain attack (v, mix474 g9)', () => {
+  const { log } = turn(['Chronatog', 'Forest x10'], ['Hill Giant', 'Plains x8'], H => { H.put('me:Chronatog').sick = false; H.put('op:Hill Giant'); lands(H, 3, 'Forest'); });
+  check('Chronatog not activated', !did(log, /activate Chronatog/), log.slice(0, 8));
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
