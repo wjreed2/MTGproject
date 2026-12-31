@@ -599,12 +599,21 @@ function makePilot(options) {
   const notCast = (rec, src) => { let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src && src.def); } catch (_) { rc = null; } return !!(rc && (rc.alias || rc.copyWatch)); };
   const castSubFits = (g, rec, src, obj) => { const t = rec.a.trigger; let sub = t.subject; if (!sub) return true;
     if (sub.text && notCast(rec, src)) return false;
+    // (a834 game 67: Lullmage Mentor's "whenever a spell or ability you control counters a spell", filed as a cast trigger whose
+    // subject is those words, weighed in castToll: a "filter" gap): a trigger the cast reader aliases to another event (castTriggers)
+    // is not set off by a cast
+    if (t.rdCopyWatch) return false; { let rc0 = null; try { rc0 = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc0 = null; } if (rc0 && rc0.alias && rc0.alias !== 'play_from_exile') return false; }
     { const n = castNthFits(g, rec, src, obj, g); if (n !== null) return n; }
     if (sub.text && /^(?:a spell )?(?:with a single target|that targets\b)/i.test(String(sub.text).trim())) {
       let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }
       if (!rc || rc.unread || !rc.targets) return false;
       if (!spellEffects(obj.def).some(e => e && e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))))) return false;
       sub = Object.assign({}, sub, { text: null }); }
+    // (a411 game 31: Riku of Many Paths' "Whenever you cast a modal spell" weighed in castToll, a "filter" gap): subject words the filter
+    // has no word for but the cast reader reads are judged by its spellFits, as castTriggers judges them
+    if (sub.text) { let rc = null, unread = false; try { const t = sub.rdq || F.interpretText(sub.textHead || sub.text); unread = t.words.length && t.words.some(w => !F.subWord(g, w)); if (unread) rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }
+      if (unread && rc && !rc.unread) { const o2 = rc.adj && rc.adj.modal && !(obj.castModes > 0) && spellEffects(obj.def).some(e => e.op === 'modal' && e.modes) ? Object.assign(Object.create(obj), { castModes: 1 }) : obj;
+        try { return !!require('./read/trigger_cast_spell').spellFits(g, rc, o2, src, F); } catch (_) { return false; } } }
     try { return F.matches(g, sub, obj, src, obj) !== false; } catch (_) { return false; } };
   function castTriggers(g, obj) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
@@ -1851,7 +1860,9 @@ function makePilot(options) {
       // (u mix436 g2, Vorel of the Hull Clade's "Double the number of each kind of counter on target artifact, creature, or land" with
       // counters only on an opponent's Grenzo: activated, nothing chosen): a targeted doubling counts our own permanents' counters and
       // an opponent's harmful ones (COUNTERS_BAD), not an opponent's +1/+1 counters
-      if (dm && f) { const kind = dm[1] || null, tgt = !!(e.target && e.target.n_targets), mine = o => (o.home || g) === g;
+      // (a836 game 7, Solidarity of Heroes: "Choose any number of target creatures. Double the number of +1/+1 counters on each of them",
+      // filed with no target count, cast with counters only on an opponent's Thopters, nothing chosen): "any number of target" aims too
+      if (dm && f) { const kind = dm[1] || null, tgt = !!(e.target && (e.target.n_targets || /\bany number of target\b/i.test(String(e.text || '')))), mine = o => (o.home || g) === g;
         const has = o => Object.entries(o.counters || {}).some(([k, v]) => v > 0 && (!kind || k === kind) && (!tgt || mine(o) || COUNTERS_BAD.has(k)));
         let any = true;
         try { if (f.or_self && !(f.types || []).length && !f.sub) any = !!(ctx && ctx.src && has(ctx.src));
@@ -2216,6 +2227,13 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // a834 game 30 (Toxic Deluge cast at 10 life paid with Ancient Tomb's 2 damage, then X = 0 at 8: "9 creatures get +0/+0"): "as an
+    // additional cost, pay X life" is chosen once the mana is paid (Game#cast, keeping 8): the life the payment costs comes off first,
+    // and with nothing the rest can kill the spell does nothing
+    if (!obj.def.isPermanent && g.table && /additional cost[^.]*pay x life/i.test(obj.def.text || '')) {
+      let hurt = 0; try { const inf = obj.zone === 'hand' ? handCast(g, obj) : null; if (inf && inf.plan) hurt = g.planHurt(inf.plan, g.sourcesFor(obj)) || 0; } catch (_) { hurt = 0; }
+      const cap = Math.max(0, g.you.life - hurt - 8), ts = g.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0));
+      if (!ts.some(t => t > 0 && t <= cap)) return -1; }
     // a330 game 37 (Magnetic Theft, "Attach target Equipment to target creature", cast with our only Equipment already on our only
     // creature: nothing moved): only with an Equipment and a creature of ours it is not on
     if (!obj.def.isPermanent && /^attach target equipment to target creature\.(?: \(control of the equipment doesn't change\.\))?$/i.test(String(obj.def.text || '').trim())) {
@@ -6266,7 +6284,10 @@ function makePilot(options) {
       // commander last (Game#sacStatOf)
       const st = n === 1 && src && src.zone !== 'battlefield' && g.sacStatOf ? g.sacStatOf(src.def) : null;
       if (st) { const sv = o => g.sacStatVal(o, st); return cands.slice().sort((a, b) => ((a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0)) || (sv(b) - sv(a)) || (worth(a) - worth(b))).slice(0, n); }
-      return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
+      // (a836 game 44, Harrow under Leonin Arbiter: "As an additional cost, sacrifice a land" paid after the mana gave up an untapped
+      // Guildgate, the {2} to search then not there): of lands worth the same, a tapped one first (an untapped one still makes mana)
+      const tapLast = (a, b) => (g.isLandObj && g.isLandObj(a) && g.isLandObj(b) ? (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) : 0);
+      return cands.slice().sort((a, b) => worth(a) - worth(b) || tapLast(a, b)).slice(0, n);
     },
     /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
     chooseUpTo(g, cands, n, to) {
