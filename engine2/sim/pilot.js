@@ -3516,7 +3516,13 @@ function makePilot(options) {
   // the creatures of h a "destroy all …" spell of ours destroys (none that is indestructible), or null when the spell destroys no such set
   const wipeOf = (g, obj) => { const es = spellEffects(obj.def).filter(e => e && e.op === 'destroy' && !e.condition && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).some(x => x === 'creature' || x === 'permanent'));
     if (!es.length) return null;
-    return (h, pred) => h.bf.filter(o => !o.phasedOut && h.isCreature(o) && (!pred || pred(o)) && !(h.chars(o).keywords || new Set()).has('indestructible') && es.some(e => { try { return F.matches(h, Object.assign({}, e.target.object, { controller: null, zone: null }), o, obj) !== false; } catch (_) { return false; } })).length; };
+    // (twin-a1 a775 g37, Fell the Mighty, "Destroy all creatures with power greater than target creature's power", a filter gap at every
+    // seat's toll): the creatures above the least power in play, the aim the spell would take (sweepToll's power_floor)
+    const floorOf = e => { if (!/^with power greater than target creature'?s power$/i.test(String(e.target.object.text || '').trim()) || !g.table) return null;
+      const ps = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o)).map(o => (o.home || g).chars(o).power);
+      return ps.length ? Math.min(...ps) : Infinity; };
+    const floors = new Map(es.map(e => [e, floorOf(e)]));
+    return (h, pred) => h.bf.filter(o => !o.phasedOut && h.isCreature(o) && (!pred || pred(o)) && !(h.chars(o).keywords || new Set()).has('indestructible') && es.some(e => { const fl = floors.get(e); if (fl != null) return h.chars(o).power > fl; try { return F.matches(h, Object.assign({}, e.target.object, { controller: null, zone: null }), o, obj) !== false; } catch (_) { return false; } })).length; };
   // (a306 seed-99406 g82, The Elder Dragon War cast at 9 life beside our own Doomwake Giant, "Constellation — Whenever this creature or
   // another enchantment you control enters, creatures your opponents control get -1/-1 until end of turn", into an opponent's
   // Poison-Tip Archer among its X/1s): the opponents' creatures our own enters triggers shrink to death as this permanent enters

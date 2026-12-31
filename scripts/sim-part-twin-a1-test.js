@@ -2092,5 +2092,14 @@ row('Mystic Remora', () => {
   }
 });
 
+console.log('A "destroy all creatures with power greater than target creature\'s power" weighed at the death tolls takes the creatures above the least power in play (a775 game 37: Fell the Mighty, a filter gap at every seat)');
+row('Fell the Mighty', () => {
+  const { H, log } = turn(['Grizzly Bears', 'Fell the Mighty', 'Plains x10', 'Hill Giant', 'Llanowar Elves'], ['Massacre Wurm', 'Air Elemental', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 5); H.put('me:Fell the Mighty', 'hand'); H.put('op:Air Elemental'); H.put('op:Massacre Wurm'); H.settle(); H.put('me:Llanowar Elves'); H.put('me:Hill Giant'); g.you.life = 20;
+  });
+  const gap = H.skips().filter(s => /Fell the Mighty/.test(s));
+  check('weighed with no filter gap', gap.length === 0, [gap, log.filter(s => /Fell|cast/.test(s))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
