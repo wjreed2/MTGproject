@@ -4711,6 +4711,17 @@ function makePilot(options) {
       for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
         const effs = (a.effects || []).map(e => selfAimed(e, obj));
+        // (tw a909 game 34: Power Conduit, "{T}, Remove a counter from a permanent you control: Choose one — • Put a charge counter on target
+        // artifact. • Put a +1/+1 counter on target creature.", took a +1/+1 counter off Joshua for a charge counter on itself, then moved
+        // that charge counter off itself and back each turn): an ability paid with one of our counters that only puts a counter on is
+        // activated for a counter worth taking off (-1/-1, stun, time) or a charge counter an artifact of ours has a use for
+        if (/^a counter from a permanent you control$/i.test(String(c.remove_counter || '').trim()) && (obj.home || g) === g) {
+          const opts = effs.flatMap(e => e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options) ? e.modes.options.map(o => [].concat(o)) : [[e]]);
+          if (opts.length && opts.every(o => o.every(x => x && x.op === 'put_counter'))) {
+            const mine = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g);
+            const bad = mine.some(o => Object.entries(o.counters || {}).some(([k, v]) => v > 0 && /^(?:-1\/-1|stun|time)$/i.test(k)));
+            const chargeUse = opts.some(o => o.some(x => x.counter_kind === 'charge')) && mine.some(o => o !== obj && o.def && /\bcharge counters?\b/i.test(String(o.def.text || '')));
+            if (!bad && !chargeUse) continue; } }
         // (a831 game 85: The One Ring, "{T}: Put a burden counter on The One Ring, then draw …", activated at 1 life with five burden
         // counters under its own "At the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring": dead at that
         // upkeep): a counter of a kind its own upkeep trigger charges us life for is not put on when that charge takes all our life

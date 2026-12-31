@@ -2386,6 +2386,19 @@ row('Themberchaud', () => {
   }
 });
 
+console.log('"Remove a counter from a permanent you control: put a counter on target …" is not activated with no counter worth taking off (a909 game 34: Power Conduit took a +1/+1 counter off Joshua, then a charge counter off itself onto itself, each turn)');
+row('Power Conduit', () => {
+  for (const bad of [false, true]) {
+    const { log } = turn(['Power Conduit', 'Grizzly Bears', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 2); H.put('me:Power Conduit'); const b = H.put('me:Grizzly Bears'); b.counters = bad ? { '-1/-1': 1 } : { '+1/+1': 1 };
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(l => /activate Power Conduit/.test(l));
+    if (bad) check('a -1/-1 counter on Grizzly Bears: activated', act, log);
+    else check('only a +1/+1 counter: not activated', !act, log);
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
