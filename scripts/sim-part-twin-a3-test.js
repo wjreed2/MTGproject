@@ -1794,5 +1794,21 @@ row('Teferi, Who Slows the Sunset', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A spell whose counters count none now and whose keyword is an attacker\'s, after our combat, is not cast (a854 game 35: Undercity Upheaval after the attack, no creature card in the graveyard: no counter, vigilance for nothing)');
+row('Undercity Upheaval', () => {
+  for (const gy of [0, 2]) {
+    const H = table(['Undercity Upheaval', 'Grizzly Bears', 'Hill Giant x3', 'Forest x20'], ['Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Forest', 3); const b = H.put('me:Grizzly Bears'); b.sick = false; H.put('me:Undercity Upheaval', 'hand');
+    for (let i = 0; i < gy; i++) H.put('me:Hill Giant', 'graveyard');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    H.turn('me', { main1: () => {}, main2: () => real.mainPhase(g) });
+    const cast = H.log(/cast Undercity Upheaval/, 9).length > 0;
+    if (gy) check('two creature cards in the graveyard: cast after combat, two counters on the Bears', cast && (b.counters || {})['+1/+1'] === 2, [H.log(/./, 9), b.counters]);
+    else check('none: kept in hand', !cast, H.log(/./, 9));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

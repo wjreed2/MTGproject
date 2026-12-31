@@ -1693,6 +1693,7 @@ function makePilot(options) {
     const h = o.home || g;
     try { const mods = h.counterMods({ obj: o }, kind, g, {}); return mods.length > 0 && !(h.applyCounterMods({ obj: o }, kind, n, mods) > 0); } catch (_) { return false; }
   }
+  const live0 = ctx => Object.assign({}, ctx || {}, { announcing: true });
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
     // (u mix438 g8, Steal the Show cast for its mode "Target player discards any number of cards, then draws that many cards" with nothing
@@ -1756,6 +1757,15 @@ function makePilot(options) {
         const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o));
         let pick = null; try { pick = cands.length ? (g.pilot.chooseSacrifice(g, cands, 1, src) || [])[0] : null; } catch (_) { pick = null; }
         if (pick && Math.max(0, g.chars(pick).power || 0) === 0) return true; } }
+    // (a854 game 35, Undercity Upheaval cast after its attack with no creature card in the graveyard: "Distribute X +1/+1 counters among
+    // any number of target creatures you control, where X is the number of creature cards in your graveyard as you cast this spell.
+    // Creatures you control gain vigilance until end of turn."): counters counted now as none; an attacker's keyword for our creatures
+    // until end of turn once our last combat is over
+    if (e.op === 'put_counter' && !e.condition && e.n && e.n.kind === 'count' && e.n.of && g.you) {
+      let q = null; try { q = F.quantity(g, e.n, live0(ctx), null); } catch (_) { q = null; }
+      if (q === 0) return true; }
+    if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:vigilance|menace|trample)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
+      && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0)) return true;
     if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
