@@ -838,8 +838,10 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   if (!change) return;
   const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null, tpMulti: null, aim: null, told: null });
   // a copy of a counterspell: the spell it counters is chosen again (AI: one not yet aimed at first)
+  // (a809 g75, Wandering Archaic copying an opponent's Mana Leak aimed at our Queen Marchesa): the spell copied is a target too,
+  // as the copy is another object (115.5)
   if (isCounter && ic.aim && ic.aim.kind === 'spell') {
-    const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
+    const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
     const freshC = cands.filter(it => !spread.has(it));
     const pool = g.pilot.chooseStackSpell && g.pilot.chooseStackSpell.length >= 3 ? cands : (freshC.length ? freshC : cands);
     const pick = pool.length && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, pool, cctx.src) : null;

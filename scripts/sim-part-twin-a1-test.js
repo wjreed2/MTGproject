@@ -2123,5 +2123,16 @@ row('Disciple of the Vault', () => {
   }
 });
 
+console.log('A copied counterspell we take over may aim at the spell it copies (a809 game 75: Wandering Archaic copied Mana Leak onto its own Queen Marchesa, a gap)');
+row('Wandering Archaic // Explore the Vastlands', () => {
+  const r = turn(['Grizzly Bears', 'Wandering Archaic // Explore the Vastlands', 'Shivan Dragon', 'Mountain x30'], ['Mana Leak', 'Island x8'], (H, g) => {
+    H.put('me:Wandering Archaic // Explore the Vastlands'); puts(H, 'me', 'Mountain', 6);
+    g.move(g.you.library.find(x => x.def.name === 'Shivan Dragon'), 'hand');
+    const og = H.G('op'); for (const o of og.bf.filter(o => /Island/.test(o.def.name))) og.move(o, 'library'); puts(H, 'op', 'Island', 2);
+    og.you.hand.slice().forEach(o => og.move(o, 'library')); og.move(og.you.library.find(x => x.def.name === 'Mana Leak'), 'hand'); const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') og.pilot[k] = real[k]; H.settle(); });
+  const L = r.log.filter(l => /Mana Leak|Shivan|countered|pay|targeting/i.test(l));
+  check('Shivan Dragon resolves, no gap', r.H.bf('me').some(n => /Shivan Dragon/.test(n)) && r.H.skips().length === 0, [L, r.H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
