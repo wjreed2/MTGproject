@@ -1924,6 +1924,10 @@ class Game {
     // P31e: each card leaving a graveyard is heard (read/trigger_leaves_graveyard.js): the cards that leave between two settles are one batch (603.2c)
     // (e2 Amzu: every card of one batch on one list, shared by the batch's events: "among those cards")
     if (from === 'graveyard' && to !== 'graveyard') { const gk = (this.table ? this.table.settleSeq || 0 : 0) + ':' + (this.table ? this.table.turnId() : this.turnKey); if (!this._glBatch || this._glBatch.key !== gk) this._glBatch = { key: gk, list: [] }; this._glBatch.list.push(obj); this.emit('leaves_gy', { obj, to, gyBatch: gk, gyList: this._glBatch.list }); }
+    // (u mix504 g6: a manifested Corrupted Conviction died face down; Nightmare Shepherd's "create a token that's a copy of that creature"
+    // made an instant token of the card): what it was as it last left the battlefield, face down or not (608.2h; a face-down permanent's
+    // copiable values are the 2/2 with no name, 708.2), for a copy of it (effects.js tokenCopies)
+    if (from === 'battlefield') obj.lkiFaceDown = fdLeft || null;
     if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft || backLeft) obj.def = fdLeft || blankLeft || backLeft; const died = to === 'graveyard' || (to === 'command' && askedTo === 'graveyard'); if (died) this.emit('dies', { obj }); if (died && obj.fwDraw && obj.fwDraw.key === (this.table ? this.table.turnId() : this.turnKey)) { const w = obj.fwDraw.g; obj.fwDraw = null; w.note(`    ${obj.def.name} fought this way and died: ${w.name} draws a card`); w.draw(1); }   /* c5c34c (T'Pring, Never Parted: effects.js fight rd.diesDraw) */ this.emit('ltb', { obj, to, died });   // a commander put into the command zone instead of a graveyard still died (903.9a)
       if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
@@ -9232,6 +9236,11 @@ class Game {
         const theirs = sw ? this.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this).isCreature(o) && !(sw.op === 'damage' && (o.home || this).hasKw(o, 'indestructible'))) : [];
         if (theirs.length) { const need = Math.max(...theirs.map(o => { const h = o.home || this; return Math.max(1, h.chars(o).toughness - (sw.op === 'damage' ? (o.damage || 0) : 0)); }));
           x = Math.max(xLo, Math.min(x, need)); } }
+      // (u: Entrancing Melody, Stolen by the Fae, as Geth's activation): a spell's target "with mana value X": the AI's X is the most it
+      // pays that a legal target has (read/activated.js mvXTarget); none, not castable. Only on the AI's own cast (pilot.js ownCast
+      // _xCapAsk): a rules question keeps the most X the mana pays
+      if (!this.isHuman && this._xCapAsk && !d.isPermanent) { const se = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []), ti = RA.mvXTarget(se);
+        if (ti >= 0) { const k = this.xFitTarget(se[ti], obj, x); if (k == null || k < xLo) return null; x = k; } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
@@ -9756,6 +9765,19 @@ class Game {
       if (k < n * ((o3 && o3.times) || 1)) return false;   // (o3.times: that many spells each aiming at its own: replicate's copies, pilot wantsOptional)
     }
     return true;
+  }
+  /** (u mix498 g18, Geth, Lord of the Vault; read/activated.js mvXTarget): the most X, 1 to `x`, that the mana value of a legal
+   *  candidate for effect `te`'s target "with mana value X" is (graveyard cards by its controller words; permanents legalTarget),
+   *  or null with none. */
+  xFitTarget(te, obj, x) {
+    const f = te && te.target && te.target.object; if (!f) return x;
+    const gs = this.table ? this.table.games.filter(h => !h.eliminated) : [this], whose = f.controller, mine = h => (whose === 'you' ? h === this : whose === 'opp' ? h !== this : true);
+    const f0 = Object.assign({}, f, { controller: null, zone: null }), xo = this._xOpen, mvs = [];
+    this._xOpen = Infinity;
+    try { if (f.zone === 'graveyard') { for (const h of gs) if (mine(h)) for (const o of h.you.graveyard) if (o !== obj && F.matches(this, f0, o, obj)) mvs.push(o.def.mv || 0); }
+      else for (const h of gs) for (const o of h.bf) if (o.zone === 'battlefield' && !o.phasedOut && mine(o.home || h) && F.matches(this, f0, o, obj) && effects.legalTarget(this, o, { src: obj })) mvs.push(o.def.mv || 0); }
+    catch (_) { return x; } finally { this._xOpen = xo; }
+    const fit = mvs.filter(k => k >= 1 && k <= x); return fit.length ? Math.max(...fit) : null;
   }
   targetsAvailable(list, obj, o2) {
     for (const e of list || []) {
@@ -12077,6 +12099,9 @@ class Game {
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
       if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
       if (extra && extra.gyMvX) { const fit = extra.gyMvX.mvs.filter(k => k <= x); if (!fit.length) return null; x = fit[0]; extra.gyMvX.st.x = x; }   // T324: {X} and an exiled card of mana value X (Osgir)
+      // (u mix498 g18, Geth, Lord of the Vault: read/activated.js rd.tgtMvX): the AI's X is the most it pays that a legal target's mana
+      // value is; with no such target, no activation (601.2c: X is chosen before the target, so the target must fit it)
+      if (rd.tgtMvX && !this.isHuman && x >= 1) { const k = this.xFitTarget((a.effects || [])[rd.tgtMvX - 1], obj, x); if (k == null) return null; x = k; }
       if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
       // c5c34c (Bargaining Table: "X is the number of cards in an opponent's hand"): X is that count, for the opponent its controller
       // names (the fewest cards: the cheapest); not payable: not activatable. X = 0 is a real activation here

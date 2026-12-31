@@ -1730,6 +1730,7 @@ function amount274(g, r, ctx) {
     case 'ctrKindsSelf': return src && src.counters ? Object.values(src.counters).filter(v => v > 0).length : 0;
     case 'ctrKinds': { const ks = new Set(); for (const o of me.bf) if (ppFits(me, o, r.nn, src)) for (const [c, v] of Object.entries(o.counters || {})) if (v > 0) ks.add(c); return ks.size; }
     // ("it": the creature the effect is about: its object, else the event's creature (a blocked creature's trigger), else the source)
+    case 'blocked': { const o = [obj, ctx && ctx.evt && ctx.evt.obj, src].find(x => x && x.zone === 'battlefield' && (x.home || g).isCreature(x)) || src; if (!o) return null; return o.blocking ? (o.blockingAtts || []).filter(a => a && a.zone === 'battlefield').length : 0; }   // (u: Guardian of the Gateless, read/amount.js)
     case 'blockers': { const o = [obj, ctx && ctx.evt && ctx.evt.obj, src].find(x => x && x.zone === 'battlefield' && (x.home || g).isCreature(x)) || src; if (!o) return null; const n = (o.home || g).blockersOf(o).length; return r.beyond ? Math.max(0, n - 1) : n; }
     case 'otherAttacking': { const t = pickedObj() || obj; return me.bf.filter(o => o.attacking && o !== t && me.isCreature(o)).length; }
     case 'combatOther': return (r.which === 'attacking' ? [me] : games).reduce((k, h) => k + h.bf.filter(o => o !== src && h.isCreature(o) && (r.which === 'attacking' ? o.attacking : o.blocking)).length, 0);
@@ -3687,6 +3688,7 @@ function evalRd(g, rd, ctx, src) {
     // (e3, All Hallow's Eve: the trigger Game#suspendUpkeep puts on from exile, evt.exileTick: while the card is still exiled with that counter)
     case 'by_self_tick': { const o = ctx && ctx.evt && ctx.evt.exileTick ? ctx.src : null; return !!(o && o.zone === 'exile' && ((o.counters || {})[ctx.evt.exileTick] || 0) > 0); }
     case 'by_prevent': return false;   // T326 (Acolyte's Reward: the prevention's rider does it, prevent.js)
+    case 'disc_not_each': return true;   // (u: Garruk, Veiled Butcher: effects.js runList, once per such opponent)
     case 'disc_each': return true;   // T326 (Borderland Explorer: effects.js runList, once per player)
     case 'by_flip': return false;   // T326 (Mana Clash: read/flip_coin.js clash)
     case 'from_library': { const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return undefined; return o.enteredFrom === 'library' || (o.enteredFrom === 'stack' && o.castFrom === 'library'); }   // T326 (Fblthp: cast from the library, this entry)

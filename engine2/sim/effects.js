@@ -20298,8 +20298,13 @@ function tokenCopies(g, e, rd, ctx) {
       : c.of === 'those' ? ctx.copyOrig || (ctx.picked && (ctx.picked.get(e) || [])[0]) || null : null;
   }
   if (!orig) { g.note('    nothing to copy'); return false; }
-  const base = orig.zone === 'battlefield' ? copiableOf(orig) : copyFace(orig.frontDef || LAY.own(orig));
+  // (u mix504 g6, Nightmare Shepherd: the copy of a creature that died face down is the face-down 2/2's copiable values, as it last
+  // existed (Game#move obj.lkiFaceDown), not the card's)
+  const base = orig.zone === 'battlefield' ? copiableOf(orig) : orig.lkiFaceDown && ctx.evt && ctx.evt.obj === orig ? orig.lkiFaceDown : copyFace(orig.frontDef || LAY.own(orig));
   const def = exceptDef(base, c.except, orig, g);
+  // a copy whose card types hold no permanent type (an instant or sorcery card, no "creature in addition" among its exceptions) never
+  // enters the battlefield (304.4, 307.4): no token is made
+  if (!['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types && def.types.has && def.types.has(t))) { g.note(`    a copy of ${orig.def.name} is no permanent: no token is made`); ctx.last = []; return false; }
   if (c.except && c.except.sumPT && ctx.copyPool) { const cs = ctx.copyPool.map(o => (o.home || g).chars(o)); def.basePower = cs.reduce((a, x) => a + x.power, 0); def.baseToughness = cs.reduce((a, x) => a + x.toughness, 0); def.hasPT = true; def.starPT = null; }
   let n = c.of === 'those' ? Math.max(0, F.quantity(g, e.n, ctx, 1) - (ctx.copyMade || 0)) : F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -25475,6 +25480,16 @@ function runList0(g, list, ctx) {
       if (!nm) { ctx.prevDid = false; continue; }
       ctx.src.chosenName = nm; g.note(`    chooses the name ${nm}`);
       const did = run(g, e.sub, ctx); any = any || did; ctx.prevDid = did; continue;
+    }
+    // (u mix481 g5, Garruk, Veiled Butcher; read/branch.js disc_not_each): "For each opponent who didn't discard two nonland cards this
+    // way, you draw a card": the sub once for each opponent the discard before it recorded with fewer than n cards of that kind
+    if (e.op === 'branch' && e.condition && RB.kindOf(e.condition) === 'disc_not_each') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      if (!ctx.discardedBy) { skip(g, ctx, 'each opponent who didn\'t discard this way: nothing recorded'); ctx.prevDid = false; continue; }
+      const rb = RB.read(e.condition), fits = o => !rb.kind || (rb.kind === 'nonland' ? !o.def.isLand : rb.kind === 'land' ? !!o.def.isLand : !!(o.def.types && o.def.types.has && o.def.types.has(rb.kind)));
+      const k = [...ctx.discardedBy].filter(([h, cs]) => h !== g && (cs || []).filter(fits).length < rb.n).length;
+      let did = false; for (let i = 0; i < k; i++) did = run(g, e.sub || [], ctx) || did;
+      any = any || did; ctx.prevDid = did; continue;
     }
     // T326 (Borderland Explorer; read/branch.js disc_each): "Each player who discarded a card this way may search their library …":
     // once per player the discard before it recorded (ctx.discardedBy), in turn order, that player bound for the sub (the

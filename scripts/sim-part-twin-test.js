@@ -3586,5 +3586,79 @@ row('Kirri, Talented Sprout: other Plants and Treefolk of ours get +2/+0', () =>
   check('the Treefolk +2, the Bears not', g.chars(t).power === p0 + 2 && g.chars(b).power === 2, [p0, g.chars(t).power, g.chars(b).power]);
 });
 
+row('"for each opponent who didn\'t discard two nonland cards this way, you draw a card" draws once per such opponent: Garruk, Veiled Butcher\'s -3 with one opponent holding two Hill Giants and the other one Plains draws one (u mix481 g5)', () => {
+  const H = table(['Garruk, Veiled Butcher', 'Plains x20'], ['Hill Giant x2', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); }
+  H.G('op').you.library.filter(o => o.def.name === 'Hill Giant').forEach(o => H.G('op').move(o, 'hand'));
+  H.G('op2').move(H.G('op2').you.library.find(o => o.def.name === 'Plains'), 'hand');
+  const gk = H.put('me:Garruk, Veiled Butcher'); const ix = gk.def.loyaltyAbilities.findIndex(r => /^.?3:/.test(String((r.a || r).text || '')) || /discards two cards/.test(String((r.a || r).text || '')));
+  const h0 = g.you.hand.length; H.activate('me:Garruk, Veiled Butcher', ix, { loyalty: true });
+  check('both opponents discarded', !H.G('op').you.hand.length && !H.G('op2').you.hand.length, [H.z('op', 'hand'), H.z('op2', 'hand')]);
+  check('one card drawn', g.you.hand.length - h0 === 1, [g.you.hand.length - h0, H.log(/./, 10)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+row('an {X} activation whose target must have mana value X takes the X of a legal target, and none without one: Geth, Lord of the Vault takes the Grizzly Bears (X=2) or Hill Giant (X=4) from an opponent\'s graveyard with six Swamps, and is not activated with no such card; Linessa, Zephyr Mage\'s X is the Hill Giant\'s 4 (u mix498 g18)', () => {
+  for (const gy of [['Grizzly Bears'], ['Hill Giant'], []]) {
+    const { H, log } = turn(['Geth, Lord of the Vault', 'Swamp x20'], ['Plains x8', 'Grizzly Bears', 'Hill Giant'], (H, g) => { puts(H, 'me', 'Swamp', 6); H.put('me:Geth, Lord of the Vault');
+      const o = H.G('op'); for (const n of gy) o.move(o.you.library.concat(o.you.hand, o.you.command).find(x => x.def.name === n), 'graveyard'); });
+    const got = gy.length ? H.bf('me').some(x => x.replace('(T)', '') === gy[0]) : !did(log, /activate Geth/);
+    check(gy.length ? 'Geth takes ' + gy[0] : 'Geth not activated with an empty graveyard', got, log.filter(s => /activate|targeting|return|mills/.test(s)));
+  }
+  const H = table(['Linessa, Zephyr Mage', 'Island x20'], ['Plains x8', 'Hill Giant']); const g = H.G('me');
+  const L = H.put('me:Linessa, Zephyr Mage'); puts(H, 'me', 'Island', 8); const o = H.G('op'); o.move(o.you.library.concat(o.you.hand, o.you.command).find(x => x.def.name === 'Hill Giant'), 'battlefield');
+  const rec = L.def.activated.find(r => /\{X\}/.test(String(r.a.cost && r.a.cost.mana || ''))); const info = rec && g.activatable(L, rec);
+  check('Linessa: X is 4', !!info && info.x === 4, info && info.x);
+  for (const giant of [true, false]) {   // (the spell the same: Entrancing Melody, "Gain control of target creature with mana value X")
+    const H2 = table(['Entrancing Melody', 'Island x20'], ['Plains x8', 'Hill Giant']); const g2 = H2.G('me'); puts(H2, 'me', 'Island', 8);
+    const o2 = H2.G('op'); if (giant) o2.move(o2.you.library.concat(o2.you.hand, o2.you.command).find(x => x.def.name === 'Hill Giant'), 'battlefield');
+    const em = g2.you.library.concat(g2.you.hand, g2.you.command).find(x => x.def.name === 'Entrancing Melody'); g2.move(em, 'hand');
+    g2._xCapAsk = true; const ci = g2.castable(em, 'hand'); g2._xCapAsk = false;   // (the AI's own cast: pilot.js ownCast)
+    check(giant ? 'Entrancing Melody: X is the Hill Giant\'s 4' : 'Entrancing Melody: not castable with no creature', giant ? !!ci && ci.x === 4 : !ci, ci && ci.x);
+  }
+});
+
+row('a token copy of a creature that died face down is the face-down 2/2\'s copy, never the card\'s; a copy of an instant card is no token: Nightmare Shepherd and a manifested Lightning Bolt that dies makes a 1/1 creature token, a manifested Grizzly Bears no Grizzly Bears token (u mix504 g6: Corrupted Conviction)', () => {
+  for (const card of ['Lightning Bolt', 'Grizzly Bears']) {
+    const H = table(['Nightmare Shepherd', card, 'Swamp x20']); const g = H.G('me');
+    H.put('me:Nightmare Shepherd'); const c = H.find('me:' + card); if (c.zone !== 'library') g.move(c, 'library'); const fd = g.manifest(c); H.settle();
+    check(card + ': manifested', !!fd && fd.zone === 'battlefield', fd && fd.zone);
+    g.move(fd, 'graveyard'); H.settle();
+    const toks = g.bf.filter(o => o.isToken);
+    check(card + ': no token copy of the card', !toks.some(o => o.def.name === card), H.bf('me'));
+    if (card === 'Lightning Bolt') check(card + ': one 1/1 token, a creature', toks.length === 1 && g.isCreature(toks[0]) && g.chars(toks[0]).power === 1 && g.chars(toks[0]).toughness === 1, toks.map(o => o.def.name + ' ' + [...(o.def.types || [])].join('/')));
+  }
+});
+
+row('a count of the creatures a creature blocks, or of those blocking it, counts the other side\'s creatures: Guardian of the Gateless blocking a Hill Giant gets +1/+1 and lives; General Marhault Elsdragon blocked by two Hill Giants gets +6/+6 and lives (u mix497 g10)', () => {
+  { const H = table(['Plains x8', 'Hill Giant'], ['Plains x8', 'Guardian of the Gateless']);
+    H.put('me:Hill Giant'); H.put('op:Guardian of the Gateless');
+    H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Guardian of the Gateless': 'me:Hill Giant' } } });
+    check('Guardian of the Gateless lives, the Hill Giant dies', H.bf('op').includes('Guardian of the Gateless') && H.z('me', 'graveyard').includes('Hill Giant'), [H.bf('op'), H.z('me', 'graveyard')]); }
+  { const H = table(['Plains x8', 'General Marhault Elsdragon'], ['Plains x8', 'Hill Giant x2']);
+    H.put('me:General Marhault Elsdragon'); H.put('op:Hill Giant'); H.put('op:Hill Giant');
+    H.turn('me', { attack: [['me:General Marhault Elsdragon', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:General Marhault Elsdragon', 'op:Hill Giant#2': 'me:General Marhault Elsdragon' } } });
+    check('General Marhault Elsdragon lives, both Hill Giants die', H.bf('me').some(x => /^General Marhault/.test(x)) && H.z('op', 'graveyard').filter(x => x === 'Hill Giant').length === 2, [H.bf('me'), H.z('op', 'graveyard')]); }
+});
+
+row('a count of "<noun> on the battlefield" filed with no controller counts every player\'s: Pride of the Clouds +1/+1 for an opponent\'s Serra Angel too, Rimefeather Owl counts their snow lands, Ancestral Mask their Pacifism', () => {
+  const H = table(['Plains x8', 'Pride of the Clouds', 'Rimefeather Owl', 'Snow-Covered Forest', 'Grizzly Bears', 'Ancestral Mask'], ['Plains x8', 'Serra Angel', 'Snow-Covered Forest x2', 'Pacifism']);
+  H.put('me:Pride of the Clouds'); H.put('me:Rimefeather Owl'); H.put('me:Snow-Covered Forest'); const b = H.put('me:Grizzly Bears');
+  const op = H.G('op'), sa = H.put('op:Serra Angel'); H.put('op:Snow-Covered Forest'); H.put('op:Snow-Covered Forest');
+  const pc = H.find('op:Pacifism'); op.move(pc, 'battlefield', { attachTo: sa }); const mk2 = H.find('me:Ancestral Mask'); H.G('me').move(mk2, 'battlefield', { attachTo: b }); H.settle();
+  check('Pride of the Clouds 3/3 (Rimefeather Owl, Serra Angel)', H.pt('me:Pride of the Clouds') === '3/3', H.pt('me:Pride of the Clouds'));
+  check('Rimefeather Owl 4/4 (itself, three snow lands)', H.pt('me:Rimefeather Owl') === '4/4', H.pt('me:Rimefeather Owl'));
+  check('Grizzly Bears 4/4 under Ancestral Mask (their Pacifism)', H.pt('me:Grizzly Bears') === '4/4', H.pt('me:Grizzly Bears'));
+});
+
+row('a count of "attacking / blocking <noun>" with nobody named counts any player\'s attackers: Keep Watch and Flurry of Wings, cast as an opponent attacks with two creatures', () => {
+  const H = table(['Plains x8', 'Keep Watch', 'Flurry of Wings'], ['Plains x8', 'Serra Angel', 'Hill Giant']);
+  const me = H.G('me'); for (const s of ['op:Serra Angel', 'op:Hill Giant']) H.put(s).attacking = true;
+  H.put('me:Keep Watch', 'hand'); const h0 = me.you.hand.length; H.cast('me:Keep Watch', { keepTurn: true });
+  check('Keep Watch draws 2', me.you.hand.length === h0 + 1, [h0, me.you.hand.length, H.skips()]);
+  H.cast('me:Flurry of Wings', { keepTurn: true }); const toks = me.bf.filter(o => o.isToken && o.def.name === 'Bird Soldier');
+  check('Flurry of Wings makes two Bird Soldiers', toks.length === 2, [H.bf('me'), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

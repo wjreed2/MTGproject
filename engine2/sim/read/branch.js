@@ -203,6 +203,10 @@ const READ = [
   [/^if the top card of target player'?s graveyard is an? (artifact|creature|land|instant|sorcery|enchantment) card$/, m => ({ k: 'tp_gy_top', kind: m[1], target: true })],   // t326 (Guiding Spirit: filter.js, the target player's graveyard; read/tuck.js 'gy_top_tp')   // t326 (Guard Dogs: filter.js, the target and ctx.chosenPerm)
   [/^if that creature shares a colou?r with the mana that land produced$/, () => ({ k: 'shares_mana_colour' })],   // c5c34c (C.A.M.P.: filter.js; the tapped_for_mana event's colour, Game#manaTapped)
   [/^if it has the same name as one of the cards exiled with this artifact$/, () => ({ k: 'helix_name' })],   // c5c34c (Spellweaver Helix: filter.js; ctx.helixOther)
+  // (u mix481 g5, Garruk, Veiled Butcher's -3: "Each opponent discards two cards. For each opponent who didn't discard two nonland cards
+  // this way, you draw a card." drew none, its condition unread): the effect under it once for each opponent the discard before it
+  // recorded (ctx.discardedBy, an empty hand too) with fewer than N cards of that kind among theirs (effects.js runList)
+  [/^for each (?:of those )?opponents? who didn'?t discard (an?|one|two|three|four|\d+) (nonland |creature |land )?cards? this way$/, m => ({ k: 'disc_not_each', n: ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 })[m[1]] || +m[1], kind: m[2] ? m[2].trim() : null })],
   [/^for each nonland card exiled this way$/, () => ({ k: 'per_exiled_rider' })],   // c5c34c (The Parting of the Ways: read/put_counter.js per_exiled_mv does the each; true as it runs)
   // c5c34c (The Seventh Doctor): the controller chooses a card in hand, the defending player guesses whether its mana value is
   // greater than the artifacts its controller controls (filter.js guess_mv: ctx.guessCard; effects.js play_from_zone pool 'guess')

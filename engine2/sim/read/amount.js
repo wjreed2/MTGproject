@@ -746,6 +746,11 @@ function readOf(n) {
       const ct = /^(?:you'?ve )?cast this turn$/i.test(String(of.text || '').trim()) && (of.controller === 'you' || !of.controller) && /^(?:instant and sorcery|instant|sorcery|creature|noncreature)$/.test(ty) ? turnTally(core('for each ' + ty + " spell you've cast this turn")) : null;
       if (ct) return Object.assign(ct, { words: of.text, t6: true }); }
     { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && (!(of.types || []).length || /\bspells? you'?ve cast this turn$/i.test(String(of.text).trim())) ?   /* (T212: 'other instant and sorcery spell you've cast this turn' filed with its types: Lock and Load) */ turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
+    // (u mix497 g10, Guardian of the Gateless: "it gets +1/+1 … for each creature it's blocking"; General Marhault Elsdragon "for each
+    // creature blocking it", She-Hulk "creatures blocking that Hero") filed as a count of creatures: read as a count of ours, none of
+    // the other side's: the attackers it blocks / the creatures blocking it (fam274 'blocked' / 'blockers', filter.js ownAmount)
+    { const bt = String(of.text || '').trim().toLowerCase(), bl = /^(?:other )?creatures? (?:blocking (?:it|this creature|that [a-z]+)(?: beyond the first)?|(?:it'?s|it is|this creature is) blocking)$/.test(bt) ? fam274('for each ' + bt) : null;
+      if (bl && (bl.k === 'blockers' || bl.k === 'blocked')) return Object.assign(bl, { words: of.text, t274: true }); }
     // T6: 'that many' filed as a count (Elder Brain: "exile all cards from that player's hand, then they draw that many cards"): the step before's number
     if (/^that many$/i.test(String(of.text || '').trim())) return { what: 'carry', words: of.text, t6: true };
     // T6: 'target opponent, damage dealt this turn' (Knollspine Dragon): that opponent, a target of its own (effects.js
@@ -1105,7 +1110,10 @@ function fam274(s) {
   if ((m = R('different kinds of counters among (permanents|creatures|artifacts|lands) you control').exec(s))) return { what: 't274', k: 'ctrKinds', nn: ppNoun(m[1]) };
   // (T310: "among other creatures you control", Ascendant Acolyte: not the source itself)
   if ((m = R('(?:([a-z]+|[+-]\\d+\\/[+-]\\d+) )?counters? (?:on|among) (other )?(permanents|creatures|artifacts|lands) you control').exec(s)) && m[1] !== 'different') return Object.assign({ what: 't274', k: 'ctrsYou', kind: m[1] || null, nn: ppNoun(m[3]) }, m[2] ? { other: true } : {});
-  if ((m = R('(?:other )?creatures? blocking (?:it|this creature)( beyond the first)?').exec(s))) return { what: 't274', k: 'blockers', beyond: !!m[1] };
+  if ((m = R('(?:other )?creatures? blocking (?:it|this creature|that [a-z]+)( beyond the first)?').exec(s))) return { what: 't274', k: 'blockers', beyond: !!m[1] };
+  // (u mix497 g10, Guardian of the Gateless: "Whenever this creature blocks, it gets +1/+1 until end of turn for each creature it's
+  // blocking" pumped by none): the attackers it blocks (filter.js ownAmount 'blocked')
+  if (R("creatures? (?:it'?s|it is|this creature is) blocking").test(s)) return { what: 't274', k: 'blocked' };
   if (R('other attacking creatures?').test(s)) return { what: 't274', k: 'otherAttacking' };
   if ((m = R('(attacking|blocking) creatures? other than [a-z0-9À-ɏ ,\'-]+').exec(s))) return { what: 't274', k: 'combatOther', which: m[1] };
   // c5 (Astral Confrontation): "for each opponent you're attacking": the opponents a creature of yours is attacking now (0 out of combat)
@@ -1328,6 +1336,30 @@ function each(def, fn) {
 }
 function parse(def) {
   const t = lc(def && def.text); ROUND_TEXT = /\bround (?:all halves |each )?down\b|\bround down each time\b/.test(t) ? 'down' : /\bround (?:all halves |each )?up\b|\bround up each time\b/.test(t) ? 'up' : null;
+  // (u: Pride of the Clouds' "+1/+1 for each other creature on the battlefield with flying", Rimefeather Owl's "the number of snow
+  // permanents on the battlefield", Squirrel Mob's "for each other Squirrel on the battlefield", each filed as a count with no
+  // controller and without the words "on the battlefield": counted as ours only): a count whose own sentence says "for each / the
+  // number of <noun> on the battlefield" (nobody's in particular) counts every player's (of.all, filter.js quantity0)
+  { const BF = /\b(?:for each|the number of) ([^.;]*?) on the battlefield\b(?! and\b| or\b)([^.;]*)/g, OWN = /\byou control\b|\byour\b|\bopponents?\b|\bthey control\b|\bthat player\b|\bits controller\b/;
+    const says = (t, of) => { const w = lc(of.text).trim(), ns = [].concat(of.sub || [], of.types || []).map(x => lc(x));
+      let m; BF.lastIndex = 0; while ((m = BF.exec(t))) { if (OWN.test(m[1])) continue; const all = m[1] + ' on the battlefield' + m[2];
+        if (w ? all.includes(w) : ns.some(x => new RegExp('\\b' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?\\b').test(m[1]))) return true; } return false; };
+    // (u: Keep Watch's "Draw a card for each attacking creature", Flurry of Wings' "a 1/1 Bird Soldier for each attacking creature",
+    // cast as another player attacks: only the attacking player's creatures attack (506.2), so "attacking / blocking <noun>" with
+    // nobody named is any player's)
+    const COMBAT = /^(?:other |each )?(?:attacking|blocking)\b/;
+    const combat = (t, of) => { const w = lc(of.text).trim(); if (!COMBAT.test(w) || OWN.test(w)) return false; const i = t.indexOf(w);
+      return i >= 0 && !/^s?,? (?:you|they|that player|its controller|an opponent|your opponents) controls?\b/.test(t.slice(i + w.length)); };
+    if (def && /\b(?:attacking|blocking)\b/.test(lc(def.text))) for (const k of KINDS) for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+      const fix = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; const n = e.n;
+        if (n && n.kind === 'count' && n.of && !n.of.controller && !n.of.all && (!n.of.zone || n.of.zone === 'battlefield') && (!n.rda || (n.rda.what === 'count' && n.rda.count === 'permanents') || n.rda.what === 'probe') && combat(lc(e.text || a.text || ''), n.of)) n.of = Object.assign({}, n.of, { all: true });
+        for (const kk of ['sub', 'then', 'else']) if (e[kk]) fix([].concat(e[kk])); } };
+      fix(a.effects); }
+    if (def && /\bon the battlefield\b/.test(lc(def.text))) for (const k of KINDS) for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+      const fix = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; const n = e.n;
+        if (n && n.kind === 'count' && n.of && !n.of.controller && !n.of.all && (!n.of.zone || n.of.zone === 'battlefield') && (!n.rda || (n.rda.what === 'count' && n.rda.count === 'permanents') || n.rda.what === 'probe') && says(lc(e.text || a.text || ''), n.of)) n.of = Object.assign({}, n.of, { all: true });
+        for (const kk of ['sub', 'then', 'else']) if (e[kk]) fix([].concat(e[kk])); } };
+      fix(a.effects); } }
   // T216: a counted filter that names the card itself ("for each Equipment attached to Kemba", Kemba, Kha Regent): the card's
   // name (whole or the part before the comma) is the source, read as the filter's "this permanent" words (filter.js)
   { const nm = String((def && def.name) || '').split(' // ')[0].trim(), sh = nm.split(',')[0].trim();
