@@ -316,7 +316,7 @@ function pickModes(g, e, ctx) {
     const tp = [].concat(...e.modes.options.map(o => [].concat(o))).map(x => ctx && ctx.tpPick && ctx.tpPick.get(x)).find(p => p && p.opp);
     const ch = tp && !tp.opp.dead && tp.opp.game && !tp.opp.game.eliminated && playerLegal(g, tp, ctx.src) ? tp.opp.game : null;
     const n = F.quantity(g, [].concat(e.modes.options[0])[0].n, ctx, 1) || 1;
-    const yes = !!(ch && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, g), n, ctx));
+    const yes = !!(ch && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, g), n, ctx, [].concat(e.modes.options[1] || [])));   // (the other mode: what refusing costs)
     g.note(`    ${ch ? ch.name : 'no opponent'} ${yes ? 'lets' : 'does not let'} ${g.name} ${rd.mayWords.replace(/^have you /, '')}`);
     if (yes && ctx) ctx.mayAsked = ctx.punisherYes = [].concat(e.modes.options[0])[0];   // (the chosen mode's own "may" is this choice: effects.js mayDraw; punisherYes: not a generic run-list ask)
     return [yes ? 0 : 1];
@@ -15845,6 +15845,12 @@ const OPS = {
   },
   // P23: what the sentence says is read once (read/change_type.js); this reads `rd` only. layers.js applies it.
   change_type(g, e, ctx) {
+    // tw a3658 game 81 (Borg Queen, Perfection Manifest: the reminder's "It's a Borg artifact creature and loses all other creature types."
+    // filed as its own step after the assimilate, which made the card a Borg already: effects.js reanimate rd.assimilate)
+    if (/^it'?s a borg artifact creature and loses all other creature types\.?$/i.test(String(e.text || '').trim())) {
+      const sib = ((ctx.triggerRec && ctx.triggerRec.a) || (ctx.rec && ctx.rec.a) || {}).effects || [];
+      if (sib.some(x => x && x !== e && (x.op === 'reanimate' || x.op === 'return_from_gy') && x.rd && x.rd.assimilate)) return !ctx.announcing;
+    }
     if (e.rdPrepHost) { if (ctx.announcing) return false;   // twin a5 (Infinite Coursework): "It becomes unprepared": the enchanted creature
       const o = ctx.src && ctx.src.attachedTo; if (!o || o.zone !== 'battlefield' || !o.prepared) return false; o.prepared = false; (o.home || g).dirty(); g.note(`    ${o.def.name} becomes unprepared`); return true; }
     // e3e415 (Biblioplex Tomekeeper, read/keyword.js e.rdPrepT): "Target creature becomes prepared / unprepared" (722.3a): any creature
@@ -17273,7 +17279,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (sj.anaphor) {
     // T211: "Those creatures don't untap …" after "Tap all creatures target player controls" (Sleep): every one the step before
     // touched, not the first (it.slice(0, 1) below)
-    if (/\bthose creatures don'?t untap\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '')) && Array.isArray(ctx.tappedWay) && ctx.tappedWay.length && RS.of(e, { text: ctx.abilityText }).k === 'cant_untap') return ctx.tappedWay.filter(o => o && o.zone === 'battlefield' && isC(o));
+    if (/\bthose creatures don'?t untap\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '')) && RS.of(e, { text: ctx.abilityText }).k === 'cant_untap') { const w = Array.isArray(ctx.tapAimed) && ctx.tapAimed.length ? ctx.tapAimed : ctx.tappedWay; if (Array.isArray(w) && w.length) return w.filter(o => o && o.zone === 'battlefield' && isC(o)); }
     // (P33b: the one object the ability targeted comes before the trigger's event object: "When this creature enters, tap target
     // creature an opponent controls. That creature doesn't untap …" is the target, not the entering creature: Dungeon Geists)
     const pk = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
@@ -18232,6 +18238,9 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
     }
   }
   if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
+  // (twin-a1 a691 g20, Sleep aimed at an opponent whose creatures were all tapped: nothing tapped, so nothing held down): what the tap
+  // was aimed at, already-tapped ones included ("Those creatures don't untap" names every creature that player controls)
+  if (verb === 'tap') ctx.tapAimed = picks.filter(o => o && o.def);
   if (verb === 'tap' && rd.amountWay) ctx.amount = tapped.length;   // tw (Yotia Declares War: "When you do, … that much damage")
   if (verb === 'tap') ctx.tapPicks = picks.filter(o => o && o.zone === 'battlefield');   // T288: "each of those creatures" (put_counter anaphor 'tapped_all')
   for (const o of tapped) (o.home || g).tappedNow([o], { tapper: g });   // T250: who tapped it (read/trigger_tap.js tapper)
@@ -25342,7 +25351,19 @@ function runList0(g, list, ctx) {
           if (!k) { g.note(`    ${g.name} does not collect evidence`); ctx.prevDid = false; continue; }
           ka = Object.assign({}, ka, { n: k, words: 'you may collect evidence ' + k }); ctx.x = k;
         }
-        const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+        let yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+        // tw a408 game 26 and others (Iron Man, Titan of Innovation: "you may sacrifice a noncreature artifact. If you do, search your
+        // library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value", the new Treasure given up
+        // four attacks running for a search that found nothing): the AI knows its deck list; with no card there one more than an
+        // artifact it could give up, it keeps the artifact
+        if (yes && !g.isHuman && !g.pilot.chooseMay && ka.act === 'sac' && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'search_library'
+          && /\bartifact card with mana value equal to 1 plus the sacrificed artifact'?s mana value\b/i.test(String(e.sub[0].text || ''))) {
+          // (a3668 game 67: Sol Ring and two Signets in play, the Treasure still the one given up, five searches finding nothing): only
+          // an artifact whose step up the library holds is offered
+          const lib = new Set(g.you.library.filter(c => c.def && c.def.types.has('artifact')).map(c => c.def.mv || 0));
+          const mvIn = new Set(KA.sacCands(g, ka, ctx.src).map(o => o.def.mv || 0).filter(m => lib.has(m + 1)));
+          if (!mvIn.size) yes = false; else ka = Object.assign({}, ka, { mvIn });
+        }
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
         if (ka.act === 'sac' && g.lastKwSac) { ctx.sacrificed = g.lastKwSac; g.lastKwSac = null; }   // c5c34c (Iron Man)

@@ -389,7 +389,8 @@ function sourceOf(subj, def, hd, prev) {
   let s = lc(subj).replace(/\s*(?:also|each|may)$/, '').trim();
   // mix156 (Emeritus of Conflict's prepared copy, def "Emeritus of Conflict (spell)", whose face reads "Lightning Bolt deals 3 damage to
   // any target"): the name the spell face's own text opens with is this spell's
-  { const ft = lc(String(def.faceText || '')).trim(); if (s && ft.startsWith(s + ' deals ') && s !== name) return { from: 'self' }; }
+  // (tw a3656 game 60: Blood's face text opens "Target creature you control deals …": a target is no name: Flesh // Blood dealt nothing)
+  { const ft = lc(String(def.faceText || '')).trim(); if (s && ft.startsWith(s + ' deals ') && s !== name && !/^(?:target|another target|up to|each|any number of|two|one or two)\b/.test(s)) return { from: 'self' }; }
   // a condition or a time before it ("if you don't, chandra", "otherwise, garna", "at the beginning of your next end step,
   // dragonhawk", "for each flip you lose, yusri"): the subject is after it, whatever commas the card's name has
   for (let i = 0; i < 3; i++) s = s.replace(/^(?:(?:if|when|whenever|at|for each|until end of turn|until|as long as|otherwise)\b[^,]*,\s*|otherwise,?\s*)/, '').trim();

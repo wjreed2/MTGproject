@@ -2944,6 +2944,11 @@ function keywordTriggers(def) {
   }
   }
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
+    // tw a3650 game 11, a3656 game 87 (Lantern Flare, "deals X damage to target creature or planeswalker and you gain X life. [X is the
+    // number of creatures you control.]", cast for its mana cost: 0 damage, 0 life): a cleave card's bracketed "X is <amount>" is the X of
+    // the normal cast (cleaveDef puts the cast's own X back: e.n.cleaveX)
+    if (e && z === 'statics' && e.n && e.n.kind === 'x' && (def.alternative || []).some(x => x && x.name === 'cleave')) { const xm = /\[X is ([^\]]+?)\.?\]/.exec(String((r.a && r.a.text) || def.text || ''));
+      if (xm) e.n = { kind: 'variable', formula: 'X, where X is ' + xm[1].trim(), cleaveX: true }; }
     // T326: a cleave card's bracketed "with <keyword>" the data dropped from what it counts or aims at (Winged Portent: "for each
     // creature you control [with flying]" filed as every creature): the printed spell's words keep it (cleaveDef removes it)
     // (T326, Fierce Retribution: the data's filter words "attacking (unless cast for its cleave cost)": the note is cleave's own, the
@@ -4061,6 +4066,7 @@ function cleaveDef(d) {
     if (x.op && x.condition && /\bremoved if cleave\b/i.test(String(x.condition.text || ''))) return undefined;
     if (x.op && x.condition && /^unless this spell was cast for its cleave cost$/i.test(String(x.condition.text || '').trim())) return undefined;   // (c5 Inspired Idea: the data's way of saying the same)   // a sentence that is all bracketed words
     if (x.op && typeof x.text === 'string' && /^\[[^\]]*\]\.?$/.test(x.text.trim())) return undefined;
+    if (x.cleaveX) return { kind: 'x' };   // (the bracketed "X is …" read for the normal cast: cast for cleave, X is the cast's own)
     const o = {};
     for (const [k, v] of Object.entries(x)) {
       if (/^rd/.test(k)) continue;                                   // a reading made from the words with the brackets: read again

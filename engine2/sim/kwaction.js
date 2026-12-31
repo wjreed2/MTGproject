@@ -11,7 +11,7 @@ const foods = g => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && 
 const gyMv = g => g.you.graveyard.reduce((s, c) => s + (c.def.mv || 0), 0);
 
 /** Can the player perform the action now? */
-const sacCands = (g, act, src) => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !(act.other && o === src) && !(act.nonCreature && g.isCreature(o)) && act.types.some(t => (t === 'permanent' || (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t)))));   // (c5c34c nonCreature: Iron Man)
+const sacCands = (g, act, src) => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !(act.other && o === src) && !(act.nonCreature && g.isCreature(o)) && !(act.mvIn && !act.mvIn.has(o.def.mv || 0)) && act.types.some(t => (t === 'permanent' || (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t)))));   // (c5c34c nonCreature: Iron Man)
 function can(g, act, src) {
   if (act.act === 'sac') return sacCands(g, act, src).length > 0;   // T202
   if (act.act === 'forage') return g.you.graveyard.filter(c => c !== act.not).length >= 3 || foods(g).length > 0;   // (e2: act.not, a card being cast from there)
@@ -71,4 +71,4 @@ function perform(g, act, src) {
   return false;
 }
 
-module.exports = { can, perform, foods, evidencePick };
+module.exports = { can, perform, foods, evidencePick, sacCands };

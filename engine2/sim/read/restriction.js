@@ -1830,7 +1830,8 @@ function printed(def) {
     // step(s)" (Static Orb, Winter Orb, Smoke, Damping Field, Mungha Wurm), optionally "As long as this <type> is untapped, ...":
     // Game#untapStep lets the untapping player choose which N of that kind untap (pilot.chooseUntapCapped).
     untapCaps: untapCapsOf(noQuotes),
-    untapSelf: !hasK('cant_untap') && /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
+    // (tw a3650 game 35: "Merieke Ri Berit doesn't untap during your untap step.", by its name: untapped each turn, her steal let go)
+    untapSelf: !hasK('cant_untap') && new RegExp("(?:^|\\n|\\. )(?:this [a-z]+|~|it|" + (name || '~') + ") doesn'?t untap during your untap step", 'i').test(text),
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) (?:[^.\n]*? and )?doesn'?t untap during its controller'?s untap step/i.test(text),
     // T326 (Bewitching Leechcraft): the enchanted creature untaps in its controller's untap step only by removing a counter of that kind (Game#untapStep)
     untapPayEnch: ((/enchanted creature has "if this creature would untap during your untap step, remove an? ([+-]\d+\/[+-]\d+) counter from it instead\. if you do, untap it\.?"/i.exec(text) || [])[1]) || undefined,   // (undefined when absent: no new field on every card)
