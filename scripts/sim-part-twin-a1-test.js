@@ -2269,5 +2269,19 @@ row('Visions of Ruin', () => {
   }
 });
 
+console.log('A destroy that checks the target\'s mana value as it resolves is cast only at one it destroys (a831 game 46: Fatal Push at the end of a turn at The Beamtown Bullies, mana value 4, no revolt)');
+row('Fatal Push', () => {
+  for (const nm of ['Hill Giant', 'Grizzly Bears']) {
+    const H = table(['Fatal Push', 'Swamp x20'], [nm, 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Swamp', 2); H.put('me:Fatal Push', 'hand'); H.put('op:' + nm); H.ref('op:' + nm).o.counters = { '+1/+1': 4 };
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.turn('op', {});
+    const cast = H.log(/cast Fatal Push/, 99).length > 0;
+    if (nm === 'Hill Giant') check('Hill Giant (mana value 4): Fatal Push held', !cast && H.bf('op').includes('Hill Giant'), [H.log(/Fatal Push|destroy/, 4)]);
+    else check('Grizzly Bears (mana value 2): Fatal Push destroys it', cast && !H.bf('op').includes('Grizzly Bears'), [H.log(/Fatal Push|destroy/, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

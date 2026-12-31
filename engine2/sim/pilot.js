@@ -1213,7 +1213,19 @@ function makePilot(options) {
   // take, its kicked number when the spell is kicked (or, not cast yet, when the kicker can be paid too); Infinity with no such words
   function destroyMvCap(g, def, src) {
     const e = flat(def.statics.flatMap(r => r.a.effects || [])).find(x => x.op === 'destroy' && x.target && /^if its mana value is \d+ or less$/i.test(String((x.condition && x.condition.text) || '').trim()));
-    if (!e) return Infinity;
+    if (!e) {
+      // (a831 game 46: Fatal Push, "Destroy target creature if it has mana value 2 or less. Revolt — … 4 or less instead if a permanent
+      // left the battlefield under your control this turn", cast at the end of a turn at The Beamtown Bullies, mana value 4, with no
+      // permanent of ours gone: not destroyed): the cap read/destroy.js keeps (rd.ifMv), checked as it resolves; the "instead" line's
+      // when its branch condition holds now
+      const rdOf = (x, a) => { try { return x.rd && x.rd.form !== undefined ? x.rd : require('./read/destroy').read(x, a, def); } catch (_) { return null; } };
+      let cap = Infinity;
+      for (const r of def.statics) for (const x of (r.a && r.a.effects) || []) {
+        if (x && x.op === 'destroy' && !x.condition) { const rd = rdOf(x, r.a); if (rd && rd.ifMv && rd.ifMv.op === '<=' && !rd.instead) cap = Math.min(cap, +rd.ifMv.n); }
+        if (x && x.op === 'branch' && x.condition && cap < Infinity) { let on = false; try { on = F.condition(g, x.condition, { src: src || null }) === true; } catch (_) { on = false; }
+          if (on) for (const y of x.sub || []) { if (!y || y.op !== 'destroy') continue; const rd = rdOf(y, r.a); if (rd && rd.instead && rd.ifMv && rd.ifMv.op === '<=') cap = Math.max(cap, +rd.ifMv.n); } } }
+      return cap;
+    }
     let cap = +/(\d+)/.exec(e.condition.text)[1];
     const k = /\bif this spell was kicked, [^.]*\bif its mana value is (\d+) or less instead\b/i.exec(def.text || ''), kc = /\bkicker \{(\d+)\}/i.exec(def.text || '');
     if (k && (src && src.kicked != null ? src.kicked > 0 : kc && g.available() >= (def.mv || 0) + +kc[1])) cap = Math.max(cap, +k[1]);
