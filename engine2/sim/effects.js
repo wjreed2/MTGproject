@@ -1867,6 +1867,10 @@ function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; retur
 // House playtest 23 Dec (A11, Michiko Konda: "Whenever a source an opponent controls deals damage to you, that player sacrifices
 // a permanent"): damage dealt to this player by another player's source: "that player" is the source's controller
 // (damage-events.js sourceCtl). Combat damage had its attacker's controller; a spell's damage had nobody, and an opponent was picked.
+// (p, mix736 g8: Squall, Gunblade Duelist, "Whenever one or more creatures attack one of your opponents, … to defending player", on
+// another opponent's attack): the other player the event's attacker attacks (F.defendingGame), or null (the event's opponent is then
+// the attacking player, not the defending one)
+function evtDefending(g, ctx) { const ev = ctx.evt; if (!ev || !ev.obj || !g.table) return null; const d = F.defendingGame(g, ctx.src, ev.obj); return d && d !== 'many' && d !== g && !d.eliminated ? d : null; }
 function dmgSrcOpp(g, ctx) { const ev = ctx.evt; if (!ev || !g.table || ev.victim !== g || !ev.sourceCtl || ev.sourceCtl === g || ev.sourceCtl.eliminated) return null; return g.opps.find(p => p.game === ev.sourceCtl) || null; }
 function aimerOpp(g, ctx) { const ev = ctx.evt; if (!ev || !ev.entry || !ev.caster || ev.caster === g || !g.table) return null; const c = ev.caster.game || ev.caster; return g.opps.find(p => p.game === c) || null; }
 // RF3: "At the beginning of each opponent's upkeep / combat on each opponent's turn, … that player …" (Topplegeist, Citadel
@@ -3287,7 +3291,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'chosen_opp': { const p = T ? chooseOppNow(g, e, ctx) : null; return p && p.game && !p.dead ? [p.game] : []; }   // T326 day D (read/discard.js)
     case 'those': return order(attackedSeats(g, ctx).map(p => p.game));   // the players the attack was aimed at (read/discard.js: Zurzoth)
     case 'about': { const h = aboutPayer(g, ctx); return h && !h.eliminated ? [h] : []; }   // c5c34c (read/discard.js: Chain of Plasma)
-    case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
+    case 'defending': { const dg = evtDefending(g, ctx); if (dg) return [dg]; const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
     case 'controller': {                                               // the controller of the object the ability is about
       const o = ctx.removed || (ctx.evt && ctx.evt.obj) || (ctx.aimed && ctx.aimed[0]) || null;
       const h = o && (o.home || (o.ownerCard && o.ownerCard.h)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null;
@@ -6345,7 +6349,7 @@ const OPS = {
       case 'any_player': players = seatsFrom(living()); break;
       // T112: the players the lose_life before it chose on announcement (Priest of Forgotten Gods), rechecked now (608.2b)
       case 'target_players_of': players = e.rdTpOf ? seatsFrom(((ctx.tpMulti && ctx.tpMulti.get(e.rdTpOf)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)).filter(Boolean)) : []; if (!e.rdTpOf) g.skip(ctx.src ? ctx.src.def.name : 'sacrifice', 'sacrifice: whose players not found'); break;
-      case 'defending': { const d = ctx.evt && ctx.evt.opp; players = d && d.game && !d.dead ? [d.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game); break; }
+      case 'defending': { const dg = evtDefending(g, ctx), d = ctx.evt && ctx.evt.opp; players = dg ? [dg] : d && d.game && !d.dead ? [d.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game); break; }
       default: {                                                         // target / that / controller: the player the ability chose or is about
         // T26: "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land"
         // (Chain of Vapor): the controller of the permanent this spell just removed, another player's too (side() says 'none')
@@ -24353,6 +24357,8 @@ function dmgPlayerRef(g, e, rd, ctx) {
       // T148: a block trigger's "defending player" (block-events.js evt.dg, the blocker's controller): the event's controller
       // field is the trigger controller's side there, never the defending player (Tormentor's Helm, Simian Sling)
       if (rd.player === 'defending' && ev.dg && ev.dg !== g && !ev.opp && (ev.side === 'block' || ev.side === 'blocked')) { const p = pickOf(g, ev.dg); if (p && !(p.opp && p.opp.dead)) return p; }
+      // (p, mix736 g8 / mix55 g26: Squall's damage to "defending player" on another opponent's attack went to the attacker: evtDefending)
+      if (rd.player === 'defending') { const d = evtDefending(g, ctx); if (d) { const p = pickOf(g, d); if (p && !(p.opp && p.opp.dead)) return p; } }
       const t = thatOppOf(g, ctx); if (t && !t.dead) return { opp: t };
       if (ev.player && ev.player.you) return pickOf(g, ev.player);
       if (ev.controller === 'you' || ev.player === g) return { self: true };

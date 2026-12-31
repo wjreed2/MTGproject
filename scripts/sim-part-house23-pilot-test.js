@@ -5131,6 +5131,27 @@ row('a gain of ours that an opponent\'s replacement turns into a loss is a loss:
     check(en ? `${c} under Tainted Remedy: held, alive` : `${c}, no replacement: cast`, en ? !did(r.log, /\] cast /) && r.g.you.life === 3 : did(r.log, new RegExp('cast ' + c)), r.log.filter(x => /cast|out|instead/.test(x)));
   }
 });
+row('the life a creature that must attack will cost us at its attack is spent in main 1: a goaded Hill Giant at 3 life under the opponent\'s Parasitic Impetus (its controller loses 2), Vengeful Ancestor (a goaded creature deals 1 damage to its controller) or, goaded by the other opponent, into Revenge of Ravens: Night\'s Whisper ("draw two cards and you lose 2 life") held, alive; under Parasitic Impetus at 6 life it is cast (mix708 g6: Reanimate for 2 at 3 life, then the goaded attack into Parasitic Impetus, out; mix662 g12)', () => {
+  for (const [en, life, cast] of [['Parasitic Impetus', 3, false], ['Vengeful Ancestor', 3, false], ['Revenge of Ravens', 3, false], ['Parasitic Impetus', 6, true]]) {
+    const r = turn(["Night's Whisper", 'Hill Giant', 'Swamp x10'], [en, 'Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put("me:Night's Whisper", 'hand'); const hg = H.put('me:Hill Giant'); hg.sick = false; hg.enteredTurn = -5;
+      const op = H.G('op'), e = H.put('op:' + en); if (en === 'Parasitic Impetus') e.attachedTo = hg; g.goad(hg, en === 'Revenge of Ravens' ? H.G('op2') : op); g.you.life = life; });
+    check(`${en} at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Night's Whisper/) === cast && did(r.log, /attack with Hill Giant/) && r.g.you.life > 0, r.log.filter(x => /cast|attack|out/.test(x)));
+  }
+});
+row('a spell that only removes counters of one kind from every permanent, or adds them where one is, does nothing with none of that kind anywhere: Dust of Moments is not cast with no time counter and no suspended card; with a time counter on a permanent it is not dead (q, mix834 g9: cast for 3 into an empty board)', () => {
+  for (const timed of [false, true]) {
+    const { H, g, real } = board(['Dust of Moments', 'Grizzly Bears', 'Island x10'], ['Plains x8'], (H, g) => { for (const o of g.bf.slice()) if (o.def.isLand) g.move(o, 'library'); for (let i = 0; i < 4; i++) H.put('me:Island');
+      const b = H.put('me:Grizzly Bears'); if (timed) b.counters = Object.assign({}, b.counters, { time: 2 }); H.put('me:Dust of Moments', 'hand'); });
+    const v = real.priority(g, H.find('me:Dust of Moments', ['hand']));
+    check(timed ? 'a time counter on Grizzly Bears: not dead' : 'no time counter, no suspended card: held', timed ? v !== -1 : v === -1, v);
+  }
+});
+row('a cast from another zone whose cost pays our life is held when that is all our life: Tenacious Underdog in the graveyard ("You may cast this card from your graveyard using its blitz ability", "Blitz—{2}{B}{B}, Pay 2 life") at 2 life: not cast, alive; at 3 life it is (mix341 g6: blitzed at 2 life, out)', () => {
+  for (const [life, cast] of [[2, false], [3, true]]) {
+    const r = turn(['Tenacious Underdog', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 5, 'Swamp'); H.put('me:Tenacious Underdog', 'graveyard'); g.you.life = life; });
+    check(`${life} life: ${cast ? 'blitzed' : 'held'}`, did(r.log, /cast Tenacious Underdog/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|pays|out/.test(x)));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

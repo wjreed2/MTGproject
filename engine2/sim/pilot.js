@@ -1989,6 +1989,16 @@ function makePilot(options) {
       const has = o => Object.values(o.counters || {}).some(v => +v > 0);
       const susp = !!(e.target && e.target.object && e.target.object.orSusp) && all.some(h => h.you && h.you.exile.some(o => h.suspendedNow(o)));   // (now a target: effects.js anotherKind orSusp)
       if (!susp && !all.some(h => h.bf.some(o => o.zone === 'battlefield' && has(o)))) return true; }
+    // (q mix834 g9, Dust of Moments, "Remove two time counters from each permanent and each suspended card" / "Put two time counters on
+    // each permanent with a time counter on it and each suspended card", cast with no time counter anywhere and no suspended card): a
+    // step that removes counters of one kind from every permanent, or adds them only where one already is, with none of that kind
+    { const one = x => { if (!x || (x.op !== 'remove_counter' && x.op !== 'put_counter') || !x.counter_kind || x.counter_kind === 'chosen' || !x.target || x.target.n_targets || !x.target.object || !x.target.object.all) return null;
+        const t = String(x.text || ''), m = /\beach permanent with an? ([+\-\w/]+) counters? on it\b/i.exec(t);
+        if (x.op === 'put_counter' && !(m && m[1].toLowerCase() === String(x.counter_kind).toLowerCase())) return null;
+        return { kind: x.counter_kind, susp: /\bsuspended cards?\b/i.test(t) }; };
+      const s = one(e);
+      if (s && (!all.some(h => h.bf.some(o => o.zone === 'battlefield' && ((o.counters || {})[s.kind] || 0) > 0))
+        && !(s.susp && all.some(h => h.you && h.you.exile.some(o => h.suspendedNow(o)))))) return true; }
     // (u mix210 g13 / g30, Dathon, His Heart Open's "{2}: Choose a counter on target enchantment you control. Put another counter of that
     // kind on it." activated with no enchantment of ours holding a counter): "another counter of that kind" (read/put_counter
     // 'another_kind') on one target needs a permanent it may target with a counter on it
@@ -3919,7 +3929,37 @@ function makePilot(options) {
   // t once more for each such trigger at this turn's end step; the life it may reach is cut to match (t is lethal when t >= woundLife).
   // The life gates (lethalSelfLoss, tollBlocks, lethalAfterPay, the activation gate) judge against it; woundOn keeps a nested gate
   // from cutting twice
-  const woundLife = g => { const L = g.you.life, k = lossMoot(g) ? 0 : endToll(g, { perLost: true }); return k ? Math.max(1, Math.min(L, Math.ceil((L - k * g.lostThisTurn()) / (1 + k)))) : L; };
+  // (p, mix708 g6: Xande at 3 life with a creature goaded by an opponent's Parasitic Impetus, "Whenever enchanted creature attacks, its
+  // controller loses 2 life": Reanimate took 2 in main 1, the forced attack the last; mix662 g12, Bilbo cast at 2 life, its 1 damage,
+  // then goaded attackers into Revenge of Ravens, "Whenever a creature attacks you …, that creature's controller loses 1 life"): the
+  // fixed life the attack triggers of any seat take from a creature's controller when it attacks (Vengeful Ancestor's "a goaded
+  // creature … deals 1 damage to its controller"); "attacks you" ones only for that defender (`p`), or the cheapest one when none is named
+  const atkTrigLoss = (g, a, p) => {
+    if (!g.table) return 0; let n = 0; const youW = x => /^attacks you\b/i.test(String(x || '').trim()), byDef = new Map();
+    for (const h of g.table.games) { if (h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'attack' || t.once_each_turn) continue;
+          if (t.controller_scope !== 'any' && !(t.controller_scope === 'opponent' && h !== g)) continue;
+          const sb = t.subject || {}, you = youW(sb.text) || !!(t.condition && youW(t.condition.text)); if (sb.or_self || (t.condition && !you)) continue;
+          if (you && h === g) continue;
+          let k = 0; for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && !optional(r, e) && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') k += +e.n.value || 0;
+          if (!k) continue;
+          if (you) { byDef.set(h, (byDef.get(h) || 0) + k); continue; }
+          let fit = false; const s0 = g.skip; g.skip = () => {}; try { fit = F.matches(h, Object.assign({}, sb, { controller: null }), a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
+          if (fit) n += k; } } }
+    // (a goaded creature attacks a player other than the one who goaded it, if able: the cheapest of those)
+    if (byDef.size) { const opps = g.livingOpps().map(x => x.game).filter(Boolean), by = a.goad && a.goad.by && (a.goad.by.game || a.goad.by), rest = opps.filter(h => h !== by);
+      n += p && p.game ? byDef.get(p.game) || 0 : Math.min(...(rest.length ? rest : opps).map(h => byDef.get(h) || 0)); }
+    return n; };
+  // in main 1 of our turn, what the creatures that must attack this combat (goaded, Bident of Thassa) will lose us when they do
+  const forcedAtkLoss = g => {
+    if (!g.table || g.table.active !== g || g.phase !== 'main1' || !g.mustAttackNow) return 0; let n = 0;
+    for (const o of g.bf) { if (o.phasedOut || o.tapped || !g.isCreature(o) || o.attackedKey === g.turnKey || (o.sick && !g.hasKw(o, 'haste'))) continue;
+      let must = false; try { must = !!g.mustAttackNow(o); } catch (_) { must = false; } if (!must) continue;
+      try { n += atkTrigLoss(g, o, null); } catch (_) { /* nothing */ } }
+    return n; };
+  const woundLife = g => { const L = g.you.life, k = lossMoot(g) ? 0 : endToll(g, { perLost: true }), fa = lossMoot(g) ? 0 : forcedAtkLoss(g), L1 = fa > 0 ? Math.max(1, L - fa) : L;
+    return k ? Math.max(1, Math.min(L1, Math.ceil((L1 - k * g.lostThisTurn()) / (1 + k)))) : L1; };
   let woundOn = false;
   const atWoundLife = (g, f) => { if (woundOn || !g.table) return f();
     // (mix201/046: lifeSafe) alive at 0 or less life under a Platinum Angel: the gates judge as if no toll could matter
@@ -4436,7 +4476,8 @@ function makePilot(options) {
     // (twin-a1 a709 g32, Bolas's Citadel paying 4 life twice from 21 under an opponent's Archfiend of Despair, "At the beginning of each
     // end step, each opponent loses life equal to the life they lost this turn": dead at its end step): the life a cast from the top
     // pays keeps Game#castFromOptions's margin against what this turn's end-step losses leave us (woundLife)
-    for (const c of g.castFromOptions()) { if (c.extra && !spareExtra(c.extra, c.obj)) continue; if (castGate(g, c.obj)) continue; if (c.life && !g.isHuman && woundLife(g) <= c.life + 8) continue; const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
+    // (p, mix341 g6: Tenacious Underdog's blitz from the graveyard, "Pay 2 life", at 2 life: out) a life the zone's cost pays (lethalAfterPay)
+    for (const c of g.castFromOptions()) { if (c.extra && !spareExtra(c.extra, c.obj)) continue; if (castGate(g, c.obj)) continue; if (c.info && c.info.mode && lethalAfterPay(g, c.obj, c.info.mode)) continue; if (c.life && !g.isHuman && woundLife(g) <= c.life + 8) continue; const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && !castGate(g, o) && handCast(g, o); if (info) out.push({ obj: o, info, pr }); }
     // Prowl, after combat damage: cheaper than the mana cost.
     if (g.prowlKey === g.turnKey) for (const o of g.you.hand) {

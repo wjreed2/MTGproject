@@ -3786,5 +3786,13 @@ row('a harmless choice vote goes with the vote of a player whose "each opponent 
   }
 });
 
+row('a trigger on another player\'s attack deals its damage to the defending player, not the attacking one: Squall, Gunblade Duelist (number 3) as the opponent\'s Hill Giant attacks the other opponent: 3 damage to that opponent beside the Giant\'s 3, none to the attacker (mix736 g8, mix55 g26: the attacker took it, out)', () => {
+  const H = table(['Squall, Gunblade Duelist'], ['Hill Giant'], []); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const sq = H.put('me:Squall, Gunblade Duelist'); sq.chosenNumber = 3; const hg = H.put('op:Hill Giant'); hg.sick = false;
+  const L = [g.you.life, op.you.life, op2.you.life];
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('the defending opponent takes 6, the attacker none', op2.you.life === L[2] - 6 && op.you.life === L[1] && g.you.life === L[0], [L, g.you.life, op.you.life, op2.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
