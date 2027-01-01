@@ -20909,7 +20909,8 @@ function populate(g, ctx) {
 }
 // ── graveyard returns (P19): every wording was read by read/reanimate.js (e.rd); these read fields only ──
 const RR = require('./read/reanimate');
-function rdGy(e, ctx) { return e.rd && e.rd.gy && e.rd.form ? e.rd : RR.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def); }
+// (tw a1072 g7, Jeskai Infiltrator: a reading left unread by a look-ahead with no ability, the pilot's estimate, is read again with it)
+function rdGy(e, ctx) { return e.rd && e.rd.gy && e.rd.form && e.rd.form !== 'unread' ? e.rd : RR.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def); }
 /** The seat whose graveyard (or exile) holds `o` now, or null. */
 function holderOf(g, o, zone) {
   const z = zone || 'graveyard';

@@ -2281,5 +2281,18 @@ row('Exchange of Words', () => {
   check('a land enters: no gap', !H.skips().length, H.skips());
 });
 
+console.log('A graveyard-return reading the pilot\'s estimate left unread is read again at resolution (a1072 game 7: Jeskai Infiltrator cast by the pilot, then its combat damage: gap "graveyard return not read: no return sentence | then manifest those cards", nothing manifested)');
+row('Jeskai Infiltrator', () => {
+  const { H, g, log } = turn(['Jeskai Infiltrator', 'Hill Giant', 'Island x12'], null, (H, g) => {
+    puts(H, 'me', 'Island', 3); H.put('me:Jeskai Infiltrator', 'hand');
+  });
+  check('the pilot cast Jeskai Infiltrator', log.some(s => /cast Jeskai Infiltrator/.test(s)), log);
+  const ji = g.bf.find(o => o.def.name === 'Jeskai Infiltrator'); if (ji) ji.sick = false;
+  H.turn('me', { attack: [['me:Jeskai Infiltrator', 'op']] });
+  const fd = g.bf.filter(c => c.faceDown);
+  check('its combat damage: it and the top card manifested', fd.length === 2 && fd.includes(ji), [fd.map(c => c.def.name), ji && ji.zone, H.log(/Infiltrator|manifest|exile/, 6)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
