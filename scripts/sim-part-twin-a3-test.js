@@ -1983,5 +1983,159 @@ row('Energy Tap', () => {
   }
 });
 
+console.log('A bite mode with no creature of ours to deal the damage does nothing (a920 game 15: Compel Brutality cast on turn 3 with no creature, "the creature that would deal the damage is gone: no damage")');
+row('Compel Brutality', () => {
+  const H = table(['Compel Brutality', 'Forest x8'], ['Indebted Spirit', 'Plains x8']); const g = H.G('me');
+  H.put('op:Indebted Spirit'); const c = H.put('me:Compel Brutality', 'hand');
+  check('no creature or planeswalker of ours: not worth casting', g.pilot.priority(g, c) < 0, g.pilot.priority(g, c));
+  const H2 = table(['Compel Brutality', 'Craw Wurm', 'Forest x8'], ['Indebted Spirit', 'Plains x8']); const g2 = H2.G('me');
+  H2.put('me:Craw Wurm'); H2.put('op:Indebted Spirit'); const c2 = H2.put('me:Compel Brutality', 'hand');
+  check('Craw Wurm to bite with: worth casting', g2.pilot.priority(g2, c2) > 0, g2.pilot.priority(g2, c2));
+});
+
+console.log('"Whenever you cast your second spell each turn" in the trigger\'s condition is no payoff for the first spell (a920 game 28: Mana Geyser cast under Shiko and Narset, Unified with nothing red to buy)');
+row('Mana Geyser, Shiko and Narset', () => {
+  const { log } = turn(['Mana Geyser', 'Shiko and Narset, Unified', 'Time Wipe', 'Mountain x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Shiko and Narset, Unified'); H.put('me:Mana Geyser', 'hand'); H.put('me:Time Wipe', 'hand');
+    const op = H.G('op'); for (let i = 0; i < 6; i++) { const l = H.put('op:Plains'); l.tapped = true; }
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+  check('Mana Geyser kept: its red buys nothing in hand', !log.some(l => /cast Mana Geyser/.test(l)), log);
+});
+
+console.log('"Target creature gets -X/-X, where X is the number of creature cards in your graveyard" with none there does nothing (a928 game 31: Necrotic Wound cast on turn 3 at our own Six, -0/-0)');
+row('Necrotic Wound', () => {
+  for (const n of [0, 3]) {
+    const H = table(['Necrotic Wound', 'Six', 'Craw Wurm x3', 'Swamp x8'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+    H.put('me:Six'); H.put('op:Hill Giant'); for (let i = 0; i < n; i++) H.put('me:Craw Wurm', 'graveyard'); const w = H.put('me:Necrotic Wound', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (!n) check('no creature card in our graveyard: not worth casting', p < 0, p);
+    else check('three there: worth casting at the Hill Giant', p > 0, p);
+  }
+});
+
+console.log('Lands given "Sacrifice this land: Add {B}." are a ritual: cast only for what the lands alone cannot pay (a934 game 17: Rain of Filth cast on turn 1 off the one Swamp, nothing bought)');
+row('Rain of Filth', () => {
+  for (const n of [1, 2]) {
+    const H = table(['Rain of Filth', 'Necropotence', 'Shivan Dragon x3', 'Swamp x8']); const g = H.G('me');
+    for (let i = 0; i < n; i++) H.put('me:Swamp'); const w = H.put('me:Rain of Filth', 'hand'); H.put('me:Necropotence', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (n === 1) check('one Swamp: nothing it buys, not cast', p < 0, p);
+    else check('two Swamps: buys Necropotence, cast', p > 0, p);
+  }
+});
+
+console.log('At the permanent cap a trigger that only makes our tokens is not put on the stack (a936 game 32: some 290 Scute Swarms, each landfall 290 triggers making nothing, the game never ending)');
+row('Scute Swarm', () => {
+  for (const n of [10, 299]) {
+    const H = table(['Scute Swarm', 'Memnite x300', 'Forest x8']); const g = H.G('me');
+    H.put('me:Scute Swarm'); puts(H, 'me', 'Memnite', n); const f = H.put('me:Forest', 'hand'); const n0 = H.log(/./, 99999).length;
+    g.playLand(f); H.settle();
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    if (n === 10) check('below the cap: it triggers and makes an Insect', log.some(s => /Scute Swarm triggers/.test(s)) && log.some(s => /create Insect/.test(s)), log);
+    else check('at the cap: no trigger', !log.some(s => /Scute Swarm triggers|token not made/.test(s)), log);
+  }
+});
+
+console.log('A karoo land whose bounce has no words of its own returns no target: doubled, the second returns another land (a936 game 32: Azorius Chancery / Selesnya Sanctuary under Ancient Greenwarden, the second trigger fizzled)');
+row('Selesnya Sanctuary', () => {
+  for (const L of ['Selesnya Sanctuary', 'Azorius Chancery']) {
+    const H = table([L, 'Ancient Greenwarden', 'Forest x3', 'Plains x3']); const g = H.G('me');
+    H.put('me:Ancient Greenwarden'); H.put('me:Forest'); H.put('me:Plains'); const f = H.put('me:' + L, 'hand'); const n0 = H.log(/./, 99999).length;
+    g.playLand(f); H.settle();
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(L + ': both triggers return a land, Forest and Plains', !log.some(s => /fizzles/.test(s)) && !H.bf('me').some(x => /^(?:Forest|Plains)/.test(x)), [log, H.bf('me')]);
+  }
+});
+
+console.log('A prepared ritual is cast only for what its mana buys (a938 game 6: Seething Song cast off a prepared Blazing Firesinger with nothing left in hand)');
+row('Blazing Firesinger // Seething Song', () => {
+  for (const h of [false, true]) {
+    const { H, log } = turn(['Blazing Firesinger // Seething Song', 'Shivan Dragon x4', 'Mountain x12'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', h ? 4 : 3); const b = H.put('me:Blazing Firesinger // Seething Song'); b.prepared = true;
+      if (h) H.put('me:Shivan Dragon', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    if (!h) check('nothing in hand: the prepared Seething Song is not cast', !log.some(s => /cast Seething Song/.test(s)), log);
+    else check('Shivan Dragon in hand, four Mountains: Seething Song cast, then the Dragon', log.some(s => /cast Seething Song/.test(s)) && H.bf('me').some(x => /^Shivan Dragon/.test(x)), log);
+  }
+});
+
+console.log('A spell that only makes a Treasure is not paid for by sacrificing a Treasure (a956 game 23: Strike It Rich flashed back on turn 2 paid with our one Treasure, a Treasure again)');
+row('Strike It Rich', () => {
+  for (const n of [2, 3]) {
+    const { H, log } = turn(['Strike It Rich', 'Shivan Dragon x4', 'Mountain x12'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', n); H.put('me:Strike It Rich', 'graveyard');
+      g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    if (n === 2) check('two Mountains and a Treasure: no flashback (it would spend the Treasure for one)', !log.some(s => /cast Strike It Rich/.test(s)), log);
+    else check('three Mountains: flashed back off the lands, two Treasures', log.some(s => /cast Strike It Rich from flashback/.test(s)) && H.bf('me').filter(x => /^Treasure/.test(x)).length === 2, [log, H.bf('me')]);
+  }
+});
+
+console.log('A return of up to three creature cards from our graveyard with none there, then counters on "each of them", does nothing (a960 game 14: Scout for Survivors cast with an empty graveyard)');
+row('Scout for Survivors', () => {
+  for (const n of [0, 1]) {
+    const H = table(['Scout for Survivors', 'Savannah Lions', 'Plains x8']); const g = H.G('me');
+    puts(H, 'me', 'Plains', 3); if (n) H.put('me:Savannah Lions', 'graveyard'); const w = H.put('me:Scout for Survivors', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (!n) check('empty graveyard: not worth casting', p < 0, p); else check('Savannah Lions there: worth casting', p > 0, p);
+  }
+});
+
+console.log('A doubled blink whose exile sits in a branch takes a second creature, not the one the first aims at (a966 game 12: Restoration Angel under Starfield Vocalist, both at Cloudblazer, Mulldrifter there)');
+row('Restoration Angel', () => {
+  const H = table(['Restoration Angel', 'Starfield Vocalist', 'Cloudblazer', 'Mulldrifter', 'Plains x8', 'Island x8']); const g = H.G('me');
+  H.put('me:Starfield Vocalist'); H.put('me:Cloudblazer'); H.put('me:Mulldrifter'); puts(H, 'me', 'Plains', 4); H.put('me:Restoration Angel', 'hand');
+  const n0 = H.log(/./, 99999).length; H.cast('me:Restoration Angel'); H.settle();
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('both triggers blink a creature, none fizzles', !log.some(s => /fizzles/.test(s)) && log.filter(s => /^\[1\] +exile /.test(s)).length === 2, log);
+});
+
+console.log('"Untap all creatures you control" counts no mana from a summoning-sick mana creature (a968 game 36: Vitalize cast beside two Elf Druids, one made that turn)');
+row('Vitalize', () => {
+  for (const sick of [true, false]) {
+    const H = table(['Vitalize', 'Llanowar Elves x2', 'Craw Wurm x2', 'Forest x8']); const g = H.G('me');
+    puts(H, 'me', 'Forest', 2); H.put('me:Llanowar Elves'); const e2 = H.put('me:Llanowar Elves'); if (sick) e2.sick = true;
+    H.put('me:Craw Wurm', 'hand'); const w = H.put('me:Vitalize', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (sick) check('one Elf sick: break-even, not cast', p < 0, p); else check('two Elves able to tap: nets one, cast', p > 0, p);
+  }
+});
+
+console.log('"Exile the top three cards of your library. You may play them this turn." is no cast with no mana left after it and the land play spent (a980 game 16: Jeska\'s Will on turn 3 with all three lands, nothing exiled playable)');
+row("Jeska's Will, no mana left", () => {
+  for (const n of [3, 5]) {
+    const H = table(["Jeska's Will", 'Shivan Dragon x6', 'Mountain x12']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', n); H.put("me:Jeska's Will", 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.landsPlayed = g.landPlays(); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    if (n === 3) check('three Mountains, land played: held', !log.some(s => /cast Jeska's Will/.test(s)), log);
+    else check('five Mountains: two left after it, cast', log.some(s => /cast Jeska's Will/.test(s)), log);
+  }
+});
+
+console.log('"Creatures target player controls get +0/+1" is held with no creature of ours (a982 game 17: Shields of Velis Vel cast on turn 2, only an opponent\'s Guide of Souls out)');
+row('Shields of Velis Vel', () => {
+  for (const mine of [false, true]) {
+    const H = table(['Shields of Velis Vel', 'Savannah Lions', 'Plains x8'], ['Savannah Lions', 'Plains x8']); const g = H.G('me');
+    puts(H, 'me', 'Plains', 2); H.put('op:Savannah Lions'); if (mine) H.put('me:Savannah Lions'); const w = H.put('me:Shields of Velis Vel', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (!mine) check('only an opponent\'s creature: held', p < 0, p); else check('a creature of ours: worth casting', p > 0, p);
+  }
+});
+
+console.log('"Choose a land of each basic land type, then destroy those lands": no target, an opponent\'s land of each type first, ours only where no other has it (a992: Sundering Titan, "destroy not read")');
+row('Sundering Titan', () => {
+  const H = table(['Sundering Titan', 'Mountain x3', 'Plains x8'], ['Island x3', 'Forest x2', 'Plains x8'], ['Swamp x2', 'Plains x8']); const g = H.G('me');
+  H.put('me:Mountain'); H.put('op:Island'); H.put('op:Forest'); H.put('op2:Swamp'); H.put('op:Plains'); H.put('me:Plains');
+  const t = H.put('me:Sundering Titan', 'hand'); const n0 = H.log(/./, 99999).length; g.move(t, 'battlefield'); H.settle();
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('their Island, Forest, Swamp and Plains and our only Mountain destroyed, our Plains kept, no gap', !H.bf('op').length && !H.bf('op2').length && H.bf('me').includes('Plains') && !H.bf('me').includes('Mountain') && !H.skips().length, [log, H.bf('me'), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

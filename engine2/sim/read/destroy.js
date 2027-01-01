@@ -699,6 +699,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^destroy each of the chosen creatures that didn'?t attack this turn$/.test(w) && a && require('./choose').PLEDGE.test(lc(a.text || '').trim())) return set('by', { by: 'choose' });
   // (e3 Twinstrike: "those creatures" of the branch's instead are the damage's targets: the same picks, runList's instead)
   if (rd.instead && rd.branchLead && w === 'destroy those creatures' && /^those creatures$/.test(lc(f.text).trim())) { rd.dropText = true; rd.samePick = true; rd.anaphor = 'that'; return set('permanent', { anaphor: 'that' }); }
+  // (a992: Sundering Titan, "When this creature enters or leaves the battlefield, choose a land of each basic land type, then destroy those
+  // lands."): no target; a land of each basic type chosen as it resolves, any player's (effects.js destroy 'basic_each')
+  if (/^a land of each basic land type,? chosen$/.test(lc(f.text).trim()) && /\bchoose a land of each basic land type, then destroy those lands\b/.test(lc(a && a.text))) return set('basic_each', { targets: false });
   if (f.text && !rd.dropText) { const q = qualifierUnread(rd.eachOppText !== undefined ? Object.assign({}, f, { text: rd.eachOppText }) : f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

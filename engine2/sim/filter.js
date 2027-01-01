@@ -228,6 +228,12 @@ function interpretText(text) {
   // with another creature its controller controls
   eat(/\bthat share a creature type\b(?! with)/g, (g, o) => { const h = o.home || g, os = subsOf(h, o); if (!os.length) return false;
     return h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && h.isCreature(x) && (() => { const xs = subsOf(h, x); return !!xs.length && (!!o.def.changeling || !!x.def.changeling || xs.some(t => os.includes(t))); })()); });
+  // (twin-a1 a937 game 6, Burglar's Plot: "Exchange control of two target nonland permanents that share a card type", a gap each time
+  // the AI judged the cast): the same, a pair the targets make (effects.js rd.share checks the two); each one a permanent sharing
+  // a card type (or a permanent type) with another permanent on the battlefield
+  eat(/\b(?:that )?share a (card|permanent) type\b(?! with)/g, (g, o) => { const h = o.home || g, perm = /share a permanent type/.test(key), TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].concat(perm ? [] : ['kindred']);
+    const tys = x => { const hx = x.home || h; return TY.filter(t => t === 'creature' ? hx.isCreature(x) : x.def.types.has(t)); }, mine = tys(o); if (!mine.length) return false;
+    return (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).some(p => p.bf.some(x => x !== o && (x.home || p) === p && x.zone === 'battlefield' && !x.phasedOut && tys(x).some(t => mine.includes(t)))); });
   eat(/\bexcept those that share a creature type with a creature that convoked this spell\b/g, (g, o, src) => { const cv = (src && src.convokedWith) || [], os = subsOf(o.home || g, o); return !cv.some(c => { const cs = subsOf(c.home || g, c); return !!os.length && !!cs.length && (!!o.def.changeling || !!c.def.changeling || os.some(t => cs.includes(t))); }); });   // 702.73a
   eat(/\b(?:that|which) crewed (?:it|this vehicle) this turn\b/g, (g, o, src) => !!(src && src.crewersTurn && src.crewersKey === (src.home || g).turnKey && src.crewersTurn.includes(o)));   // T226 (Game#crew)
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));

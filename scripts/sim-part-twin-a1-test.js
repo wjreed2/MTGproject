@@ -2486,6 +2486,158 @@ row('Abiding Grace', () => {
   check('uncast: enters with no counters and dies, no gap', H2.skips().length === 0 && H2.z('me', 'graveyard').includes("Wren's Run Hydra"), [H2.skips(), H2.bf('me')]);
 });
 
+console.log('"Whenever an opponent is dealt damage by a red instant or sorcery spell you control or by a red planeswalker you control" reads both sources (a929 game 100: Chandra\'s Phoenix a gap, "filter: by a")');
+row("Chandra's Phoenix", () => {
+  const H = table(["Chandra's Phoenix", 'Lightning Bolt', 'Mountain x10']);
+  H.put("me:Chandra's Phoenix", 'graveyard');
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op' });
+  check('Lightning Bolt to an opponent: the Phoenix back in hand, no gap', H.z('me', 'hand').includes("Chandra's Phoenix") && H.skips().length === 0, [H.z('me', 'hand'), H.z('me', 'graveyard'), H.skips()]);
+  // (the game's own: Chandra, a red planeswalker, dealt the damage)
+  const H3 = table(["Chandra's Phoenix", 'Chandra, Pyromaster', 'Mountain x10']);
+  H3.put("me:Chandra's Phoenix", 'graveyard'); const c = H3.put('me:Chandra, Pyromaster'); c.counters = { loyalty: 4 };
+  H3.activate('me:Chandra, Pyromaster', 0, { loyalty: true, aim: 'player:op' });
+  check('Chandra, Pyromaster\'s +1 to an opponent: the Phoenix back in hand, no gap', H3.z('me', 'hand').includes("Chandra's Phoenix") && H3.skips().length === 0, [H3.z('me', 'hand'), H3.skips()]);
+});
+
+console.log('"Exchange control of two target nonland permanents that share a card type": the pair rule is not asked of each target (a937 game 6: Bilbo, Luckwearer // Burglar\'s Plot a gap 23 times, "filter: nonland, share a card type")');
+row("Burglar's Plot", () => {
+  const { H, g } = turn(["Bilbo, Luckwearer // Burglar's Plot", 'Vampire Nighthawk', 'Island x20'], ['Enigma Thief', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 5); H.put("me:Bilbo, Luckwearer // Burglar's Plot", 'hand'); H.put('op:Enigma Thief'); H.put('me:Vampire Nighthawk');
+  });
+  check("Burglar's Plot's turn: no gap", H.skips().length === 0, H.skips());
+  // (the game's own: castGate judges the adventure face as the card, castable(face, 'hand'))
+  const H2 = table(["Bilbo, Luckwearer // Burglar's Plot", 'Vampire Nighthawk', 'Island x20'], ['Enigma Thief', 'Plains x8']), g2 = H2.G('me');
+  g2.you.hand.slice().forEach(o => g2.move(o, 'library'));
+  puts(H2, 'me', 'Island', 5); const b = H2.put("me:Bilbo, Luckwearer // Burglar's Plot", 'hand'); H2.put('op:Enigma Thief'); H2.put('me:Vampire Nighthawk');   // (the Thief first: its enters trigger bounces one of ours)
+  const info = g2.castable(Object.assign(Object.create(b), { def: b.def.backDef, isCommander: false }), 'hand');
+  check("the Burglar's Plot face castable with Vampire Nighthawk and Enigma Thief, no gap", !!info && H2.skips().length === 0, H2.skips());
+  // the pair rule still holds: Enigma Thief shares no card type with our Islands alone
+  const H3 = table(["Bilbo, Luckwearer // Burglar's Plot", 'Island x20'], ['Enigma Thief', 'Plains x8']), g3 = H3.G('me');
+  g3.you.hand.slice().forEach(o => g3.move(o, 'library'));
+  puts(H3, 'me', 'Island', 5); const b3 = H3.put("me:Bilbo, Luckwearer // Burglar's Plot", 'hand'); H3.put('op:Enigma Thief');
+  check("with Enigma Thief the only nonland permanent: the Burglar's Plot face not castable, no gap", !g3.castable(Object.assign(Object.create(b3), { def: b3.def.backDef, isCommander: false }), 'hand') && H3.skips().length === 0, H3.skips());
+});
+console.log('"Discard your hand, then draw a card for each card you\'ve discarded this turn" with nothing to discard and none discarded this turn is not cast (a937 game 40 l474: Change of Fortune cast with an empty hand, drew nothing)');
+row('Change of Fortune', () => {
+  // (the pilot's priority of the card, as mainPhase's castOptions judges it: in the game 46, and cast)
+  for (const held of [0, 2]) {
+    const H = table(['Change of Fortune', 'Sire of Insanity', 'Hill Giant', 'Mountain x20']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 4); const c = H.put('me:Change of Fortune', 'hand'); if (held) { H.put('me:Sire of Insanity', 'hand'); H.put('me:Hill Giant', 'hand'); }
+    const pr = makePilot().priority(g, c);
+    check(`${held} other cards in hand: Change of Fortune ${held ? 'worth casting' : 'not worth casting'}`, held ? pr > 0 : pr <= 0, pr);
+  }
+  // one discarded earlier this turn: it draws one
+  const H = table(['Change of Fortune', 'Hill Giant', 'Mountain x20']), g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Mountain', 4); const c = H.put('me:Change of Fortune', 'hand'); g.discard(H.put('me:Hill Giant', 'hand'));
+  check('a card discarded this turn already: worth casting with an empty hand', makePilot().priority(g, c) > 0, [H.z('me', 'graveyard'), makePilot().priority(g, c)]);
+});
+console.log('An opponent\'s "whenever a noncreature artifact is sacrificed or destroyed" damage counts against a payment that sacrifices one (a939 game 3: Jaws, Relentless Predator a gap, "filter: noncreature artifact sacrificed or destroyed")');
+row('Jaws, Relentless Predator', () => {
+  const H = table(['Mind Stone', 'Ornithopter', 'Island x20'], ['Jaws, Relentless Predator', 'Plains x8']), g = H.G('me');
+  H.put('op:Jaws, Relentless Predator'); const ms = H.put('me:Mind Stone'), orn = H.put('me:Ornithopter');
+  check('Mind Stone sacrificed: Jaws deals us 1', g.sacPing(ms) === 1, g.sacPing(ms));
+  check('Ornithopter (an artifact creature): nothing', g.sacPing(orn) === 0, g.sacPing(orn));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+console.log('A pact\'s next-upkeep cost is planned on the mana our permanents really make (a943 game 45 l164: Pact of Negation on turn 4 with Mana Confluence, Hallowed Fountain, Badlands, Rakdos Signet and a Mox Opal without metalcraft: four mana for {3}{U}{U}, lost)');
+row('Pact of Negation', () => {
+  const { pactUnpayable } = require('../engine2/sim/pilot');
+  for (const land of [false, true]) {
+    const H = table(['Pact of Negation', 'Mana Confluence', 'Hallowed Fountain', 'Badlands', 'Rakdos Signet', 'Mox Opal', 'Island x20']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Mana Confluence', 'Hallowed Fountain', 'Badlands', 'Rakdos Signet', 'Mox Opal']) H.put('me:' + n);
+    if (land) H.put('me:Island');
+    const p = H.put('me:Pact of Negation', 'hand');
+    check(`${land ? 'an Island too: payable' : 'four mana from five permanents: unpayable'}`, pactUnpayable(g, p.def) === !land, pactUnpayable(g, p.def));
+  }
+});
+console.log('A return to the battlefield passes over a card whose entering draws more than our library holds (a939 game 23: Yuna, Hope of Spira\'s end step returned Eidolon of Blossoms with an empty library: decked)');
+row('Yuna, Hope of Spira', () => {
+  for (const lib of [1, 6]) {
+    const H = table(['Yuna, Hope of Spira', 'Eidolon of Blossoms', 'Plains x20']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Yuna, Hope of Spira'); H.put('me:Eidolon of Blossoms', 'graveyard');
+    g.you.library.slice(lib).forEach(o => g.move(o, 'exile'));
+    H.turn('me', {});
+    const back = H.bf('me').some(n => /Eidolon of Blossoms/.test(n));
+    check(`library ${lib} before the draw: Eidolon ${lib === 1 ? 'left in the graveyard, not decked' : 'returned'}`, lib === 1 ? !back && !g.eliminated && !g.you.lost : back, [H.bf('me'), g.you.library.length, H.log(/Yuna|Eidolon|draw/i, 8)]);
+  }
+});
+console.log('An opponent\'s Contract, "Whenever enchanted creature attacks, it gets +2/+0 … if it\'s attacking one of your opponents. Otherwise, its controller loses 2 life", costs the attack at its controller (a945 game 50 l722: Doctor Doom at 3 life attacked the last opponent, Scriv, the Obligator, through its Contracts: out)');
+row('Scriv, the Obligator', () => {
+  for (const alone of [true, false]) {
+    const { H, g } = turn(['Hill Giant', 'Mountain x20'], ['Scriv, the Obligator', 'Plains x8'], (H, g) => {
+      H.put('me:Hill Giant'); H.put('op:Scriv, the Obligator'); g.you.life = 2;
+      if (alone) { H.G('op2').you.life = 0; H.settle(); }
+    });
+    const hit = H.log(/attack with Hill Giant/, 9).length > 0;
+    check(`${alone ? 'Scriv\'s player the last opponent: Hill Giant stays home' : 'another opponent: the attack costs nothing'}, alive at 2`, g.you.life === 2 && !g.eliminated && (alone ? !hit : true), [alone, hit, g.you.life, H.log(/attack|Contract|life/i, 8)]);
+  }
+});
+console.log('A converted cast (more than meets the eye) passes the cast gates: at 1 life, no second spell beside our own Lotho, Corrupt Shirriff (a945 game 29 l586: Slicer cast converted as the second spell: out)');
+row('Lotho, Corrupt Shirriff', () => {
+  for (const life of [1, 10]) {
+    const H = table(['Slicer, Hired Muscle // Slicer, High-Speed Antagonist', 'Lotho, Corrupt Shirriff', 'Lightning Bolt', 'Mountain x20']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 4); H.put('me:Lotho, Corrupt Shirriff'); H.put('me:Lightning Bolt', 'hand');
+    H.put('me:Slicer, Hired Muscle // Slicer, High-Speed Antagonist', 'hand'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { H.cast('me:Lightning Bolt', { aim: 'player:op' }); H.settle(); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Slicer/.test(s));
+    check(`life ${life}: Slicer ${life === 1 ? 'not cast, alive' : 'cast converted'}`, life === 1 ? !cast && !g.eliminated : cast, [cast, g.you.life, log.filter(s => /cast|Lotho|life/i.test(s)).slice(0, 8)]);
+  }
+});
+console.log('A mode "Each creature deals 1 damage to its controller" that takes our last life with our own creatures is not the one chosen (a965 game 33 l495: Rakdos Charm chosen so at 3 life with three creatures: out)');
+row('Rakdos Charm', () => {
+  // (the pilot's mode choice itself, the card's own two modes with the damage one first, as the game's pick had it)
+  const cs = require(path.join(__dirname, 'fixtures/parts/twin-a1-cards.json')).cards, rc = cs.find(c => c.name === 'Rakdos Charm');
+  const opts = rc.ir.faces[0].abilities[0].effects[0].modes.options;
+  for (const life of [3, 20]) {
+    const H = table(['Rakdos Charm', 'Ob Nixilis, Captive Kingpin', 'Grizzly Bears', 'Vampire Nighthawk', 'Mountain x20'], ['Hill Giant x8', 'Plains x8']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Ob Nixilis, Captive Kingpin', 'Grizzly Bears', 'Vampire Nighthawk']) H.put('me:' + n);
+    puts(H, 'op', 'Hill Giant', 8); g.you.life = life;
+    const src = H.put('me:Rakdos Charm', 'hand');
+    const e = { op: 'modal', modes: { choose: 1, options: [opts[2], opts[0]] } };
+    const pick = [].concat(makePilot().chooseModes(g, e, { src }));
+    check(`life ${life}: ${life === 3 ? 'the graveyard mode, not three damage to us' : 'the damage mode'}`, life === 3 ? pick.length === 1 && pick[0] === 1 : pick[0] === 0, pick);
+  }
+});
+console.log('Anyone\'s "Whenever a player plays a land, that player draws a card" is our draw when we play a land, and pays our draw tolls (a967 game 12 l677: Nekusar at 1 life played a Swamp beside its own Horn of Greed and Spiteful Visions: out)');
+row('Horn of Greed', () => {
+  for (const life of [3, 10]) {
+    const { H, g } = turn(['Horn of Greed', 'Spiteful Visions', 'Swamp x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Horn of Greed'); H.put('me:Spiteful Visions'); H.put('me:Swamp', 'hand'); g.you.life = life;
+    });
+    const played = H.log(/^\[1\] play Swamp/, 9).length > 0;
+    check(`life ${life}: ${life === 3 ? 'no land played, alive at 1' : 'a land played'}`, life === 3 ? !played && g.you.life === 1 && !g.eliminated : played, [played, g.you.life, H.log(/play|draws|damage/i, 8)]);
+  }
+});
+console.log('A copy in our own turn is not of a creature whose end-step hit on "that player", with the ones at the table, takes our life (a967 game 8 l416: Cursed Mirror copied Titan Hunter at 6 life beside an opponent\'s Titan Hunter: 8 at our end step, out)');
+row('Cursed Mirror', () => {
+  for (const life of [6, 20]) {
+    const H = table(['Cursed Mirror', 'Mountain x20'], ['Titan Hunter', 'Hill Giant', 'Plains x8']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('op:Titan Hunter'); H.put('op:Hill Giant'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    let copied = null;
+    H.turn('me', { main1: () => { H.put('me:Cursed Mirror', 'hand'); H.cast('me:Cursed Mirror', { pool: 'RRR' }); H.settle(); const m = g.bf.find(o => o.frontDef && o.frontDef.name === 'Cursed Mirror'); copied = m ? m.def.name : null; } });
+    check(`life ${life}: Cursed Mirror ${life === 6 ? 'copies Hill Giant, alive' : 'copies Titan Hunter'}`, life === 6 ? copied === 'Hill Giant' && !g.eliminated : copied === 'Titan Hunter', [copied, g.you.life, H.log(/copy|Titan Hunter/i, 6)]);
+  }
+});
+console.log('"Exile the spell you cast" of a card cast from another player\'s exile is that card, in its owner\'s exile (a969 game 14: Taigam copied an opponent\'s Aura Gnarlid cast through Court of Locthwain; the time counters went on Rassilon and "if it doesn\'t have suspend" was a gap)');
+row('Taigam, Master Opportunist', () => {
+  const H = table(['Taigam, Master Opportunist', 'Lightning Bolt', 'Island x20'], ['Divination', 'Plains x8']), g = H.G('me'), o = H.G('op');
+  H.put('me:Taigam, Master Opportunist'); H.t.active = g; g.you.spellsThisTurn = 0;
+  H.cast('me:Lightning Bolt', { keepTurn: true, aim: 'op' });
+  const dv = H.find('op:Divination', ['library', 'hand']); const n = g.borrow(o, dv); H.settle();
+  for (const m of 'UUUCC') g.you.pool.push(m);
+  const info = g.castable(n, 'exile'); if (info) { g.cast(n, info); H.settle(); }
+  check('the borrowed Divination: in its owner\'s exile with four time counters and suspend, no gap', !!info && dv.zone === 'exile' && (dv.counters || {}).time === 4 && !!dv.gainedSuspend && !H.skips().some(x => /Taigam/.test(x)), [dv.zone, dv.counters, !!dv.gainedSuspend, H.skips()]);
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

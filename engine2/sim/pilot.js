@@ -226,6 +226,15 @@ function pactUnpayable(g, d) {
     const creatureSac = a => { const sc = a.cost && a.cost.sacrifice; return !!sc && [].concat(sc.types || []).includes('creature') && !/^this\b/i.test(sc.text || ''); };
     return ms.some(a => makes(a) && creatureSac(a)) && !ms.some(a => makes(a) && !creatureSac(a)); };
   for (const [k, n] of Object.entries(cols)) { let have = 0; for (const o of srcs) { let ps; try { ps = g.landProduces(o); } catch (_) { ps = null; } if ((!ps || !ps.length || ps.includes(k)) && !sacOnly(o, k)) have++; } if (have < n) return true; }
+  // (twin-a1 a943 game 45 l164: Pact of Negation cast on turn 4 with Mana Confluence, Hallowed Fountain, Badlands, Rakdos Signet and a
+  // Mox Opal without metalcraft, five "sources" for {3}{U}{U} that make four: lost at the upkeep): the payment planned on our
+  // permanents as the untap step leaves them, the pool empty
+  if (typeof g.planPay === 'function') {
+    const untap = srcs.filter(o => o.tapped), pool = g.you.pool; let q = null;
+    try { untap.forEach(o => { o.tapped = false; }); g.you.pool = []; q = g.planPay(parseCost(m[1].toUpperCase()), null); } catch (_) { q = true; }
+    finally { untap.forEach(o => { o.tapped = true; }); g.you.pool = pool; }
+    if (!q) return true;
+  }
   return false;
 }
 // a4 (t175 Demonic Counsel with delirium fetched Lord of the Pit with no other creature: 7 damage to us each upkeep): a permanent's own
@@ -280,6 +289,18 @@ function fullX(g, obj) {
   const c = obj.def.cost, per = +c.x || 1;
   const tapped = g.bf.filter(o => o.tapped && !o.phasedOut && (o.def.isLand || (o.def.manaAbilities || []).length)).length;
   return Math.floor(((g.available(obj) || 0) + tapped - (c.generic || 0) - (c.pips || []).length) / per);
+}
+/** (a956 game 23: Strike It Rich, "Create a Treasure token.", flashed back on turn 2 for {2}{R} paid with our one Treasure): a spell that
+ *  only makes Treasures, paid by sacrificing as many Treasures, leaves us as we were and the card spent. */
+function treasureSwap(g, o, info, es) {
+  if (!es.length || !info || !info.plan || !Array.isArray(info.plan.tap) || !g.sources) return false;
+  let made = 0;
+  for (const e of es) { if (!e || e.op !== 'create_token' || !e.token || e.token.name !== 'Treasure' || (e.target && e.target.who !== 'you') || e.condition) return false;
+    made += e.n ? (e.n.kind === 'fixed' ? +e.n.value || 0 : NaN) : 1; }
+  if (!Number.isFinite(made) || made <= 0) return false;
+  let byId; try { byId = new Map(g.sources().map(sr => [sr.id, sr])); } catch (_) { return false; }
+  const spent = new Set(info.plan.tap.map(id => (byId.get(id) || {}).obj).filter(x => x && x.isToken && x.def && x.def.name === 'Treasure'));
+  return spent.size >= made;
 }
 function handCast(g, o) {
   if (o && o.def && !o.def.isPermanent && pactUnpayable(g, o.def)) return null;
@@ -703,6 +724,10 @@ function makePilot(options) {
       if (rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch) continue;
       // (a837 game 19: Hallar, the Firefletcher's "Whenever you cast a spell, if that spell was kicked" set off, as the pilot saw it, by
       // Gift of Growth cast unkicked in a first main phase): a kicked-only trigger fires only if this cast pays the kicker
+      // (a920 game 28: Mana Geyser cast as the first spell of the turn under Shiko and Narset, Unified, "Flurry — Whenever you cast your
+      // second spell each turn, …", the count in the trigger's condition): fires only when this spell would be that one
+      { const nc = /^(?:whenever you cast )?your (first|second|third|fourth|fifth) spell each turn$/i.exec(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim());
+        if (nc) { const want = ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(nc[1].toLowerCase()) + 1; if ((g.you.spellsThisTurn || 0) + 1 !== want) continue; } }
       if (/^if (?:that|the|it) spell was kicked$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) { let info = null; try { info = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { info = null; } if (!(info && info.kicks > 0)) continue; }
       // tw r12 game 13 (Zada, Hedron Grinder's "Whenever you cast an instant or sorcery spell that targets only Zada" counted as the
       // payoff for Mana Geyser and Battle Hymn, cast with nothing to spend their mana on): a trigger on what a spell targets is not
@@ -1857,7 +1882,16 @@ function makePilot(options) {
     // Elves into Meren of Clan Nel Toth, a 3/4): a bite whose strongest biter kills no opponent's creature it may aim at does nothing
     // worth a card, and the excess after it is none
     // (a spell's own bite only, with no pump or counter before it that the power would count)
-    if (g.table && biteOf(e) && !(e.rd.fromAim && e.rd.fromAim.n > 1) && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && !spellEffects(ctx.src.def).some(x => x && (x.op === 'pump' || x.op === 'put_counter' || x.op === 'modal' || x.op === 'branch' && x !== e))) {
+    // (a920 game 15: Compel Brutality's "Target creature you control deals damage equal to its power to target creature or planeswalker
+    // an opponent controls" cast with no creature of ours, "the creature that would deal the damage is gone: no damage"): a step whose
+    // damage comes from a target permanent of ours does nothing with none of that kind we could target
+    if (g.table && e.op === 'damage' && e.rd && e.rd.from === 'aim_own' && e.rd.fromAim && e.rd.fromAim.mine && !e.rd.fromAim.kind && /^(?:creature|planeswalker)$/.test(String(e.rd.fromAim.sub || 'creature'))) {
+      const pwk = e.rd.fromAim.sub === 'planeswalker'; let any = true;
+      try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (pwk ? (o.def.isPlaneswalker || (g.chars(o).types || o.def.types).has('planeswalker')) : g.isCreature(o)) && effects.legalTarget(g, o, { src: ctx && ctx.src })); } catch (_) { any = true; }
+      if (!any) return true; }
+    // (a920 game 15, Compel Brutality: a bite that is one mode of a modal spell, the steps of that mode)
+    const biteSibs = () => { const top = spellEffects(ctx.src.def); if (top.includes(e)) return top; for (const m of top) if (m && m.op === 'modal' && m.modes) for (const o of m.modes.options || []) if ([].concat(o).includes(e)) return [].concat(o); return null; };
+    if (g.table && biteOf(e) && !(e.rd.fromAim && e.rd.fromAim.n > 1) && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && (sibs => !!sibs && !sibs.some(x => x && (x.op === 'pump' || x.op === 'put_counter' || x.op === 'modal' || x.op === 'branch') && x !== e))(biteSibs())) {
       const pw = Math.max(0, ...g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && g.isCreature(o) && !o.phasedOut).map(o => Math.max(0, g.chars(o).power || 0))) * (biteTwice(e) ? 2 : 1);
       const f = Object.assign({}, e.target && e.target.object, { controller: null }); let kills = true;
       try { kills = g.foreignBf().some(o => { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || !h.isCreature(o) || h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud') || h.hasKw(o, 'indestructible')) return false;
@@ -1930,9 +1964,13 @@ function makePilot(options) {
     // any number of target creatures you control, where X is the number of creature cards in your graveyard as you cast this spell.
     // Creatures you control gain vigilance until end of turn."): counters counted now as none; an attacker's keyword for our creatures
     // until end of turn once our last combat is over
-    if (e.op === 'put_counter' && !e.condition && e.n && e.n.kind === 'count' && e.n.of && g.you) {
+    // (a928 game 31: Necrotic Wound, "Target creature gets -X/-X until end of turn, where X is the number of creature cards in your
+    // graveyard", cast with none there, at our own Six): a pump by a count that is none now the same
+    if ((e.op === 'put_counter' || (e.op === 'pump' && e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t))) && !e.condition && e.n && e.n.kind === 'count' && e.n.of && g.you) {
       let q = null; try { q = F.quantity(g, e.n, live0(ctx), null); } catch (_) { q = null; }
       if (q === 0) return true; }
+    // (its "If that creature would die this turn, exile it instead" after a step that does nothing: nothing either)
+    if (prevDead && e.op === 'branch' && e.condition && /^if that creature would die this turn$/i.test(String(e.condition.text || '').trim())) return true;
     if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:vigilance|menace|trample)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
       && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0)) return true;
     if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;
@@ -2026,6 +2064,9 @@ function makePilot(options) {
     // enters with X additional +1/+1 counters …" activated with an empty hand, 4 activations): counters on the card the dead step
     // before would have moved (read/put_counter.js onto 'last') go nowhere either
     if (prevDead && e.op === 'put_counter' && e.rd && e.rd.onto === 'last') return true;
+    // (a960 game 14: Scout for Survivors, "Return up to three target creature cards with total mana value 3 or less from your graveyard to the
+    // battlefield. Put a +1/+1 counter on each of them.", cast with an empty graveyard): counters on "each of them" the dead step returned
+    if (prevDead && e.op === 'put_counter' && e.target && e.target.object && /^each of them$/i.test(String(e.target.object.text || '').trim())) return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
     if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token'].includes(e.op)
@@ -2225,6 +2266,11 @@ function makePilot(options) {
       let any = true; try { const gys = [g.you.graveyard].concat(g.opps.filter(q => !q.dead && q.game && q.game.you).map(q => q.game.you.graveyard || []));
         any = gys.some(gy => gy.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
       if (!any) return true; }
+    // (a982 game 17: Shields of Velis Vel, "Creatures target player controls get +0/+1 and gain all creature types until end of turn", cast
+    // on turn 2 with no creature of ours, an opponent's Guide of Souls out): a help for all the creatures of the player it targets is ours
+    // to take, and does nothing with none of ours
+    if (((e.op === 'pump' && e.pump && !(+e.pump.p < 0 || +e.pump.t < 0)) || (prevDead && e.op === 'change_type' && e.becomes && e.becomes.in_addition)) && e.target && e.target.who === 'target_player' && f && f.all && (f.types || []).includes('creature') && !f.text && g.bf) {
+      if (!g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o))) return true; }
     // mix12 (Unleash Fury, "Double the power of target creature", cast with only an opponent's creature out: the pilot would not aim
     // it there, so it did nothing): a step that targets a creature with none it could target (601.2c), and a pump that helps (no
     // negative number) with none of ours
@@ -2290,7 +2336,9 @@ function makePilot(options) {
       // back no more than it cost unless more of them than its mana value can be tapped and untapped (a tapped non-mana {T} ability is worth it anyway)
       const sp = ctx && ctx.src; if (sp && sp.def && sp.zone !== 'battlefield' && !sp.def.isPermanent && (sp.def.mv || 0) > 0) {
         try { const nonland = /\bnonland\b/i.test(String(f.text || '')), mine = all.filter(h => h === g);
-          const hit = mine.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !(nonland && g.isLandObj(o)) && (tapUse(o) || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, sp)));
+          // (a968 game 36: Vitalize cast beside two Elf Druid tokens, one made that turn: it can't be tapped to pay, so untaps nothing worth it)
+          const sickNow = o => !o.tapped && !!o.sick && g.isCreature(o) && !g.hasKw(o, 'haste');
+          const hit = mine.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !(nonland && g.isLandObj(o)) && (tapUse(o) || g.isLandObj(o)) && !sickNow(o) && quietMatch(g, Object.assign({}, f, { all: null }), o, sp)));
           const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
           // each tapped to pay for it, then untapped: what they make again (Sol Ring two) at least its mana value (house23 Vitalize beside one Elf, break-even)
           const makes = o => Math.max(g.isLandObj(o) ? 1 : 0, ...(o.def.manaAbilities || []).map(r => { const e = r.a && r.a.effects && r.a.effects[0], n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
@@ -2422,7 +2470,16 @@ function makePilot(options) {
     if (payAnyLife(xs[0]) && deadStep(g, xs[0], ctx, false)) return true;
     // (r16 game 84, Mob Rule: "Untap those creatures. They gain haste" ride on the gain of control before them)
     if (xs[0] && xs[0].op === 'gain_control' && xs[0].target && xs[0].target.object && xs[0].target.object.all && deadStep(g, xs[0], ctx, false)) return true;
-    for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
+    // (a980 game 16, a934 game 15: Jeska's Will's "Exile the top three cards of your library. You may play them this turn." cast from the
+    // hand with all our mana and the land play spent: nothing exiled could be played): a this-turn-only look with no mana left after the
+    // spell and no land play left does nothing (a card that costs nothing aside)
+    if (xs.length === 2 && xs[0].op === 'exile' && xs[0].zone_from === 'library' && xs[0].target && xs[0].target.who === 'you' && xs[1].op === 'play_from_zone' && xs[1].zone_from === 'exile' && xs[1].duration === 'eot'
+      && ctx && ctx.src && ctx.src.zone === 'hand' && ctx.src.def && !ctx.src.def.isPermanent && g.you && g.table && g.table.active === g) {
+      let left = 1; try { left = g.available() - (ctx.src.def.mv || 0); } catch (_) { left = 1; }
+      if (left <= 0 && g.you.landsPlayed >= g.landPlays()) return true; }
+    // (cards.js empties the "If you control a commander as you cast this spell, you may choose both instead" branch, the modes read once:
+    // a branch with no steps is nothing to judge)
+    for (const e of xs) { if (e.op === 'branch' && !(e.sub || []).length && !(e.else || []).length && xs.length > 1) continue; prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
   // tw r14 game 50 (Angelic Arbiter: three players cast a spell in their first main phase each turn, then could attack with nothing,
   // for eight turns): "each opponent who cast a spell this turn can't attack with creatures": on our own turn, before combat and
   // before any spell, an attack worth making (3 or more power the attack choice would send) waits for no spell
@@ -2719,6 +2776,14 @@ function makePilot(options) {
     // off as they enter ("whenever this or another enchantment you control enters, draw a card"), theirs and our permanents', that
     // would deck us
     if (!d.isPermanent && g.you.library.length <= 40) { const ret = massReturnDraws(g, d); if (ret > 0 && (ret >= g.you.library.length - 1 || wouldDeck(g, ret))) return -1; }
+    // (twin-a1 a937 game 40 l474: Change of Fortune, "Discard your hand, then draw a card for each card you've discarded this turn",
+    // cast with an empty hand after Sire of Insanity's discard the turn before: drew nothing for 4 mana): the draws are the discards
+    // this turn so far plus the rest of our hand; none, not cast
+    { const es = spellEffects(d);
+      if (!d.isPermanent && es.length === 2 && es[0] && es[0].op === 'discard' && es[0].n && es[0].n.kind === 'count' && es[0].n.of && es[0].n.of.zone === 'hand' && es[1] && es[1].op === 'draw'
+        && es[1].n && /^for each card you'?ve discarded this turn$/i.test(String(es[1].n.formula || '').trim())) {
+        let v = 0; try { v = F.quantity(g, es[1].n, { src: obj, g }); } catch (_) { v = 0; }
+        if ((Number.isFinite(v) ? v : 0) + g.you.hand.filter(x => x !== obj).length <= 0) return -1; } }
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
@@ -4181,7 +4246,10 @@ function makePilot(options) {
         // (a306 seed-77306 g100, a land played at 1 life beside our own Nissa, Leyline Tamer, "Landfall — Whenever a land you control
         // enters, draw a card", under an opponent's Scrawling Crawler, "Whenever an opponent draws a card, that player loses 1 life"):
         // our landfall's own draws pay the draw tolls
-        if (h === g) for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g);
+        // (twin-a1 a967 game 12 l677: Nekusar at 1 life played a Swamp beside its own Horn of Greed, "Whenever a player plays a land, that
+        // player draws a card", and Spiteful Visions, "Whenever a player draws a card, … 1 damage to that player": out) "that player
+        // draws", anyone's trigger, is our draw too
+        for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && ((h === g && (!e.target || e.target.who === 'you')) || (e.target && e.target.who === 'controller')) && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g);
         // (a583 g4, Flubs, the Fool: "Whenever you play a land …, draw a card if you have no cards in hand. Otherwise, discard a card"):
         // our landfall's own discard, with a card still in hand once the land is played, pays the discard tolls
         if (h === g && g.you.hand.filter(c => c && c.def && !c.def.isLand).length + Math.max(0, g.you.hand.filter(c => c && c.def && c.def.isLand).length - 1) > 0) for (const e of r.a.effects || []) {
@@ -4503,6 +4571,15 @@ function makePilot(options) {
           const sb = t.subject || {}, you = youW(sb.text) || !!(t.condition && youW(t.condition.text)); if (sb.or_self || (t.condition && !you)) continue;
           if (you && h === g) continue;
           let k = 0; for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && !optional(r, e) && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') k += +e.n.value || 0;
+          // (twin-a1 a945 game 50 l722: Doctor Doom at 3 life attacking the last opponent, Scriv, the Obligator, with its Contract tokens
+          // attached, "Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents.
+          // Otherwise, its controller loses 2 life": out): the "otherwise" loss is the attack's at the token's controller
+          if (h !== g) { const es = r.a.effects || []; let ow = 0;
+            for (let i = 1; i < es.length; i++) { const e = es[i], p0 = es[i - 1];
+              if (!(e && e.op === 'branch' && e.condition && /^otherwise$/i.test(String(e.condition.text || '').trim()) && p0 && p0.op === 'branch' && p0.condition && /^if it'?s attacking one of your opponents$/i.test(String(p0.condition.text || '').trim()))) continue;
+              for (const x of e.sub || []) if (x && (x.op === 'lose_life' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'controller') ow += +x.n.value || 0; }
+            if (ow) { let fit = false; const s0 = g.skip; g.skip = () => {}; try { fit = F.matches(h, Object.assign({}, sb, { controller: null }), a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
+              if (fit) byDef.set(h, (byDef.get(h) || 0) + ow); } }
           if (!k) continue;
           if (you) { byDef.set(h, (byDef.get(h) || 0) + k); continue; }
           let fit = false; const s0 = g.skip; g.skip = () => {}; try { fit = F.matches(h, Object.assign({}, sb, { controller: null }), a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
@@ -4840,6 +4917,7 @@ function makePilot(options) {
         } }
       const info = mode === 'hand' ? handCast(g, obj) : ownCast(g, obj, mode); if (!info) return;
       if (freeCountered(g, info)) return;
+      if (treasureSwap(g, obj, info, spellEffects(obj.def))) return;
       // (a517 g33, Primeval Spawn cast for nothing: "If this creature would enter and it wasn't cast or no mana was spent to cast it, exile
       // it instead"): a cast paying no mana for a card that is exiled for it
       if (freeExiles(obj.def) && info.cost && !info.cost.x && (info.cost.generic || 0) + ((info.cost.pips || []).length) === 0) return;
@@ -4967,7 +5045,7 @@ function makePilot(options) {
       }
       if (o.def.awakenDef) {
         const pr = priority(g, o); if (pr <= 0) continue;
-        const info = g.castable(o, 'awaken'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+        const info = g.castable(o, 'awaken'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) || castGate(g, o)) continue;
         for (let i = out.length - 1; i >= 0; i--) if (out[i].obj === o) out.splice(i, 1);
         out.push({ obj: o, info, pr: pr + 2 });
       }
@@ -4982,6 +5060,10 @@ function makePilot(options) {
       const pb0 = priority(g, { def: o.def.backDef, isCommander: o.isCommander }), pf = priority(g, o), i = out.findIndex(x => x.obj === o), pb = pb0 > 0 ? pb0 : pf;
       if (pb <= 0 || (i >= 0 && !(pb0 > pf))) continue;
       const info = g.castable(o, 'mtmte'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+      // (twin-a1 a945 game 29 l586: Slicer, High-Speed Antagonist cast converted at 1 life as the turn's second spell beside our own
+      // Lotho, Corrupt Shirriff, "Whenever a player casts their second spell each turn, you lose 1 life": out): the converted cast
+      // passes the gates any cast does, judged as the back face
+      if (castGate(g, Object.assign(Object.create(o), { def: o.def.backDef, isCommander: o.isCommander }))) continue;
       if (i >= 0) out.splice(i, 1);
       out.push({ obj: o, info, pr: pb });
     }
@@ -6892,7 +6974,11 @@ function makePilot(options) {
         // (a406 g100, Arc of Fortune cast off a prepared Variable Chaser at 2 life into an opponent's Spellshock: dead): the cast gates,
         // as for the spell cast from the hand (castGate)
         const prepGate = o => { try { return castGate(g, Object.assign(Object.create(o), { def: o.def.prepDef, isCommander: false })); } catch (_) { return false; } };
-        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(g.preparedCost(o)) && prepLive(o) && !prepGate(o));
+        // (a938 game 6: Seething Song cast off a prepared Blazing Firesinger with nothing left in hand to buy): a prepared ritual is cast only
+        // for what the ritual (priority's) buys
+        const prepRit = o => { const es = spellEffects(o.def.prepDef); if (!es.some(e => e && e.op === 'add_mana') || !es.every(e => e && (e.op === 'add_mana' || e.op === 'restriction'))) return false;
+          try { return priority(g, Object.assign(Object.create(o), { def: o.def.prepDef, isCommander: false })) <= 0; } catch (_) { return false; } };
+        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(g.preparedCost(o)) && prepLive(o) && !prepGate(o) && !prepRit(o));
         // (mix213 g22, Braingeyser cast off a prepared Dirgur Focusmage for X=11 with five cards left): our own cast, its X capped as
         // handCast's is (Game#castable _xCapAsk)
         if (pc) { const was = g._xCapAsk; g._xCapAsk = true; let ok = false; try { ok = g.castPrepared(pc); } finally { g._xCapAsk = was; } if (ok) continue; }
@@ -7274,6 +7360,17 @@ function makePilot(options) {
         // (r11 game 41: Romana II copied an opponent's Belladonna Took token beside our own Belladonna Took: the copies died to the legend
         // rule) an opponent's legend whose name we already control is the same
         if (purpose === 'copy' && o.def.isLegendary && (!g.isForeign(o) || g.bf.some(x => x !== o && !g.isForeign(x) && x.zone === 'battlefield' && x.def.name === o.def.name)) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -900 + profile(g, o.def).value;
+        // (twin-a1 a967 game 8 l416: Cursed Mirror made a copy of Titan Hunter, "At the beginning of each player's end step, if no
+        // creatures died this turn, this creature deals 4 damage to that player", at 6 life in our own turn beside an opponent's Titan
+        // Hunter: 8 at our end step, out): a copy whose own end-step hit on "that player", with the ones at the table, takes our life
+        // this turn is the last choice
+        if ((purpose === 'copy' || purpose === 'populate') && g.table && g.table.active === g) {
+          const hit = d => ((d && d.triggers) || []).reduce((k, r) => { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'end_step' || t.controller_scope !== 'any' || t.once_each_turn) return k;
+            if (t.condition) { let ok = false; try { ok = F.condition(g, t.condition, { src: o }) === true; } catch (_) { ok = false; } if (!ok) return k; }
+            return k + (r.a.effects || []).reduce((z, e) => z + (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller' && !e.target.object ? +e.n.value || 0 : 0), 0); }, 0);
+          const own = hit(o.def);
+          if (own > 0) { const others = g.table.games.filter(h => !h.eliminated).reduce((k, h) => k + h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered).reduce((z, x) => z + hit(x.def), 0), 0);
+            if (own + others >= g.you.life && !g.lifeFrozen()) return -900; } }
         if (purpose === 'copy' || purpose === 'populate') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
@@ -7384,7 +7481,9 @@ function makePilot(options) {
       // another exile of ours on the stack already aims at is not picked again
       // (a204 game 30, Charming Prince's enters-trigger made twice by Elesh Norn: the exile is one of its modes, so the stack item's
       // effects show 'modal': both exiled Sun Titan, the second fizzled): an exile among the item's modes counts too
-      const exiles = es => (es || []).some(e => e && (e.op === 'exile' || (e.op === 'modal' && e.modes && (e.modes.options || []).some(o => exiles([].concat(o))))));
+      // (a966 game 12: Restoration Angel's "you may exile target non-Angel creature you control, then return that card …", made twice by
+      // Starfield Vocalist, the data's exile inside a branch: both exiled Cloudblazer, the second fizzled, Mulldrifter there): one in a branch too
+      const exiles = es => (es || []).some(e => e && (e.op === 'exile' || (e.op === 'modal' && e.modes && (e.modes.options || []).some(o => exiles([].concat(o)))) || (e.op === 'branch' && (exiles(e.sub) || exiles(e.else)))));
       // (tw a3650 game 80: Displacer Kitten, off a cipher copy of Stolen Identity aimed at our Cloud of Faeries, blinked the Cloud: the copy
       // fizzled, twice): nor one a spell of ours on the stack aims at (the blink would leave it with no target)
       const pend = new Set(); if (info && info.op === 'exile' && g.table) for (const it of g.table.stack || []) if (it && it.g === g && it.ctx && (exiles(it.effs) || it.kind === 'spell')) for (const o of g.aimedBy(it.ctx)) pend.add(o);
@@ -7789,6 +7888,13 @@ function makePilot(options) {
         if (src && src.zone === 'battlefield' && legal.length > 1 && g.isCreature && (src.home || g).isCreature(src)) { const h = src.home || g, left = h.chars(src).toughness - (src.damage || 0);
           const dies = i => { const os = [].concat((M.options || [])[i]).filter(Boolean); return os.length > 0 && os.every(x => x.op === 'pump' && !x.target && x.pump && Number.isFinite(+x.pump.t)) && left + os.reduce((k, x) => k + +x.pump.t, 0) <= 0; };
           const kept = legal.filter(i => !dies(i)); if (kept.length && kept.length < legal.length) legal = kept; } }
+      // (twin-a1 a965 game 33 l495: Rakdos Charm's "Each creature deals 1 damage to its controller" chosen at 3 life with three creatures
+      // of ours, then City of Brass's 1: out): a mode whose damage to each creature's controller takes our life with ours is left when
+      // there is another
+      if (legal.length > 1 && g.you && !g.lifeFrozen()) {
+        const own = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && g.isCreature(o)).length;
+        const selfHit = i => [].concat((M.options || [])[i]).filter(Boolean).reduce((k, x) => k + (x.op === 'damage' && x.n && x.n.kind === 'fixed' && /^each creature deals \d+ damage to its controller\b/i.test(String(x.text || '').trim()) ? (+x.n.value || 0) * own : 0), 0);
+        const kept = legal.filter(i => selfHit(i) < g.you.life); if (kept.length && kept.length < legal.length) legal = kept; }
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
