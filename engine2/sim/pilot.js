@@ -10267,7 +10267,12 @@ function makePilot(options) {
             const die = (r.a.effects || []).find(x => x && x.op === 'roll_die' && x.sides);
             // (p, mix858 g4: Kurn, Son of Mogh attacking at 1 life, "Whenever Kurn attacks, you draw X cards and lose X life, where X is the
             // number of opponents you attacked this turn": out): that X is one at least
-            const amt = e => { if (e.n.kind === 'fixed') return +e.n.value || 0; if (die && /^equal to the result$/i.test(String(e.n.formula || '').trim())) return +die.sides || 0; if (/^(?:x, )?(?:where x is )?the number of opponents you attacked this turn$/i.test(String(e.n.formula || '').trim())) return 1; if (e.n.kind !== 'count' || !e.n.of || e.n.of.zone || e.n.of.controller !== 'you') return 0;
+            const amt = e => { if (e.n.kind === 'fixed') return +e.n.value || 0; if (die && /^equal to the result$/i.test(String(e.n.formula || '').trim())) return +die.sides || 0; if (/^(?:x, )?(?:where x is )?the number of opponents you attacked this turn$/i.test(String(e.n.formula || '').trim())) return 1;
+              // (twin-a1 a981 game 13 l433: Jhoira, Weatherlight Corsair attacking at 1 life, "You put that card onto the battlefield under
+              // your control and lose life equal to that permanent's mana value": Sol Ring, out): the mana value of a card the trigger
+              // finds later is one at least
+              if (e.op === 'lose_life' && /^(?:equal to )?(?:that|the) (?:permanent|card|creature|artifact)'s mana value$/i.test(String(e.n.formula || '').trim())) return 1;
+              if (e.n.kind !== 'count' || !e.n.of || e.n.of.zone || e.n.of.controller !== 'you') return 0;
               let v = null; try { v = F.quantity(g, e.n, { src: o }, null); } catch (_) { v = null; } return v == null || !Number.isFinite(+v) ? 0 : +v; };
             for (const e of r.a.effects || []) {
               // (r15 game 51: two Dragonhawk, Fate's Tempest, "Whenever ~ enters or attacks, exile the top X cards of your library, where X

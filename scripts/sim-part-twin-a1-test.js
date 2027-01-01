@@ -2658,6 +2658,15 @@ row("Artist's Talent", () => {
     check(`${lib} card${lib === 1 ? '' : 's'} left: ${lib === 1 ? 'no loot, the card stays' : 'loots'}`, g.you.library.length === lib - (lib === 1 ? 0 : 1), [g.you.library.length, H.log(/Artist|discard/, 4)]);
   }
 });
+console.log('Our attack trigger\'s "lose life equal to that permanent\'s mana value" is one at least (a981 game 13 l433: Jhoira, Weatherlight Corsair attacked at 1 life, took Sol Ring: out)');
+row('Jhoira, Weatherlight Corsair', () => {
+  for (const life of [1, 10]) {
+    const { log } = turn(['Jhoira, Weatherlight Corsair', 'Swamp x20'], ['Sol Ring', 'Plains x8'], (H, g) => {
+      const j = H.put('me:Jhoira, Weatherlight Corsair'); j.sick = false; g.you.life = life; });
+    const atk = log.some(l => /attack with Jhoira/.test(l));
+    check(`life ${life}: Jhoira ${life === 1 ? 'stays home' : 'attacks'}`, life === 1 ? !atk : atk, log.filter(l => /attack|life/.test(l)).slice(0, 4));
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
