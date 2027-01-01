@@ -2819,6 +2819,16 @@ row("Fell Beast's Shriek", () => {
   check('spliced onto Over the Top: both chosen creatures tapped, no gap on any seat', spliced && a.tapped && b.tapped && !H.skips().length, [spliced, a.tapped, b.tapped, H.skips()]);
 });
 
+console.log('"With different names", a rule of a pick across several graveyard targets, is not read as a filter on one card when the AI weighs the spell (a1023 game 24: Behold the Sinister Six! weighed for casualty logged "filter: with different names")');
+row('Behold the Sinister Six!', () => {
+  const { H, log } = turn(['Behold the Sinister Six!', 'Anhelo, the Painter', 'Grizzly Bears', 'Hill Giant', 'Craw Wurm', 'Swamp x30'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 7); H.put('me:Anhelo, the Painter'); H.put('me:Grizzly Bears'); H.put('me:Behold the Sinister Six!', 'hand');
+    H.put('me:Hill Giant', 'graveyard'); H.put('me:Craw Wurm', 'graveyard');
+  });
+  const cast = log.some(l => /cast Behold the Sinister Six!/.test(l));
+  check('cast with Anhelo\'s casualty on offer: Hill Giant and Craw Wurm back, no gap', cast && H.bf('me').some(n => /Hill Giant/.test(n)) && H.bf('me').some(n => /Craw Wurm/.test(n)) && !H.skips().length, [log.slice(0, 8), H.skips()]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

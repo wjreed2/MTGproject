@@ -27710,7 +27710,10 @@ function estimate(g, list, ctx) {
         if (f && g.you && g.you.graveyard) {
           const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
           const permOnly = !(f.types || []).length && /\bpermanent cards?\b/i.test(String(f.text || ''));   // ("multicolored permanent card": the words' permanent)
-          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && F.matches(g, Object.assign({}, f, { zone: null, controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          // (twin-a1 a1023 game 24: Behold the Sinister Six!'s "up to six target creature cards with different names", weighed for casualty:
+          // the words are a rule of the pick across the targets, not of any one card, logged as a gap): left out here, as reanimate's pick does
+          const fText = f.text ? String(f.text).replace(/,?\s*(?:with )?different names\b/i, '').trim() || null : f.text;
+          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && F.matches(g, Object.assign({}, f, { zone: null, controller: null, text: fText }), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
         v += 3; break; }
