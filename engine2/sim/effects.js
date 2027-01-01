@@ -24360,7 +24360,10 @@ function stackDmgOn(g, o, skipCtx) {
   let n = 0;
   for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked || (skipCtx && it.ctx === skipCtx)) continue;
     if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
-    for (const e of it.effs || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && !(e.target && e.target.object && e.target.object.all)) n += splitDmgOn(it.ctx, e, o) ?? (+e.n.value || 0); }
+    // (a419 game 4: Ureni, the Song Unending's "X damage divided as you choose …, where X is the number of lands you control", two enters
+    // triggers under Panharmonicon at the same two creatures, the second fizzling): a divided amount counted as it was split, fixed or not
+    for (const e of it.effs || []) { if (!e || e.op !== 'damage' || e.condition || !e.n || (e.target && e.target.object && e.target.object.all)) continue;
+      const sd = splitDmgOn(it.ctx, e, o); if (sd != null) n += sd; else if (e.n.kind === 'fixed') n += +e.n.value || 0; } }
   return n;
 }
 /** (a1486 game 23: Inferno Titan's "3 damage divided as you choose among one, two, or three targets") the part of divided damage e

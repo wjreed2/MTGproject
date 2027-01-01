@@ -3709,5 +3709,13 @@ row('Consumed by Greed', () => {
     check('no creature anywhere: held', !log.some(s => /cast Consumed by Greed/.test(s)), log.filter(s => /cast|gift/.test(s))); }
 });
 
+console.log('Divided damage of a counted amount on the stack counts for the next trigger\'s targets (a419 game 4: Ureni, the Song Unending\'s two enters triggers under Panharmonicon at the same two creatures, the second fizzling)');
+row('Ureni, the Song Unending', () => {
+  const H = table(['Ureni, the Song Unending', 'Panharmonicon', 'Mountain x20'], ['Grizzly Bears', 'Hill Giant', 'Plains x8'], ['Savannah Lions', 'Craw Wurm', 'Plains x8']);
+  puts(H, 'me', 'Mountain', 6); H.put('me:Panharmonicon'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant'); H.put('op2:Savannah Lions'); H.put('op2:Craw Wurm');
+  H.put('me:Ureni, the Song Unending'); H.settle();
+  check('two triggers of 6: all four creatures dead, none fizzles', !H.bf('op').concat(H.bf('op2')).length && !H.log(/fizzles/, 99).length, [H.bf('op'), H.bf('op2'), H.log(/targeting|fizzles/, 9)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
