@@ -2976,6 +2976,18 @@ row('Corrupted Roots', () => {
   check('at 2 life, two Plains, one under Corrupted Roots: Savannah Lions cast from the other, alive', g.bf.some(o => o.def.name === 'Savannah Lions') && g.you.life === 2, [g.you.life, log.filter(x => /cast|life|Roots|out/.test(x))]);
 });
 
+console.log('A fixed loss of ours, "each player" ones too, counts each copy our own "copy it" cast triggers make (a1075 g43: Codie, Ravenous Codex at 3 life cast Vandal\'s Edit prepared, "Each player loses 2 life", copied: out)');
+row('Defacing Duskmage // Vandal\'s Edit', () => {
+  for (const [life, cast] of [[3, false], [5, true]]) {
+    const { g, log } = turn(['Codie, Ravenous Codex', 'Defacing Duskmage // Vandal\'s Edit', 'Craw Wurm x30'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 2); puts(H, 'me', 'Plains', 2); H.put('me:Codie, Ravenous Codex'); const b = H.put('me:Defacing Duskmage // Vandal\'s Edit'); b.prepared = true; g.you.life = life;
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const did = log.some(l => /\] cast Vandal's Edit/.test(l));
+    check(`at ${life} life, Codie out, the Duskmage prepared: Vandal's Edit ${cast ? 'cast' : 'held'}, alive`, did === cast && g.you.life > 0, [g.you.life, log.filter(x => /cast|copy|out/.test(x))]);
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

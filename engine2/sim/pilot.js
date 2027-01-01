@@ -3861,7 +3861,21 @@ function makePilot(options) {
       // that much life instead"; mix698 g16 Plague Drone): a fixed gain of ours that the life replacements turn into a loss (Game#lifeAfter)
       const gainLoss = g.noGain() ? 0 : (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'gain_life' && (!x.condition || holds(x.condition)) && (!x.target || x.target.who === 'you') && x.n).reduce((n, x) => {
         const v = amt(x); if (!(v > 0)) return n; let r = null; try { r = g.lifeAfter('gain', v, {}); } catch (_) { r = null; } return n + (r && r.on === 'loss' ? +r.n || 0 : 0); }, 0);
-      if (fixed + gainLoss > 0 && fixed + gainLoss >= g.you.life && !lossMoot(g)) return true; }
+      if (fixed + gainLoss > 0 && fixed + gainLoss >= g.you.life && !lossMoot(g)) return true;
+      // (a1075 g43, Codie, Ravenous Codex at 3 life, "Whenever you cast a prepared spell, copy it", casting Vandal's Edit prepared: "Draw
+      // two cards. Each player loses 2 life", twice: out): a fixed loss of ours, "each player" ones with it, as many times as our own
+      // unconditional "copy it" cast triggers make it resolve, unless every opponent dies of it too
+      if (!lossMoot(g) && g.table) {
+        const each = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && x.target && x.target.who === 'each_player' && !x.target.object && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
+        const copies = fixed + gainLoss + each > 0 ? g.bf.filter(o => o && (o.home || g) === g && !o.neutered && !o.phasedOut && !(g.isForeign && g.isForeign(o))).reduce((n, o) => n + (o.def.triggers || []).filter(r => {
+          const t = r && r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || t.condition || r.a.condition || (t.controller_scope && t.controller_scope !== 'you')) return false;
+          if (!(r.a.effects || []).some(e => e && e.op === 'copy_spell' && !e.condition && /^copy (?:it|that spell)\b/i.test(String(e.text || '')))) return false;
+          const tx = String((t.subject || {}).text || '').toLowerCase().trim(), ty = ((t.subject || {}).types || []).filter(x => x !== 'spell');
+          if (tx === 'prepared spell') return !!obj.prepared;
+          if (tx && !/^(?:an? )?(?:instant or sorcery |instant |sorcery )?spell$/.test(tx)) return false;
+          return !ty.length || ty.some(x => d.types && d.types.has(x)); }).length, 0) : 0;
+        const tot = (fixed + gainLoss + each) * (1 + copies);
+        if (copies > 0 && tot >= g.you.life && !(each * (1 + copies) > 0 && g.livingOpps().every(p => p.game && p.game.you.life <= each * (1 + copies)))) return true; } }
     // (a325 game 27, Ad Nauseam at 4 life: "Reveal the top card of your library and put that card into your hand. You lose life equal to
     // its mana value. You may repeat this process …", Past in Flames revealed, out at 0): the first card is taken whatever it is; held
     // when one card in five or more of our library would take our life
