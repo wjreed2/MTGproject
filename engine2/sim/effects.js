@@ -18557,7 +18557,10 @@ function exileBy(g, e, ctx, rd) {
           const bfC = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o !== ctx.src && o.zone === 'battlefield' && h.isCreature(o) && F.matches(h, Object.assign({}, ff, { other: false }), o, ctx.src)
             && !h.hasKw(o, 'shroud') && !(h !== g && h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) && !(TB.protTexts(h, o).length && TB.protectedFrom(h, o, ctx.src))));
           if (!g.isHuman) {
-            const theirs = bfC.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+            // (a1412 game 27: two Angel of Serenity enters triggers, Panharmonicon's, both at the same three creatures: the second
+            // fizzled): a creature another exile or destroy of ours on the stack already takes comes after the rest
+            const gone = new Set(); for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked || it.ctx === ctx || !(it.effs || []).some(x => x && (x.op === 'exile' || x.op === 'destroy'))) continue; for (const [, xs] of it.ctx.picked) for (const x of [].concat(xs || [])) if (x && x.zone === 'battlefield') gone.add(x); }
+            const theirs = bfC.filter(o => (o.home || g) !== g).sort((a, b) => (gone.has(a) ? 1 : 0) - (gone.has(b) ? 1 : 0) || (b.def.mv || 0) - (a.def.mv || 0));
             const ps = theirs.concat(g.pilot.chooseGraveyardTargets(g, cands.filter(c => !g.you.graveyard.includes(c)), cands.length, ctx.src)).slice(0, n);
             return ps;
           }

@@ -2409,5 +2409,13 @@ row('Enduring Tenacity', () => {
   check('one trigger takes op, the other op2; no fizzle', H.G('op').eliminated && H.G('op2').you.life === l2 - 3 && !H.log(/fizzles/, 5).length, [H.G('op').you.life, !!H.G('op').eliminated, l2, H.G('op2').you.life, H.log(/Sanguine|Tenacity|fizzle|life/, 8)]);
 });
 
+console.log('Two Angel of Serenity enters triggers ("exile up to three other target creatures from the battlefield and/or creature cards from graveyards") aim at creatures the other does not already take (a1412 game 27: Panharmonicon, both at the same three, the second fizzled)');
+row('Angel of Serenity', () => {
+  const H = table(['Angel of Serenity', 'Panharmonicon', 'Plains x8'], ['Hill Giant', 'Craw Wurm', 'Plains x8'], ['Hill Giant', 'Craw Wurm', 'Plains x8']);
+  H.put('me:Panharmonicon'); H.put('op:Hill Giant'); H.put('op:Craw Wurm'); H.put('op2:Hill Giant'); H.put('op2:Craw Wurm'); H.settle();
+  H.cast('me:Angel of Serenity'); H.settle();
+  check('all four exiled, no fizzle', !H.bf('op').length && !H.bf('op2').length && !H.log(/fizzles/, 5).length, [H.bf('op'), H.bf('op2'), H.log(/Angel|targeting|fizzle|exile/, 10)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
