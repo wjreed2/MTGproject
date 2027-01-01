@@ -332,6 +332,11 @@ function walkAbility(effs, text, a, def, where) {
       && /^(?:(?:and )?(?:\d+|x) damage to (?:up to one )?target creature that player or that planeswalker's controller controls)?$/.test(lc(e.text).replace(/\.$/, '').trim())) {
       rd.aim.prevCtl = true; Object.defineProperty(rd, 'prevE', { value: prev, configurable: true, enumerable: false, writable: true });
     }
+    // tw a915 game 37 (Flourishing Grapple: "Target creature or planeswalker … loses all abilities until end of turn. Target creature you
+    // control deals damage equal to its power to that permanent."): "that permanent" after a one-target restriction is that target
+    { const sib = h && h[2] > 0 ? h[1][h[2] - 1] : null;
+      if (rd && rd.form === 'deal' && rd.to === 'it' && rd.it === 'evt' && sib && sib.op === 'restriction' && sib.target && sib.target.n_targets === 1 && !(sib.target.object || {}).all
+        && /\bdeals damage equal to its power to that permanent\.?$/i.test(String(e.text || '').trim())) { rd.it = 'aim'; Object.defineProperty(rd, 'after', { value: sib, enumerable: false, configurable: true }); } }
     prev = e;
   }
 }

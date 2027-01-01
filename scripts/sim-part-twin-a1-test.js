@@ -2399,6 +2399,16 @@ row('Power Conduit', () => {
   }
 });
 
+console.log('"Target creature … loses all abilities. Target creature you control deals damage equal to its power to that permanent" bites the first target (a915 game 37: Flourishing Grapple a gap, "filter: that permanent; the damage source is target creature you control")');
+row('Flourishing Grapple', () => {
+  const H = table(['Flourishing Grapple', 'Craw Wurm', 'Forest x20'], ['Hill Giant', 'Grizzly Bears', 'Plains x8']);
+  H.put('me:Craw Wurm'); H.put('op:Hill Giant'); H.put('op:Grizzly Bears');
+  H.cast('me:Flourishing Grapple'); H.settle && H.settle();
+  check('the Hill Giant dies, the Bears live', H.z('op', 'graveyard').includes('Hill Giant') && H.bf('op').includes('Grizzly Bears'), [H.bf('op'), H.z('op', 'graveyard')]);
+  check('the Craw Wurm takes nothing', H.bf('me').includes('Craw Wurm') && !(H.G('me').bf.find(o => o.def.name === 'Craw Wurm') || {}).damage);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
