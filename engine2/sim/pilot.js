@@ -5787,6 +5787,13 @@ function makePilot(options) {
           const cands = g.table.games.filter(h => h !== g && !h.eliminated).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[ce.counter] || 0) > 0));
           const best = cands.slice().sort((x, y) => (y.def.isLand ? 0.5 : y.def.mv || 0) - (x.def.isLand ? 0.5 : x.def.mv || 0))[0];
           return !!best && !best.def.isLand && (best.def.mv || 0) >= (obj.def.mv || 0) + 2; })();
+        // (n, z's open item: Major Teroh's "{3}{W}{W}, Sacrifice Major Teroh: Exile all black creatures" never activated, the estimate
+        // scoring any mass removal that may touch our side -50): a sacrifice of the source itself (no commander) whose one effect sweeps
+        // is weighed as a sweeper spell is (sweepToll, sweepNow), the source given up counted with ours, in a main phase of our turn
+        const massSac = selfSac && !obj.isCommander && effs.length === 1 && g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && (() => {
+          let t = null; try { t = sweepToll(g, obj.def, effs); } catch (_) { t = null; } if (!t || !(t.theirs > 0)) return false;
+          const self = g.isCreature(obj) ? Math.max(0, g.chars(obj).power) + 2 : Math.max(1, Math.min(6, obj.def.mv || 0));
+          let k = -1; try { k = sweepNow(g, t.mine + self, t.theirs); } catch (_) { k = -1; } return k >= 0; })();
         const cardSac = selfSac && !obj.isToken && !g.isCreature(obj) && !(obj.def.manaAbilities || []).length && effs.length > 0 && !effs.some(e => e && e.op === 'add_mana')
           && effs.every(e => e && (landToHand(e) || (CARD_OPS.has(e.op) && (e.op !== 'draw' || !e.target || e.target.who === 'you'))))
           && (effs.some(landToHand) ? !g.you.hand.some(h => h.def && h.def.isLand) && ((g.phase === 'main1' && g.you.landsPlayed < g.landPlays()) || g.phase === 'main2') : g.phase === 'main2' && effs.some(e => e.op === 'draw') && !drawLocked())
@@ -5874,7 +5881,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !voidSac) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !voidSac) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -6128,6 +6135,7 @@ function makePilot(options) {
         // (r, mix830-878: Haywire Mite cast 22 times, Cathar Commando 24, never cashed in, a Smothering Tithe across the table): the
         // estimate sees no gain in an aimed artifact or enchantment answer; a cash-in the gate above found worth the trade is worth it
         if ((answerSac || answerAct) && v <= 0) v = 2;
+        if (massSac && v <= 2) v = 3;
         // mix370 g17 (Rogue's Passage's "{4}, {T}: Target creature can't be blocked this turn" left up with six Forests, an 80/79 Titanbones
         // and the last opponent at 15 behind one blocker, no attack): making a creature of ours unblockable is worth it when its hit then kills
         if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;

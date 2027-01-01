@@ -6134,6 +6134,14 @@ row("a sacrifice of its own source for a free play of an opponent's exiled card 
     check(`Dauthi Voidwalker with a void ${ex}: ${want ? 'played it' : 'held'}`, want ? act && g.bf.some(o => o.def.name === ex) : !act, log.filter(s => /activate|cast|sacrifice/.test(s)).slice(0, 4));
   }
 });
+row("a sacrifice of its own source whose one effect sweeps is weighed as a sweeper spell: Major Teroh exiles five opposing Vampire Nighthawks, holds against two, and against five with three black creatures of ours (n: the estimate scored any two-sided mass removal -50)", () => {
+  for (const [n, mine, want] of [[5, 0, true], [2, 0, false], [5, 3, false]]) {
+    const { log, H } = turn(['Major Teroh', 'Plains x20'].concat(Array(mine).fill('Drudge Skeletons')), Array(n).fill('Vampire Nighthawk').concat(['Swamp x8']), (H, g) => { lands(H, 5, 'Plains'); H.put('me:Major Teroh').enteredTurn = -5;
+      for (let i = 0; i < mine; i++) H.put('me:Drudge Skeletons').enteredTurn = -5; for (let i = 0; i < n; i++) H.put('op:Vampire Nighthawk').enteredTurn = -5; });
+    const act = did(log, /^\[1\] activate Major Teroh/), left = H.G('op').bf.filter(o => o.def.name === 'Vampire Nighthawk').length;
+    check(`Major Teroh vs ${n} Nighthawks, ${mine} black creatures of ours: ${want ? 'swept' : 'held'}`, want ? act && left === 0 : !act, log.filter(s => /activate|exile/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
