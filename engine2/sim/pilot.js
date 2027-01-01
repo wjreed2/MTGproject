@@ -5939,7 +5939,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && gyWipeWorth(g, effs, obj, c) > 0)) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -6202,6 +6202,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) { const dw = dmgTrigWorth(g, effs, obj, c); if (dw) { v = dw.v; g._evadeWant = { o: dw.a, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) { const sw = stealWorth(g, effs, obj, c); if (sw) { v = sw.v; g._killWant = { o: sw.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, homeWorth(g, effs, c));
+        if (!isAttach && v <= 0) v = Math.max(v, gyWipeWorth(g, effs, obj, c));
         if (!isAttach && v <= 0) { const gw = gyExileWorth(g, effs, obj, c); if (gw) { v = gw.v; g._killWant = { o: gw.o, src: obj, key: g.turnKey, rec, gy: true }; } }
         if (!isAttach && v <= 0) { const bw = becomeWorth(g, effs, obj, c); if (bw) { v = bw.v; g._killWant = { o: bw.o, src: obj, key: g.turnKey, rec, x: bw.x, gy: bw.o.zone === 'graveyard' }; } }
         { const sgShape = selfGoneStep(effs) && /^(?:destroy|exile)$/.test(effs[1].op) && !!effs[1].target && effs[1].target.n_targets === 1, sg = sgShape ? selfGoneKill(g, obj, rec) : null; if (sgShape && !sg) continue; if (sg) { v = Math.max(v, 2); g._killWant = { o: sg.o, src: obj, key: g.turnKey, rec }; } }
@@ -6677,9 +6678,31 @@ function makePilot(options) {
     for (const p of g.livingOpps()) { const h = p.game; if (!h || h.eliminated) continue;
       for (const o of h.you.graveyard) { if (!o.def || o.def.isLand) continue;
         if (!quietly([g, h], () => F.matches(g, Object.assign({}, f, { controller: null, zone: null }), o, src), false)) continue;
-        const again = (o.def.gyAbilities || []).length || (h.hasFlashback && h.hasFlashback(o)) || (o.def.alternative || []).some(a => a && a.name === 'escape');
-        const v = (o.def.isCreature ? Math.min(6, +o.def.mv || 0) / 2 : 0) + (again ? 2 : 0); if (v >= 1 && (!best || v > best.v)) best = { o, v }; } }
+        const v = gyCardWorth(h, o); if (v >= 1 && (!best || v > best.v)) best = { o, v }; } }
     return best;
+  };
+  /** (n) what a card in h's graveyard is worth to h there: a creature card half its mana value (at most 3), one playable from the
+   *  graveyard (a graveyard ability, flashback, escape) 2 more; a land nothing. */
+  function gyCardWorth(h, o) { if (!o || !o.def || o.def.isLand) return 0;
+    const again = (o.def.gyAbilities || []).length || (h.hasFlashback && quietly([h], () => h.hasFlashback(o), false)) || (o.def.alternative || []).some(a => a && a.name === 'escape');
+    return (o.def.isCreature ? Math.min(6, +o.def.mv || 0) / 2 : 0) + (again ? 2 : 0); }
+  /**
+   * (n, est-all: Tormod's Crypt's "{T}, Sacrifice this artifact: Exile target player's graveyard" never activated) an ability whose one
+   * effect exiles a target player's whole graveyard is worth half the best opponent's graveyard (gyCardWorth, summed) when that is 4 or
+   * more, in a main phase of our turn; mana, {T} and the source itself as
+   * costs. effects.js names the opponent whose graveyard is worth most (gyWorthOf). The worth, or 0.
+   */
+  const gyWipeWorth = (g, effs, src, cost) => {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return 0;
+    const e = effs[0], t = e && e.target; if (!e || e.op !== 'exile' || e.condition || e.n || e.zone_from !== 'graveyard' || !t || t.who !== 'target_player' || (t.object && (t.object.types || []).length)) return 0;
+    if (Object.keys(cost || {}).some(k => cost[k] && k !== 'mana' && k !== 'tap' && !(k === 'sacrifice' && cost.sacrifice.or_self && !cost.sacrifice.other))) return 0;
+    const mc = require('./mana').parseCost(String((cost && cost.mana) || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < responseReserve(g)) return 0;
+    // (its creature cards only for an opponent with a permanent that brings cards back from a graveyard: a graveyard no one uses is
+    // worth nothing to exile)
+    const back = h => h.bf.some(o => !o.phasedOut && [].concat(o.def.activated || [], o.def.triggers || []).some(r => ((r && r.a && r.a.effects) || []).some(x => x && (x.op === 'reanimate' || x.op === 'return_from_gy'))));
+    const worth = h => h.you.graveyard.reduce((n, o) => n + (back(h) ? gyCardWorth(h, o) : Math.max(0, gyCardWorth(h, o) - (o.def.isCreature ? Math.min(6, +o.def.mv || 0) / 2 : 0))), 0);
+    const best = Math.max(0, ...g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated).map(worth));
+    return best >= 4 ? best / 2 : 0;
   };
   const becomeWorth = (g, effs, src, cost) => {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1 || !g.isCreature(src) || src.isCommander) return null;
@@ -10227,6 +10250,8 @@ function makePilot(options) {
     /** "Two target players each draw a card" / "any number of target players each draw" (read/draw.js 'target_players'):
      * `legal` [{ self } | { opp }], min..max picks. The AI takes itself first, then (for a forced second) the opponent with the
      * smallest hand; "any number" or "up to": only itself. */
+    /** (n) what player h's graveyard is worth to h (effects.js: the graveyard a "exile target player's graveyard" takes). */
+    gyWorthOf(g, h) { return h && h.you ? h.you.graveyard.reduce((n, o) => n + gyCardWorth(h, o), 0) + h.you.graveyard.length * 0.01 : 0; },
     chooseTargetPlayers(g, legal, min, max, ctx, e) {
       const self = legal.filter(p => p.self), opps = legal.filter(p => p.opp).sort((a, b) => (a.opp.game ? a.opp.game.you.hand.length : a.opp.hand || 0) - (b.opp.game ? b.opp.game.you.hand.length : b.opp.hand || 0));
       if (e && (e.op === 'mill' || e.op === 'discard' || e.op === 'lose_life' || e.op === 'exile')) return opps.slice(0, max);

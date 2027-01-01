@@ -6210,6 +6210,19 @@ row("our own end-step loss of a counted amount (X, where X is our speed) is weig
   check('at 2 life not cast and alive; at 10 cast', !did(a.log, /cast The Speed Demon/) && a.g.you.life > 0 && !a.g.eliminated && did(b.log, /cast The Speed Demon/), [a.log.filter(s => /Speed Demon|life/.test(s)).slice(0, 5), b.log.filter(s => /Speed Demon/.test(s)).slice(0, 3)]);
 });
 
+row("an exile of a target player's graveyard is used on the opponent who brings cards back: Tormod's Crypt exiles the second opponent's Craw Wurm, Hill Giant and Savannah Lions under their Phyrexian Reclamation, not the first opponent's bigger hand; with no Reclamation it holds (n: never activated)", () => {
+  for (const rec of [true, false]) {
+    const H = mk({ me: ["Tormod's Crypt", 'Plains x20'], op: ['Savannah Lions', 'Plains x8'], op2: ['Craw Wurm', 'Hill Giant', 'Savannah Lions', 'Phyrexian Reclamation', 'Swamp x8'] }, { ai: true, cards }); const g = H.G('me'), o2 = H.G('op2');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 3, 'Plains'); H.put("me:Tormod's Crypt").enteredTurn = -5; if (rec) H.put('op2:Phyrexian Reclamation').enteredTurn = -5;
+    for (const n of ['Craw Wurm', 'Hill Giant', 'Savannah Lions']) o2.move(o2.you.library.find(o => o.def.name === n), 'graveyard');
+    const op = H.G('op'); op.move(op.you.library.find(o => o.def.name === 'Savannah Lions'), 'graveyard'); for (let i = 0; i < 3; i++) op.move(op.you.library[0], 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Tormod's Crypt/);
+    check(`Tormod's Crypt, ${rec ? 'with' : 'without'} Phyrexian Reclamation: ${rec ? "op2's graveyard exiled" : 'held'}`, rec ? act && !o2.you.graveyard.some(o => o.def.isCreature) && op.you.graveyard.length === 1 : !act, log.filter(s => /activate|exile/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
