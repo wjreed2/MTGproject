@@ -938,7 +938,10 @@ function makePilot(options) {
     const rider = e => !!e && ((e.op === 'choose' && e.choice === 'color' && es.indexOf(e) === 0) || (same(e) && (e.op === 'grant_keyword' || e.op === 'restriction') && !pr.includes(e)) || bonus(e));
     if (!pr.length || pr.length !== es.filter(e => e && !(e.op === 'tap' && selfOf(e)) && !rider(e)).length) return null;
     const self = pr.every(selfOf);
-    return { mass: !self && pr.every(e => e.target.object.all), kws: new Set(pr.map(e => String(e.keyword).toLowerCase())), types: self ? [] : (pr[0].target.object.types || []).map(t => String(t).toLowerCase()), other: pr.some(e => e.target.object.other), self, f: !self && anyOne(pr[0]) ? pr[0].target.object : null };
+    // (twin-a1 a421 game 1: Sygg, River Guide's "Target Merfolk you control gains protection from the color of your choice" answered a
+    // Flickerwisp trigger at Abdel Adrian, a Human, and went on Sygg five times): a grant to one target of ours carries its target's
+    // filter (f) too, as one to any controller's does
+    return { mass: !self && pr.every(e => e.target.object.all), kws: new Set(pr.map(e => String(e.keyword).toLowerCase())), types: self ? [] : (pr[0].target.object.types || []).map(t => String(t).toLowerCase()), other: pr.some(e => e.target.object.other), self, f: !self && (anyOne(pr[0]) || (pr[0].target.n_targets && !pr[0].target.object.all)) ? pr[0].target.object : null };
   }
   // Gift counterspells (Long River's Pull): "If the gift was promised, instead counter target spell."
   function giftCounter(d) { return (d.additional || []).some(ac => /^gift\b/i.test(ac.text || '')) ? spellEffects(d).flatMap(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') ? e.sub || [] : []).find(e => e.op === 'counter_spell') || null : null; }

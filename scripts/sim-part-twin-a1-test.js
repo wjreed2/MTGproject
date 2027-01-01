@@ -3887,5 +3887,17 @@ row('Aetherflux Reservoir', () => {
   }
 });
 
+console.log('A protection ability of ours for "target Merfolk you control" answers removal only at a Merfolk (a421 game 1: Sygg, River Guide gave itself protection from green five times against a Flickerwisp trigger at its Abdel Adrian)');
+row('Sygg, River Guide', () => {
+  for (const nm of ['Craw Wurm', 'Tishana, Voice of Thunder']) {
+    const H = table(['Sygg, River Guide', nm, 'Plains x20', 'Island x20'], ['Swords to Plowshares', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Plains', 4); puts(H, 'me', 'Island', 4); for (let i = 0; i < 5; i++) H.put('me:Island', 'hand');
+    H.put('me:Sygg, River Guide'); const x = H.put('me:' + nm);
+    const pr = makePilot().chooseProtection(g, x, 'exile');
+    check(nm === 'Craw Wurm' ? 'Craw Wurm (no Merfolk): Sygg is no answer' : 'Tishana (a Merfolk): Sygg answers', nm === 'Craw Wurm' ? !(pr && pr.obj && pr.obj.def.name === 'Sygg, River Guide') : !!(pr && pr.obj && pr.obj.def.name === 'Sygg, River Guide'), pr && pr.obj && pr.obj.def.name);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
