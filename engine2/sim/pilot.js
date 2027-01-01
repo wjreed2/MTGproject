@@ -4379,6 +4379,20 @@ function makePilot(options) {
   const etbKills = (g, d) => !!d && d.isPermanent && !!g.table && (d.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb' && !/\byou may\b/i.test(String(r.a.text || ''))
     && (r.a.effects || []).some(e => e && e.op === 'destroy' && !e.condition && e.target && e.target.object && !e.target.up_to && (e.target.object.types || []).includes('creature') && e.target.object.controller !== 'you'))
     && g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && p.game.isCreature(o)));
+  // (twin-a1 a1031 game 8: Fleshbag Marauder cast at 1 life, "When this creature enters, each player sacrifices a creature", beside our
+  // own Midnight Reaper, "Whenever a nontoken creature you control dies, this creature deals 1 damage to you and you draw a card": out):
+  // a permanent whose own enters trigger makes us sacrifice a creature, and what one creature of ours dying costs us from our own dies
+  // triggers (deathToll leaves those out: it prices theirs)
+  const etbSacOurs = (g, d) => !!d && d.isPermanent && !!g.table && (d.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'etb' && t.subject && t.subject.or_self && !t.condition && !/\byou may\b/i.test(String(r.a.text || ''))
+    && (r.a.effects || []).some(e => e && e.op === 'sacrifice_forced' && !e.condition && e.target && (e.target.who === 'each_player' || e.target.who === 'you') && e.target.object && (e.target.object.types || []).includes('creature')); });
+  const ownDiesLoss = g => { let n = 0, per = null;
+    for (const o of g.bf) { if (o.phasedOut || o.zone !== 'battlefield' || (o.home || g) !== g) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn || (t.controller_scope && t.controller_scope !== 'you')) continue;
+        const sub = t.subject || {}; if (sub.controller !== 'you' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
+        for (const e of r.a.effects || []) { if (!e || e.condition || !e.n || e.n.kind !== 'fixed' || optional(r, e) || (e.target && e.target.who && e.target.who !== 'you')) continue;
+          if (e.op === 'lose_life' || e.op === 'damage') n += +e.n.value || 0;
+          else if (e.op === 'draw') { if (per == null) { try { per = drawToll(g); } catch (_) { per = 0; } } n += (+e.n.value || 0) * per; } } } }
+    return n; };
   const killsCreature = d => !d.isPermanent && spellEffects(d).some(e => e && ((e.op === 'destroy' && e.target && e.target.object && (e.target.object.types || []).some(x => x === 'creature' || x === 'permanent')) || shrinkOf(e) > 0 || ctrShrink(e)));
   // mix157 g36 (Copy Artifact copying Archaeomancer's Map at 1 life, "search your library for up to two basic Plains cards", under an
   // opponent's Ob Nixilis, Unshackled, "Whenever an opponent searches their library, that player sacrifices a creature … and loses 10
@@ -4716,7 +4730,7 @@ function makePilot(options) {
       const fbN = fb ? (w => ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 })[w] || +w || 1)(/^sacrifice (\S+)/i.exec(String(fb.text).trim())[1].toLowerCase()) : 0;
       const live = g.bf.filter(o => !o.phasedOut && o.zone === 'battlefield' && g.isCreature(o)).length;
       return (a && live ? Math.max(1, +a.n || 1) : 0) + (fbN && live >= fbN ? fbN : 0); })();
-    const tap = per * taps, toll = (sacK ? sacK * (deathToll(g, null) + ownDeathToll(g)) : 0) + castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : etbKills(g, obj.def) ? deathToll(g, null) : 0) + (() => { const w = enterShrink(g, obj); return w ? deathToll(g, w) : 0; })() + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0) + spellToks(g, obj);   // (an instant or sorcery goes to our graveyard: gyToll)
+    const tap = per * taps, toll = (sacK ? sacK * (deathToll(g, null) + ownDeathToll(g)) : 0) + castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : etbKills(g, obj.def) ? deathToll(g, null) : 0) + (etbSacOurs(g, obj.def) ? ownDiesLoss(g) + ownDeathToll(g) : 0) + (() => { const w = enterShrink(g, obj); return w ? deathToll(g, w) : 0; })() + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0) + spellToks(g, obj);   // (an instant or sorcery goes to our graveyard: gyToll)
     // (a305 seed-77405 g86, Night's Whisper at 3 life into an opponent's The Frightful Four: "You draw two cards and you lose 2 life"
     // beside the 2 its cast takes): a toll adds to the spell's own fixed loss of ours
     // (a315 game 34, Sign in Blood at 4 life into an opponent's Bloodchief Ascension: "Target player draws two cards and loses 2 life",

@@ -2841,6 +2841,18 @@ row("Shirei, Shizo's Caretaker", () => {
   }
 });
 
+console.log('A permanent whose enters trigger makes us sacrifice a creature counts our own dies triggers\' loss (a1031 game 8: Fleshbag Marauder cast at 1 life beside our Midnight Reaper, "deals 1 damage to you": out)');
+row('Fleshbag Marauder', () => {
+  for (const life of [1, 3]) {
+    const { g, log } = turn(['Fleshbag Marauder', 'Midnight Reaper', 'Grizzly Bears', 'Swamp x30'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Midnight Reaper'); H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); H.put('me:Fleshbag Marauder', 'hand'); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Fleshbag Marauder/.test(l));
+    if (life === 1) check('at 1 life: Fleshbag Marauder held', !cast && !g.you.lost, log.slice(0, 8));
+    else check('at 3 life: Fleshbag Marauder cast, still in', cast && !g.you.lost, log.slice(0, 8));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
