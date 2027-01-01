@@ -5436,6 +5436,26 @@ row('a life total set to the lowest is worth the opponents\' losses over ours: R
     check(`${mine} vs ${a}/${b}: ${cast ? 'cast' : 'held'}`, did(log, /cast Repay in Kind/) === cast && g.you.life === (cast ? 10 : mine), [g.you.life, log.filter(x => /Repay|life total/.test(x)).slice(0, 3)]);
   }
 });
+row('a "whenever you attack" toll whose condition holds is one toll for the attack: The Chief Warg ("Ferocious — Whenever you attack while you control a creature with power 4 or greater, you draw a card and lose 1 life") beside Craw Wurm and Hill Giant: no attack at 1 life, all three at 3 (p, mix880 g12: attacked at 1 life, out)', () => {
+  for (const [life, all] of [[1, false], [3, true]]) {
+    const { log, g } = turn(['The Chief Warg', 'Craw Wurm', 'Hill Giant', 'Forest x10'], ['Plains x8'], (H, g) => { for (const n of ['The Chief Warg', 'Craw Wurm', 'Hill Giant']) { const o = H.put('me:' + n); o.sick = false; o.enteredTurn = -5; } g.you.life = life; });
+    const atk = log.find(x => /^\[1\] attack with/.test(x)) || '';
+    check(`${life} life: ${all ? 'all three attack' : 'no attack'}, alive`, (all ? /The Chief Warg/.test(atk) && /Craw Wurm/.test(atk) && /Hill Giant/.test(atk) : !atk) && g.you.life > 0, [atk, g.you.life]);
+  }
+});
+row('fast mana is worth answering early: Disenchant is cast at the end of the turn before ours at an opponent\'s Sol Ring on two lands; held against one on eight lands and against an Arcane Signet; with a Smothering Tithe beside the Sol Ring, the Tithe goes (r, mix800-880: artifact removal held with the mana open through 74 rounds of an opponent\'s high-value artifact or enchantment, most a Sol Ring)', () => {
+  for (const [tgs, nl, gone] of [[['Sol Ring'], 2, 'Sol Ring'], [['Sol Ring'], 8, null], [['Arcane Signet'], 2, null], [['Sol Ring', 'Smothering Tithe'], 2, 'Smothering Tithe']]) {
+    const H = mk({ me: ['Disenchant', 'Plains x8'], op: ['Island x8'], op2: tgs.concat(['Island x10']) }, { ai: true, cards }); const g = H.G('me'), o2 = H.G('op2');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 3, 'Plains'); g.move(g.you.library.find(o => nm(o) === 'Disenchant'), 'hand');
+    o2.you.hand.slice().forEach(o => o2.move(o, 'library')); o2.you.command.slice().forEach(o => o2.move(o, 'exile'));
+    for (let i = 0; i < nl; i++) H.put('op2:Island'); const ts = tgs.map(t => H.put('op2:' + t));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op2', {});
+    const log = H.log(/./, 99999).slice(n0), cast = did(log, /^\[1\] cast Disenchant/);
+    check(tgs.join(' + ') + ' on ' + nl + ' lands: ' + (gone ? gone + ' destroyed' : 'held'), gone ? cast && ts.every(t => (t.zone === 'battlefield') === (nm(t) !== gone)) : !cast, log.filter(s => /^\[1\]/.test(s)));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

@@ -1168,11 +1168,22 @@ function makePilot(options) {
     // What it does: an engine or a combo piece outranks a bigger body.
     const p = profile(g, o.def);
     v += Math.min(5, Math.max(0, p.value) * 0.35) + (p.engine ? 2 : 0);
+    // (r, mix800-880: Disenchant, Nature's Claim, Fracture and Krosan Grip held with the mana open through an opponent's turn-two
+    // Sol Ring, threat 1.7 by its mana value): a noncreature permanent that taps for more than one mana is fast mana, worth 4 for each
+    // mana past the first while its controller has few lands, falling to a quarter of that by their eighth land
+    v += fastMana(g, o);
     const pieces = o.home && o.home.comboPieces;
     if (pieces && pieces.has(o.def.name)) v += 5;
     // What stops our graveyard combo: graveyard hate goes first.
     if (comboPlan(g) && !g.isCreature(o) && /\bgraveyards?\b/i.test(o.def.text || '') && /\b(exile|instead|can'?t)\b/i.test(o.def.text || '')) v += 8;
     return v;
+  };
+  const fastMana = (g, o) => {
+    if (!ex('threat') || !o || !o.def || o.def.isLand || o.isToken || g.isCreature(o) || !(o.def.manaAbilities || []).length) return 0;
+    const out = Math.max(0, ...o.def.manaAbilities.map(r => ((r.a && r.a.effects) || []).reduce((n, e) => n + (e && e.op === 'add_mana' && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0)));
+    if (out < 2) return 0;
+    const h = o.home || g, lands = h.bf.filter(x => x.zone === 'battlefield' && x.def.isLand).length;
+    return 4 * (out - 1) * Math.max(0.25, Math.min(1, (8 - lands) / 6));
   };
   /** How dangerous a player is: board, cards, mana, combo pieces out — not just life. */
   function playerThreat(g, p) {
@@ -9392,7 +9403,9 @@ function makePilot(options) {
       // its controller one of ours.
       if (op === 'exchange') lead = null;
       const foes = op !== 'exchange' && ex('aimfoe') && g.table && P.aimFoe ? new Set(g.livingOpps().filter(p => g.attackedMeLast(p)).map(p => p.game)) : null;
-      const val = o => threat(g, o) + (lead && o.home === lead ? P.aimLead : 0) + (foes && foes.has(o.home) && (o.home || g).isCreature(o) ? P.aimFoe : 0) - (wardV.get(o) === Infinity ? 0 : wardV.get(o) || 0);
+      // (r, t326 Spy Kit row: Echoing Truth aimed at a Sol Ring over a Gray Ogre) a bounce costs fast mana only the one to recast it:
+      // its fast-mana worth (fastMana) is no reason to bounce it
+      const val = o => threat(g, o) - (op === 'bounce' ? fastMana(g, o) : 0) + (lead && o.home === lead ? P.aimLead : 0) + (foes && foes.has(o.home) && (o.home || g).isCreature(o) ? P.aimFoe : 0) - (wardV.get(o) === Infinity ? 0 : wardV.get(o) || 0);
       // house C60: "destroy" spent on an indestructible permanent does nothing (and may still pay its controller: Beast Within);
       // house C58: a creature already shut down by an Aura (it can't attack or block, or has lost its abilities) is the last thing
       // to spend removal on
@@ -10186,12 +10199,28 @@ function makePilot(options) {
       const ends = !!last && (() => { const bl = last.game.bf.filter(b => last.game.isCreature(b) && last.game.blockReady(b)).length;
         const pw = list.map(a => Math.max(0, g.combatPower(a))).sort((x, y) => y - x).slice(bl);
         return pw.reduce((n, v) => n + v, 0) >= last.life; })();
+      // (p, mix880 g12: The Chief Warg attacking at 1 life, "Ferocious — Whenever you attack while you control a creature with power 4
+      // or greater, you draw a card and lose 1 life": out): a trigger's condition that holds now counts (else it is left out, as
+      // before), and a "whenever you attack" trigger is one toll for the whole attack (onceToll), not one for each attacker
+      const condNow = (o, t) => { let v = null; try { v = F.condition(g, t.condition, { src: o }); } catch (_) { v = null; } if (v === true || v === false) return v;
+        // (the data's "while you control a creature with power N or greater", ferocious, filter.js leaves unread: the trigger's own words)
+        const m = /^while you control an? creature with power (\d+) or greater$/i.exec(String((t.condition && t.condition.text) || '').trim());
+        return !!m && g.bf.some(c => (c.home || g) === g && g.isCreature(c) && !c.phasedOut && g.combatPower(c) >= +m[1]); };
+      const youAtk = t => t.event === 'you_attack' || (t.event === 'attack' && t.subject && !t.subject.or_self && /^you attack$/i.test(String(t.subject.text || '').trim()));
+      const onceToll = cards => { let n = 0;
+        for (const o of g.bf) { if (o.phasedOut) continue;
+          for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.controller_scope !== 'you' || !youAtk(t) || (t.condition && !condNow(o, t))) continue;
+            let k = 0;
+            for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n || e.n.kind !== 'fixed' || (e.target && e.target.who !== 'you')) continue;
+              if (e.op === 'draw') k += (cards ? 1 : per) * (+e.n.value || 0); else if (e.op === 'lose_life' && !cards) k += +e.n.value || 0; }
+            if (k) { const rr = g.rules(); n += k * (1 + (rr.attackTrigExtra || 0) + (rr.attackTrigExtraAny || 0)); } } }
+        return n; };
       const tollOf = (a, cards) => { let n = 0;
         // (a211 g9 replay: Sauron's Orc Army, its Ring-bearer, attacked with an empty library: "Whenever your Ring-bearer attacks, draw a
         // card, then discard a card" decked it) the Ring's loot from level 2 on is a forced draw of the Ring-bearer's attack
         if (a === g.ringBearer && (g.ringLevel || 0) >= 2) n += cards ? 1 : per;
         for (const o of g.bf) { if (o.phasedOut) continue;
-          for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.controller_scope !== 'you' || t.condition || t.once_each_turn) continue;
+          for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.controller_scope !== 'you' || t.once_each_turn || youAtk(t) || (t.condition && !condNow(o, t))) continue;
             // (mix170 g9, Barbed Servitor attacking at 1 life: "Whenever this creature deals combat damage to a player, you draw a card and
             // you lose 1 life"): its own hit on a player, counted as if it connects
             // (mix171 g48, Ohran Frostfang: "Whenever a creature you control deals combat damage to a player, draw a card"): our
@@ -10293,7 +10322,9 @@ function makePilot(options) {
         const out = l.slice(), drop = out.filter(a => tolls.get(a) > 0).sort((x, y) => g.combatPower(x) - g.combatPower(y));
         for (const a of drop) { if (tot < cap) break; out.splice(out.indexOf(a), 1); tot -= tolls.get(a); if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); }
         return out; };
-      return trim(lossMoot(g) ? list : trim(list, false, g.you.life), true, g.you.library.length);
+      { const w = lossMoot(g) ? 0 : onceToll(false), wc = onceToll(true);
+        if ((w > 0 && w >= g.you.life) || (wc > 0 && wc >= g.you.library.length)) { for (const a of list) if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); return []; }
+        return trim(lossMoot(g) ? list : trim(list, false, g.you.life - w), true, g.you.library.length - wc); }
     },
     chooseAttackers0(g) {
       if (ctlWaste(g)) return [];
