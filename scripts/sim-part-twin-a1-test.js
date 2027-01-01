@@ -2432,6 +2432,21 @@ row("Thassa's Oracle", () => {
   }
 });
 
+console.log('"Pay 50 life: … deals 50 damage to any target" is paid at more than 50 life to take an opponent out (a901 game 19: Queza at 160 life beside its Aetherflux Reservoir, the last opponent at 10, decked instead)');
+row('Aetherflux Reservoir', () => {
+  const { H, log } = turn(['Aetherflux Reservoir', 'Craw Wurm x20'], null, (H, g) => {
+    puts(H, 'me', 'Island', 2); H.put('me:Aetherflux Reservoir'); g.you.life = 160;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    const op = H.G('op'); op.you.life = 10;
+  });
+  check('activated: the opponent at 10 is out, then the one at 40, 60 life left', log.some(l => /op is out/.test(l)) && log.some(l => /op2 is out/.test(l)) && H.G('me').you.life === 60, [H.G('me').you.life, log.slice(0, 8)]);
+  { const { log } = turn(['Aetherflux Reservoir', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Aetherflux Reservoir'); g.you.life = 55; H.G('op').you.life = 10;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    check('55 life: not paid (5 left)', !log.some(l => /activate Aetherflux Reservoir/.test(l)), log.slice(0, 6)); }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

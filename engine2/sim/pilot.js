@@ -5055,7 +5055,13 @@ function makePilot(options) {
           if (!g.you.hand.some(h => !h.def.isLand && F.matches(g, Object.assign({}, want, { zone: null, controller: null }), h, obj) && (h.def.mv || 0) >= price + 3)) continue;
         }
         if (c.discard && !comboDisc && !randDisc && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
-        if (c.life && !(fetch && c.life <= 2 && g.you.life > 10)) continue;
+        // (tw a901 game 19: Queza at 160 life beside its own Aetherflux Reservoir, "Pay 50 life: This artifact deals 50 damage to any target",
+        // the last opponent at 10: never paid, decked) life paid for fixed damage to any target that takes an opponent out, with 10 or more
+        // life left after it
+        const lifeKill = c.life && !c.tap && !c.sacrifice && !c.discard && !c.mana && g.table && g.you.life - (+c.life || 0) >= 10 && effs.length === 1 && effs[0] && effs[0].op === 'damage' && !effs[0].condition
+          && effs[0].n && effs[0].n.kind === 'fixed' && effs[0].target && effs[0].target.who === 'any' && effs[0].target.n_targets === 1 && !effs[0].target.object
+          && g.livingOpps().some(p => !p.dead && p.life > 0 && p.life <= (+effs[0].n.value || 0) && !(g.table.cantLose && (() => { try { return g.table.cantLose(p.game, 'life total reached 0'); } catch (_) { return null; } })()));
+        if (c.life && !lifeKill && !(fetch && c.life <= 2 && g.you.life > 10)) continue;
         const isAttach = effs.some(e => e.op === 'attach');
         const hasteHost = isAttach && comboPlan(g) && grantsHaste(obj.def) && g.bf.find(o => isHost(g, o.def) && o.sick && o !== obj.attachedTo && (comboState(g).own || comboState(g).missing).length === 0);
         const clamp = isAttach && ex('clamp') && clampHosts(g, obj).length > 0 && !(obj.attachedTo && clampHosts(g, obj).includes(obj.attachedTo));
