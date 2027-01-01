@@ -3516,5 +3516,17 @@ row('Dragonrage', () => {
   check('not cast in the main phase', !log.some(s => /cast Dragonrage/.test(s)), log.slice(0, 6));
 });
 
+console.log('A copy of our ability whose only target is the one card of its kind in our graveyard is not paid for (a2101 game 97: Rings of Brighthearth copied Academy Ruins at Junk Diver, the ability fizzled)');
+row('Rings of Brighthearth', () => {
+  for (const two of [false, true]) {
+    const { log } = turn(['Rings of Brighthearth', 'Academy Ruins', 'Junk Diver', 'Sol Ring', 'Island x20', 'Hill Giant x10'], null, (H, g) => {
+      puts(H, 'me', 'Island', 5); H.put('me:Rings of Brighthearth'); H.put('me:Academy Ruins'); H.put('me:Junk Diver', 'graveyard'); if (two) H.put('me:Sol Ring', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const paid = log.some(s => /copy Academy Ruins's ability/.test(s)), fz = log.some(s => /Academy Ruins's ability fizzles/.test(s));
+    check(two ? 'Sol Ring there too: copied, both go on top' : 'Junk Diver alone: not copied, no fizzle', two ? paid && !fz : !paid && !fz, log.filter(s => /Ruins|Rings|copy|pays|fizzle|return/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

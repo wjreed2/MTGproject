@@ -10527,6 +10527,14 @@ function makePilot(options) {
           if (tg.length && cur.length && cur.every(o => o && o.zone === 'graveyard' && (o.home || g) === g) && tg.every(e => e.target.object.zone === 'graveyard' && e.target.who === 'you')) {
             const fresh = e => g.you.graveyard.some(o => !cur.includes(o) && (() => { try { return F.matches(g, Object.assign({}, e.target.object, { zone: null, text: null }), o, sp.obj) !== false; } catch (_) { return true; } })());
             if (!tg.some(fresh)) return false; } }
+        // (a2101 game 97: Rings of Brighthearth paid {2} to copy Academy Ruins' "Put target artifact card from your graveyard on top of
+        // your library" at Junk Diver, the only artifact card there: the copy took it, the ability fizzled): the same for a copy of our
+        // ability whose every target is a card in our graveyard
+        if (it) { const tg2 = (it.effs || []).filter(e => e && e.target && (e.target.n_targets || e.target.up_to) && e.target.object && !e.target.object.or_self);
+          let cur2 = []; try { cur2 = effects.itemTargets(it).objs; } catch (_) { cur2 = []; }
+          if (tg2.length && cur2.length && cur2.every(o => o && o.zone === 'graveyard' && (o.home || g) === g) && tg2.every(e => e.target.object.zone === 'graveyard' && (e.target.who === 'you' || (e.target.who === 'any' && /\bfrom your graveyard\b/i.test(String(e.text || '')))))) {
+            const fresh = e => g.you.graveyard.some(o => !cur2.includes(o) && (() => { try { return F.matches(g, Object.assign({}, e.target.object, { zone: null, text: null }), o, it.src) !== false; } catch (_) { return true; } })());
+            if (!tg2.some(fresh)) return false; } }
       }
       const cp = walk(list).find(e => (e.op === 'copy_permanent' || e.op === 'clone') && e.target && e.target.object && e.target.object.controller === 'you');
       if (!cp) return true;
