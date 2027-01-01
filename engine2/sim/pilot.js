@@ -717,6 +717,9 @@ function makePilot(options) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
       if (gone && src === gone) continue;
+      // (a415 game 16: Pyretic Ritual cast in a first main phase with nothing to buy, Zuko, Firebending Master's "Whenever you cast a
+      // spell during combat, you get an experience counter" weighed as its payoff): a during-combat trigger only while a combat is on
+      if (/^during combat$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) { const ag = g.table ? g.table.active : g; if (!(ag && ag.phase === 'combat' && ag.combat)) continue; }
       // (a888 game 30: Seething Song cast under Birgi, God of Storytelling, "Whenever you cast a spell, add {R}. Until end of turn, you
       // don't lose this mana as steps and phases end.", with nothing it could buy): a trigger that only adds mana is no payoff of its own
       if ((rec.a.effects || []).length && rec.a.effects.every(e => e && (e.op === 'add_mana' || (e.op === 'restriction' && e.restriction_kind === 'mana_persists')))) continue;
@@ -2256,6 +2259,12 @@ function makePilot(options) {
     if (e.op === 'prevent_damage' && e.duration === 'eot' && e.target && e.target.who === 'you' && /\ba source of your choice would deal damage to you this turn\b/i.test(String(e.text || '')) && g.table && g.table.active === g
       && !(g.table.stack || []).some(it => it && it.g && it.g !== g)) return true;
     if (prevDead && e.op === 'gain_life' && e.n && /\bdamage prevented this way\b/i.test(String(e.n.formula || ''))) return true;
+    // (a994 game 30: Pull from the Grave, "Return up to two target creature cards from your graveyard to your hand. You gain 2 life.",
+    // cast with a Treasure and Dark Ritual with no creature card in our graveyard): a small fixed life rider left after the spell's
+    // dead body does nothing worth the card at a healthy life total, with nothing of ours that triggers on gaining life
+    if (prevDead && e.op === 'gain_life' && !e.condition && e.n && e.n.kind === 'fixed' && +e.n.value > 0 && +e.n.value <= 3 && e.target && e.target.who === 'you' && !e.target.object
+      && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && g.you && g.you.life > 15
+      && !g.bf.some(o => (o.home || g) === g && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'lifegain'))) return true;
     if (e.op === 'lose_game' && (!e.target || e.target.who === 'you')) return true;   // (a pact's price, flattened out of its upkeep branch: nothing it does for us)   // (its life: the damage the step before prevents)
     // tw r22 game 50 (Disrupt Decorum, "Goad all creatures you don't control", cast with no opposing creature): a goad of every
     // creature of others with none there does nothing
@@ -3011,7 +3020,10 @@ function makePilot(options) {
       const tapFirst = effs.length === 2 && effs[0].op === 'tap' && effs[0].target && effs[0].target.n_targets === 1 && effs[0].target.object && effs[0].target.object.controller === 'you'
         && effs[1].op === 'add_mana' && /^if you do$/i.test(String((effs[1].condition && effs[1].condition.text) || '').trim()) && effs[1].n && /^that creature's mana value$/i.test(String(effs[1].n.formula || '').trim()) ? effs[0] : null;
       const tapMv = tapFirst ? Math.max(0, ...g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o) && !o.tapped).map(o => +o.def.mv || 0)) : 0;
-      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e) || e === tapFirst)) {
+      // (a1030 game 7: Irencrag Feat, "Add seven {R}. You can cast only one more spell this turn.", cast with an empty hand): its one-more-spell
+      // limit rides along, the ritual judged as any other
+      const oneMore = e => e.op === 'restriction' && e.restriction_kind === 'max_one_spell';
+      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e) || e === tapFirst || oneMore(e))) {
         let made = 0; const cols = new Set(), units = []; let unitsOk = true;
         for (const e of manaEffs) { const n = tapFirst && e === effs[1] ? tapMv : e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; if (u) units.push(...u); else unitsOk = false; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
@@ -3036,11 +3048,13 @@ function makePilot(options) {
         const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o) && castOk(o) && castAfter(o, o.isCommander && o.zone === 'command' ? 'command' : 'hand'); };
         g._ritual = true;
         let wants = false;
-        try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
+        // (a1034 game 21: Dark Ritual cast on turn 1 for Cabal Ritual, with nothing either could then buy): another ritual is not what one buys
+        const rit2 = o => { if (!o || !o.def || o.def.isPermanent) return false; let es = []; try { es = spellEffects(o.def); } catch (_) { es = []; } return es.length > 0 && es.some(e => e && e.op === 'add_mana') && es.every(e => e && (e.op === 'add_mana' || manaBr(e) || e.op === 'restriction')); };
+        try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && !rit2(o) && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
           // tw a25 (Dark Ritual on one Swamp for Putrid Imp, which the Swamp paid for alone): what it reaches is more than the mana
           // without it casts: a card the lands alone cannot pay for, or more of the wanted cards than they pay for
           if (wants) { const mvOf = o => o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0);
-            const W = g.you.hand.filter(o => o !== obj && !o.def.isLand && castOk(o) && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []);
+            const W = g.you.hand.filter(o => o !== obj && !o.def.isLand && !rit2(o) && castOk(o) && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []);
             const fit = cap => { let n = 0, left = cap; for (const v of W.map(mvOf).sort((a, b) => a - b)) { if (v > left) break; left -= v; n++; } return n; };
             wants = W.some(o => reach(o) && mvOf(o) > avail) || fit(after) > fit(avail); } } finally { g._ritual = false; }
         if (made <= d.mv || !wants) return -1;
@@ -10191,6 +10205,10 @@ function makePilot(options) {
     deadSpell(g, obj) { const d = obj && obj.def; if (!d || d.isPermanent || !g.you) return false;
       const es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction');
       try { if (deadNow(g, es, { src: obj })) return true; } catch (_) { return false; }
+      // (a1004 game 30: Emet-Selch of the Third Seat's "you may cast target instant or sorcery card from your graveyard", Dark Ritual
+      // cast in another player's draw step, its mana lost and the card exiled): a ritual the engine offers is cast only when a cast of
+      // it from the hand would be (priority: something to spend the mana on)
+      if (es.length && es.every(e => e.op === 'add_mana' || e.op === 'restriction') && es.some(e => e.op === 'add_mana')) { let p = 1; try { p = api.priority(g, obj); } catch (_) { p = 1; } if (!(p > 0)) return true; }
       // (a spell only of steps on every creature, "deals 3 damage to each creature", with no creature on any battlefield)
       if (g.table && es.length && es.every(e => e.target && (!e.target.who || e.target.who === 'any') && e.target.object && e.target.object.all && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.zone)
         && !g.table.games.some(h => !h.eliminated && h.bf.some(o => o.zone === 'battlefield' && h.isCreature(o)))) return true;
@@ -10513,9 +10531,12 @@ function makePilot(options) {
       const effs = (top.effs || []).filter(e => e && !e.condition && !e.cond);
       if (top.ctx && top.ctx.picked) for (const [e, xs] of top.ctx.picked) { if (!e || e.condition || e.cond || !effs.includes(e)) continue; const n = e.n ? qty(e) : 1;
         for (const x of [].concat(xs || [])) if (mine(x) && dies(x, e, e.op === 'put_counter' && !e.n ? 1 : n)) doomed.add(x); }
+      // (a1016 game 31: Trostani Discordant's "each player gains control of all creatures they own" asked of our creatures, a filter
+      // gap recorded for words no kill reads): only the kinds of step dies() judges
       for (const e of effs) { const f = e.target && e.target.object; if (!f || !f.all || f.controller === 'you' || f.zone || (f.types && f.types.length && !f.types.some(t => t === 'creature' || t === 'permanent'))) continue;
+        if (!['exile', 'destroy', 'damage', 'put_counter', 'pump'].includes(e.op)) continue;
         const n = e.n ? qty(e) : 1;
-        for (const o of g.bf) { if (!mine(o) || doomed.has(o)) continue; let fits = false; try { fits = F.matches(tg, Object.assign({}, f, { controller: null, all: false }), o, src); } catch (_) { fits = false; }
+        for (const o of g.bf) { if (!mine(o) || doomed.has(o)) continue; let fits = false; const q0 = tg.quietSkips; tg.quietSkips = true; try { fits = F.matches(tg, Object.assign({}, f, { controller: null, all: false }), o, src); } catch (_) { fits = false; } finally { tg.quietSkips = q0; }
           if (fits && dies(o, e, n)) doomed.add(o); } }
       if (!doomed.size) return null;
       const outObjs = new Set(outs.map(o => o.obj));
