@@ -2255,5 +2255,20 @@ row('Darksteel Monolith', () => {
   check("Kozilek's Command costed with no nested re-ask of the pilot, quickly", deep <= 2 && ms < 5000, [calls, deep, ms]);
 });
 
+console.log('"Cast instant and sorcery spells from the top of your graveyard" reads the top card only, with no gap (a1068 game 2: Bösium Strip, gap "filter: from the top of your graveyard")');
+row('Bösium Strip', () => {
+  for (const top of ['Mountain', 'Lava Axe']) {
+    const { H, log } = turn(['Bösium Strip', 'Lava Axe', 'Shock', 'Mountain x12'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 8); H.put('me:Bösium Strip');
+      for (const n of (top === 'Lava Axe' ? ['Shock', 'Lava Axe'] : ['Shock', 'Mountain'])) H.put('me:' + n, 'graveyard');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Bösium Strip/.test(s));
+    if (top === 'Lava Axe') check('Lava Axe on top: Bösium Strip activated, Lava Axe cast', act && log.some(s => /cast Lava Axe/.test(s)), log);
+    else check('a land on top: Bösium Strip not activated', !act, log);
+    check(`${top} on top: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

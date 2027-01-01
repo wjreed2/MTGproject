@@ -27989,7 +27989,13 @@ function graveyardReady(g, list, ctx, min) {
     if (pz.length && !other.length) { const src = ctx && ctx.src;
       const hand = pz.some(e => /\bfrom your graveyard and\/or hand\b|\bfrom your hand and\/or graveyard\b/i.test(String(e.text || '')));
       const pool = g.you.graveyard.concat(hand ? g.you.hand : []).filter(c => c !== src);
-      if (!pz.some(e => pool.some(c => F.matches(g, Object.assign({}, e.target.object, { zone: null, controller: null }), c, src)))) return false; } }
+      // (tw a1068 g2, Bösium Strip "cast instant and sorcery spells from the top of your graveyard": the top card only (the
+      // last one put there); the look-ahead records no gap of its own)
+      const topGy = e => /^from the top of your graveyard$/i.test(String(e.target.object.text || '').trim());
+      const fit = (e, c) => { const q0 = g.quietSkips; g.quietSkips = true;
+        try { return F.matches(g, Object.assign({}, e.target.object, { zone: null, controller: null }, topGy(e) ? { text: null, textHead: null, rdq: null } : {}), c, src); } finally { g.quietSkips = q0; } };
+      const top = g.you.graveyard[g.you.graveyard.length - 1];
+      if (!pz.some(e => (topGy(e) ? (top && top !== src ? [top] : []) : pool).some(c => fit(e, c)))) return false; } }
   // tw a179 (Walking Atlas "{T}: You may put a land card from your hand onto the battlefield" tapped with no land in hand; Lady Octopus
   // "{T}: You may cast an artifact spell from your hand with mana value less than or equal to the number of ingenuity counters on Lady
   // Octopus …" tapped with none that fits): an ability that only puts or casts a card of ours from hand does nothing with none there
