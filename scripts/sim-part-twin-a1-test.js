@@ -3567,5 +3567,16 @@ row('Changeling Berserker', () => {
   }
 });
 
+console.log('An activated ability\'s own "Activate only if …" restriction reads right as it resolves after a look at the card\'s whole text (a2107 game 20: Isolated Watchtower, "restriction (cant_activate) not read")');
+row('Isolated Watchtower', () => {
+  const H = table(['Isolated Watchtower', 'Island x20', 'Hill Giant x30'], ['Plains x30']); const g = H.G('me');
+  const iw = H.put('me:Isolated Watchtower'); puts(H, 'me', 'Island', 4); puts(H, 'op', 'Plains', 8);
+  g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  const rec = iw.def.activated.find(r => /Scry/.test(r.a.text)), e = rec.a.effects.find(x => x.op === 'restriction');
+  require('../engine2/sim/rules').restrictionKeywords(e, { text: iw.def.text });   // (the pilot's look, pilot.js asKw)
+  const info = g.activatable(iw, rec); if (info) { g.activate(iw, rec, info); H.settle(); }
+  check('activated with the opponent two lands ahead: scry, no gap', !!info && H.log(/scry 1/, 9).length > 0 && !H.skips().length, [!!info, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
