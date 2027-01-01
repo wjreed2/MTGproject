@@ -26863,7 +26863,11 @@ function runList0(g, list, ctx) {
         const d1 = d0 ? runList(g, e.sub.slice(1), ctx) : false;
         ctx.prevDid = d0; any = any || d0 || d1; continue;
       }
-      if (!ctx.announcing && ((e.op !== 'modal' && e.op !== 'branch') || (M && M.span === 'all')) && OPT.askedByRun(M) && ctx.mayAsked !== e) {
+      // mix1111 g020 (Conjurer's Closet, "you may exile target creature you control, then return that card to the battlefield", at
+      // 1 life under an opponent's Suture Priest): a branch whose own condition is the bare "you may" with no "if you do" after it
+      // was taken for a yes (filter.js 'may'); it is asked once as it resolves (608.2d), as any other optional step
+      const mayBranch = e.op === 'branch' && !!e.condition && Array.isArray(e.sub) && !!M && !M.ifDo && !M.ifDont && (RB.read(e.condition) || {}).k === 'may' && !RB.flow(e.condition, 13);
+      if (!ctx.announcing && ((e.op !== 'modal' && e.op !== 'branch') || mayBranch || (M && M.span === 'all')) && OPT.askedByRun(M) && ctx.mayAsked !== e) {
         // mix188 g22 (Spider-Man, To the Rescue: "you may tap him. When you do, another target nonattacking creature you control gains
         // indestructible", alone on our side): the AI pays no optional price whose reflexive "when you do" has no legal target
         const nx = list[list.indexOf(e) + 1], noReflex = !g.pilot.chooseMay && MAY_PRICE_OPS.has(e.op) && !!nx && nx.op === 'branch' && !!nx.condition && RB.isReflexive(nx.condition) && Array.isArray(nx.sub) && !!g.targetsAvailable && !g.targetsAvailable(nx.sub, ctx.src);
