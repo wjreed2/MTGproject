@@ -2233,5 +2233,14 @@ row('Irencrag Feat', () => {
   }
 });
 
+console.log('A ritual is not cast for another ritual (a1034 game 21: Dark Ritual cast on turn 1 with Cabal Ritual, Manglehorn and Cyclonic Rift in hand, nothing cast)');
+row('Dark Ritual for Cabal Ritual', () => {
+  const { log } = turn(['Dark Ritual', 'Cabal Ritual', 'Manglehorn', 'Cyclonic Rift', 'Swamp x12'], null, (H, g) => {
+    for (const n of ['Dark Ritual', 'Cabal Ritual', 'Manglehorn', 'Cyclonic Rift', 'Swamp']) H.put('me:' + n, 'hand');
+    g.you.library.filter(o => o.def.name !== 'Swamp').forEach(o => g.move(o, 'exile'));
+  });
+  check('Swamp played, no ritual cast', log.some(s => /play Swamp/.test(s)) && !log.some(s => /cast (?:Dark|Cabal) Ritual/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -3022,11 +3022,13 @@ function makePilot(options) {
         const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o) && castOk(o) && castAfter(o, o.isCommander && o.zone === 'command' ? 'command' : 'hand'); };
         g._ritual = true;
         let wants = false;
-        try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
+        // (a1034 game 21: Dark Ritual cast on turn 1 for Cabal Ritual, with nothing either could then buy): another ritual is not what one buys
+        const rit2 = o => { if (!o || !o.def || o.def.isPermanent) return false; let es = []; try { es = spellEffects(o.def); } catch (_) { es = []; } return es.length > 0 && es.some(e => e && e.op === 'add_mana') && es.every(e => e && (e.op === 'add_mana' || manaBr(e) || e.op === 'restriction')); };
+        try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && !rit2(o) && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
           // tw a25 (Dark Ritual on one Swamp for Putrid Imp, which the Swamp paid for alone): what it reaches is more than the mana
           // without it casts: a card the lands alone cannot pay for, or more of the wanted cards than they pay for
           if (wants) { const mvOf = o => o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0);
-            const W = g.you.hand.filter(o => o !== obj && !o.def.isLand && castOk(o) && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []);
+            const W = g.you.hand.filter(o => o !== obj && !o.def.isLand && !rit2(o) && castOk(o) && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []);
             const fit = cap => { let n = 0, left = cap; for (const v of W.map(mvOf).sort((a, b) => a - b)) { if (v > left) break; left -= v; n++; } return n; };
             wants = W.some(o => reach(o) && mvOf(o) > avail) || fit(after) > fit(avail); } } finally { g._ritual = false; }
         if (made <= d.mv || !wants) return -1;
