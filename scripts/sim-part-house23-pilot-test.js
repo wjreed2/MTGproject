@@ -6081,6 +6081,17 @@ row('an artifact or enchantment answer paid with mana and +1/+1 counters from am
     check(`Hopeful Initiate vs ${ops.join(' and ')}: ${want ? want + ' destroyed' : 'held'}`, want ? act && !left.includes(want) && left.includes('Arcane Signet') : !act, log.filter(s => /activate|removes|destroy/.test(s)).slice(0, 4));
   }
 });
+row("a spell's loss equal to its target's stat counts its own cast toll: Reanimate beside its own Teval, Arbiter of Virtue (mix974 g024)", () => {
+  const go = (life, gy) => turn(['Reanimate', 'Teval, Arbiter of Virtue', 'Shivan Dragon', 'Murderous Rider', 'Swamp x20'], ['Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('me:Teval, Arbiter of Virtue');
+    for (const n of gy) H.put('me:' + n, 'graveyard'); H.put('me:Reanimate', 'hand'); g.you.life = life; });
+  const line = r => r.log.filter(s => /Reanimate|targeting|attack|out \(/.test(s));
+  const a = go(7, ['Shivan Dragon']), b = go(8, ['Shivan Dragon']), c = go(7, ['Shivan Dragon', 'Murderous Rider']);
+  // at 7: Teval's 1 and Shivan Dragon's 6 would be the last 7; it waits for Teval's lifelink
+  check('at 7 life, Teval taking 1 and Shivan Dragon 6: not cast before combat, and we live', a.g.you.life > 0 && !a.g.eliminated && !(a.log.findIndex(s => /cast Reanimate/.test(s)) >= 0 && a.log.findIndex(s => /cast Reanimate/.test(s)) < a.log.findIndex(s => /attack with/.test(s))), line(a));
+  check('at 8 life it is cast before combat', did(b.log, /cast Reanimate/) && b.g.you.life > 0, line(b));
+  check('at 7 life with Murderous Rider beside it, it takes the Rider', did(c.log, /targeting Murderous Rider/) && !did(c.log, /targeting Shivan Dragon/) && c.g.you.life > 0, line(c));
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

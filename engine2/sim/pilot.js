@@ -3894,7 +3894,10 @@ function makePilot(options) {
     // Altanak): the pool is already the opponents' permanents, so "an opponent controls" is not asked again from their own side
     const opp = f.controller === 'opp' || f.controller === 'opponent' || f.controller === 'opponents';
     let fits = []; try { fits = pool.filter(([h, o]) => F.matches(h, Object.assign({}, f, { zone: null, text: null }, opp && f.zone !== 'graveyard' ? { controller: null } : {}), o, obj)); } catch (_) { return false; }
-    return fits.length > 0 && fits.every(([, o]) => (k && statOf(o, k) + wardLife(g, o) >= g.you.life) || giftKills(g, o, gk));
+    // (mix974 g024, Reanimate at 2 life on Birds of Paradise beside its own Teval, Arbiter of Virtue, "Whenever you cast a spell, you
+    // lose life equal to its mana value"): the cast's own toll is paid before the spell resolves, so it adds to the stat's loss
+    const toll = k && g.table && !(g.lifeFrozen && g.lifeFrozen()) && !(g.table.resolving && g.table.resolving.obj === obj) ? castToll(g, obj) : 0;
+    return fits.length > 0 && fits.every(([, o]) => (k && statOf(o, k) + wardLife(g, o) + toll >= g.you.life) || giftKills(g, o, gk));
   };
   // house36 (Bill the Pony cast at 1 life into an opponent's Aether Sting, "Whenever an opponent casts a creature spell, this
   // enchantment deals 1 damage to that player"): the fixed damage or life loss other players' cast triggers deal to this spell's
@@ -3983,6 +3986,8 @@ function makePilot(options) {
     return n; };
   let chooseCastXBusy = false;
   // (mvAs: the mana value the spell will have on the stack, an X spell's X counted: chooseCastX)
+  // The life a spell's cast triggers will take that its target is picked before: it is being announced, not yet cast (mix974 g024)
+  const announceToll = (g, sp) => (sp && g.table && g.announcingSrc === sp && !g.casting && sp.zone !== 'battlefield' && !(g.lifeFrozen && g.lifeFrozen()) ? castToll(g, sp) : 0);
   const castToll = (g, obj, mvAs) => {
     if (!g.table || !obj || !obj.def) return 0;
     const mvOf = () => (mvAs != null ? +mvAs : +obj.def.mv || 0);
@@ -7560,7 +7565,8 @@ function makePilot(options) {
       // whose counted stat would take our life to 0 (the spell being cast or resolving; house37: or announced, its target picked as it
       // goes on the stack, before g.casting is set: Reanimate on Hordewing Skaab at 4 beside a Gravecrawler)
       { const T = g.table, sp = (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj) || (T && T.resolving && T.resolving.g === g && T.resolving.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
-        if (lossStat && cands.some(o => o && o.def && o.zone === 'graveyard')) cands = cands.filter(o => !(o && o.def) || statOf(o, lossStat) < g.you.life); }
+        // (mix974 g024: an announced spell's cast toll is still to come: announceToll)
+        if (lossStat && cands.some(o => o && o.def && o.zone === 'graveyard')) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def) || statOf(o, lossStat) + at < g.you.life); } }
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) + (fix ? 20 * fix(o) : 0) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
@@ -10272,7 +10278,7 @@ function makePilot(options) {
       // house33 mix46 (Devour in Shadow at 2 life: "Destroy target creature. … You lose life equal to that creature's toughness", aimed
       // at a 4-toughness commander): a target whose stat that loss counts would take our life to 0 is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
-        if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) + wardLife(g, o) < g.you.life); }
+        if (lossStat) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) + wardLife(g, o) + at < g.you.life); } }
       // mix137: a target whose controller's gain from the spell comes back to us as a loss as large as our life is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), gk = sp && sp.def ? giftStat(sp.def) : null;
         if (gk) cands = cands.filter(o => !(o && o.def && !o.kind) || !giftKills(g, o, gk)); }
