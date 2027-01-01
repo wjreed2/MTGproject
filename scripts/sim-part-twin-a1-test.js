@@ -2647,6 +2647,17 @@ row('Unholy Annex // Ritual Chamber', () => {
     check(`life ${life}: Unholy Annex ${life === 2 ? 'held, alive' : 'cast'}`, life === 2 ? !cast && !g.eliminated : cast && g.you.life === 1, [cast, g.you.life]);
   }
 });
+console.log('A "you may discard a card. If you do, draw a card" is declined when the draw would empty the library (a977 game 26 l830: Artist\'s Talent looted in our upkeep with one card left: the draw step drew from the empty library)');
+row("Artist's Talent", () => {
+  for (const lib of [1, 5]) {
+    const H = table(["Artist's Talent", 'Lightning Bolt', 'Mountain x20']), g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.put("me:Artist's Talent"); H.put('me:Mountain', 'hand'); H.put('me:Mountain', 'hand'); puts(H, 'me', 'Mountain', 8); H.put('me:Lightning Bolt', 'hand');
+    while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    H.cast('me:Lightning Bolt', { aim: 'op' });
+    check(`${lib} card${lib === 1 ? '' : 's'} left: ${lib === 1 ? 'no loot, the card stays' : 'loots'}`, g.you.library.length === lib - (lib === 1 ? 0 : 1), [g.you.library.length, H.log(/Artist|discard/, 4)]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

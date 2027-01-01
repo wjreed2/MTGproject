@@ -6907,6 +6907,16 @@ function makePilot(options) {
     // (mix30 Abandon Attachments, "You may discard a card. If you do, draw two cards.", cast and then declined with a full hand: the
     // discard a spell of ours offers as the price of what follows is paid, the worst card going)
     wantsDiscard(g, n, opts) {
+      // (twin-a1 a977 game 26 l830: Artist's Talent's "you may discard a card. If you do, draw a card" taken in our upkeep with one card
+      // left: the draw step drew from the empty library): a discard whose "if you do" draws would empty the library is declined (the
+      // next draw loses, 704.5b)
+      if (opts && opts.e && opts.ctx && !(g.rules && g.rules().labman)) {
+        const whole = (opts.ctx.rec && opts.ctx.rec.a) || (opts.ctx.triggerRec && opts.ctx.triggerRec.a), es = (whole && whole.effects) || [], i = es.indexOf(opts.e);
+        const own = x => x && x.op === 'draw' && (!x.target || /^(?:you|controller)$/.test(String(x.target.who || ''))) && x.n && x.n.kind === 'fixed';
+        let k = 0; for (const x of i >= 0 ? es.slice(i + 1) : []) { if (!x || !x.condition || !/^if you do\b/i.test(String(x.condition.text || '').trim())) continue;
+          for (const y of x.op === 'branch' ? x.sub || [] : [x]) if (own(y) && !(x.op !== 'branch' ? false : y.condition)) k += +y.n.value || 0; }
+        if (k > 0 && k >= g.you.library.length) return false;
+      }
       // r11 game 98 (Balin, Loremaster: "you may discard your hand. Draw X cards, where X is the number of cards discarded this way",
       // 45 cards in hand, fewer in the library: drew from an empty library): a discard of our hand whose draws after it count the cards
       // discarded, more than the library holds, is declined
