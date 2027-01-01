@@ -7017,6 +7017,12 @@ const OPS = {
       const item = T && sp && T.stack.find(x => x.obj === sp && x.kind === 'spell');
       const from = item && item.g;
       if (!item || !from || from === g || from.eliminated || !me || me.zone !== 'battlefield' || (me.home || g) !== g) { g.note('    the exchange can\'t happen: nothing changes hands'); return false; }
+      // tw a1382 game 22 (Perplexing Chimera took Mana Drain cast at our own Fractured Identity, the one other spell on the stack, and
+      // countered it for them): a counterspell whose only targets left are spells of ours is not taken (the exchange is "may")
+      if (!g.isHuman && (item.effs || []).some(x => x && x.op === 'counter_spell')) {
+        const others = T.stack.filter(x => x && x !== item && x.kind === 'spell' && x.obj && x.obj.zone === 'stack');
+        if (others.length && others.every(x => x.g === g)) { g.note(`    ${g.name} declines the exchange: ${sp.def.name} could only counter a spell of theirs`); return false; }
+      }
       if (!stealSpell(g, item, rd.newTargets)) return false;
       const n = from.takeControl(me, {});
       g.note(`    ${from.name} gains control of ${me.def.name}`);
@@ -19452,7 +19458,8 @@ function removal(g, e, ctx, act) {
     // (twin-a1 a1001 game 1: Conjurer's Closet, "you may exile target creature you control, then return that card …", the "you may" on the
     // data's branch around this step, blinked Themberchaud into its own lethal damage): a step the ability's words open with "you may" is optional
     const mayWrapped = !!(e.text && e.text.length > 8 && String(ctx.abilityText || (ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.text) || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || '').toLowerCase().includes('you may ' + String(e.text).toLowerCase()));
-    const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || '')) || mayWrapped;
+    // (a1114 game 6, Abdel Adrian, Gorion's Ward: "exile any number of other nonland permanents you control …": none is a choice too)
+    const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || '')) || mayWrapped || /^(?:exile )?any number of\b/i.test(String(e.text || (e.target && e.target.object && e.target.object.text) || '').trim());
     const xTo = e.n && e.n.kind === 'x' && xr && xr.xTargets ? Math.min(Math.max(1, ctx.x || 0), cands.length) : 0;   // e2 (Waterbender's Restoration): "exile X target creatures you control": X of them
     const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
@@ -24796,6 +24803,9 @@ function dealDamage(g, e, ctx) {
       if (!p && rd.player === 'evt_ctl' && !ctx.evt && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.last && ctx.last.length)) { if (!ctx.announcing) g.note('    no such permanent: nothing is dealt'); return false; }
       // tw a28 (Saskia the Unyielding, "it deals that much damage to the chosen player", that player out of the game): no one, nothing is dealt (800.4a)
       if (!p && rd.player === 'chosen' && ctx.src && (() => { const c = ctx.src.chosenPlayer || ctx.src.chosenOpp || ctx.chosenPlayer; return !!c && (!!c.dead || !!c.eliminated || !!(c.game && c.game.eliminated)); })()) { if (!ctx.announcing) g.note('    the chosen player has left the game'); return false; }
+      // (a1206 game 8, Irma, Part-Time Mutant become a copy of Stuffy Doll: "it deals that much damage to the chosen player" with no player
+      // chosen, the choice made as Stuffy Doll entered is no copiable value, 707.2): no one, nothing is dealt
+      if (!p && rd.player === 'chosen' && ctx.src && (ctx.src.copyFx || ctx.src.cloneOf) && !(ctx.src.chosenPlayer || ctx.src.chosenOpp || ctx.chosenPlayer)) { if (!ctx.announcing) g.note('    no player was chosen for it: nothing is dealt'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here');
       // T326 (Curse of the Pierced Heart): "to that player or a planeswalker that player controls" (rd.orWalker), any player ref
       // besides the random one (handled in dmgPlayerRef): the controller may hit one of that player's planeswalkers instead

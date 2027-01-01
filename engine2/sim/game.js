@@ -3604,7 +3604,10 @@ class Game {
     // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
     if (this.tpTargeting) {
       if (this.thatOpp && !this.thatOpp.dead && !this.thatOpp.game.playerHexproof(this)) return this.thatOpp;
-      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof(this) && (!best || o.life < best.life)) best = o; return best;
+      // tw a1280 game 31 (Sanguine Bond + Exquisite Blood drained Cecil's player, kept in the game by Phyrexian Unlife, to -179985
+      // and the game was drawn by 104.4b): an opponent at 0 or less life who can't lose the game for it is the last one to aim at
+      const held = o => { if (o.life > 0 || !this.table || !this.table.cantLose) return false; try { return !!this.table.cantLose(o.game, 'life total reached 0'); } catch (_) { return false; } };
+      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof(this) && (!best || (held(best) && !held(o)) || (held(best) === held(o) && o.life < best.life))) best = o; return best;
     }
     return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp();
   }

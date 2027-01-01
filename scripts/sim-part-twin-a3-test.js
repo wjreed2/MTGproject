@@ -2328,5 +2328,66 @@ row('Toph, Earthbending Master', () => {
   check('earthbend aims at the other Forest, no fizzle', !log.some(s => /fizzles/.test(s)) && log.some(s => /earthbend \d+: Forest/.test(s)) && g.isCreature(f2), log.filter(s => /Toph|earthbend|targeting|fizzle/.test(s)));
 });
 
+console.log('"Exile any number of other nonland permanents you control until ~ leaves" keeps the Aura whose leaving sacrifices ~ (a1114 game 6: Abdel Adrian, Gorion\'s Ward, returned by Necromancy, exiled Necromancy: sacrificed, returned, again, until the game was drawn)');
+row("Abdel Adrian, Gorion's Ward", () => {
+  const H = table(["Abdel Adrian, Gorion's Ward", 'Necromancy', 'Swamp x12']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const ab = H.put("me:Abdel Adrian, Gorion's Ward", 'graveyard'); const nc = H.put('me:Necromancy', 'hand');
+  g.table.active = g; g.phase = 'main1';
+  H.cast('me:Necromancy', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  check('Abdel Adrian on the battlefield under Necromancy', ab.zone === 'battlefield' && nc.zone === 'battlefield' && nc.attachedTo === ab, [ab.zone, nc.zone, H.log(/Abdel|Necromancy|draw|loop/, 10)]);
+  check('no loop', !H.log(/loop|draw/, 5).some(s => /loop/.test(s)), H.log(/loop/, 3));
+});
+
+console.log('"1 plus the number of permanents named Food Fight you control" counts the permanents with that name (a1172 game 17: Food Fight\'s granted sacrifice ability on a Food, gap "damage amount: 1 plus the number of permanents named Food Fight you control")');
+row('Food Fight', () => {
+  const H = table(['Food Fight x2', 'Swamp x12']); const g = H.G('me'); const F = require('../engine2/sim/filter');
+  const ff = H.put('me:Food Fight'); H.put('me:Food Fight'); H.settle();
+  const q = F.quantity(g, { kind: 'variable', formula: '1 plus the number of permanents named Food Fight you control' }, { src: ff }, 0);
+  check('two Food Fights: 3', q === 3, [q, H.skips()]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A copy of Stuffy Doll has no chosen player: its "deals that much damage to the chosen player" deals none, with no gap (a1206 game 8: Irma, Part-Time Mutant become a copy of Stuffy Doll, gap "damage: no player for \\"chosen\\" here")');
+row('Irma, Part-Time Mutant', () => {
+  const H = table(['Irma, Part-Time Mutant', 'Stuffy Doll', 'Island x12']); const g = H.G('me');
+  H.put('me:Stuffy Doll'); const ir = H.put('me:Irma, Part-Time Mutant'); H.settle();
+  H.turn('me', {});
+  check('Irma is a copy of Stuffy Doll', /Stuffy Doll|Irma/.test(ir.def.name) && (ir.copyFx || ir.cloneOf), [ir.def.name, !!ir.copyFx, !!ir.cloneOf, H.log(/Irma|copy/, 4)]);
+  const l0 = [H.G('op').you.life, H.G('op2').you.life, g.you.life];
+  H.activate('me:Irma, Part-Time Mutant', 0); H.settle();
+  check('no gap', !H.skips().length, [H.skips(), H.log(/Irma|damage|chosen/, 6)]);
+  check('nobody lost life', H.G('op').you.life === l0[0] && H.G('op2').you.life === l0[1] && g.you.life === l0[2], [l0, H.G('op').you.life, H.G('op2').you.life, g.you.life]);
+});
+
+console.log('Two "target attacking … gains protection from creatures" triggers aim at two creatures, not one (a1212 game 6: two Seasoned Dungeoneer attack triggers at Terra, Herald of Hope, the second fizzled)');
+row('Seasoned Dungeoneer', () => {
+  const H = table(['Seasoned Dungeoneer x2', 'Plains x12']); const g = H.G('me');
+  const a = H.put('me:Seasoned Dungeoneer'), b = H.put('me:Seasoned Dungeoneer'); a.sick = b.sick = false; H.settle();
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { attack: [['me:Seasoned Dungeoneer', 'op'], ['me:Seasoned Dungeoneer#2', 'op']] });
+  const log = H.log(/./, 99999).slice(n0);
+  check('both attack, both triggers resolve, two explores', !log.some(s => /fizzles/.test(s)) && log.filter(s => /explores/.test(s)).length === 2, log.filter(s => /Dungeoneer|fizzle|explore|attack/.test(s)));
+});
+
+console.log('"Target opponent loses that much life" passes over an opponent at 0 or less life who can\'t lose the game for it (a1280 game 31: Sanguine Bond + Exquisite Blood drained Cecil\'s player, kept alive by Phyrexian Unlife, to -179985; a draw by 104.4b)');
+row('Sanguine Bond', () => {
+  const H = table(['Sanguine Bond', 'Island x12'], ['Platinum Angel', 'Island x12']); const g = H.G('me');
+  H.put('me:Sanguine Bond'); H.put('op:Platinum Angel'); H.settle();
+  H.G('op').you.life = -5; const l2 = H.G('op2').you.life;
+  g.gainLife(3, { src: g.bf.find(o => o.def.name === 'Sanguine Bond') }); H.settle();
+  check('op2 lost 3, op stayed at -5', H.G('op2').you.life === l2 - 3 && H.G('op').you.life === -5, [H.G('op').you.life, l2, H.G('op2').you.life, H.log(/Sanguine|life/, 6)]);
+});
+
+console.log('Perplexing Chimera does not take a counterspell whose only target left is a spell of its controller\'s (a1382 game 22: Chimera took Mana Drain cast at Zedruu\'s own Fractured Identity and countered it for them)');
+row('Perplexing Chimera', () => {
+  const H = table(['Mana Drain', 'Island x12'], ['Perplexing Chimera', 'Divination', 'Island x12']);
+  H.put('op:Perplexing Chimera'); H.settle();
+  H.respondWith('me', 'Mana Drain');
+  H.cast('op:Divination'); H.settle();
+  check('the Chimera stays with op, Mana Drain stays ours', H.bf('op').includes('Perplexing Chimera') && !H.bf('me').includes('Perplexing Chimera') && H.log(/declines the exchange/, 2).length === 1, [H.bf('op'), H.bf('me'), H.log(/Chimera|Mana Drain|Divination|exchange|counter/, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

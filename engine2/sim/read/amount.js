@@ -1058,7 +1058,7 @@ function moreFamily(s) {
   if ((m = /^(?:for each|the number of) (?:(creature|land|artifact|instant|sorcery|enchantment) )?cards? named (.+?) in (your|each|all) graveyards?$/.exec(s)))
     return { what: 'count', count: 'named', zone: 'graveyard', whose: m[3] === 'your' ? 'you' : 'each', cardType: m[1] || null, name: m[2] };
   if ((m = /^(?:for each|the number of) (creatures?|permanents?|artifacts?|lands?) you control named (.+)$/.exec(s)))
-    return { what: 'count', count: 'named', zone: 'battlefield', whose: 'you', cardType: m[1].replace(/s$/, ''), name: m[2] };
+    return { what: 'count', count: 'named', zone: 'battlefield', whose: 'you', cardType: /^permanent/.test(m[1]) ? null : m[1].replace(/s$/, ''), name: m[2] };   // (a permanent: any card type)
   if ((m = /^the (power|toughness|mana value) of the sacrificed (?:creature|permanent|artifact|enchantment|land)$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'sacrificed', lki: true };
   return null;
 }
@@ -1296,6 +1296,11 @@ function read(n) {
   if (!n || typeof n !== 'object') return null;
   if (Object.prototype.hasOwnProperty.call(n, 'rda')) return n.rda;
   let r = readOf(n);
+  // (a1172 game 17, Food Fight's granted "… equal to 1 plus the number of permanents named Food Fight you control": a count of all
+  // permanents with the name words unread, no amount): the name before "you control" read as the "you control named" form
+  { const NM = /\b(the number of|for each) (creatures?|permanents?|artifacts?|lands?) named ([a-z0-9][a-z0-9 ,'-]*?) you control$/i;
+    if (r && !r.unread && r.count !== 'named' && NM.test(String(n.formula || ''))) { let r2 = null; try { r2 = readOf(Object.assign({}, n, { formula: String(n.formula).replace(NM, '$1 $2 you control named $3') })); } catch (_) { r2 = null; }
+      if (r2 && !r2.unread && r2.count === 'named') r = Object.assign(r2, { words: n.formula }); } }
   if (r && r.unread) { let m = null; try { m = moreRead(n); } catch (_) { m = null; } if (m) r = m; }   // T274
   // e3e415 (Nimbus Champion: "the number of Warriors your team controls"): a Commander table has no teams, so your team is you (810;
   // read/branch.js "if your team controls", filter.js)
