@@ -6060,6 +6060,19 @@ row("a land it may play from exile only this turn is played before one from hand
   check('with its permission lasting another turn, the Plains from hand is played', did(b.log, /^\[1\] play Plains$/) && !did(b.log, /play Jetmir's Garden/), b.log.filter(s => /^\[1\] play /.test(s)));
 });
 
+row('a one-target -X/-X paid with X counters from among our creatures spends the X that kills: Retribution of the Ancients takes one of three counters for a Savannah Lions, holds against a Craw Wurm it cannot kill, and kills a Hill Giant attacking us (n: X was all the counters, on any target, and never in response)', () => {
+  for (const [tgt, atk, x] of [['Savannah Lions', false, 1], ['Craw Wurm', false, 0], ['Hill Giant', true, 3]]) {
+    const H = mk({ me: ['Retribution of the Ancients', 'Grizzly Bears', 'Swamp x12'], op: [tgt, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 3, 'Swamp'); H.put('me:Retribution of the Ancients').enteredTurn = -5; const b = H.put('me:Grizzly Bears'); b.enteredTurn = -5; b.counters = Object.assign(b.counters || {}, { '+1/+1': 3 });
+    const t = H.put('op:' + tgt); t.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    if (atk) H.turn('op', { attack: [['op:' + tgt, 'me']] }, {}); else H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Retribution/);
+    check(`Retribution vs ${atk ? 'an attacking ' : ''}${tgt}: ${x ? 'X = ' + x + ', it dies' : 'held'}`, x ? act && t.zone === 'graveyard' && b.counters['+1/+1'] === 3 - x : !act, log.filter(s => /activate|removes|gets/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

@@ -1093,6 +1093,30 @@ function makePilot(options) {
     return (d.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []);
   }
   /**
+   * (n, z's open item: Retribution of the Ancients' "{B}, Remove X +1/+1 counters from among creatures you control: Target creature gets
+   * -X/-X until end of turn" spent all three counters on a Savannah Lions, and three on a Craw Wurm it could not kill) a one-target
+   * -X/-X of ours (read/pump.js: toughness 0 + kX, k < 0): the X that kills `target` (its toughness left over |k|), else 0. The X it
+   * may reach is Game#activatable's, with no X hinted (all the counters among ours it may remove, or all the mana).
+   */
+  function minusXKill(g, o, rec, target, h) {
+    const a = rec && rec.a, es = ((a && a.effects) || []).filter(Boolean), e = es[0];
+    if (es.length !== 1 || !e || e.op !== 'pump' || e.condition || !e.n || e.n.kind !== 'x' || !e.rd || !e.rd.amount || !Array.isArray(e.rd.t) || e.rd.t[0] > 0 || !(e.rd.t[1] < 0)) return 0;
+    if (!e.target || e.target.n_targets !== 1 || e.target.up_to || !e.target.object || e.target.object.all) return 0;
+    const left = h.chars(target).toughness - (target.damage || 0) + e.rd.t[0], x = Math.max(1, Math.ceil(left / -e.rd.t[1]));
+    const kw0 = g._killWant; g._killWant = null; let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } finally { g._killWant = kw0; }
+    return info && +info.x >= x ? x : 0;
+  }
+  /** (n) the opposing creature a one-target -X/-X of ours (minusXKill) kills that is worth most, with its X: { o, x }, else null. */
+  function minusXBest(g, o, rec) {
+    const e = ((rec.a && rec.a.effects) || []).find(Boolean), f = e && e.target && e.target.object; if (!f || !g.table) return null;
+    let best = null;
+    for (const t of g.foreignBf()) { const h = t.home; if (!h || h === g || t.phasedOut || !h.isCreature(t) || h.hasKw(t, 'hexproof') || h.hasKw(t, 'shroud')) continue;
+      if (!quietly([g, h], () => F.matches(g, Object.assign({}, f, { controller: null }), t, o) && effects.legalTarget(g, t, { src: o }), false)) continue;
+      const x = minusXKill(g, o, rec, t, h); if (!x) continue;
+      const v = quietly([g, h], () => threat(g, t), 0); if (!best || v > best.v || (v === best.v && x < best.x)) best = { o: t, x, v }; }
+    return best;
+  }
+  /**
    * (y) An activated ability of ours whose one effect destroys, exiles or deals fixed damage that kills one target creature, with
    * no cost but mana and {T} (its mana leaving a held answer's, responseReserve), that may target `target` (a creature of `h`'s):
    * { obj, rec, info } (the target hinted, g._killWant), else null.
@@ -1102,7 +1126,10 @@ function makePilot(options) {
     const { parseCost } = require('./mana'), rsv = responseReserve(g), ind = h.hasKw(target, 'indestructible');
     for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
       for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), e = es[0];
-        if (es.length !== 1 || !e || e.condition || e.cond || !/^(?:destroy|exile|damage)$/.test(e.op) || !e.target || e.target.n_targets !== 1 || e.target.up_to) continue;
+        if (es.length !== 1 || !e || e.condition || e.cond || !/^(?:destroy|exile|damage|pump)$/.test(e.op) || !e.target || e.target.n_targets !== 1 || e.target.up_to) continue;
+        // (n) a -X/-X (minusXKill): the X that kills; its X may be counters removed from among our creatures (Retribution of the Ancients)
+        const mx = e.op === 'pump' ? minusXKill(g, o, rec, target, h) : 0; if (e.op === 'pump' && !mx) continue;
+        const ctrX = !!mx && typeof c.remove_counter === 'string' && (() => { let rc = null; try { rc = RA.read(a, o.def).counter; } catch (_) { rc = null; } return !!(rc && rc.x && rc.from && rc.from.among); })();
         const f = e.target.object; if (!f || f.all || f.zone || f.controller === 'you' || !(f.types || []).includes('creature')) continue;
         // (z: Soul Snare's "{W}, Sacrifice this enchantment: Exile target creature that's attacking you", the Seals) the source itself as
         // the cost, when it is no land or commander and the creature it takes is worth 4 more than it (threat)
@@ -1110,10 +1137,10 @@ function makePilot(options) {
         // (z: Font of Agonies' "{1}{B}, Remove four blood counters from this enchantment: Destroy target creature") counters removed from
         // the source itself, a noncreature, non-planeswalker permanent whose counters are only that ability's fuel (Game#activatable pays)
         const ownCtr = typeof c.remove_counter === 'string' && !/\bamong\b|\byou control\b|\banother\b|\btarget\b|\bx\b/i.test(c.remove_counter) && !g.isCreature(o) && !(o.def.types && o.def.types.has('planeswalker'));
-        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && !(k === 'sacrifice' && selfSac) && !(k === 'remove_counter' && ownCtr))) continue;
+        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && !(k === 'sacrifice' && selfSac) && !(k === 'remove_counter' && (ownCtr || ctrX)))) continue;
         if (selfSac && (o.def.isLand || o.isCommander || quietly([g, h], () => threat(h, target) - threat(g, o), 0) < 4)) continue;
-        if (e.op !== 'exile' && ind) continue;
-        const mc = parseCost(String(c.mana || '')); let xNeed = 0;
+        if (e.op !== 'exile' && e.op !== 'pump' && ind) continue;
+        const mc = parseCost(String(c.mana || '')); let xNeed = ctrX ? 0 : mx;
         if (e.op === 'damage') { if (h.hasKw(target, 'protection')) continue;
           // (z) the amount the damage reader names: fixed; {X} (Arashi: the X that kills); a stat of what deals it, the target itself
           // ("target creature deals damage to itself equal to its power", Kiku) or our source ("equal to its power"); deathtouch: 1 kills
@@ -1124,8 +1151,9 @@ function makePilot(options) {
           else if (e.n && e.n.kind === 'x' && mc.x === 1 && !rd.amount) { xNeed = Math.max(1, need); n = xNeed; }
           else if (rd.amount === 'stat' && rd.statOf === 'src' && (rd.stat === 'power' || rd.stat === 'toughness')) n = Math.max(0, (by.home || g).chars(by)[rd.stat]);
           if (!(n >= 1 && n >= need)) continue; }
-        else if (e.n) continue;
+        else if (e.n && !mx) continue;
         if ((mc.x && !xNeed) || g.available() - mc.generic - mc.pips.length - xNeed < rsv) continue;
+        if (ctrX) xNeed = mx;   // (the X hinted, Game#activatable's counters; no mana for it)
         // (z) the filter read as ours, its source's controller's ("attacking you": Soul Snare, filter.js), not the target's controller's
         if (!quietly([g, h], () => F.matches(g, Object.assign({}, f, { controller: null }), target, o) && effects.legalTarget(g, target, { src: o }), false)) continue;
         const kw0 = g._killWant; g._killWant = { o: target, src: o, key: g.turnKey, rec, x: xNeed || undefined };
@@ -6000,7 +6028,11 @@ function makePilot(options) {
           // T205: a per-turn guard as well: the same untap-only ability twice a turn at most, so no pair of untappers can cycle.
           if (untapUses(g, obj, rec) >= 2) continue;
         }
+        // (n) a one-target -X/-X of ours: only on a creature its X kills (minusXBest), that X and no more (chooseActX)
+        let mxb = null; if (effs.length === 1 && effs[0].op === 'pump' && effs[0].n && effs[0].n.kind === 'x' && effs[0].rd && Array.isArray(effs[0].rd.t) && effs[0].rd.t[1] < 0 && effs[0].rd.t[0] <= 0) {
+          mxb = minusXBest(g, obj, rec); if (!mxb) continue; g._killWant = { o: mxb.o, src: obj, key: g.turnKey, rec, x: mxb.x }; }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
+        if (mxb && v < 1) v = 1;
         if (prolif > v && v > 0) v = prolif;
         if ((discTrade || regrowSac) && v < 2) v = 2;
         // (s, mix800-894: Mutavault 11 games on the battlefield, Lair of the Hydra 11, Faerie Conclave 9, Restless Vinestalk 7, Mishra's
