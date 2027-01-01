@@ -3844,5 +3844,28 @@ row('storm copies of a "target player loses N life" spell count the copies alrea
   check('the 4-life opponent at 0, the other at 6, no fizzle', H.G('op').you.life <= 0 && H.G('op2').you.life === 6 && !H.log(/fizzles/, 40).length, [H.G('op').you.life, H.G('op2').you.life, H.log(/fizzles|targeting|copy/, 20)]);
 });
 
+// r (mix875 g20: Mausoleum Wanderer, "Sacrifice this creature: Counter target instant or sorcery spell unless its controller pays {X},
+// where X is this creature's power", sacrificed as a 1/1 at a Blasphemous Act, whose controller paid {0}): the power of a source the
+// cost sacrificed is its power as it last existed (608.2h)
+row('a sacrificed source\'s "unless its controller pays {X}, where X is this creature\'s power" counts its last power: Mausoleum Wanderer (1/1) counters a Divination whose controller has no mana open; with one Island open, they pay {1}', () => {
+  for (const open of [0, 1]) {
+    const H = table(['Mausoleum Wanderer', 'Plains x8'], ['Divination', 'Island x10']);
+    const w = H.put('me:Mausoleum Wanderer'); w.sick = false; w.enteredTurn = -5; puts(H, 'op', 'Island', open);
+    const g = H.G('me'), op = H.G('op'), d = op.you.library.concat(op.you.hand).find(x => x.def.name === 'Divination'); op.move(d, 'hand');
+    const n0 = H.log(/./, 9999).length; H.t.active = op; H.t.running = true; op.you.pool.push('U', 'U', 'C'); op.cast(d, op.castable(d, 'hand'), {}); op.you.pool.length = 0;
+    const rec = w.def.activated[0]; g.activate(w, rec, g.activatable(w, rec)); H.t.running = false; H.t.run(); H.settle();
+    const log = H.log(/./, 9999).slice(n0);
+    check(open ? 'one Island open: pays {1}, Divination resolves' : 'none open: Divination countered', open ? log.some(s => /pays \{1\}/.test(s)) && H.G('op').you.graveyard.includes(d) && log.some(s => /draws 2|draws a card/.test(s)) : log.some(s => /Divination is countered/.test(s)), log.filter(s => /pays|counter|draws|Divination/.test(s)));
+  }
+});
+row('Crush Underfoot ("Choose a Giant creature you control. It deals damage equal to its power to target creature."): the Giant deals it; with no Giant, nothing (p, mix809 g13: the spell read as the source, no damage)', () => {
+  for (const giant of [true, false]) {
+    const H = table(['Crush Underfoot', giant ? 'Hill Giant' : 'Craw Wurm', 'Mountain x10'], ['Grizzly Bears']); const g = H.G('me');
+    H.put('me:' + (giant ? 'Hill Giant' : 'Craw Wurm')); const b = H.put('op:Grizzly Bears');
+    H.cast('me:Crush Underfoot', { aim: b });
+    check(giant ? 'Hill Giant deals 3: the Bears die' : 'no Giant: the Bears live', giant ? b.zone !== 'battlefield' && did(H.log(/./, 30), /Hill Giant deals 3 damage/) : b.zone === 'battlefield' && b.damage === 0, [b.zone, b.damage, H.log(/Crush|deals|damage/, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

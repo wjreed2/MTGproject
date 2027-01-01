@@ -5399,6 +5399,43 @@ row('a permanent\'s ability that protects a creature of ours answers removal aim
     check(prot + ' vs ' + rm + ' on ' + body + (want ? ': activated, it lives' : ': not activated'), want ? act && w.zone === 'battlefield' : !act, log);
   }
 });
+row('Crush Underfoot ("Choose a Giant creature you control. It deals damage equal to its power to target creature.") is removal with a Giant of ours: cast with Hill Giant against Grizzly Bears, held with only a Craw Wurm (p, mix809 g13: held in 4 games, never cast)', () => {
+  for (const giant of [true, false]) {
+    const { log } = turn(['Crush Underfoot', giant ? 'Hill Giant' : 'Craw Wurm', 'Mountain x10'], ['Grizzly Bears', 'Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); H.put('me:Crush Underfoot', 'hand'); const c = H.put('me:' + (giant ? 'Hill Giant' : 'Craw Wurm')); c.enteredTurn = -5; H.put('op:Grizzly Bears'); });
+    check(giant ? 'Hill Giant: cast, 3 damage to the Bears' : 'no Giant: held', giant ? did(log, /cast Crush Underfoot/) && did(log, /Hill Giant deals 3 damage/) : !did(log, /cast Crush Underfoot/), log.filter(x => /Crush|deals|attack/.test(x)).slice(0, 4));
+  }
+});
+row('a fight whose two targets the data keeps as one is removal when ours wins: The Last Agni Kai ("Target creature you control fights target creature an opponent controls") cast with Gigantosaurus against Craw Wurm, held with Grizzly Bears (p, mix812 g12: held in 7 games, never cast)', () => {
+  for (const big of [true, false]) {
+    const mine = big ? 'Gigantosaurus' : 'Grizzly Bears';
+    const { log } = turn(['The Last Agni Kai', mine, 'Mountain x10'], ['Craw Wurm', 'Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); H.put('me:The Last Agni Kai', 'hand'); const c = H.put('me:' + mine); c.enteredTurn = -5; H.put('op:Craw Wurm'); });
+    check(big ? 'Gigantosaurus: cast, fights the Wurm' : 'Grizzly Bears: held', big ? did(log, /cast The Last Agni Kai/) && did(log, /Gigantosaurus fights/) : !did(log, /cast The Last Agni Kai/), log.filter(x => /Agni|fights|attack/.test(x)).slice(0, 4));
+  }
+});
+row('Patriarch\'s Bidding ("Each player chooses a creature type. Each player returns all creature cards of a type chosen this way from their graveyard to the battlefield.") is cast with a creature card in our graveyard, held with none (p, mix806 g7: held in 9 games, never cast)', () => {
+  for (const gy of [true, false]) {
+    const { log } = turn(['Patriarch\'s Bidding', 'Craw Wurm', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 5, 'Swamp'); H.put('me:Patriarch\'s Bidding', 'hand'); if (gy) H.put('me:Craw Wurm', 'graveyard'); });
+    check(gy ? 'Craw Wurm in the graveyard: cast, the Wurm returns' : 'empty graveyard: held', gy ? did(log, /cast Patriarch's Bidding/) && did(log, /returns Craw Wurm/) : !did(log, /cast Patriarch's Bidding/), log.filter(x => /Bidding|return/.test(x)).slice(0, 4));
+  }
+});
+row('a creature that cashes itself in to answer an artifact or enchantment does it when the target is worth the trade: Cathar Commando destroys an opponent\'s Smothering Tithe; an Arcane Signet is left (r, mix830-878: Haywire Mite cast 22 times and Cathar Commando 24, never activated)', () => {
+  for (const [tg, want] of [['Smothering Tithe', true], ['Arcane Signet', false]]) {
+    const H = mk({ me: ['Cathar Commando', 'Plains x8', 'Ornithopter x20'], op: [tg, 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Plains'); const m = H.put('me:Cathar Commando'); m.sick = false; m.enteredTurn = -5; const t = H.put('op:' + tg);
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0), act = did(log, /^\[1\] activate Cathar Commando/);
+    check(tg + (want ? ': destroyed' : ': left'), want ? act && t.zone !== 'battlefield' : !act, log.filter(s => /Commando|destroy/.test(s)));
+  }
+});
+row('a life total set to the lowest is worth the opponents\' losses over ours: Repay in Kind ("Each player\'s life total becomes the lowest life total among all players") held at 72 life against 30 and 18, cast at 10 against 40 and 40 (p, r\'s mix877 g9: cast at 72, down to 18)', () => {
+  for (const [mine, a, b, cast] of [[72, 30, 18, false], [10, 40, 40, true]]) {
+    const { log, g } = turn(['Repay in Kind', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 7, 'Swamp'); H.put('me:Repay in Kind', 'hand'); g.you.life = mine; H.G('op').you.life = a; H.G('op2').you.life = b; });
+    check(`${mine} vs ${a}/${b}: ${cast ? 'cast' : 'held'}`, did(log, /cast Repay in Kind/) === cast && g.you.life === (cast ? 10 : mine), [g.you.life, log.filter(x => /Repay|life total/.test(x)).slice(0, 3)]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

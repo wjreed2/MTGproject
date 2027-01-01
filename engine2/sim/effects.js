@@ -172,6 +172,10 @@ function oppTax(g, e, ctx) {
  * rd.unless): the mana its controller may pay, or null when the counter has no such words. X is the X this spell was cast
  * with; "for each" counts on the counter's controller's side as it resolves.
  */
+// (r, mix875 g20: Mausoleum Wanderer, "Sacrifice this creature: Counter target instant or sorcery spell unless its controller pays
+// {X}, where X is this creature's power", sacrificed as a 1/1, and the Blasphemous Act's controller paid {0}): a source gone from the
+// battlefield as the ability resolves counts its power as it last existed there (608.2h)
+const powerLki = o => Math.max(0, !o ? 0 : o.lastPower != null ? o.lastPower : (o.lki && o.lki.power) || 0);
 function counterTax(g, e, ctx) {
   const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def), u = rd && rd.unless;
   if (!u) return null;
@@ -185,7 +189,7 @@ function counterTax(g, e, ctx) {
     const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
     return { n: it && it.kind === 'spell' && it.obj ? (it.obj.def.mv || 0) + (it.obj.castX || 0) : 0 };
   }
-  let n = u.mana === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : u.mana === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : 0) : u.mana;
+  let n = u.mana === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : u.mana === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : powerLki(ctx.src)) : u.mana;
   if (u.per) {
     const k = u.per === 'revealed' ? (ctx.revealedWay || []).length : u.per === 'gy_you' ? g.you.graveyard.length : u.per === 'artifacts_you' ? g.bf.filter(o => o.def.types.has('artifact')).length
       : u.per === 'creatures_you' ? g.bf.filter(o => g.isCreature(o)).length

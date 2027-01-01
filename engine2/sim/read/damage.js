@@ -464,6 +464,10 @@ function sourceOf(subj, def, hd, prev) {
   if (/^that creature$|^the creature$|^that permanent$|^that source$/.test(s)) return { from: 'evt' };
   if (/^the chosen creature$|^the creature you chose$/.test(s)) return { from: 'chosen' };
   if (/^(?:it|he|she|they|him|her)$/.test(s)) {   // (trip3 Elektra, Femme Fatale: "you may have her deal …")
+    // (p, mix809 g13: Crush Underfoot, "Choose a Giant creature you control. It deals damage equal to its power to target creature.",
+    // dealt nothing: "it" read as the spell): a spell's own first words that choose a creature of ours make that creature the source
+    { const m = /^choose an? (?:([a-z]+) )?creature you control\. it deals damage\b/.exec(lc(String(def.faceText || def.text || '')).trim());
+      if (m && !def.isPermanent) return { from: 'aim_own', fromAim: { mine: true, sub: m[1] || undefined, chosen: true } }; }
     // "it" is the trigger's subject when that is another object ("whenever equipped creature attacks, it deals …"), else this
     if (hd && /^(?:whenever|when) (?:equipped|enchanted) creature\b/.test(hd)) return { from: 'host' };
     if (hd && /^(?:whenever|when) (?:a|an|another|one or more|each|target|that)\b|^(?:whenever|when) this [a-z]+ or another\b/.test(hd) && !/^(?:whenever|when) (?:a|an) (?:player|opponent|source)\b/.test(hd)) return { from: 'evt' };

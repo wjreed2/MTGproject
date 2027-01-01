@@ -1382,7 +1382,7 @@ function makePilot(options) {
   // (Punishing Punch, "Target creature you control deals damage equal to twice its power to target creature an opponent controls", held
   // in all 35 games it sat in: its amount read as no stat): twice the power is a bite too, of double the damage
   const biteTwice = e => !!(e && e.rd && e.rd.amount == null && e.n && e.n.kind === 'variable' && /^(?:equal to )?twice its power$/i.test(String(e.n.formula || '').trim()));
-  const biteOf = e => !!(e && e.op === 'damage' && !e.condition && e.rd && e.rd.from === 'aim_own' && ((e.rd.amount === 'stat' && e.rd.stat === 'power') || biteTwice(e)) && e.target && e.target.object && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature'));
+  const biteOf = e => !!(e && e.op === 'damage' && !e.condition && e.rd && e.rd.from === 'aim_own' && ((e.rd.amount === 'stat' && e.rd.stat === 'power') || biteTwice(e)) && e.target && e.target.object && (e.target.object.controller === 'opp' || (!e.target.object.controller && e.rd.fromAim && e.rd.fromAim.chosen)) && (e.target.object.types || []).includes('creature'));
   /** An "exchange control of two target <kind>" (rd.two): the pair effects.js picks (one of ours for an opponent's, sharing a type
    *  when the words ask; chooseExchangeTwo when they don't), and its gain to us: theirs' threat less ours'. None of ours: nothing. */
   function swapTwoGain(g, rd) {
@@ -1436,7 +1436,8 @@ function makePilot(options) {
       // (mix404, Common Goal held whole games: "One or two target creatures you control each deal damage equal to their power to target
       // creature an opponent controls", worth nothing by estimate): a bite (read/damage rd.from 'aim_own', the power of ours) is worth
       // the opponent's creature our strongest one, or two, would kill
-      if (biteOf(e)) { const ps = g.bf.filter(o => (o.home || g) === g && g.isCreature(o) && !o.phasedOut).map(o => Math.max(0, g.chars(o).power || 0)).sort((a, b) => b - a);
+      // (p, Crush Underfoot: "Choose a Giant creature you control. It deals damage equal to its power …", rd.fromAim.sub): only ours of that kind
+      if (biteOf(e)) { const sub = e.rd.fromAim && e.rd.fromAim.chosen && e.rd.fromAim.sub; const ps = g.bf.filter(o => (o.home || g) === g && g.isCreature(o) && !o.phasedOut && (!sub || F.hasSub(g, o, sub))).map(o => Math.max(0, g.chars(o).power || 0)).sort((a, b) => b - a);
         const dmg = ps.slice(0, Math.max(1, (e.rd.fromAim && e.rd.fromAim.n) || 1)).reduce((a, b) => a + b, 0) * (biteTwice(e) ? 2 : 1), f = Object.assign({}, e.target && e.target.object, { controller: null });
         if (dmg > 0) for (const o of g.foreignBf()) { const h = o.home || g; if (!h.isCreature(o) || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud') || g.hasKw(o, 'indestructible')) continue; let ok = false; try { ok = F.matches(g, f, o, null) !== false; } catch (_) { ok = false; }
           if (ok && h.chars(o).toughness - (o.damage || 0) <= dmg) best = Math.max(best, threat(g, o)); }
@@ -1462,7 +1463,12 @@ function makePilot(options) {
         if (rd && rd.form === 'exchange' && rd.two) { best = Math.max(best, swapTwoGain(g, rd)); continue; } }
       if (!effects.isPhantom(e) || e.op === 'counter_spell' || (e.op === 'tap' && !lock)) continue;
       if (e.op === 'fight'&& !g.bf.some(o => g.isCreature(o))) continue;
+      // (p: The Last Agni Kai sent Grizzly Bears to fight a Craw Wurm, the Bears dying) a fight our strongest creature loses takes nothing
+      if (e.op === 'fight' && !fightKills(g, e, def)) continue;
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
+      // (p, mix800-873: The Last Agni Kai, "Target creature you control fights target creature an opponent controls", held in 7 games,
+      // never cast; Prepare // Fight): a fight whose two targets the data keeps as one, the second in its words: theirs is any creature
+      if (e.op === 'fight' && /^(?:fights (?:target|the chosen) creature an opponent controls|target creature you control and target creature an opponent controls)$/i.test(String(f.text || '').trim())) f.text = null;
       // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
       const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
       for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o) && !(e.op === 'destroy' && (o.def.mv || 0) > mvCap)) best = Math.max(best, threat(g, o));
@@ -2433,6 +2439,13 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // (p, r's mix877 g9: Repay in Kind, "Each player's life total becomes the lowest life total among all players", cast at 72 life
+    // against 30 and 18: 72 -> 18; mix8xx Sahir at 66): a life total set to the lowest is worth what it takes from the opponents over
+    // what it takes from us, once for each of them (each life of ours stands against all of theirs)
+    if (!obj.def.isPermanent && g.table && spellEffects(obj.def).some(e => e && e.op === 'lose_life' && e.target && e.target.who === 'each_player' && e.n && /\blife total becomes the lowest life total among all players\b/i.test(String(e.n.formula || '')))) {
+      const opps = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated), low = Math.min(g.you.life, ...opps.map(h => h.you.life));
+      const theirs = opps.reduce((n, h) => n + h.you.life - low, 0), ours = g.you.life - low;
+      if (!(theirs > ours * Math.max(1, opps.length))) return -1; }
     // a834 game 30 (Toxic Deluge cast at 10 life paid with Ancient Tomb's 2 damage, then X = 0 at 8: "9 creatures get +0/+0"): "as an
     // additional cost, pay X life" is chosen once the mana is paid (Game#cast, keeping 8): the life the payment costs comes off first,
     // and with nothing the rest can kill the spell does nothing
@@ -2521,7 +2534,10 @@ function makePilot(options) {
     // A spell that only brings a card back needs a card to bring back.
     // (house C4, Dance of the Manse: "each with mana value X or less" is read with the X the mana would buy now, never an unknown X)
     let xNow; if (v > 0 && !obj.def.isPermanent && obj.def.cost && obj.def.cost.x && g.you) { let xi = null; try { xi = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { xi = null; } xNow = xi && typeof xi.x === 'number' ? xi.x : undefined; }
-    if (v > 0 && !obj.def.isPermanent && g.you && !effects.graveyardReady(g, spellEffects(obj.def), xNow != null ? { src: obj, x: xNow } : { src: obj }, ex('reanim') && landsInPlay(g) < 7 ? 4 : 0)) return 0;
+    // (p, mix800-873: Patriarch's Bidding, "Each player chooses a creature type. Each player returns all creature cards of a type chosen
+    // this way …", held in 9 games, never cast: no card matched "of a type chosen this way") we choose the type: any creature card of ours
+    const gyEs = spellEffects(obj.def).map(e => e && e.target && e.target.object && /^of a type chosen this way$/i.test(String(e.target.object.text || '').trim()) ? Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { text: null }) }) }) : e);
+    if (v > 0 && !obj.def.isPermanent && g.you && !effects.graveyardReady(g, gyEs, xNow != null ? { src: obj, x: xNow } : { src: obj }, ex('reanim') && landsInPlay(g) < 7 ? 4 : 0)) return 0;
     // (r, mix831 g1 / mix850 g18: Exsanguinate cast for X=1 with the mana spent elsewhere first, Torment of Hailfire and Finale of
     // Glory the same): a spell whose only payoff is an amount of X is held while the mana left buys an X of 1 or less and our
     // mana sources untapped would buy two more, unless that X already takes an opponent's last life
@@ -5422,6 +5438,9 @@ function makePilot(options) {
         if (!isAttach && v <= 0) v = Math.max(v, ownBounceWorth(g, effs, obj), exileToPlayWorth(g, effs, obj));
         if (manaUntap && v <= 0) v = 2;
         if (cardSac && v <= 0) v = 1;
+        // (r, mix830-878: Haywire Mite cast 22 times, Cathar Commando 24, never cashed in, a Smothering Tithe across the table): the
+        // estimate sees no gain in an aimed artifact or enchantment answer; a cash-in the gate above found worth the trade is worth it
+        if (answerSac && v <= 0) v = 2;
         // mix370 g17 (Rogue's Passage's "{4}, {T}: Target creature can't be blocked this turn" left up with six Forests, an 80/79 Titanbones
         // and the last opponent at 15 behind one blocker, no attack): making a creature of ours unblockable is worth it when its hit then kills
         if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;
