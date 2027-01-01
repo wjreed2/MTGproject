@@ -27561,7 +27561,9 @@ function estimate(g, list, ctx) {
     // mix57 g14 (Federation Field Medic's "Draw a card if you control a permanent with a counter on it" chosen over "Put a +1/+1 counter on
     // target creature" with no counter anywhere of ours): a step that only happens "if you control <X>" (read/branch.js k 'control') is
     // worth nothing while that does not hold
-    if (e.condition && e.condition.rd && e.condition.rd.k === 'control' && !e.condition.rd.instead && g.you) { let ok = null; try { ok = F.condition(g, e.condition, Object.assign(Object.create(ctx || {}), { announcing: true })); } catch (_) { ok = null; } if (ok === false) continue; }
+    // (a2144 game 22: Coalition Victory cast for eight with a land of each basic type and no creature: "You win the game if you control …
+    // a creature of each color" read as a win; read/branch.js k 'coalition', decided now the same way)
+    if (e.condition && e.condition.rd && (e.condition.rd.k === 'control' || e.condition.rd.k === 'coalition') && !e.condition.rd.instead && g.you) { let ok = null; try { ok = F.condition(g, e.condition, Object.assign(Object.create(ctx || {}), { announcing: true })); } catch (_) { ok = null; } if (ok === false) continue; }
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
     const hid = ctx && ctx.src && ctx.src.hidden;
     const hidPlay = x => x && x.op === 'play_from_zone' && RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src.def).by === 'hideaway';

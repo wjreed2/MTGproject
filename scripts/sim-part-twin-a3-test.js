@@ -2717,5 +2717,19 @@ row('Flayer of Loyalties', () => {
   check('the Elves ours, 10/10, with trample, haste and annihilator; Hill Giant with none', !!mine && g.chars(mine).power === 10 && kw(mine).length === 3 && kw(hg).length === 0, [!!mine, kw(mine), kw(hg), H.log(/Flayer|gains|control/, 8)]);
 });
 
+console.log('Coalition Victory is not cast while we control no creature of each color (a2144 game 22: cast for eight with a land of each basic type and no creature)');
+row('Coalition Victory', () => {
+  for (const all of [false, true]) {
+    const { log, H } = turn(['Coalition Victory', 'Savannah Lions', 'Merfolk Looter', 'Blood Artist', 'Hill Giant', 'Llanowar Elves', 'Mountain x20', 'Plains x3', 'Island x3', 'Swamp x3', 'Forest x3'], null, (H, g) => {
+      for (const l of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Island', 'Forest', 'Plains']) H.put('me:' + l);
+      if (all) for (const c of ['Savannah Lions', 'Merfolk Looter', 'Blood Artist', 'Hill Giant', 'Llanowar Elves']) H.put('me:' + c);
+      H.put('me:Coalition Victory', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const c = log.some(s => /cast Coalition Victory/.test(s));
+    check(all ? 'a creature of each color: cast' : 'no creature: not cast', all ? c : !c, log.slice(0, 8));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
