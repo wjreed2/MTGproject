@@ -2103,5 +2103,20 @@ row('Vitalize', () => {
   }
 });
 
+console.log('"Exile the top three cards of your library. You may play them this turn." is no cast with no mana left after it and the land play spent (a980 game 16: Jeska\'s Will on turn 3 with all three lands, nothing exiled playable)');
+row("Jeska's Will, no mana left", () => {
+  for (const n of [3, 5]) {
+    const H = table(["Jeska's Will", 'Shivan Dragon x6', 'Mountain x12']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', n); H.put("me:Jeska's Will", 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.landsPlayed = g.landPlays(); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    if (n === 3) check('three Mountains, land played: held', !log.some(s => /cast Jeska's Will/.test(s)), log);
+    else check('five Mountains: two left after it, cast', log.some(s => /cast Jeska's Will/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

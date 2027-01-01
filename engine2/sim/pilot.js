@@ -2348,7 +2348,16 @@ function makePilot(options) {
     if (payAnyLife(xs[0]) && deadStep(g, xs[0], ctx, false)) return true;
     // (r16 game 84, Mob Rule: "Untap those creatures. They gain haste" ride on the gain of control before them)
     if (xs[0] && xs[0].op === 'gain_control' && xs[0].target && xs[0].target.object && xs[0].target.object.all && deadStep(g, xs[0], ctx, false)) return true;
-    for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
+    // (a980 game 16, a934 game 15: Jeska's Will's "Exile the top three cards of your library. You may play them this turn." cast from the
+    // hand with all our mana and the land play spent: nothing exiled could be played): a this-turn-only look with no mana left after the
+    // spell and no land play left does nothing (a card that costs nothing aside)
+    if (xs.length === 2 && xs[0].op === 'exile' && xs[0].zone_from === 'library' && xs[0].target && xs[0].target.who === 'you' && xs[1].op === 'play_from_zone' && xs[1].zone_from === 'exile' && xs[1].duration === 'eot'
+      && ctx && ctx.src && ctx.src.zone === 'hand' && ctx.src.def && !ctx.src.def.isPermanent && g.you && g.table && g.table.active === g) {
+      let left = 1; try { left = g.available() - (ctx.src.def.mv || 0); } catch (_) { left = 1; }
+      if (left <= 0 && g.you.landsPlayed >= g.landPlays()) return true; }
+    // (cards.js empties the "If you control a commander as you cast this spell, you may choose both instead" branch, the modes read once:
+    // a branch with no steps is nothing to judge)
+    for (const e of xs) { if (e.op === 'branch' && !(e.sub || []).length && !(e.else || []).length && xs.length > 1) continue; prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
   // tw r14 game 50 (Angelic Arbiter: three players cast a spell in their first main phase each turn, then could attack with nothing,
   // for eight turns): "each opponent who cast a spell this turn can't attack with creatures": on our own turn, before combat and
   // before any spell, an attack worth making (3 or more power the attack choice would send) waits for no spell
