@@ -5828,6 +5828,66 @@ row('an attacker barred from one player is planned only at players it may attack
     check(`vow ${vow}, Reaper ${reaper}: ${want}`, got === want && a.zone === 'battlefield', [got, a.zone, H.G('op').you.life, H.G('op2').you.life]);
   }
 });
+row('a look ahead at a mode\'s targets records no unread-words gap: a destroy mode aimed at "creature with mana value of the chosen quality" with no choice held leaves g.skips empty when the pilot weighs its modes (t-15, the class of w-7\'s tokSac look-ahead: a lock-test gap from an estimate, not a resolve)', () => {
+  const H = mk({ me: ['Grizzly Bears', 'Forest x8'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const src = H.put('me:Grizzly Bears'); H.put('op:Hill Giant');
+  const e = { op: 'modal', modes: { choose: 1, options: [[{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], text: 'creature with mana value of the chosen quality' }, n_targets: 1 } }], [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }]] } };
+  for (const x of g.table.games) x.skips.clear();
+  const r = makePilot().chooseModes.call(g.pilot, g, e, { src });
+  const skips = g.table.games.map(x => [...x.skips.keys()]).flat();
+  check('modes chosen, no gap recorded', Array.isArray(r) && skips.length === 0, [r, skips]);
+});
+row('a discard cost the hand can spare pays for a one-creature evasion grant in main 1: Ghostly Pilferer ("Discard a card: This creature can\'t be blocked this turn") and Key to the City ("{T}, Discard a card: Up to one target creature …") discard a spare Plains at 9 lands and hit past a Craw Wurm; held at 5 lands (y, w open item: the discard gate ran before evadeWorth)', () => {
+  for (const src of ['Ghostly Pilferer', 'Key to the City']) for (const [nl, want] of [[8, true], [4, false]]) {
+    const { log, H } = turn([src, 'Hill Giant', 'Island x12', 'Plains x3'], ['Craw Wurm', 'Plains x8'], (H, g) => { lands(H, nl, 'Island'); H.put('me:' + src).enteredTurn = -5; H.put('me:Hill Giant').enteredTurn = -5; H.put('op:Craw Wurm').enteredTurn = -5; H.G('op2').eliminated = true; H.put('me:Plains', 'hand'); H.put('me:Plains', 'hand'); });
+    const act = did(log, new RegExp('^\\[1\\] activate ' + src)), hit = H.G('op').you.life < 40;
+    check(`${src} at ${nl + 1} lands: ${want ? 'discards and hits' : 'held'}`, want ? act && hit : !act, log.filter(x => /activate|discard|attack/.test(x)).slice(0, 4));
+  }
+});
+row('a grant of a combat-damage trigger to one attacker of ours is used in main 1: Herd Heirloom gives Craw Wurm trample and "Whenever this creature deals combat damage to a player, draw a card" and draws; not on a Grizzly Bears it may not target, nor on a Craw Wurm kept home by a Gigantosaurus (y, w open item: Herd Heirloom never activated, a granted trigger estimated as nothing)', () => {
+  for (const [att, opc, want] of [['Craw Wurm', null, true], ['Grizzly Bears', null, false], ['Craw Wurm', 'Gigantosaurus', false]]) {
+    const { log, g } = turn(['Herd Heirloom', att, 'Mountain x12', 'Forest x12'], [...(opc ? [opc] : []), 'Plains x8'], (H, g) => { lands(H, 6, 'Mountain'); lands(H, 2, 'Forest'); H.put('me:Herd Heirloom').enteredTurn = -5; H.put('me:' + att).enteredTurn = -5; if (opc) H.put('op:' + opc).enteredTurn = -5; H.G('op2').eliminated = true; });
+    const act = did(log, /^\[1\] activate Herd Heirloom/);
+    check(`${att}${opc ? ' vs ' + opc : ''}: ${want ? 'granted, a card drawn' : 'held'}`, want ? act && g.you.hand.length === 1 : !act, log.filter(x => /activate|attack|trigger/.test(x)).slice(0, 4));
+  }
+});
+row('an {X} ability that turns idle mana into X lasting tokens is paid at the end step of the player before us: Treasure Vault with 8 Forests makes 4 Treasures at op2\'s end step; kept with 5 Forests, and at the end of op\'s turn (y, w open item: Treasure Vault 6 games on the battlefield, never activated)', () => {
+  for (const [nl, seat, want] of [[8, 'op2', true], [5, 'op2', false], [8, 'op', false]]) {
+    const H = mk({ me: ['Treasure Vault', 'Forest x12'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, nl, 'Forest'); H.put('me:Treasure Vault').enteredTurn = -5;
+    for (const s2 of ['me', 'op', 'op2']) { const x = H.G(s2); const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') x.pilot[k] = real[k]; }
+    const n0 = H.log(/./, 99999).length; H.turn(seat, {}); const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    const tr = g.bf.filter(o => o.def.name === 'Treasure').length;
+    check(`${nl + 1} lands, end of ${seat}'s turn: ${want ? '4 Treasures' : 'kept'}`, want ? tr === 4 : tr === 0 && g.bf.some(o => o.def.name === 'Treasure Vault'), log.filter(x => /^\[1\]/.test(x)).slice(0, 4));
+  }
+});
+row('a damage shield on one target creature is a trick after blocks, on the creature it saves: Orim, Samite Healer ("Prevent the next 3 damage that would be dealt to any target") and Eiganjo Castle ("… 2 damage … to target legendary creature") keep Tatyova alive blocking a Hill Giant; no shield for a Craw Wurm that lives anyway (y: prevention never used; an AI\'s "any target" shield went on its own player)', () => {
+  for (const [src, blk, want] of [['Orim, Samite Healer', 'Tatyova, Benthic Druid', true], ['Eiganjo Castle', 'Tatyova, Benthic Druid', true], ['Orim, Samite Healer', 'Craw Wurm', false]]) {
+    const H = mk({ me: [src, blk, 'Plains x12'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 4, 'Plains'); H.put('me:' + src).enteredTurn = -5; const b = H.put('me:' + blk); b.enteredTurn = -5; const a = H.put('op:Hill Giant'); a.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { ['me:' + blk]: 'op:Hill Giant' } } });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, new RegExp('^\\[1\\] activate ' + src));
+    check(`${src}, ${blk} blocking: ${want ? 'shielded, lives, Hill Giant dies' : 'no shield'}`, want ? act && b.zone === 'battlefield' && a.zone === 'graveyard' : !act && b.zone === 'battlefield', log.filter(x => /activate|prevent|block/.test(x)).slice(0, 4));
+  }
+});
+row('a damage shield of ours answers burn that kills our creature: Orim, Samite Healer and Eiganjo Castle save Tatyova from a Lightning Bolt; no shield against a Shock she survives (y: Orim left untapped as Lightning Bolt killed the creature beside it)', () => {
+  for (const [src, sp, want] of [['Orim, Samite Healer', 'Lightning Bolt', true], ['Eiganjo Castle', 'Lightning Bolt', true], ['Orim, Samite Healer', 'Shock', false]]) {
+    const H = mk({ me: [src, 'Tatyova, Benthic Druid', 'Plains x12'], op: [sp, 'Mountain x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) x.you.command.slice().forEach(o => x.move(o, 'exile'));
+    lands(H, 4, 'Plains'); H.put('me:' + src).enteredTurn = -5; const b = H.put('me:Tatyova, Benthic Druid'); b.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.cast('op:' + sp, { aim: 'me:Tatyova, Benthic Druid' }); const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    const act = did(log, new RegExp('^\\[1\\] activate ' + src));
+    check(`${src} vs ${sp}: ${want ? 'shielded, Tatyova lives' : 'no shield'}`, (want ? act : !act) && b.zone === 'battlefield', log.filter(x => /activate|prevent|damage/.test(x)).slice(0, 4));
+  }
+});
+row('an ability of ours that copies a triggered ability of ours copies one worth it: Strionic Resonator copies Tatyova\'s landfall (gain 1 life, draw a card) once, 42 life (y, w open item: Strionic Resonator, Echo, Adric never activated)', () => {
+  const { log, g } = turn(['Tatyova, Benthic Druid', 'Strionic Resonator', 'Forest x12'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:Tatyova, Benthic Druid').enteredTurn = -5; H.put('me:Strionic Resonator').enteredTurn = -5; H.put('me:Forest', 'hand'); });
+  check('the landfall trigger copied once, 42 life', log.filter(x => /^\[1\] activate Strionic Resonator/.test(x)).length === 1 && g.you.life === 42, [g.you.life, log.filter(x => /activate|copy|landfall/.test(x)).slice(0, 4)]);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

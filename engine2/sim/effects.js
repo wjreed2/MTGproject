@@ -1759,9 +1759,12 @@ function chosenPlayer(g, e, ctx, ai) {
     // them (the default opponent while it has any)
     else if ((who === 'target_opponent' || who === 'target_player') && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && hitsEachOfPlayer(e)) {
       const f = Object.assign({}, e.target.object, { all: null, controller: null });
+      // (a1026 game 32: Settle the Wreckage, "Exile all attacking creatures target player controls": the player words are the target's,
+      // not the filter's, and the look-ahead records no gap of its own)
+      if (f.text) { const t = String(f.text).replace(/\s*\b(?:target player|target opponent|that player) controls\b/i, '').trim(); f.text = t || null; }
       // (v, mix453 g13: Sleep, "Tap all creatures target player controls …", aimed at the opponent whose creatures were all tapped and
       // stunned while another had an untapped blocker): a tap of each counts only what is untapped
-      const worth = o => { const h = o && o.game; if (!h) return 0; try { return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !(e.op === 'tap' && x.tapped) && F.matches(h, f, x, ctx && ctx.src)).reduce((n, x) => n + 1 + (h.isCreature(x) ? Math.max(0, h.chars(x).power) / 2 : 0), 0); } catch (_) { return 0; } };
+      const worth = o => { const h = o && o.game; if (!h) return 0; try { return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !(e.op === 'tap' && x.tapped) && (() => { const q0 = h.quietSkips; h.quietSkips = true; try { return F.matches(h, f, x, ctx && ctx.src); } finally { h.quietSkips = q0; } })()).reduce((n, x) => n + 1 + (h.isCreature(x) ? Math.max(0, h.chars(x).power) / 2 : 0), 0); } catch (_) { return 0; } };
       const o0 = g.targetOpp();
       const os = o0 && worth(o0) > 0 ? [] : g.livingOpps().filter(o => worth(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => worth(b) - worth(a));
       pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
@@ -15758,6 +15761,9 @@ const OPS = {
         else {
           if (g.pilot.chooseAnyTarget && what !== 'player') p = g.pilot.chooseAnyTarget(g, ctx, { n: null, text: '', playersOnly: false, who: 'any', filter: null, creatureSub: t.crSub || null, aim: { player: 'all', creature: what === 'any' || !!t.crSub, planeswalker: true, battle: false } });   // (T326 crSub: "or Sliver creature", Cautery Sliver)
           else if (what === 'player') { const q = chosenPlayer(g, e, ctx, () => (t.ctl === 'opp' ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : { self: true })); p = q === undefined ? (t.ctl === 'opp' ? null : { self: true }) : q; }
+          // (y: Orim, Samite Healer's "Prevent the next 3 damage that would be dealt to any target this turn" activated after blocks to
+          // save our blocker shielded its controller): the AI's pilot names the creature of ours the shield is for (chooseShieldTarget), else us
+          else if (what === 'any' && g.pilot.chooseShieldTarget) { const o = g.pilot.chooseShieldTarget(g, ctx); p = o && o.zone === 'battlefield' ? { obj: o } : { self: true }; }
           else p = { self: true };
           if (ctx.announcing) { (ctx.pvPick = ctx.pvPick || new Map()).set(e, p || null); if (p && p.obj) notePick(p.obj, ctx); return false; }
         }
@@ -17855,7 +17861,7 @@ const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('.
   : a.startsWith('pow>=') ? h.chars(o).power >= +a.slice(5) : a.startsWith('kw:') ? h.chars(o).keywords.has(a.slice(3))
   : a === 'attacking' ? !!o.attacking : a === 'blocking' ? h.blockingNow(o) : a === 'in_combat' ? !!o.attacking || h.blockingNow(o) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
   : a === 'legendary' ? !!o.def.isLegendary : a === 'multicolored' ? require('./table').colourNow(o).length > 1
-  : a === 'unblocked' ? !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'blocked' ? !!(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : h.chars(o).types.has(a)));
+  : a === 'unblocked' ? !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'blocked' ? !!(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'creature' ? h.isCreature(o) : (h.chars(o).types || (o.def && o.def.types) || new Set()).has(a)));   // (a1018 g32, Jhoira's Toolbox: "Regenerate target artifact creature": chars() carries no type set)
 // A fog filed under another op ("Prevent all combat damage that would be dealt this turn [by non-Spider creatures]"): the
 // same reader, the same shield.
 function fogLine(e) {

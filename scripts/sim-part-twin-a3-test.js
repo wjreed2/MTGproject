@@ -2137,5 +2137,123 @@ row('Sundering Titan', () => {
   check('their Island, Forest, Swamp and Plains and our only Mountain destroyed, our Plains kept, no gap', !H.bf('op').length && !H.bf('op2').length && H.bf('me').includes('Plains') && !H.bf('me').includes('Mountain') && !H.skips().length, [log, H.bf('me'), H.skips()]);
 });
 
+console.log('"Once each turn, you may pay {0} rather than pay the mana cost for a spell … with mana value X or less": costing a card asks the pilot of the rest of the hand once, not of every ordering of it (a994 game 3: As Foretold beside a full hand, the game never finished)');
+row('As Foretold', () => {
+  const H = table(['As Foretold', 'Divination', 'Think Twice', 'Preordain', 'Opt', 'Impulse', 'Brainstorm', 'Dissolve', 'Island x12'], ['Plains x8'], ['Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Island', 4); const af = H.put('me:As Foretold'); af.counters = Object.assign(af.counters || {}, { time: 3 });
+  const hand = ['Divination', 'Think Twice', 'Preordain', 'Opt', 'Impulse', 'Brainstorm', 'Dissolve'].map(n => H.put('me:' + n, 'hand'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  let asks = 0; const wc = g.pilot.wouldCast; g.pilot.wouldCast = function (...a) { asks++; return wc.apply(this, a); };
+  g.table.active = g; g.phase = 'main1';
+  const t0 = Date.now(); const c = g.spellCost(hand[0]); const ms = Date.now() - t0;
+  check('Divination costed with a bounded number of asks, quickly', asks < 200 && ms < 5000, [asks, ms]);
+  check('the largest castable spell still costs {0} under As Foretold', c && c.generic === 0 && !(c.pips || []).length, c);
+});
+
+console.log('"Return up to two target creature cards from your graveyard to your hand. You gain 2 life." with no creature card there: the 2 life alone is not worth the card, the Treasure or the ritual (a994 game 30: Pull from the Grave cast off a Treasure and Dark Ritual)');
+row('Pull from the Grave', () => {
+  for (const gy of [false, true]) {
+    const { H, log } = turn(['Pull from the Grave', 'Dark Ritual', 'Prosperous Innkeeper', 'Forest x12'], null, (H, g) => {
+      H.put('me:Forest'); H.put('me:Forest'); H.put('me:Pull from the Grave', 'hand'); H.put('me:Dark Ritual', 'hand');
+      g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+      if (gy) H.put('me:Prosperous Innkeeper', 'graveyard');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Pull from the Grave/.test(s));
+    if (!gy) check('no creature card in our graveyard: Pull from the Grave, the Treasure and Dark Ritual kept', !cast && !log.some(s => /sacrifice Treasure|cast Dark Ritual/.test(s)), log);
+    else check('Prosperous Innkeeper in our graveyard: Pull from the Grave cast, the Innkeeper back in hand', cast && H.G('me').you.hand.some(o => o.def.name === 'Prosperous Innkeeper'), log);
+  }
+});
+
+console.log('"You may cast target instant or sorcery card from your graveyard" offering a ritual: cast only with something to spend its mana on (a1004 game 30: Emet-Selch of the Third Seat cast Dark Ritual in another player\'s draw step, the mana lost, the card exiled)');
+row('Emet-Selch of the Third Seat', () => {
+  for (const ours of [false, true]) {
+    const H = table(['Emet-Selch of the Third Seat', 'Dark Ritual', 'Hill Giant', 'Swamp x10', 'Mountain x3']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Swamp'); H.put('me:Mountain'); H.put('me:Emet-Selch of the Third Seat'); const dr = H.put('me:Dark Ritual', 'graveyard');
+    if (ours) H.put('me:Hill Giant', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    if (!ours) H.turn('op', { main1: () => { H.G('op').loseLife(1); H.settle(); } });
+    else H.turn('me', { main1: () => { H.G('op').loseLife(1); H.settle(); real.mainPhase(g); } });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    if (!ours) check('another player\'s turn: Dark Ritual not cast, still in our graveyard', !log.some(s => /cast Dark Ritual/.test(s)) && dr.zone === 'graveyard', log);
+    else check('our main phase with Hill Giant in hand: Dark Ritual cast, then Hill Giant', log.some(s => /cast Dark Ritual/.test(s)) && log.some(s => /cast Hill Giant/.test(s)), log);
+  }
+});
+
+console.log('Answering an opponent\'s trigger with a sacrifice outlet: only its kill steps are asked of our creatures (a1016 game 31: Trostani Discordant\'s "each player gains control of all creatures they own" recorded a filter gap)');
+row('Trostani Discordant', () => {
+  const H = table(['Viscera Seer', 'Grizzly Bears', 'Swamp x10'], ['Trostani Discordant', 'Plains x20']); const g = H.G('me');
+  H.put('me:Viscera Seer'); H.put('me:Grizzly Bears'); H.put('op:Trostani Discordant');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('op', { main1: () => {}, main2: () => {} });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('its end step trigger resolves with no gap, our creatures kept', log.some(s => /Trostani Discordant triggers \(end_step\)/.test(s)) && !H.skips().length && H.bf('me').includes('Grizzly Bears'), [log, H.skips()]);
+});
+
+console.log('"Regenerate target artifact creature": the artifact word checked on the card\'s types, no crash (a1018 game 32: Jhoira\'s Toolbox blocked, its regeneration crashed the game)');
+row("Jhoira's Toolbox", () => {
+  const H = table(["Jhoira's Toolbox", 'Ornithopter', 'Grizzly Bears', 'Swamp x10']); const g = H.G('me');
+  H.put('me:Swamp'); H.put('me:Swamp'); H.put("me:Jhoira's Toolbox"); H.put('me:Ornithopter'); H.put('me:Grizzly Bears');
+  let err = null; try { H.activate("me:Jhoira's Toolbox", 0); } catch (e) { err = e.message; }
+  const log = H.log(/Toolbox|regenerat/i, 6);
+  check('activated with no crash: a regeneration shield on an artifact creature, not the Bears', !err && log.some(s => /regeneration shield on (?:Jhoira's Toolbox|Ornithopter)/.test(s)) && !log.some(s => /Grizzly Bears/.test(s)) && !H.skips().length, [err, log, H.skips()]);
+});
+
+console.log('"Whenever you cast a spell during combat, …" is no payoff for a ritual cast in a main phase (a415 game 16: Pyretic Ritual cast beside Zuko, Firebending Master with nothing to buy)');
+row('Zuko, Firebending Master', () => {
+  const { log } = turn(['Pyretic Ritual', 'Zuko, Firebending Master', 'Reckless Blaze', 'Mountain x10', 'Swamp x3'], null, (H, g) => {
+    H.put('me:Mountain'); H.put('me:Mountain'); H.put('me:Zuko, Firebending Master'); H.put('me:Pyretic Ritual', 'hand'); H.put('me:Swamp', 'hand'); H.put('me:Reckless Blaze', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('Pyretic Ritual kept in the main phase', !log.some(s => /cast Pyretic Ritual/.test(s)), log);
+});
+
+console.log('"Exile all attacking creatures target player controls": aimed at the player whose creatures attack, the player words no filter gap (a1026 game 32: Settle the Wreckage)');
+row('Settle the Wreckage', () => {
+  const H = table(['Settle the Wreckage', 'Plains x10'], ['Hill Giant', 'Grizzly Bears', 'Plains x20'], ['Serra Angel', 'Plains x8']);
+  H.put('op:Hill Giant'); H.put('op:Grizzly Bears'); H.put('op2:Serra Angel').attacking = true;
+  H.cast('me:Settle the Wreckage', { keepTurn: true });
+  check('op2\'s attacking Serra Angel exiled, op\'s creatures kept, no gap', !H.bf('op2').includes('Serra Angel') && H.bf('op').includes('Hill Giant') && !H.skips().length, [H.log(/Settle|exile|search/, 5), H.skips()]);
+});
+
+console.log('"Add seven {R}. You can cast only one more spell this turn." is a ritual: not cast with nothing to buy (a1030 game 7: Irencrag Feat cast off a Treasure with an empty hand)');
+row('Irencrag Feat', () => {
+  for (const buy of [false, true]) {
+    const { log } = turn(['Irencrag Feat', 'Shivan Dragon', 'Mountain x12'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Irencrag Feat', 'hand'); if (buy) H.put('me:Shivan Dragon', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    if (!buy) check('nothing else in hand: Irencrag Feat kept', !log.some(s => /cast Irencrag Feat/.test(s)), log);
+    else check('Shivan Dragon in hand: Irencrag Feat cast, then Shivan Dragon', log.some(s => /cast Irencrag Feat/.test(s)) && log.some(s => /cast Shivan Dragon/.test(s)), log);
+  }
+});
+
+console.log('A ritual is not cast for another ritual (a1034 game 21: Dark Ritual cast on turn 1 with Cabal Ritual, Manglehorn and Cyclonic Rift in hand, nothing cast)');
+row('Dark Ritual for Cabal Ritual', () => {
+  const { log } = turn(['Dark Ritual', 'Cabal Ritual', 'Manglehorn', 'Cyclonic Rift', 'Swamp x12'], null, (H, g) => {
+    for (const n of ['Dark Ritual', 'Cabal Ritual', 'Manglehorn', 'Cyclonic Rift', 'Swamp']) H.put('me:' + n, 'hand');
+    g.you.library.filter(o => o.def.name !== 'Swamp').forEach(o => g.move(o, 'exile'));
+  });
+  check('Swamp played, no ritual cast', log.some(s => /play Swamp/.test(s)) && !log.some(s => /cast (?:Dark|Cabal) Ritual/.test(s)), log);
+});
+
+console.log('"Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand": costing a card asks the pilot of the hand once, not of every ordering of it (a1040 game 30: Darksteel Monolith beside a hand of artifacts, the game never finished)');
+row('Darksteel Monolith', () => {
+  const H = table(['Darksteel Monolith', "Kozilek's Command", 'It That Heralds the End', 'Heroic Intervention', 'Wastes x12'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Wastes', 5); H.put('me:Darksteel Monolith'); H.put('me:It That Heralds the End'); H.put('op:Grizzly Bears');
+  const kc = H.put("me:Kozilek's Command", 'hand'); H.put('me:Heroic Intervention', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  let calls = 0, depth = 0, deep = 0; const mp = g.monolithPick; g.monolithPick = function (...a) { calls++; depth++; deep = Math.max(deep, depth); try { return mp.apply(this, a); } finally { depth--; } };
+  g.table.active = g; g.phase = 'main1';
+  const t0 = Date.now(); g.spellCost(kc); const ms = Date.now() - t0;
+  check("Kozilek's Command costed with no nested re-ask of the pilot, quickly", deep <= 2 && ms < 5000, [calls, deep, ms]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

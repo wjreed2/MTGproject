@@ -3986,5 +3986,18 @@ row('"looks at the top card of that opponent\'s library and exiles it" exiles fr
   check('op\'s library down by the hits, ours by the draw only', hits > 0 && op.you.library.length === 60 - hits && g.you.library.length === 59, [hits, op.you.library.length, g.you.library.length]);
 });
 
+console.log('A filter bound to "that creature\'s power" reads the trigger\'s creature as it last existed, not the source (mix932 g14: Minn, Wily Illusionist put nothing from hand as its 3/3 Illusions died)');
+row('a dies trigger that puts a permanent with mana value up to that creature\'s power: Minn, Wily Illusionist and a dying Jace\'s Projection', () => {
+  for (const [name, ctr, want] of [['Sky Diamond', 0, 'battlefield'], ['Chromatic Lantern', 0, 'hand'], ['Chromatic Lantern', 1, 'battlefield']]) {
+    const H = table(['Minn, Wily Illusionist', name, "Jace's Projection", 'Island x8'], ['Murder', 'Swamp x8']); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Minn, Wily Illusionist'); const jp = H.put("me:Jace's Projection"); if (ctr) jp.counters = { '+1/+1': ctr };
+    const c = g.you.library.find(o => o.def.name === name); g.move(c, 'hand');
+    H.cast('op:Murder', { aim: "me:Jace's Projection" });
+    check(`${name} (MV ${c.def.mv}) after a ${2 + ctr}-power Illusion dies: ${want}`, c.zone === want && jp.zone === 'graveyard', [c.zone, jp.zone]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
