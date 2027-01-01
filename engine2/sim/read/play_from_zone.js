@@ -1701,7 +1701,10 @@ function readCore(e, a, def, nested) {
   if (isStatic && !own && /you may play lands from your graveyard\.?$/.test(at)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard' }; return rd; }
   // no words of its own: the ability's sentence that gives the permission (a granted ability's text keeps its quotes)
   const clause = !own && !isStatic ? ((/(?:^|[."]\s*|^[^:."]*:\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1]
-    || (/^[^:."]*:\s*(cast any number of [^."]* from your graveyard without paying their mana costs)\.?$/.exec(at) || [])[1] || '') : '';   // (T326: "−7: Cast any number of red instant and/or sorcery cards from your graveyard …", Chandra Ablaze)   // (T130: or after the ability's cost, "−3: you may cast …")
+    || (/^[^:."]*:\s*(cast any number of [^."]* from your graveyard without paying their mana costs)\.?$/.exec(at) || [])[1]
+    // (a417 game 52: Ghalta, Stampede Tyrant's "When Ghalta enters, put any number of creature cards from your hand onto the
+    // battlefield.", read as one card: the words after the trigger's comma)
+    || (e.zone_from === 'hand' && e.zone_to === 'battlefield' ? (/^(?:when|whenever)[^,."]*,\s*(put (?:any number of|up to (?:two|three|four|five|\d+)) [^."]*? from your hand onto the battlefield[^."]*)\.?$/.exec(at) || [])[1] : '') || '') : '';   // (T326: "−7: Cast any number of red instant and/or sorcery cards from your graveyard …", Chandra Ablaze)   // (T130: or after the ability's cost, "−3: you may cast …")
   if (clause) rd.words = clause;
   classify(e, rd, own || (isStatic ? at : clause), at, def, a);
   // "Choose an exiled card …. You may play it this turn without paying its mana cost." (Dauthi Voidwalker): the choice is this

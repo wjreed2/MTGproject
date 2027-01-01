@@ -2559,5 +2559,14 @@ row('Abundance', () => {
   check('a land to hand, not "none of that kind"', g.you.hand.length === h0 + 1 && !H.log(/none of that kind/, 9).length, [H.log(/Abundance/, 4)]);
 });
 
+console.log('"When Ghalta enters, put any number of creature cards from your hand onto the battlefield" puts more than one (a417 game 52: Ghalta, Stampede Tyrant read as one card)');
+row('Ghalta, Stampede Tyrant', () => {
+  const H = table(['Ghalta, Stampede Tyrant', 'Regal Behemoth x3', 'Forest x30']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  for (let i = 0; i < 3; i++) H.put('me:Regal Behemoth', 'hand');
+  H.put('me:Ghalta, Stampede Tyrant'); H.settle();
+  check('all three Behemoths put in', H.bf('me').filter(x => /^Regal Behemoth/.test(x)).length === 3, [H.bf('me'), H.log(/put/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
