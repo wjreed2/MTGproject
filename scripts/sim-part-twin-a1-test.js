@@ -3460,5 +3460,17 @@ row('Dance of the Dead', () => {
   }
 });
 
+console.log('Nashi\'s "If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost": the AI casts a spell exiled by its hit for life, no mana (card lock: weak-rev-theft, yuriko-ninjas never reached it)');
+row("Nashi, Moon Sage's Scion", () => {
+  const H = table(["Nashi, Moon Sage's Scion", 'Hill Giant x20'], ['Hill Giant x20'], ['Hill Giant x20']); const g = H.G('me');
+  const n = H.put("me:Nashi, Moon Sage's Scion"); n.sick = false;
+  for (const s of ['me', 'op', 'op2']) { const L = H.G(s).you.library; for (const o of L.filter(x => x.def.isLand)) H.G(s).move(o, 'exile'); }
+  const life0 = g.you.life, n0 = H.log(/./, 99999).length;
+  H.turn('me', { attack: [["me:Nashi, Moon Sage's Scion", 'op']] });
+  const log = H.log(/./, 99999).slice(n0), giants = H.bf('me').filter(x => x === 'Hill Giant').length;
+  check('no land anywhere: an exiled Hill Giant is cast for 4 life and resolves', giants >= 1 && (life0 - g.you.life) === 4 * giants && log.some(l => /pay 4 life/.test(l)), [giants, life0, g.you.life, log.filter(l => /Nashi|Hill Giant|life/.test(l)).slice(0, 8)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
