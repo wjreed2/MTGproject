@@ -547,6 +547,7 @@ function legalTarget(g, x, ctx) {
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
   if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x) && !(x.zone === 'graveyard' && (gyTargetBan(g) || landTgtBan(g, x)));   // a card in a graveyard: still there (t326: and no Ground Seal)
   if (!x || x.zone !== 'battlefield') return false;
+  if (ctx && ctx.resLegal && ctx.resLegal.get(x) === (x.moves || 0)) return true;   // legal as this resolution began (fizzles, 608.2b)
   if (ctx && ctx.flashYours && g.isForeign(x)) return false;   // e2 (Flash Photography): cast at instant speed only by targeting a permanent you control
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
   if (ctx && cardTgtBlocks(g, x, ctx.src)) return false;                           // P44d: "can't be the target of …" printed on it
@@ -1485,6 +1486,15 @@ function noTargetWords(ctx) {
   return !!words && !/\btarget/i.test(words) && ![...(ctx.picked || [])].some(([e]) => isTargeted(e));
 }
 function fizzles(g, ctx) {
+  // (608.2b) the targets are checked once, as the spell or ability starts to resolve: one legal then stays legal for the later steps
+  // of the same resolution (ctx.resLegal, legalTarget), though an earlier step gives it hexproof, shroud or protection (t, mix898
+  // g15: Collective Resistance's "target creature gains hexproof and indestructible" on an opponent's creature gave it hexproof only)
+  if (ctx) ctx.resLegal = null;
+  const r = fizzles0(g, ctx);
+  if (!r && ctx && ctx.picked) { const m = new Map(); for (const xs of ctx.picked.values()) for (const x of xs || []) if (x && !x.kind && x.zone === 'battlefield' && legalTarget(g, x, ctx)) m.set(x, x.moves || 0); ctx.resLegal = m.size ? m : null; }
+  return r;
+}
+function fizzles0(g, ctx) {
   const objs = ctx.picked ? [...ctx.picked.values()] : [], players = (ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : []).concat(ctx.anyPick ? [...ctx.anyPick.values()].filter(p => p && (p.opp || p.self)) : []);
   if (!objs.some(xs => xs.length) && !players.length) return false;
   // house playtest A61 (Season of Gathering: "Put a +1/+1 counter on a creature you control", chosen with a shrouded creature): a

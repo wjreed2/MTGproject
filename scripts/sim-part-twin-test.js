@@ -3965,6 +3965,15 @@ row('a commander we blink until the next end step stays in exile and comes back:
     check(sp + ': the commander back on the battlefield, not in the command zone', o.zone === 'battlefield' && !g.you.command.includes(o), [o.zone, H.log(/Wall|Prince|Journey/, 8)]);
   }
 });
+// t (mix898 g15: Collective Resistance's "Target creature gains hexproof and indestructible until end of turn" at an opponent's
+// Clackbridge Troll gave it hexproof only: the second step checked the target again and found it hexproof): the targets are checked
+// once as the spell starts to resolve (608.2b); one legal then stays legal for the rest of that resolution
+row('a target legal as the spell resolves stays legal for its later steps: Collective Resistance gives an opponent\'s Clackbridge Troll hexproof and indestructible', () => {
+  const H = table(['Collective Resistance', 'Forest x8'], ['Clackbridge Troll', 'Swamp x8']); const g = H.G('me'), op = H.G('op');
+  const tr = H.put('op:Clackbridge Troll');
+  H.cast('me:Collective Resistance', { modes: [2], aim: tr, pool: ['G', 'C', 'C', 'C'] });
+  check('hexproof and indestructible', op.hasKw(tr, 'hexproof') && op.hasKw(tr, 'indestructible'), [op.hasKw(tr, 'hexproof'), op.hasKw(tr, 'indestructible'), H.log(/Collective|gains|Troll/, 6)]);
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
