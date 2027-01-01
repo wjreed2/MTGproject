@@ -2437,5 +2437,14 @@ row('Blood Artist', () => {
   check('one drain takes op, the other op2; no fizzle', H.G('op').eliminated && H.G('op2').you.life === l2 - 1 && !H.log(/fizzles/, 5).length, [H.G('op').you.life, !!H.G('op').eliminated, l2, H.G('op2').you.life, H.log(/Blood Artist|fizzle|life|dies/, 8)]);
 });
 
+console.log('Chief Magistrate of Mercadia\'s upkeep: "Then if you\'re the monarch, for each creature token you control, create a token that\'s a copy of it" is read (a1482 game 7: gap "repeat_for_each: then if you\'re the monarch, …")');
+row('Chief Magistrate of Mercadia', () => {
+  const H = table(['Chief Magistrate of Mercadia', 'Plains x12']); const g = H.G('me');
+  H.put('me:Chief Magistrate of Mercadia'); H.settle(); g.you.monarch = true;
+  const toks = () => g.bf.filter(o => o.isToken && /Goblin/.test(o.def.name)).length;
+  H.turn('me', {});
+  check('no gap; two Goblins (one made, one copied)', !H.skips().some(s => /repeat_for_each/.test(s)) && toks() === 2, [H.skips(), toks(), H.log(/Magistrate|Goblin|copy/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
