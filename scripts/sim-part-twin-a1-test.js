@@ -3728,5 +3728,16 @@ row('Myriad Construct', () => {
   }
 });
 
+console.log('A one-target burn spell with every player out of reach takes a creature it kills (a2117 game 13: Lightning Bolt, the opponents behind Leyline of Sanctity, at a 4/4 Valeria Richards, Precocious beside an Axebane Guardian 0/3)');
+row('Lightning Bolt', () => {
+  const { H, log } = turn(['Lightning Bolt', 'Mountain x20', 'Hill Giant x10'], ['Valeria Richards, Precocious', 'Axebane Guardian', 'Leyline of Sanctity', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('me:Lightning Bolt', 'hand');
+    const v = H.put('op:Valeria Richards, Precocious'); v.counters = Object.assign({}, v.counters, { '+1/+1': 1 }); H.put('op:Axebane Guardian'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity'); H.G('op').you.life = 3;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }, ['Leyline of Sanctity', 'Plains x8']);
+  const cast = log.some(s => /cast Lightning Bolt/.test(s));
+  check('not at the 4/4: Axebane Guardian dies, or the Bolt is held', cast ? !H.bf('op').includes('Axebane Guardian') : true, log.filter(s => /Bolt|targeting|damage/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

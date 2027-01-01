@@ -10288,7 +10288,11 @@ function makePilot(options) {
         const lives = o => { const h = h0(o); try { return h.isCreature(o) ? (h.hasKw(o, 'indestructible') || h.chars(o).toughness - (o.damage || 0) > amt) : !((o.counters || {}).loyalty > 0 || (o.counters || {}).defense > 0) || ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) > amt; } catch (_) { return false; } };
         const rank = p => !p.obj ? 0 : h0(p.obj) !== g ? 0 : lives(p.obj) ? 1 : 2;
         const worth = p => (p.obj && h0(p.obj) === g ? (p.obj.def.isLand ? 4 : threat(g, p.obj)) : 0);
-        const fill = cs0.filter(p => !p.self).map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || (rank(a.p) ? worth(a.p) - worth(b.p) : 0) || a.i - b.i).map(x => x.p);
+        // (a2117 game 13: Lightning Bolt, both opponents behind Leyline of Sanctity, at Valeria Richards, Precocious 4/4 beside an Axebane
+        // Guardian 0/3): among the others' creatures, one a single target's fixed amount (spec.one) kills first
+        const one = !spec.divided && spec.n === 1 && +spec.one > 0 ? +spec.one : 0;
+        const kills = p => { if (!one || !p.obj || h0(p.obj) === g) return 0; const h = h0(p.obj); try { return h.isCreature(p.obj) && !h.hasKw(p.obj, 'indestructible') && h.chars(p.obj).toughness - (p.obj.damage || 0) <= one ? 0 : 1; } catch (_) { return 1; } };
+        const fill = cs0.filter(p => !p.self).map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || (rank(a.p) ? worth(a.p) - worth(b.p) : kills(a.p) - kills(b.p)) || a.i - b.i).map(x => x.p);
         for (const p of fill) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p); }
       return out.slice(0, spec.n);
     },
