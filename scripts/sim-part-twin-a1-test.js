@@ -2553,6 +2553,18 @@ row('Pact of Negation', () => {
     check(`${land ? 'an Island too: payable' : 'four mana from five permanents: unpayable'}`, pactUnpayable(g, p.def) === !land, pactUnpayable(g, p.def));
   }
 });
+console.log('A return to the battlefield passes over a card whose entering draws more than our library holds (a939 game 23: Yuna, Hope of Spira\'s end step returned Eidolon of Blossoms with an empty library: decked)');
+row('Yuna, Hope of Spira', () => {
+  for (const lib of [1, 6]) {
+    const H = table(['Yuna, Hope of Spira', 'Eidolon of Blossoms', 'Plains x20']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Yuna, Hope of Spira'); H.put('me:Eidolon of Blossoms', 'graveyard');
+    g.you.library.slice(lib).forEach(o => g.move(o, 'exile'));
+    H.turn('me', {});
+    const back = H.bf('me').some(n => /Eidolon of Blossoms/.test(n));
+    check(`library ${lib} before the draw: Eidolon ${lib === 1 ? 'left in the graveyard, not decked' : 'returned'}`, lib === 1 ? !back && !g.eliminated && !g.you.lost : back, [H.bf('me'), g.you.library.length, H.log(/Yuna|Eidolon|draw/i, 8)]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

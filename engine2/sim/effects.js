@@ -22017,6 +22017,23 @@ function gyReturn(g, e, ctx) {
       const host = rd.attachHost ? ctx.src && ctx.src.attachedTo : rd.attachedTo === 'that creature' ? ctx.returnedCreature : ch.bf.find(x => ch.isCreature(x));
       if (host && host.zone === 'battlefield') { cs = cs.filter(o => !o.def.isAura || ch.pilot.wantsAttach(ch, o, host)); if (!cs.length) return []; }
     }
+    // (twin-a1 a939 game 23: Yuna, Hope of Spira's end-step "return up to one target enchantment card from your graveyard to the
+    // battlefield" took Eidolon of Blossoms back with an empty library beside Setessan Champion, "Whenever … an enchantment you control
+    // enters, … draw a card": decked): a card whose entering sets off more mandatory draws of ours (its own enters triggers, our
+    // permanents' "another … enters") than the library holds is passed over; of "up to", none
+    if (!ch.isHuman && ch === g && rd.to === 'battlefield' && (rd.control || 'you') === 'you' && g.you.library.length < 20) {
+      const drawsOf = o => { let n = 0;
+        for (const src of g.bf.concat([o])) for (const rec of (src.def && src.def.triggers) || []) { const tr = rec.a && rec.a.trigger; if (!tr || tr.event !== 'etb' || tr.controller_scope === 'opponent' || tr.condition) continue;
+          const dr = (rec.a.effects || []).reduce((z, x) => z + (x && x.op === 'draw' && !x.condition && !/\bmay\b/i.test(String(x.text || '') + ' ' + String(rec.a.text || '')) && (!x.target || /^(?:you|controller)$/.test(String(x.target.who || ''))) && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
+          if (!dr) continue; const sub = tr.subject || {};
+          if (src === o) { if (sub.or_self || !Object.keys(sub).length) n += dr; else { let ok = false; try { ok = F.matches(g, Object.assign({}, sub, { or_self: null, controller: null }), o, src) !== false; } catch (_) { ok = false; } if (ok) n += dr; } continue; }
+          if (sub.or_self && !(sub.types || []).length && !(sub.sub || []).length) continue;
+          if (!Object.keys(sub).filter(x => x !== 'or_self').length) continue;
+          let ok = false; try { ok = F.matches(g, Object.assign({}, sub, { or_self: null, controller: null }), o, src) !== false; } catch (_) { ok = false; } if (ok) n += dr; }
+        return n * ((g.rules && g.rules().drawMult) || 1); };
+      const safe = cs.filter(o => drawsOf(o) <= g.you.library.length);
+      if (safe.length < cs.length) { const opt = !!(rd.upTo || rd.any); if (safe.length >= k || (opt && safe.length)) cs = safe; else if (opt) return []; }
+    }
     const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, Math.min(k, cs.length), where) : ch.pilot.chooseCards(ch, cs, Math.min(k, cs.length), where);
     // T245 rd.min ("one, two, or three target ..."): at least that many when there are (read/reanimate.js)
     if (rd.min && (up || []).length < Math.min(rd.min, cs.length)) return (up || []).concat(ch.pilot.chooseCards(ch, cs.filter(o => !(up || []).includes(o)), Math.min(rd.min, cs.length) - (up || []).length, where));
