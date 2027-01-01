@@ -2550,5 +2550,14 @@ row('Sokka, Bold Boomeranger', () => {
   check('a handful of picks, not hundreds', n <= 10, n);
 });
 
+console.log('Abundance\'s "choose land or nonland" takes the kind the library still has (a2106 game 29: nonland chosen 46 times with only lands left, nothing to hand each time)');
+row('Abundance', () => {
+  const H = table(['Abundance', 'Forest x20', 'Grizzly Bears x3']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 6); H.put('me:Abundance');
+  g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  const h0 = g.you.hand.length; g.draw(1); H.settle();
+  check('a land to hand, not "none of that kind"', g.you.hand.length === h0 + 1 && !H.log(/none of that kind/, 9).length, [H.log(/Abundance/, 4)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -9669,7 +9669,11 @@ function makePilot(options) {
     // T190 (Abundance): instead of a draw, 'land' or 'nonland' (or null: draw). A land while short of them, else a nonland.
     // T190 (Eladamri, Korvecdal): the biggest creature card in hand, else null (the top card, unseen)
     chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
-    chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
+    chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; const want = lands + inHand < 5 ? 'land' : 'nonland';
+      // (a2106 game 29: Abundance, nonland chosen 46 times with only lands left in the library, each revealing them all for nothing):
+      // a kind the library (what is left of our own deck, known to us) has none of is not chosen
+      const has = k => g.you.library.some(o => !!o.def.isLand === (k === 'land'));
+      return has(want) ? want : want === 'land' ? 'nonland' : 'land'; },
     chooseOptional(g, ctx, may, e) {
       // (mix1000 g002: Knight of the White Orchid's "you may search your library for a Plains card, put it onto the battlefield", asked
       // as the list runs) an optional search of ours that declineSearch turns down
