@@ -7628,7 +7628,9 @@ function makePilot(options) {
         let pend = 0; const aimed = new Set();
         if (lossStat && T && Array.isArray(T.stack)) for (const it of T.stack) { if (!it || it.g !== g || !it.obj || !it.obj.def || it.obj === sp || !it.ctx || !it.ctx.picked || selfLossStat(it.obj.def) !== lossStat) continue;
           for (const v of it.ctx.picked.values()) for (const x of [].concat(v || [])) if (x && x.def && x.zone === 'graveyard' && !aimed.has(x)) { aimed.add(x); pend += Math.max(0, +statOf(x, lossStat) || 0); } }
-        if (lossStat && cands.some(o => o && o.def && o.zone === 'graveyard')) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def) || (aimed.has(o) ? pend : pend + statOf(o, lossStat)) + at < g.you.life); } }
+        // (a1063 g40, Reanimate at -9 life under an opponent's Abyssal Persecutor, every card passed over and nothing taken): not while a
+        // loss of life can't matter (lossMoot)
+        if (lossStat && !lossMoot(g) && cands.some(o => o && o.def && o.zone === 'graveyard')) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def) || (aimed.has(o) ? pend : pend + statOf(o, lossStat)) + at < g.you.life); } }
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) + (fix ? 20 * fix(o) : 0) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
@@ -10366,7 +10368,7 @@ function makePilot(options) {
       // house33 mix46 (Devour in Shadow at 2 life: "Destroy target creature. … You lose life equal to that creature's toughness", aimed
       // at a 4-toughness commander): a target whose stat that loss counts would take our life to 0 is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
-        if (lossStat) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) + wardLife(g, o) + at < g.you.life); } }
+        if (lossStat && !lossMoot(g)) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) + wardLife(g, o) + at < g.you.life); } }
       // mix137: a target whose controller's gain from the spell comes back to us as a loss as large as our life is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), gk = sp && sp.def ? giftStat(sp.def) : null;
         if (gk) cands = cands.filter(o => !(o && o.def && !o.kind) || !giftKills(g, o, gk)); }

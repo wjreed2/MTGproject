@@ -2957,6 +2957,15 @@ row('Duress', () => {
   }
 });
 
+console.log('A loss equal to the card\'s stat is not weighed while a loss can\'t matter (a1063 g40: Reanimate at -9 life under an opponent\'s Abyssal Persecutor took nothing)');
+row('Reanimate', () => {
+  const { g, log } = turn(['Reanimate', 'Craw Wurm x30'], ['Abyssal Persecutor', 'Plains x8'], (H, g) => {
+    H.put('op:Abyssal Persecutor'); puts(H, 'me', 'Swamp', 1); H.put('me:Craw Wurm', 'graveyard'); H.put('me:Reanimate', 'hand'); g.you.life = -5;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at -5 life beside an opponent\'s Abyssal Persecutor: Reanimate returns the Craw Wurm', g.bf.some(o => o.def.name === 'Craw Wurm'), log.filter(x => /cast|Reanimate|battlefield/.test(x)));
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
