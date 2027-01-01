@@ -2151,5 +2151,20 @@ row('As Foretold', () => {
   check('the largest castable spell still costs {0} under As Foretold', c && c.generic === 0 && !(c.pips || []).length, c);
 });
 
+console.log('"Return up to two target creature cards from your graveyard to your hand. You gain 2 life." with no creature card there: the 2 life alone is not worth the card, the Treasure or the ritual (a994 game 30: Pull from the Grave cast off a Treasure and Dark Ritual)');
+row('Pull from the Grave', () => {
+  for (const gy of [false, true]) {
+    const { H, log } = turn(['Pull from the Grave', 'Dark Ritual', 'Prosperous Innkeeper', 'Forest x12'], null, (H, g) => {
+      H.put('me:Forest'); H.put('me:Forest'); H.put('me:Pull from the Grave', 'hand'); H.put('me:Dark Ritual', 'hand');
+      g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+      if (gy) H.put('me:Prosperous Innkeeper', 'graveyard');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Pull from the Grave/.test(s));
+    if (!gy) check('no creature card in our graveyard: Pull from the Grave, the Treasure and Dark Ritual kept', !cast && !log.some(s => /sacrifice Treasure|cast Dark Ritual/.test(s)), log);
+    else check('Prosperous Innkeeper in our graveyard: Pull from the Grave cast, the Innkeeper back in hand', cast && H.G('me').you.hand.some(o => o.def.name === 'Prosperous Innkeeper'), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

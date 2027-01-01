@@ -2147,6 +2147,12 @@ function makePilot(options) {
     if (e.op === 'prevent_damage' && e.duration === 'eot' && e.target && e.target.who === 'you' && /\ba source of your choice would deal damage to you this turn\b/i.test(String(e.text || '')) && g.table && g.table.active === g
       && !(g.table.stack || []).some(it => it && it.g && it.g !== g)) return true;
     if (prevDead && e.op === 'gain_life' && e.n && /\bdamage prevented this way\b/i.test(String(e.n.formula || ''))) return true;
+    // (a994 game 30: Pull from the Grave, "Return up to two target creature cards from your graveyard to your hand. You gain 2 life.",
+    // cast with a Treasure and Dark Ritual with no creature card in our graveyard): a small fixed life rider left after the spell's
+    // dead body does nothing worth the card at a healthy life total, with nothing of ours that triggers on gaining life
+    if (prevDead && e.op === 'gain_life' && !e.condition && e.n && e.n.kind === 'fixed' && +e.n.value > 0 && +e.n.value <= 3 && e.target && e.target.who === 'you' && !e.target.object
+      && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && g.you && g.you.life > 15
+      && !g.bf.some(o => (o.home || g) === g && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'lifegain'))) return true;
     if (e.op === 'lose_game' && (!e.target || e.target.who === 'you')) return true;   // (a pact's price, flattened out of its upkeep branch: nothing it does for us)   // (its life: the damage the step before prevents)
     // tw r22 game 50 (Disrupt Decorum, "Goad all creatures you don't control", cast with no opposing creature): a goad of every
     // creature of others with none there does nothing
