@@ -4321,6 +4321,15 @@ function makePilot(options) {
           const sb = t.subject || {}, you = youW(sb.text) || !!(t.condition && youW(t.condition.text)); if (sb.or_self || (t.condition && !you)) continue;
           if (you && h === g) continue;
           let k = 0; for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && !optional(r, e) && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') k += +e.n.value || 0;
+          // (twin-a1 a945 game 50 l722: Doctor Doom at 3 life attacking the last opponent, Scriv, the Obligator, with its Contract tokens
+          // attached, "Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents.
+          // Otherwise, its controller loses 2 life": out): the "otherwise" loss is the attack's at the token's controller
+          if (h !== g) { const es = r.a.effects || []; let ow = 0;
+            for (let i = 1; i < es.length; i++) { const e = es[i], p0 = es[i - 1];
+              if (!(e && e.op === 'branch' && e.condition && /^otherwise$/i.test(String(e.condition.text || '').trim()) && p0 && p0.op === 'branch' && p0.condition && /^if it'?s attacking one of your opponents$/i.test(String(p0.condition.text || '').trim()))) continue;
+              for (const x of e.sub || []) if (x && (x.op === 'lose_life' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'controller') ow += +x.n.value || 0; }
+            if (ow) { let fit = false; const s0 = g.skip; g.skip = () => {}; try { fit = F.matches(h, Object.assign({}, sb, { controller: null }), a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
+              if (fit) byDef.set(h, (byDef.get(h) || 0) + ow); } }
           if (!k) continue;
           if (you) { byDef.set(h, (byDef.get(h) || 0) + k); continue; }
           let fit = false; const s0 = g.skip; g.skip = () => {}; try { fit = F.matches(h, Object.assign({}, sb, { controller: null }), a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }

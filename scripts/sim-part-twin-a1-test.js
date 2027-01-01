@@ -2565,6 +2565,17 @@ row('Yuna, Hope of Spira', () => {
     check(`library ${lib} before the draw: Eidolon ${lib === 1 ? 'left in the graveyard, not decked' : 'returned'}`, lib === 1 ? !back && !g.eliminated && !g.you.lost : back, [H.bf('me'), g.you.library.length, H.log(/Yuna|Eidolon|draw/i, 8)]);
   }
 });
+console.log('An opponent\'s Contract, "Whenever enchanted creature attacks, it gets +2/+0 … if it\'s attacking one of your opponents. Otherwise, its controller loses 2 life", costs the attack at its controller (a945 game 50 l722: Doctor Doom at 3 life attacked the last opponent, Scriv, the Obligator, through its Contracts: out)');
+row('Scriv, the Obligator', () => {
+  for (const alone of [true, false]) {
+    const { H, g } = turn(['Hill Giant', 'Mountain x20'], ['Scriv, the Obligator', 'Plains x8'], (H, g) => {
+      H.put('me:Hill Giant'); H.put('op:Scriv, the Obligator'); g.you.life = 2;
+      if (alone) { H.G('op2').you.life = 0; H.settle(); }
+    });
+    const hit = H.log(/attack with Hill Giant/, 9).length > 0;
+    check(`${alone ? 'Scriv\'s player the last opponent: Hill Giant stays home' : 'another opponent: the attack costs nothing'}, alive at 2`, g.you.life === 2 && !g.eliminated && (alone ? !hit : true), [alone, hit, g.you.life, H.log(/attack|Contract|life/i, 8)]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
