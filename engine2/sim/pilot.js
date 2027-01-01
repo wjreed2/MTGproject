@@ -6772,13 +6772,16 @@ function makePilot(options) {
     if (!all.length || !opps.length) return [];
     const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && p.game.blockReady(o))]));
     const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
+    // tw a1390 game 23 (a board of Kobold tokens and a dozen attackers: each of Akroma, Angel of Fury's {R} pumps weighed the attack
+    // again, ~4 s each, and the game never ended): whether b may block a is asked once per plan (nothing on the board changes in it)
+    const cbMemo = new Map(), canBl = (h, b, a) => { let m = cbMemo.get(b); if (!m) { m = new Map(); cbMemo.set(b, m); } let v = m.get(a); if (v === undefined) { v = !!T.canBlock(h, b, g, a); m.set(a, v); } return v; };
     let budget = g.available();
     // Damage that reaches p if these attack and p blocks as well as it can (each blocker stops the biggest attacker it may block).
     const through = (p, atts) => {
       const bl = blockersOf.get(p).slice(); let n = 0, cmd = 0;
       for (const a of atts) {
         const A = g.chars(a), need = A.keywords.has('menace') ? 2 : 1;
-        const can = bl.filter(b => T.canBlock(p.game, b, g, a));
+        const can = bl.filter(b => canBl(p.game, b, a));
         if (can.length >= need) {
           can.sort((x, y) => p.game.chars(y).toughness - p.game.chars(x).toughness);
           const took = can.slice(0, need);
@@ -6823,7 +6826,7 @@ function makePilot(options) {
         if (g.mayAttackAt && !g.mayAttackAt(a, p)) continue;
         const tax = taxOf.get(p) + T.attackTaxEach(g, p.game, a);   // (T326 Nils: the attacker's own part)
         if (tax > budget || (tax && ap < 2)) continue;
-        const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
+        const bl = blockersOf.get(p).filter(b => canBl(p.game, b, a));
         // tw a32 game 32 (Karlov of the Ghost Council, 2/2, into Knight of the White Orchid, 2/2 first strike): first strike decides who
         // deals damage at all (510.4): a first-striking blocker that kills ours takes none back; ours that kills it first is never hit
         const fsOf = C => C.keywords.has('first strike') || C.keywords.has('double strike'), fsA = fsOf(A);
@@ -6863,7 +6866,7 @@ function makePilot(options) {
         }
         if (score > bestScore) { bestScore = score; best = p; }
       }
-      if (process.env.DEBUG_ATTACK === '2' && !(best && bestScore > -Infinity)) g.note(`      [home] ${a.def.name} ${ap}/${A.toughness} dork:${hasTapAbility(g, a)} cmd:${!!a.isCommander} engine:${profile(g, a.def).engine} pool:${pool.length} vs ${opps.map(p => { const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a)); return bl.length + 'bl/thr' + through(p, pool).n + '/tax' + taxOf.get(p); }).join(' ')}`);
+      if (process.env.DEBUG_ATTACK === '2' && !(best && bestScore > -Infinity)) g.note(`      [home] ${a.def.name} ${ap}/${A.toughness} dork:${hasTapAbility(g, a)} cmd:${!!a.isCommander} engine:${profile(g, a.def).engine} pool:${pool.length} vs ${opps.map(p => { const bl = blockersOf.get(p).filter(b => canBl(p.game, b, a)); return bl.length + 'bl/thr' + through(p, pool).n + '/tax' + taxOf.get(p); }).join(' ')}`);
       if (best && bestScore > -Infinity) { cand.push({ a, p: best, score: bestScore }); budget -= taxOf.get(best) + T.attackTaxEach(g, best.game, a); }
     }
     // 3. The swing back: would any one opponent who survives kill us through the blockers we leave home?
@@ -6927,7 +6930,7 @@ function makePilot(options) {
       // …and attackers headed at someone else's face, when this player has nothing that can block them and that
       // other player is not about to die: a planeswalker left alone wins the game by itself.
       const spare = ex('walker2') ? cand.filter(c => c.p !== p && !c.a.isCommander && !g.walkerPlan.has(c.a) && c.p.life > total * 2
-        && !blockersOf.get(p).some(b => T.canBlock(p.game, b, g, c.a)) && taxOf.get(p) <= taxOf.get(c.p)) : [];
+        && !blockersOf.get(p).some(b => canBl(p.game, b, c.a)) && taxOf.get(p) <= taxOf.get(c.p)) : [];
       const mine = cand.filter(c => c.p === p && !c.a.isCommander).concat(spare).sort((x, y) => (x.p === p ? 0 : 1) - (y.p === p ? 0 : 1) || dmg(x.a) - dmg(y.a));
       for (const w of walkers) {
         let need = w.counters.loyalty; const use = [];
@@ -6941,7 +6944,7 @@ function makePilot(options) {
     if (ex('battle') && g.battlesToAttack) for (const { b, p } of g.battlesToAttack().filter(x => x.b.home === g || g.bf.includes(x.b)).sort((x, y) => x.b.counters.defense - y.b.counters.defense)) {
       if (!survivors.includes(p)) continue;
       // the protector's untapped creatures may block (blocked damage is lost): it is enough only if what they cannot stop is
-      const bls = blockersOf.get(p), stoppable = c => bls.some(bl => T.canBlock(p.game, bl, g, c.a));
+      const bls = blockersOf.get(p), stoppable = c => bls.some(bl => canBl(p.game, bl, c.a));
       const free = cand.filter(c => !c.a.isCommander && !g.walkerPlan.has(c.a) && (c.p === p || c.p.life > total * 2)).sort((x, y) => (stoppable(x) ? 1 : 0) - (stoppable(y) ? 1 : 0) || dmg(x.a) - dmg(y.a));
       const through = us => { const st = us.filter(stoppable).map(c => dmg(c.a)).sort((x, y) => y - x); return us.reduce((n, c) => n + dmg(c.a), 0) - st.slice(0, bls.length).reduce((n, v) => n + v, 0); };
       const use = [];

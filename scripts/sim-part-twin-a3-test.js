@@ -2389,5 +2389,16 @@ row("Abdel Adrian, Gorion's Ward", () => {
   check('no loop', !H.log(/loop|draw/, 5).some(s => /loop/.test(s)), H.log(/loop/, 3));
 });
 
+console.log('The attack plan asks whether a blocker may block an attacker once per pair (a1390 game 23: Kobold tokens against a dozen attackers, each of Akroma, Angel of Fury\'s {R} pumps weighed the attack again for ~4 s, and the game never ended)');
+row('Akroma, Angel of Fury', () => {
+  let calls = 0;
+  const { log } = turn(['Hill Giant x10', 'Mountain x20'], ['Ornithopter x12', 'Plains x8'], (H, g) => {
+    for (let i = 0; i < 10; i++) { const o = H.put('me:Hill Giant'); o.sick = false; }
+    for (let i = 0; i < 6; i++) H.put('op:Ornithopter'); H.G('op').you.life = 20;
+    const T = g.table, cb = T.canBlock; T.canBlock = function () { calls++; return cb.apply(this, arguments); };
+  });
+  check('no more than twice the 60 blocker-attacker pairs asked', calls <= 120, [calls, log.filter(s => /attack/.test(s)).slice(0, 3)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
