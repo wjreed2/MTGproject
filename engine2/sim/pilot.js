@@ -7897,14 +7897,19 @@ function makePilot(options) {
         // whose return's own enters trigger takes all our life (the cast gate's reading) is not taken
         const killsBack = o => { if (info.op !== 'exile' || !o.def || !o.def.isPermanent || o.zone !== 'battlefield') return false;
           const q0 = g.quietSkips; g.quietSkips = true; try { return !!lethalSelfLoss(g, o); } catch (_) { return false; } finally { g.quietSkips = q0; } };
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
+        // (a1114 game 6: Abdel Adrian, Gorion's Ward, back under Necromancy, exiled Necromancy "until Abdel Adrian leaves": its "When
+        // Necromancy leaves the battlefield, that creature's controller sacrifices it" took Abdel, Necromancy returned with him, and
+        // the loop drew the game): an Aura or Equipment on the source whose leaving sacrifices the source is not taken, nor, for "any
+        // number of", made up as the one pick
+        const holdsSrc = o => info.op === 'exile' && !!info.src && o.attachedTo === info.src && /\bwhen [^.]*\bleaves the battlefield, [^.]*\bsacrifices? (?:it|that creature|the creature)\b/i.test(String(o.def.text || ''));
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) || holdsSrc(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {
           // (house C64, Emiel the Blessed on an Orc Army token: a token exiled or returned to hand is simply gone, so of our own
           // permanents a token is the last one a required blink or bounce takes)
           const cost = o => (info.op === 'bounce' && ownBounceFine(g, o, info.src) ? -20 : 0) + (info.op === 'bounce' && g.isLandObj(o) && !o.tapped ? 0.5 : 0) + (o === info.src && info.op === 'bounce' ? -5 : 0) + (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);   // (a212 game 1: ownBounceFine ahead of the source)
-          picks = cands.slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
+          picks = (info.anyNum ? cands.filter(o => !holdsSrc(o)) : cands).slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
         }
       }
       // e3e415 (Temporal Tribulation: "exile two target permanents you control"): a fixed number of targets is that many (601.2c), the

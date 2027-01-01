@@ -2377,5 +2377,17 @@ row('Perplexing Chimera', () => {
   check('the Chimera stays with op, Mana Drain stays ours', H.bf('op').includes('Perplexing Chimera') && !H.bf('me').includes('Perplexing Chimera') && H.log(/declines the exchange/, 2).length === 1, [H.bf('op'), H.bf('me'), H.log(/Chimera|Mana Drain|Divination|exchange|counter/, 8)]);
 });
 
+console.log('"Exile any number of other nonland permanents you control until ~ leaves" keeps the Aura whose leaving sacrifices ~ (a1114 game 6: Abdel Adrian, Gorion\'s Ward, returned by Necromancy, exiled Necromancy: sacrificed, returned, again, until the game was drawn)');
+row("Abdel Adrian, Gorion's Ward", () => {
+  const H = table(["Abdel Adrian, Gorion's Ward", 'Necromancy', 'Swamp x12']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const ab = H.put("me:Abdel Adrian, Gorion's Ward", 'graveyard'); const nc = H.put('me:Necromancy', 'hand');
+  g.table.active = g; g.phase = 'main1';
+  H.cast('me:Necromancy', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  check('Abdel Adrian on the battlefield under Necromancy', ab.zone === 'battlefield' && nc.zone === 'battlefield' && nc.attachedTo === ab, [ab.zone, nc.zone, H.log(/Abdel|Necromancy|draw|loop/, 10)]);
+  check('no loop', !H.log(/loop|draw/, 5).some(s => /loop/.test(s)), H.log(/loop/, 3));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
