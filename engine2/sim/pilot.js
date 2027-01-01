@@ -6290,6 +6290,11 @@ function makePilot(options) {
           if (own > 0 && own >= g.you.life) continue; }
         // (ownDeathToll: a token it makes that we must sacrifice, Kiki-Jiki's copy under an opponent's Massacre Wurm)
         if (effs.some(e => e && (e.op === 'copy_permanent' || e.op === 'create_token')) && effs.some(e => e && e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && e.target.object && e.target.object.token) && !g.lifeFrozen?.()) { const dt = ownDeathToll(g); if (dt > 0 && dt >= g.you.life) continue; }   // (branchHurt: Fires of Mount Doom at 1 life)   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
+        // (a1051 g15, Volrath, the Shapestealer: "{1}: Until your next turn, Volrath becomes a copy of target creature with a counter on it,
+        // except … it has this ability", taken again and again each turn, a copy of the Imp, of the Rats, of the Imp, every mana spent):
+        // a "this becomes a copy of target …" activation once a turn, not on a permanent that already became a copy this turn
+        if (obj.copyFx && obj.copyFx.length && effs.length && effs.every(e => e && e.op === 'copy_permanent' && /\bbecomes a copy of target\b/i.test(String(e.text || '')))) {
+          const T = g.table, tid = T && T.turnId ? T.turnId() : g.turnKey; if (obj.copyFx.some(x => x && x.tid === tid)) continue; }
         if (wardOnly(g, effs, obj, mana)) continue;   // (r: Rikku's Steal, Kelsien's ping at a warded creature, countered)
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });
       }

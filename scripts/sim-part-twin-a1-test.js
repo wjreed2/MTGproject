@@ -2892,6 +2892,17 @@ row('Immortal Coil', () => {
   }
 });
 
+console.log('A "this becomes a copy of target creature" activation is taken once a turn, not over and over (a1051 g15: Volrath, the Shapestealer copied the Imp, the Rats, the Imp … with every mana)');
+row('Volrath, the Shapestealer', () => {
+  const { g, log } = turn(['Volrath, the Shapestealer', 'Flesh-Eater Imp', 'Ichor Rats', 'Craw Wurm x30'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 6); const v = H.put('me:Volrath, the Shapestealer'); const a = H.put('me:Flesh-Eater Imp'), b = H.put('me:Ichor Rats');
+    for (const o of [a, b]) o.counters = Object.assign({}, o.counters, { '+1/+1': 1 });
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  const n = log.filter(l => /\] activate .*becomes a copy of/.test(l)).length;
+  check(`six Swamps, two creatures with counters: Volrath's copy ability taken at most once (${n})`, n <= 1, log.filter(x => /activate|copy/.test(x)));
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
