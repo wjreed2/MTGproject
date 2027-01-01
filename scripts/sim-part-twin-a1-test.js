@@ -3578,5 +3578,17 @@ row('Isolated Watchtower', () => {
   check('activated with the opponent two lands ahead: scry, no gap', !!info && H.log(/scry 1/, 9).length > 0 && !H.skips().length, [!!info, H.skips()]);
 });
 
+console.log('A ritual counting the cards in our hand does not count itself (a2107 game 33: Inner Fire cast for four with five cards in hand, its four red spent on nothing)');
+row('Inner Fire', () => {
+  for (const n of [5, 6]) {
+    const { log } = turn(['Inner Fire', 'Gilded Lotus', 'Mountain x20', 'Craw Wurm x10'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Inner Fire', 'hand'); H.put('me:Gilded Lotus', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      for (let i = 0; i < n - 3; i++) g.move(g.you.library[0], 'hand'); });
+    const fire = log.some(s => /cast Inner Fire/.test(s)), lotus = log.some(s => /cast Gilded Lotus/.test(s));
+    check(n === 5 ? 'five in hand (four red): held' : 'six in hand (five red): cast, then Gilded Lotus', n === 5 ? !fire : fire && lotus, log.filter(s => /cast/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

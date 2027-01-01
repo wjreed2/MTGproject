@@ -3274,7 +3274,10 @@ function makePilot(options) {
       const oneMore = e => e.op === 'restriction' && e.restriction_kind === 'max_one_spell';
       if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e) || e === tapFirst || oneMore(e))) {
         let made = 0; const cols = new Set(), units = []; let unitsOk = true;
-        for (const e of manaEffs) { const n = tapFirst && e === effs[1] ? tapMv : e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; if (u) units.push(...u); else unitsOk = false; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        // (a2107 game 33: Inner Fire, "Add {R} for each card in your hand.", cast for four with five cards in hand counting itself, then
+        // nothing cast with its four): the spell is on the stack as it resolves, no card of our hand
+        const selfInHand = e => !!(e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'hand' && e.n.of.controller === 'you' && !e.n.of.text && !(e.n.of.types || []).length && obj.zone === 'hand');
+        for (const e of manaEffs) { const n0 = tapFirst && e === effs[1] ? tapMv : e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text), n = Number.isFinite(n0) && selfInHand(e) ? Math.max(0, n0 - 1) : n0; const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; if (u) units.push(...u); else unitsOk = false; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
