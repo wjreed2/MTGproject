@@ -2340,5 +2340,14 @@ row("Abdel Adrian, Gorion's Ward", () => {
   check('no loop', !H.log(/loop|draw/, 5).some(s => /loop/.test(s)), H.log(/loop/, 3));
 });
 
+console.log('"1 plus the number of permanents named Food Fight you control" counts the permanents with that name (a1172 game 17: Food Fight\'s granted sacrifice ability on a Food, gap "damage amount: 1 plus the number of permanents named Food Fight you control")');
+row('Food Fight', () => {
+  const H = table(['Food Fight x2', 'Swamp x12']); const g = H.G('me'); const F = require('../engine2/sim/filter');
+  const ff = H.put('me:Food Fight'); H.put('me:Food Fight'); H.settle();
+  const q = F.quantity(g, { kind: 'variable', formula: '1 plus the number of permanents named Food Fight you control' }, { src: ff }, 0);
+  check('two Food Fights: 3', q === 3, [q, H.skips()]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
