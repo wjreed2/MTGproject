@@ -6126,6 +6126,14 @@ row("a discard of up to N cards of our choosing takes no more cards than our lif
   check('at 3 life at most one card discarded and alive; at 20 two', nd(a) <= 1 && a.g.you.life > 0 && !a.g.eliminated && nd(b) === 2, [nd(a), a.g.you.life, nd(b), a.log.filter(s => /Daretti|discard|Megrim/.test(s))]);
 });
 
+row("a sacrifice of its own source for a free play of an opponent's exiled card trades up: Dauthi Voidwalker plays the Craw Wurm with a void counter in the opponent's exile; a Savannah Lions is not worth it (n: never activated)", () => {
+  for (const [ex, want] of [['Craw Wurm', true], ['Savannah Lions', false]]) {
+    const { log, H, g } = turn(['Dauthi Voidwalker', 'Swamp x20'], [ex, 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('me:Dauthi Voidwalker').enteredTurn = -5;
+      const op = H.G('op'), c = op.you.library.find(o => o.def.name === ex) || H.put('op:' + ex); op.move(c, 'exile'); c.counters = Object.assign(c.counters || {}, { void: 1 }); });
+    const act = did(log, /^\[1\] activate Dauthi Voidwalker/);
+    check(`Dauthi Voidwalker with a void ${ex}: ${want ? 'played it' : 'held'}`, want ? act && g.bf.some(o => o.def.name === ex) : !act, log.filter(s => /activate|cast|sacrifice/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

@@ -5777,6 +5777,16 @@ function makePilot(options) {
           const back = g.you.graveyard.filter(o => quietly([g], () => F.matches(g, ff, o, obj), false)); if (!back.length) return false;
           const kv = keepValue(g, obj);
           return back.some(o => { const v = keepValue(g, o); return v - kv >= 10 || (v >= 40 && (o.def.mv || 0) >= (obj.def.mv || 0) + 2); }); })();
+        // (n, z's open item: Dauthi Voidwalker's "{T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter
+        // on it. You may play it this turn without paying its mana cost" never activated): a sacrifice of the source itself (no commander)
+        // for a free play of an opponent's exiled card of the kind it names (read/play_from_zone.js chooseExiled) trades up when the best
+        // nonland one the choice would take (effects.js: the highest mana value) costs 2 or more above the source, in our first main phase
+        const voidSac = selfSac && !obj.isCommander && g.table && g.table.active === g && g.phase === 'main1' && (() => {
+          const e = effs.find(x => x && x.op === 'play_from_zone'), ce = e && e.rd && e.rd.chooseExiled;
+          if (!ce || ce.src || !ce.counter || !effs.some(x => x && x.op === 'cost_reduction')) return false;
+          const cands = g.table.games.filter(h => h !== g && !h.eliminated).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[ce.counter] || 0) > 0));
+          const best = cands.slice().sort((x, y) => (y.def.isLand ? 0.5 : y.def.mv || 0) - (x.def.isLand ? 0.5 : x.def.mv || 0))[0];
+          return !!best && !best.def.isLand && (best.def.mv || 0) >= (obj.def.mv || 0) + 2; })();
         const cardSac = selfSac && !obj.isToken && !g.isCreature(obj) && !(obj.def.manaAbilities || []).length && effs.length > 0 && !effs.some(e => e && e.op === 'add_mana')
           && effs.every(e => e && (landToHand(e) || (CARD_OPS.has(e.op) && (e.op !== 'draw' || !e.target || e.target.who === 'you'))))
           && (effs.some(landToHand) ? !g.you.hand.some(h => h.def && h.def.isLand) && ((g.phase === 'main1' && g.you.landsPlayed < g.landPlays()) || g.phase === 'main2') : g.phase === 'main2' && effs.some(e => e.op === 'draw') && !drawLocked())
@@ -5864,7 +5874,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !voidSac) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -6105,7 +6115,7 @@ function makePilot(options) {
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
         if (mxb && v < 1) v = 1;
         if (prolif > v && v > 0) v = prolif;
-        if ((discTrade || regrowSac) && v < 2) v = 2;
+        if ((discTrade || regrowSac || voidSac) && v < 2) v = 2;
         // (s, mix800-894: Mutavault 11 games on the battlefield, Lair of the Hydra 11, Faerie Conclave 9, Restless Vinestalk 7, Mishra's
         // Factory 5, Lumbering Falls 5 and 25 more creature lands, never animated: a land made a creature until end of turn is estimated
         // as nothing): a permanent that makes itself a fixed-size creature until end of turn is worth it when some opponent has no
