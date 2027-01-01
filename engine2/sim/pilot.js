@@ -11055,6 +11055,7 @@ function makePilot(options) {
         { const rg = P.regenDoomed(g, top); if (rg) return rg; }
         { const bs = P.bounceDoomed(g, top); if (bs) return bs; }
         { const sh = P.shieldDoomed(g, top); if (sh) return sh; }
+        { const rs = P.retargetToSelf(g, top); if (rs) return rs; }
         { const ss = P.selfSaveSac(g, top); if (ss) return ss; }
         { const sd = P.sacDoomed(g, top); if (sd) return sd; }
         return null;
@@ -11270,6 +11271,26 @@ function makePilot(options) {
     // Good 13, Vampiric Rites 11, never activated; removal and sweepers took the creatures they could have eaten): with an opponent's
     // spell or ability on the stack that destroys, exiles or kills with damage or -N/-N a creature of ours, that creature is
     // sacrificed first to an outlet of ours whose effect is worth something (no mana outlet: its mana would float away)
+    // (q, est-all: Spellskite's "{U/P}: Change a target of target spell or ability to this creature" never used, a Murder resolving on the
+    // Craw Wurm beside it) with an opponent's spell or ability on the stack that destroys, exiles, bounces, takes, damages or shrinks a
+    // creature of ours it is aimed at, an ability of ours that moves a target to its own source (read/choose.js 'retarget', toSelf) goes
+    // when the creature is worth 2 more than the source (threat) and the source is a legal target of that step (the resolution moves it:
+    // chooseRetargetSelf); mana, {T} and Phyrexian life as costs
+    retargetToSelf(g, top) {
+      if (!g.table || !top || top.g === g || !top.ctx || !top.ctx.picked) return null;
+      const HARM = new Set(['destroy', 'exile', 'bounce', 'tuck', 'gain_control', 'damage', 'pump', 'put_counter']);
+      for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+        for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), r = es[0] && es[0].rd;
+          if (es.length !== 1 || !r || r.form !== 'retarget' || !r.toSelf || Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && k !== 'life')) continue;
+          const to = quietly([g], () => threat(g, o), 0);
+          for (const [e, xs] of top.ctx.picked) { if (!e || !HARM.has(e.op) || !(top.effs || []).includes(e) || (e.op === 'pump' && !(e.pump && +e.pump.t < 0)) || (e.op === 'put_counter' && e.counter_kind !== '-1/-1')) continue;
+            const f = e.target && e.target.object; if (!f) continue;
+            const hit = [].concat(xs || []).filter(x => x && !x.kind && x !== o && x.zone === 'battlefield' && (x.home || g) === g && g.isCreature(x) && quietly([g], () => threat(g, x), 0) >= to + 2);
+            if (!hit.length) continue;
+            if (!quietly([g, top.g], () => F.matches(top.g, Object.assign({}, f, { controller: null }), o, top.obj || top.src || null) && effects.legalTarget(top.g, o, top.ctx), false)) continue;
+            let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } } }
+      return null;
+    },
     // (q, est-all: Ghost Council of Orzhova's "{1}, Sacrifice a creature: Exile Ghost Council of Orzhova. Return it to the battlefield …
     // at the beginning of the next end step" paid with itself against a Murder, a Grizzly Bears beside it; Yahenni's "Sacrifice another
     // creature: Yahenni gains indestructible until end of turn" never used) with an opponent's spell or ability on the stack aimed at a

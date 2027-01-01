@@ -6452,6 +6452,20 @@ row('a doomed blocker of a trampler is not sacrificed to our outlet when its lea
   }
 });
 
+// q-11 (est-all: Spellskite's "{U/P}: Change a target of target spell or ability to this creature" never used)
+row("an ability that moves a target of an opponent's removal to its own source answers it when the creature aimed at is worth 2 more: Spellskite takes a Murder off a Craw Wurm, not off a Savannah Lions (q-11)", () => {
+  for (const [aim, want] of [['Craw Wurm', true], ['Savannah Lions', false]]) {
+    const H = mk({ me: ['Hill Giant', 'Spellskite', aim, 'Island x10'], op: ['Murder', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(x => s.move(x, 'library')); s.you.command.slice().forEach(x => s.move(x, 'exile')); }
+    lands(H, 3, 'Island'); const sk = H.put('me:Spellskite'); sk.enteredTurn = -5; const x = H.put('me:' + aim); x.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.settle(); o.phase = 'main1'; o.move(o.you.library.find(c => nm(c) === 'Murder'), 'hand');
+    const n0 = H.log(/./, 99999).length;
+    H.cast('op:Murder', { pool: ['B', 'B', 'C'], aim: x }); H.settle();
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Spellskite/);
+    check(`Spellskite vs a Murder at ${aim}: ${want ? 'redirected, the Wurm alive' : 'held'}`, want ? act && x.zone === 'battlefield' && sk.zone === 'graveyard' : !act && x.zone === 'graveyard', log.filter(s => /activate|now targets|destroy/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
