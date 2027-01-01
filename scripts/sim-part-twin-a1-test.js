@@ -2458,6 +2458,20 @@ row('Peer into the Abyss', () => {
   }
 });
 
+console.log('A venture at 1 life does not go into Tomb of Annihilation, "Trapped Entry (Each player loses 1 life.)" (a923 game 12: Zada\'s Kick in the Door copies took it at 1 life: out)');
+row('Kick in the Door', () => {
+  const { H, log } = turn(['Kick in the Door', 'Grizzly Bears', 'Craw Wurm x20'], null, (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('me:Grizzly Bears'); H.put('me:Kick in the Door', 'hand'); g.you.life = 1;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('cast, not into Tomb of Annihilation: still in at 1 life', log.some(l => /cast Kick in the Door/.test(l)) && !log.some(l => /Tomb of Annihilation/.test(l)) && !H.G('me').eliminated, log.slice(0, 8));
+  // the choice itself, with the other dungeon's rooms worth nothing on this board (as Zada's board made Tomb the best)
+  const g = H.G('me'), maps = JSON.parse(JSON.stringify(require(path.join(__dirname, '../engine2/sim/dungeons')).maps()));
+  for (const r of maps['Lost Mine of Phandelver']) r.effects = [];
+  g.you.life = 1; const pick = g.pilot.chooseDungeon(g, ['Lost Mine of Phandelver', 'Tomb of Annihilation'], maps);
+  check('1 life: Lost Mine of Phandelver over Tomb of Annihilation', pick === 0, pick);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

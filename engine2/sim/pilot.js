@@ -7694,8 +7694,12 @@ function makePilot(options) {
       const finish = g.bf.concat(g.you.hand, g.you.library).some(o => o.def.rdDungeonPayoff);   // read/venture.js
       const len = n => { let k = 0, i = 0; while (maps[n][i] && maps[n][i].next.length) { i = maps[n][i].next[0]; k++; } return k; };
       const val = n => maps[n].reduce((t, r) => t + Math.max(0, effects.estimate(g, r.effects || [], {})), 0) / maps[n].length;
-      let best = 0;
-      for (let i = 1; i < names.length; i++) if (finish ? len(names[i]) < len(names[best]) : val(names[i]) > val(names[best])) best = i;
+      // (tw a923 game 12: Zada's Kick in the Door copies ventured into Tomb of Annihilation at 1 life, "Trapped Entry (Each player loses 1
+      // life.)": out) a dungeon whose first room takes all our life is not the one
+      const firstLoss = n => ((maps[n] && maps[n][0] && maps[n][0].effects) || []).reduce((t, e) => t + (e && e.op === 'lose_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || /^(?:each_player|you)$/.test(e.target.who)) ? +e.n.value || 0 : 0), 0);
+      const ok = names.map(n => lossMoot(g) || firstLoss(n) < g.you.life);
+      let best = ok.indexOf(true) >= 0 ? ok.indexOf(true) : 0;
+      for (let i = best + 1; i < names.length; i++) if (ok[i] && (finish ? len(names[i]) < len(names[best]) : val(names[i]) > val(names[best]))) best = i;
       return best;
     },
     chooseRoom(g, rooms) {
