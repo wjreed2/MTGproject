@@ -6466,6 +6466,40 @@ row("an ability that moves a target of an opponent's removal to its own source a
     check(`Spellskite vs a Murder at ${aim}: ${want ? 'redirected, the Wurm alive' : 'held'}`, want ? act && x.zone === 'battlefield' && sk.zone === 'graveyard' : !act && x.zone === 'graveyard', log.filter(s => /activate|now targets|destroy/.test(s)).slice(0, 3));
   }
 });
+row('a sacrifice forced while an attack at us waits for blocks keeps a creature that can block: annihilator 2 takes two Plains over a 2/1 token beside eight lands, the token goes with no attack (mix1022 g002: The Void given up to Ulamog\'s Crusher beside thirteen Mountains)', () => {
+  for (const attack of [true, false]) {
+    const H = mk({ me: ['Savannah Lions', 'Plains x10'], op: ['Colossal Dreadmaw', 'Forest x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    const lions = H.put('me:Savannah Lions'); lions.isToken = true; const pl = []; for (let i = 0; i < 8; i++) pl.push(H.put('me:Plains'));
+    const maw = H.put('op:Colossal Dreadmaw');
+    if (attack) { g.table.active = og; og.turnKey = og.turnKey || 'y9'; og.combat = { attackers: [maw] }; maw.attacking = true; og.attackPlan = new Map([[maw, { game: g }]]); }
+    const picks = makePilot().chooseSacrifice(g, [lions].concat(pl), 2, null);
+    check(attack ? 'attack coming: two Plains, the token kept' : 'no attack: the token goes', attack ? picks.length === 2 && !picks.includes(lions) : picks.includes(lions), [attack, picks.map(o => o.def.name)]);
+  }
+});
+
+row('a copy spell whose every target\'s own enters trigger costs all our life is held: with Ramirez DePietro, Pillager ("you lose 2 life and create two Treasure tokens") the only creature, Heat Shimmer is held at 2 and cast at 20 (mix1024 g019: Heat Shimmer on Ramirez at 2 life)', () => {
+  // Ramirez the only creature on the table: Heat Shimmer held at 2 life, cast at 20
+  for (const life of [2, 20]) {
+    const r = turn(['Heat Shimmer', 'Ramirez DePietro, Pillager', 'Mountain x20'], ['Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); H.put('me:Ramirez DePietro, Pillager'); H.put('me:Heat Shimmer', 'hand'); g.you.life = life; });
+    const cast = did(r.log, /cast Heat Shimmer/);
+    check(`Ramirez alone at ${life} life: Heat Shimmer ${life > 2 ? 'cast' : 'held'}, alive`, cast === life > 2 && r.g.you.life > 0 && !r.g.you.lost, [life, r.g.you.life, r.log.filter(s => /Heat Shimmer|Ramirez|life/.test(s)).slice(0, 6)]);
+  }
+});
+
+row('a sacrifice cost is judged on its whole filter: Nemata\'s "Sacrifice a Saproling" with its one Saproling blocking Colossal Dreadmaw at 6 life is lethal though Hill Giant (no Saproling) stands by; at 20 it is not (mix1027 g006: Atogatog\'s "Sacrifice an Atog creature")', () => {
+  const { tokenDef } = require('../engine2/sim/cards');
+  for (const life of [6, 20]) {
+    const H = mk({ me: ['Nemata, Primeval Warden', 'Hill Giant', 'Forest x10'], op: ['Colossal Dreadmaw', 'Forest x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    const nm_ = H.put('me:Nemata, Primeval Warden'); H.put('me:Hill Giant');
+    const sap = g.createToken(tokenDef({ name: 'Saproling', types: 'Creature — Saproling', pt: '1/1', colors: ['G'] })); H.settle();
+    const sp = g.bf.find(o => o.def.name === 'Saproling') || sap; const maw = H.put('op:Colossal Dreadmaw'); g.you.life = life;
+    g.table.active = og; og.turnKey = og.turnKey || 'y9'; og.combat = { attackers: [maw], blockPairs: [{ att: maw, b: sp }] }; maw.attacking = true; sp.blocking = og.turnKey; sp.blockingAtts = [maw]; og.attackPlan = new Map([[maw, { game: g }]]);
+    const rec = nm_.def.activated.find(r => r.a.cost && r.a.cost.sacrifice && !r.a.cost.sacrifice.text);
+    const P = makePilot(), v = P.sacCostLethal ? P.sacCostLethal(g, nm_, rec.a.cost) : 'none';
+    check(`at ${life} life: the Saproling cost ${life === 6 ? 'is' : 'is not'} lethal`, v === (life === 6), [life, v]);
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

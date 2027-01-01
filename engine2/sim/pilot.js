@@ -5032,6 +5032,12 @@ function makePilot(options) {
     const before = atts.reduce((k, a) => k + thru(a, null), 0), after = atts.reduce((k, a) => k + thru(a, o), 0);
     return after > before && before < g.you.life ? after : 0;
   };
+  // the permanents of ours a sacrifice cost of `obj` can take (its whole filter, read quietly), every one a blocker whose leaving lets
+  // lethal damage through (trampleLeak)
+  const sacCostAllLethal = (g, obj, c) => { if (!c || !c.sacrifice) return false;
+    const f = Object.assign({}, c.sacrifice, { controller: null, text: null, n: null });
+    const ok = g.bf.filter(o => o !== obj && !o.phasedOut && o.zone === 'battlefield' && (o.home || g) === g && quietly([g], () => F.matches(g, f, o, obj) !== false, false));
+    return ok.length > 0 && ok.every(o => trampleLeak(g, o) >= g.you.life); };
   // (mix1000 g002, a land searched onto the battlefield at 2 life beside Ankh of Mishra): the lands a spell's own search puts onto the
   // battlefield, one each (a fixed count when the search names the battlefield), pay the landfall tolls (landToll); a "you may" search
   // is left to declineSearch
@@ -5073,6 +5079,12 @@ function makePilot(options) {
       if (e) { const f = Object.assign({}, e.target.object, { zone: null, text: null, controller: null });
         let cs = []; try { cs = g.livingOpps().flatMap(p => p.game ? p.game.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(p.game, f, o, obj) && effects.legalTarget(g, o, { src: obj })) : []); } catch (_) { cs = []; }
         if (cs.length && cs.every(o => { const w = wardLife(g, o) + aimBlow(g, o, obj, true); return w > 0 && w + toll >= g.you.life; })) return true; } }
+    // (mix1024 g019, Heat Shimmer at 2 life with our own Ramirez DePietro, Pillager, "you lose 2 life", the best copy): a spell copying one
+    // target creature whose every legal target's own enters loss (etbLoss, for the copy we control) takes all our life is not cast
+    if (!obj.def.isPermanent) { const e = spellEffects(obj.def).find(x => x && x.op === 'copy_permanent' && !x.condition && x.target && x.target.object && (x.target.n_targets || 1) === 1 && !x.target.up_to);
+      if (e) { const f = Object.assign({}, e.target.object, { zone: null, text: null, controller: null });
+        const cs = quietly([g], () => (g.table ? g.table.games : [g]).filter(h => !h.eliminated).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(h, f, o, obj) && effects.legalTarget(g, o, { src: obj }))), []);
+        if (cs.length && cs.every(o => { const L = quietly([g], () => etbLoss(g, o), 0); return L > 0 && L + toll >= g.you.life; })) return true; } }
     // (mix221 g38, Amphibian Downpour at 3 life with Thunderbreak Regent its only host: aimBlow) an Aura spell whose every host would
     // take our life as it is targeted is not cast
     if (obj.def.isAura && !obj.def.bestowed && g.enchantHosts) { let hs = []; try { hs = g.enchantHosts(obj).filter(o => o.zone === 'battlefield'); } catch (_) { hs = []; }
@@ -6123,10 +6135,10 @@ function makePilot(options) {
           const cands = g.bf.filter(o => o !== obj && !o.phasedOut && (o.home || g) === g && g.isCreature(o));
           const least = cands.length ? Math.min(...cands.map(o2 => dieDraws(g, o2))) : 0;
           if (least > 0 && least > g.you.library.length) continue;
-          // (mix1001 g009: trampleLeak) every permanent the cost can take lets a trampler's damage through that takes all our life
-          if (!lossMoot(g) && !c.sacrifice.or_self) { const ok = g.bf.filter(o => o !== obj && !o.phasedOut && (o.home || g) === g && (c.sacrifice.types || []).some(t => o.def.types && o.def.types.has(t)));
-            if (ok.length && ok.every(o => trampleLeak(g, o) >= g.you.life)) continue; }
         }
+        // (mix1001 g009: trampleLeak) every permanent the cost can take lets a trampler's damage through that takes all our life
+        // (mix1027 g006, Atogatog's "Sacrifice an Atog creature"; Nemata's "Sacrifice a Saproling", no card type: the cost's whole filter)
+        if (c.sacrifice && !c.sacrifice.or_self && !lossMoot(g) && sacCostAllLethal(g, obj, c)) continue;
         // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.
         // …and on a combo plan, a discard that puts a wanted piece in the graveyard, or pays for a tutor.
         const comboDisc = c.discard && comboPlan(g) && comboState(g).missing.length && typeof c.discard === 'number'
@@ -7997,7 +8009,12 @@ function makePilot(options) {
         return k; };
       // (mix1001 g009: trampleLeak) a blocker whose leaving lets a trampler's damage through that takes all our life is given up last
       const lethal = o => { if (lossMoot(g)) return 0; const k = ownLoss(o); return (k > 0 && k >= g.you.life) || trampleLeak(g, o) >= g.you.life ? 3000 : 0; };
-      const worth = o => lethal(o) + (o === src && !ownEtb ? 1000 : 0) + (comboPlan(g) && comboWanted(g, o.def) ? -1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o) + landWorth(o);
+      // (mix1022 g002, Ulamog's Crusher's annihilator 2 at 2 life gave up The Void, a 5/5 token, beside thirteen Mountains, eight attackers
+      // coming) while an attack at us waits for blocks, a creature of ours that can block it is kept over spare lands and noncreature tokens
+      const atUs = (() => { const A = g.table && g.table.active; if (!A || A === g || !A.combat || ((A.combat.blockPairs || []).length)) return false;
+        return (A.combat.attackers || []).some(a => { const p = A.attackPlan && A.attackPlan.get(a); return !!(p && p.game === g && !(A.walkerPlan && A.walkerPlan.get(a))); }); })();
+      const guard = o => { if (!atUs || !g.isCreature(o) || !g.blockReady(o)) return 0; let c = null; try { c = g.chars(o); } catch (_) { c = null; } return 60 + (c ? Math.max(0, c.power) + Math.max(0, c.toughness) : 0); };
+      const worth = o => lethal(o) + guard(o) + (o === src && !ownEtb ? 1000 : 0) + (comboPlan(g) && comboWanted(g, o.def) ? -1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o) + landWorth(o);
       // (house C23, Korvold: a land costs nothing to cast and was the first thing given up, turn after turn, until none were left: a
       // land is worth a cheap creature while lands are few, and still something once there are plenty)
       // (one permanent given up at a time: where a mass sacrifice keeps only a few, Balancing Act, a creature is kept over a spare land)
@@ -10280,6 +10297,8 @@ function makePilot(options) {
     castSuspended(g, obj) { const free = !(obj && obj.tick && !obj.tick.free); return !(free && this.freeCastGate ? this.freeCastGate(g, obj) : castGate(g, obj)); },
     /** a306 seed-66306 g13: what one creature of ours dying costs us now (Game#sourcesFor: no sacrifice of a creature for mana while it costs life) */
     deathTollNow(g) { return deathToll(g, null) + ownDeathToll(g); },   // (a339 g14: an opponent's Massacre Wurm, "that player loses 2 life", too)
+    /** (k-17) a sacrifice cost of `obj` whose every candidate is a blocker whose leaving lets lethal damage through (sacCostAllLethal) */
+    sacCostLethal(g, obj, c) { return !lossMoot(g) && sacCostAllLethal(g, obj, c); },
     /** a331 g38 (Sephiroth, Fabled SOLDIER's "you may sacrifice another creature. If you do, draw a card" at 2 life under an opponent's
      *  Sephiroth emblem and Orcish Bowmasters): what an optional sacrifice of k creatures and its "if you do" draws cost us now */
     sacTollNow(g, k, draws) { if (!g.table || lossMoot(g)) return 0; let t = 0; try { t = k * (deathToll(g, null) + ownDeathToll(g)) + (draws > 0 ? draws * drawToll(g) : 0); } catch (_) { t = 0; } return t; },
