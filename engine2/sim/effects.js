@@ -1276,7 +1276,9 @@ function announce(g, list, ctx) {
         if (same && !(ctx.tpPick.has(e))) (ctx.tpFollow = ctx.tpFollow || new Map()).set(e, ctx.tpPick.get(same));
         else if ((playerTargeted(e, ctx) || restrictAllTp(e, ctx)) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.tpMulti && ctx.tpMulti.has(e))) {
           // the effects after it about the same player ("…reveals their hand … That player discards that card")
-          const rest = es.slice(es.indexOf(e) + 1), stop = rest.findIndex(x => TP_TEXT.test(x.text || '') && x.text !== e.text);
+          // (twin-a1 a414 game 12 l549: Mindblaze, "Target player reveals their library. If that library contains …, Mindblaze deals 8
+          // damage to that player", aimed at Gonti itself on 6 life: out): the steps inside an "if" branch after it are about that player too
+          const rest = es.slice(es.indexOf(e) + 1).flatMap(x => (x && x.op === 'branch' && Array.isArray(x.sub) && !x.text ? x.sub.filter(Boolean) : [x])), stop = rest.findIndex(x => TP_TEXT.test(x.text || '') && x.text !== e.text);
           // (e3 Lost Hours: "You choose a nonland card from it. That player puts that card into their library …": a tuck of the
           // player's own card that you pick, harm to them: 'tuck_hand')
           ctx.tpChain = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => playerWho(x)).map(x => (x.op === 'tuck' && /^you choose [^.]* from it\./i.test(String(x.text || '').trim()) ? 'tuck_hand' : x.op));

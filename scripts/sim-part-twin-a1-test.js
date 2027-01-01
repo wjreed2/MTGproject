@@ -2703,6 +2703,14 @@ row('Zuran Orb', () => {
   H.turn('op', { attack: [['op:Hill Giant', 'me']] });
   check('Hill Giant at 2 life: a land sacrificed for 2, alive at 1, the rest kept', !g.eliminated && g.you.life === 1 && g.bf.filter(o => o.def.isLand).length === 5, [g.you.life, g.eliminated, H.log(/Zuran|sacrifice/, 6)]);
 });
+console.log('"Target player reveals … If that library contains …, it deals 8 damage to that player": an opponent, the branch\'s damage read with the target (a414 game 12 l549: Gonti aimed Mindblaze at itself on 6 life: out)');
+row('Mindblaze', () => {
+  const H = table(['Mindblaze', 'Hill Giant', 'Swamp x20'], ['Hill Giant', 'Plains x8']), g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('me:Mindblaze', 'hand'); g.you.life = 6;
+  H.cast('me:Mindblaze');
+  check('an opponent reveals and takes 8; we keep our 6', g.you.life === 6 && !H.log(/me reveals/, 8).length && (H.G('op').you.life === 32 || H.G('op2').you.life === 32), [g.you.life, H.log(/Mindblaze|reveals|damage/, 6)]);
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
