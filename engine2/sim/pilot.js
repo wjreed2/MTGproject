@@ -2943,7 +2943,7 @@ function makePilot(options) {
     // a copy of it …": "nothing to copy"): a spell that first takes a card of a kind from our graveyard, the rest of it about "it",
     // with no such card there, does nothing
     if (!d.isPermanent) { const es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction'), e0 = es[0], f = e0 && e0.target && e0.target.object;
-      if (e0 && /^(?:exile|return|reanimate)$/.test(e0.op) && e0.target.who === 'you' && f && f.zone === 'graveyard' && f.controller === 'you' && !f.all && (f.types || []).length && es.length > 1
+      if (e0 && /^(?:exile|return|reanimate)$/.test(e0.op) && f && e0.target.who === 'you' && f.zone === 'graveyard' && f.controller === 'you' && !f.all && (f.types || []).length && es.length > 1
         && es.slice(1).every(e => /\b(?:it|that card|the exiled card)\b/i.test(String(e.text || '')))) {
         const f2 = Object.assign({}, f, { zone: null, controller: null }), q0 = g.quietSkips; g.quietSkips = true;
         let any = true; try { any = g.you.graveyard.some(o => o !== obj && F.matches(g, f2, o, obj) !== false); } catch (_) { any = true; } finally { g.quietSkips = q0; }

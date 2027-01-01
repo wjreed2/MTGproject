@@ -2924,6 +2924,15 @@ row('Mordor on the March', () => {
   }
 });
 
+console.log('The graveyard-first spell gate reads a first exile with no target (a1059 game 51: Abstract Performance, "Exile the top four cards of your library …", priced in hand: crash)');
+row('Abstract Performance', () => {
+  const { log } = turn(['Abstract Performance', 'Craw Wurm x30'], null, (H, g) => {
+    puts(H, 'me', 'Island', 6); H.put('me:Abstract Performance', 'hand');
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('six Islands, Abstract Performance in hand: the turn plays through', log.some(l => /Turn/.test(l)), log.filter(x => /cast|exile/.test(x)));
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
