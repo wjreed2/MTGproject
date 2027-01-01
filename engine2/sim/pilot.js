@@ -1964,6 +1964,9 @@ function makePilot(options) {
     // enters with X additional +1/+1 counters …" activated with an empty hand, 4 activations): counters on the card the dead step
     // before would have moved (read/put_counter.js onto 'last') go nowhere either
     if (prevDead && e.op === 'put_counter' && e.rd && e.rd.onto === 'last') return true;
+    // (a960 game 14: Scout for Survivors, "Return up to three target creature cards with total mana value 3 or less from your graveyard to the
+    // battlefield. Put a +1/+1 counter on each of them.", cast with an empty graveyard): counters on "each of them" the dead step returned
+    if (prevDead && e.op === 'put_counter' && e.target && e.target.object && /^each of them$/i.test(String(e.target.object.text || '').trim())) return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
     if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token'].includes(e.op)

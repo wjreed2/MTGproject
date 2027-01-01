@@ -2073,5 +2073,15 @@ row('Strike It Rich', () => {
   }
 });
 
+console.log('A return of up to three creature cards from our graveyard with none there, then counters on "each of them", does nothing (a960 game 14: Scout for Survivors cast with an empty graveyard)');
+row('Scout for Survivors', () => {
+  for (const n of [0, 1]) {
+    const H = table(['Scout for Survivors', 'Savannah Lions', 'Plains x8']); const g = H.G('me');
+    puts(H, 'me', 'Plains', 3); if (n) H.put('me:Savannah Lions', 'graveyard'); const w = H.put('me:Scout for Survivors', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (!n) check('empty graveyard: not worth casting', p < 0, p); else check('Savannah Lions there: worth casting', p > 0, p);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
