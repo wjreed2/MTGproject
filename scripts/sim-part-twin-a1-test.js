@@ -3826,5 +3826,16 @@ row('Zimone, Mystery Unraveler', () => {
   check('only the face-down Counterspell: no pick', P.chooseFlip(g, [cs]) === null, P.chooseFlip(g, [cs]) && 'picked');
 });
 
+console.log('Doomsday (a pile of five, the rest of the library exiled) is cast only beside a card that wins on a small library (a2129 game 5: cast free off Improvisation Capstone with no such card, out soon after)');
+row('Doomsday', () => {
+  for (const oracle of [false, true]) {
+    const H = table(['Doomsday', "Thassa's Oracle", 'Island x20', 'Craw Wurm x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Island', 5); const d = H.put('me:Doomsday', 'hand'); if (oracle) H.put("me:Thassa's Oracle", 'hand'); g.phase = 'main1';
+    const pr = makePilot().priority(g, d);
+    check(oracle ? "Thassa's Oracle in hand, mana for both: worth casting" : 'no win card: not worth casting', oracle ? pr > 0 : !(pr > 0), pr);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
