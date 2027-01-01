@@ -3779,5 +3779,20 @@ row('Puppeteer Clique', () => {
   g.table.stack.pop();
 });
 
+console.log('A noncreature response is held when our own cast trigger\'s draw, made two by a draw replacement, empties the library (a419 game 16: Krang cast Counterspell with one card left beside Anthropological Mission under Mr. Spock, Science Officer)');
+row('Anthropological Mission', () => {
+  for (const lib of [1, 5]) {
+    const H = table(['Anthropological Mission', 'Mr. Spock, Science Officer', 'Counterspell', 'Island x20'], ['Wrath of God', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Island', 2); H.put('me:Anthropological Mission'); H.put('me:Mr. Spock, Science Officer'); const cs = H.put('me:Counterspell', 'hand');
+    while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    const P = makePilot({ interaction: 'fire' }); H.resp.me = (gg, v) => P.respond(gg, v);
+    H.put('op:Wrath of God', 'hand');
+    H.turn('op', { main1: () => { H.cast('op:Wrath of God', { pool: ['W', 'W', 'C', 'C'], keepTurn: true }); H.settle(); } });
+    const cast = cs.zone !== 'hand';
+    check(lib === 1 ? 'one card left, two draws a cast: Counterspell held, not decked' : 'five left: Wrath of God countered', lib === 1 ? !cast && !g.eliminated : cast && H.bf('me').some(n => /Spock/.test(n)), [cs.zone, g.eliminated, g.you.library.length, H.bf('op')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

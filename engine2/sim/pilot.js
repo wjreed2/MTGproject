@@ -5451,6 +5451,16 @@ function makePilot(options) {
     // (tw a210 game 12: Etali cast a dozen spells in one turn into an opponent's Forced Fruition, "Whenever an opponent casts a spell, that
     // player draws seven cards", and drew its 85 cards out): an opponent's trigger on our cast that makes us draw counts too, with the
     // draws we are forced to make before our next turn left over
+    // (twin-a1 a419 game 16: Krang cast Counterspell with one card left beside its own Anthropological Mission, "Whenever you cast a
+    // noncreature spell, put a quest counter on this enchantment. Draw a card.", under its own Mr. Spock, Science Officer, "If you would
+    // draw a card, draw two cards instead": decked): the mandatory draws and mills our own cast triggers make us for this spell count
+    // too, and each draw of ours is as many as our draw replacements make it
+    { const rr = g.rules(), dk = Math.max(1, ((rr && rr.drawMult) || 1) * ((rr && rr.drawMultAll) || 1)); let own = 0;
+      for (const o of g.bf) { if (o === obj || o.phasedOut || o.neutered || (o.home || g) !== g) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent' || t.condition || t.once_each_turn) continue;
+          let fit = false; try { fit = castSubFits(g, r, o, obj); } catch (_) { fit = false; } if (!fit) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'draw' || e.op === 'mill') && !e.condition && !optional(r, e) && (!e.target || !e.target.who || /^(?:you|controller)$/.test(e.target.who)) && e.n && e.n.kind === 'fixed') own += (+e.n.value || 0) * (e.op === 'draw' ? dk : 1); } }
+      draws = draws * dk + own; }
     let theirs = 0;
     if (g.table) for (const h of g.table.games) { if (h === g || h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
