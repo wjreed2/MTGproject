@@ -184,9 +184,7 @@
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
     ],
     "Shivan Sand-Mage": [
-     "the deck check never saw this work: When this creature enters, choose one —",
-     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card."
     ],
     "Sphinx of the Second Sun": [
      "the engine can't yet do: At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase."
@@ -465,16 +463,8 @@
     "Danse Macabre": [
      "the deck check never saw this work: Roll a d20 and add the toughness of the creature you sacrificed this way."
     ],
-    "Hoarding Ogre": [
-     "the deck check never saw this work: 20 | Create three Treasure tokens.",
-     "the deck check never saw this work: Whenever this creature attacks, roll a d20."
-    ],
     "Iron Mastiff": [
      "the deck check never saw this work: 20 | This creature deals damage equal to its power to each opponent."
-    ],
-    "Lightfoot Rogue": [
-     "the deck check never saw this work: 20 | It gets +3/+0 and gains first strike and deathtouch until end of turn.",
-     "the deck check never saw this work: Sneak Attack — Whenever this creature attacks, roll a d20."
     ],
     "Luck Bobblehead": [
      "the deck check never saw this work: If you rolled 6 exactly seven times, you win the game.",
@@ -500,6 +490,8 @@
      "the deck check never saw this work: 20 | Thunderwave deals 6 damage to each creature your opponents control."
     ],
     "Treasure Chest": [
+     "the deck check never saw this work: 20 | Search your library for a card.",
+     "the deck check never saw this work: If it's an artifact card, you may put it onto the battlefield.",
      "the deck check never saw this work: {4}, Sacrifice this artifact: Roll a d20.",
      "the deck check never saw this work: — You lose 3 life."
     ],
@@ -770,7 +762,8 @@
     ],
     "Huntmaster of the Fells": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
-     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature."
+     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+     "the deck check never saw this work: Whenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls."
     ],
     "Ill-Tempered Loner": [
      "the deck check never saw this work: Whenever a permanent you control is dealt damage, this creature deals that much damage to any target.",
@@ -778,8 +771,7 @@
     ],
     "Instigator Gang": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
-     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
-     "the deck check never saw this work: Attacking creatures you control get +3/+0."
+     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature."
     ],
     "Kessig Naturalist": [
      "the deck check never saw this work: Whenever this creature attacks, add {R} or {G}."
@@ -1279,6 +1271,7 @@
      "the deck check never saw this work: Whenever this enchantment or another permanent you control is turned face up, scry 1, then draw a card."
     ],
     "Ugin's Mastery": [
+     "the deck check never saw this work: Whenever you attack with creatures with total power 6 or greater, you may turn a face-down creature you control face up.",
      "the deck check never saw this work: Whenever you cast a colorless creature spell, manifest the top card of your library."
     ],
     "Unexplained Absence": [
