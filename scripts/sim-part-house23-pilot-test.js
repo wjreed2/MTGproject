@@ -6176,6 +6176,14 @@ row("a creature of ours that becomes a copy of a bigger creature for good takes 
     check(`Lazav with ${n} lands: ${want ? 'a copy of Craw Wurm' : 'held'}`, want ? act && did(log, /becomes a copy of Craw Wurm/) && l && g.chars(l).power === 6 : !act, log.filter(s => /activate|becomes/.test(s)).slice(0, 3));
   }
 });
+row("a {T}-only exile of one card from a graveyard takes the opponent's card that matters: Ghost Vacuum exiles the Craw Wurm from their graveyard, not our Savannah Lions, and holds with only a Savannah Lions there (n: the estimate saw nothing in it)", () => {
+  for (const [opgy, want] of [[['Craw Wurm', 'Savannah Lions'], 'Craw Wurm'], [['Savannah Lions'], null]]) {
+    const { log, H, g } = turn(['Ghost Vacuum', 'Savannah Lions', 'Plains x20'], opgy.concat(['Plains x8']), (H, g) => { lands(H, 4, 'Plains'); H.put('me:Ghost Vacuum').enteredTurn = -5;
+      g.move(g.you.library.find(o => o.def.name === 'Savannah Lions'), 'graveyard'); const op = H.G('op'); for (const n of opgy) op.move(op.you.library.find(o => o.def.name === n), 'graveyard'); });
+    const act = did(log, /^\[1\] activate Ghost Vacuum/), opg = H.G('op').you.graveyard.map(o => o.def.name);
+    check(`Ghost Vacuum, op's graveyard ${opgy.join(' and ')}: ${want ? want + ' exiled' : 'held'}`, want ? act && !opg.includes(want) && g.you.graveyard.some(o => o.def.name === 'Savannah Lions') : !act, log.filter(s => /activate|exile/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

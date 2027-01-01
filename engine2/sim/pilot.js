@@ -6178,6 +6178,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) { const dw = dmgTrigWorth(g, effs, obj, c); if (dw) { v = dw.v; g._evadeWant = { o: dw.a, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) { const sw = stealWorth(g, effs, obj, c); if (sw) { v = sw.v; g._killWant = { o: sw.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, homeWorth(g, effs, c));
+        if (!isAttach && v <= 0) { const gw = gyExileWorth(g, effs, obj, c); if (gw) { v = gw.v; g._killWant = { o: gw.o, src: obj, key: g.turnKey, rec, gy: true }; } }
         if (!isAttach && v <= 0) { const bw = becomeWorth(g, effs, obj, c); if (bw) { v = bw.v; g._killWant = { o: bw.o, src: obj, key: g.turnKey, rec, x: bw.x, gy: bw.o.zone === 'graveyard' }; } }
         { const sgShape = selfGoneStep(effs) && /^(?:destroy|exile)$/.test(effs[1].op) && !!effs[1].target && effs[1].target.n_targets === 1, sg = sgShape ? selfGoneKill(g, obj, rec) : null; if (sgShape && !sg) continue; if (sg) { v = Math.max(v, 2); g._killWant = { o: sg.o, src: obj, key: g.turnKey, rec }; } }
         if (!isAttach && v <= 0) { const fw = fightWorth(g, effs, obj, c, a.text); if (fw) { v = fw.v; g._fightWant = { o: fw.foe, src: obj, key: g.turnKey }; } }
@@ -6638,6 +6639,24 @@ function makePilot(options) {
    * 3 or more, in a main phase of our turn; "with mana value X" is paid with {X} equal to the card's mana value. Mana costs only; its mana
    * leaves a held answer's (responseReserve). { o, v, x } or null.
    */
+  /**
+   * (n, est-all: Ghost Vacuum's "{T}: Exile target card from a graveyard" never activated, the estimate seeing nothing in it): an
+   * ability whose one effect exiles one target card from a graveyard, with {T} alone as its cost (nothing given up), takes the opponent's
+   * card that matters most there: a creature card (its mana value), one playable from the graveyard (flashback, escape, a graveyard
+   * ability: 2 more), in a main phase of our turn. { o, v } or null.
+   */
+  const gyExileWorth = (g, effs, src, cost) => {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return null;
+    const e = effs[0], t = e && e.target, f = t && t.object; if (!e || e.op !== 'exile' || e.condition || !t || t.n_targets !== 1 || t.up_to || !f || f.all || f.zone !== 'graveyard' || f.controller === 'you') return null;
+    if (Object.keys(cost || {}).some(k => cost[k] && k !== 'tap') || !cost || !cost.tap) return null;
+    let best = null;
+    for (const p of g.livingOpps()) { const h = p.game; if (!h || h.eliminated) continue;
+      for (const o of h.you.graveyard) { if (!o.def || o.def.isLand) continue;
+        if (!quietly([g, h], () => F.matches(g, Object.assign({}, f, { controller: null, zone: null }), o, src), false)) continue;
+        const again = (o.def.gyAbilities || []).length || (h.hasFlashback && h.hasFlashback(o)) || (o.def.alternative || []).some(a => a && a.name === 'escape');
+        const v = (o.def.isCreature ? Math.min(6, +o.def.mv || 0) / 2 : 0) + (again ? 2 : 0); if (v >= 1 && (!best || v > best.v)) best = { o, v }; } }
+    return best;
+  };
   const becomeWorth = (g, effs, src, cost) => {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1 || !g.isCreature(src) || src.isCommander) return null;
     const e = effs[0], rd = e && e.rd, t = e && e.target, f = t && t.object; if (!e || e.op !== 'clone' || e.condition || e.duration || !rd || rd.form !== 'become' || rd.until || !t || t.n_targets !== 1 || !f || f.all || !(f.types || []).includes('creature')) return null;
