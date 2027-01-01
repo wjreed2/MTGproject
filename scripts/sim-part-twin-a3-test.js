@@ -2380,5 +2380,14 @@ row('Sanguine Bond', () => {
   check('op2 lost 3, op stayed at -5', H.G('op2').you.life === l2 - 3 && H.G('op').you.life === -5, [H.G('op').you.life, l2, H.G('op2').you.life, H.log(/Sanguine|life/, 6)]);
 });
 
+console.log('Perplexing Chimera does not take a counterspell whose only target left is a spell of its controller\'s (a1382 game 22: Chimera took Mana Drain cast at Zedruu\'s own Fractured Identity and countered it for them)');
+row('Perplexing Chimera', () => {
+  const H = table(['Mana Drain', 'Island x12'], ['Perplexing Chimera', 'Divination', 'Island x12']);
+  H.put('op:Perplexing Chimera'); H.settle();
+  H.respondWith('me', 'Mana Drain');
+  H.cast('op:Divination'); H.settle();
+  check('the Chimera stays with op, Mana Drain stays ours', H.bf('op').includes('Perplexing Chimera') && !H.bf('me').includes('Perplexing Chimera') && H.log(/declines the exchange/, 2).length === 1, [H.bf('op'), H.bf('me'), H.log(/Chimera|Mana Drain|Divination|exchange|counter/, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

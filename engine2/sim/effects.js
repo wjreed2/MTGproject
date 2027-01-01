@@ -7010,6 +7010,12 @@ const OPS = {
       const item = T && sp && T.stack.find(x => x.obj === sp && x.kind === 'spell');
       const from = item && item.g;
       if (!item || !from || from === g || from.eliminated || !me || me.zone !== 'battlefield' || (me.home || g) !== g) { g.note('    the exchange can\'t happen: nothing changes hands'); return false; }
+      // tw a1382 game 22 (Perplexing Chimera took Mana Drain cast at our own Fractured Identity, the one other spell on the stack, and
+      // countered it for them): a counterspell whose only targets left are spells of ours is not taken (the exchange is "may")
+      if (!g.isHuman && (item.effs || []).some(x => x && x.op === 'counter_spell')) {
+        const others = T.stack.filter(x => x && x !== item && x.kind === 'spell' && x.obj && x.obj.zone === 'stack');
+        if (others.length && others.every(x => x.g === g)) { g.note(`    ${g.name} declines the exchange: ${sp.def.name} could only counter a spell of theirs`); return false; }
+      }
       if (!stealSpell(g, item, rd.newTargets)) return false;
       const n = from.takeControl(me, {});
       g.note(`    ${from.name} gains control of ${me.def.name}`);
