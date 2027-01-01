@@ -2590,6 +2590,22 @@ row('Lotho, Corrupt Shirriff', () => {
     check(`life ${life}: Slicer ${life === 1 ? 'not cast, alive' : 'cast converted'}`, life === 1 ? !cast && !g.eliminated : cast, [cast, g.you.life, log.filter(s => /cast|Lotho|life/i.test(s)).slice(0, 8)]);
   }
 });
+console.log('A mode "Each creature deals 1 damage to its controller" that takes our last life with our own creatures is not the one chosen (a965 game 33 l495: Rakdos Charm chosen so at 3 life with three creatures: out)');
+row('Rakdos Charm', () => {
+  // (the pilot's mode choice itself, the card's own two modes with the damage one first, as the game's pick had it)
+  const cs = require(path.join(__dirname, 'fixtures/parts/twin-a1-cards.json')).cards, rc = cs.find(c => c.name === 'Rakdos Charm');
+  const opts = rc.ir.faces[0].abilities[0].effects[0].modes.options;
+  for (const life of [3, 20]) {
+    const H = table(['Rakdos Charm', 'Ob Nixilis, Captive Kingpin', 'Grizzly Bears', 'Vampire Nighthawk', 'Mountain x20'], ['Hill Giant x8', 'Plains x8']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Ob Nixilis, Captive Kingpin', 'Grizzly Bears', 'Vampire Nighthawk']) H.put('me:' + n);
+    puts(H, 'op', 'Hill Giant', 8); g.you.life = life;
+    const src = H.put('me:Rakdos Charm', 'hand');
+    const e = { op: 'modal', modes: { choose: 1, options: [opts[2], opts[0]] } };
+    const pick = [].concat(makePilot().chooseModes(g, e, { src }));
+    check(`life ${life}: ${life === 3 ? 'the graveyard mode, not three damage to us' : 'the damage mode'}`, life === 3 ? pick.length === 1 && pick[0] === 1 : pick[0] === 0, pick);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

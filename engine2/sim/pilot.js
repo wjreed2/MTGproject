@@ -7363,6 +7363,13 @@ function makePilot(options) {
         if (src && src.zone === 'battlefield' && legal.length > 1 && g.isCreature && (src.home || g).isCreature(src)) { const h = src.home || g, left = h.chars(src).toughness - (src.damage || 0);
           const dies = i => { const os = [].concat((M.options || [])[i]).filter(Boolean); return os.length > 0 && os.every(x => x.op === 'pump' && !x.target && x.pump && Number.isFinite(+x.pump.t)) && left + os.reduce((k, x) => k + +x.pump.t, 0) <= 0; };
           const kept = legal.filter(i => !dies(i)); if (kept.length && kept.length < legal.length) legal = kept; } }
+      // (twin-a1 a965 game 33 l495: Rakdos Charm's "Each creature deals 1 damage to its controller" chosen at 3 life with three creatures
+      // of ours, then City of Brass's 1: out): a mode whose damage to each creature's controller takes our life with ours is left when
+      // there is another
+      if (legal.length > 1 && g.you && !g.lifeFrozen()) {
+        const own = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && g.isCreature(o)).length;
+        const selfHit = i => [].concat((M.options || [])[i]).filter(Boolean).reduce((k, x) => k + (x.op === 'damage' && x.n && x.n.kind === 'fixed' && /^each creature deals \d+ damage to its controller\b/i.test(String(x.text || '').trim()) ? (+x.n.value || 0) * own : 0), 0);
+        const kept = legal.filter(i => selfHit(i) < g.you.life); if (kept.length && kept.length < legal.length) legal = kept; }
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
