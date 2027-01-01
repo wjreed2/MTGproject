@@ -7318,6 +7318,15 @@ function makePilot(options) {
         const faceOnly = i => { const os = [].concat((M.options || [])[i]).filter(Boolean); return os.length > 0 && os.every(x => x.op === 'damage' && /\btarget (?:player|opponent)(?: or planeswalker)?\b/i.test(String(x.text || '')) && !/\b(?:creature|any target)\b/i.test(String(x.text || ''))); };
         if (opps.length && opps.every(shielded) && !walkers) { const kept = legal.filter(i => !faceOnly(i)); if (kept.length) legal = kept; }
       }
+      // (tw a925 game 31: Abiding Grace's "Return target creature card with mana value 1 from your graveyard to the battlefield" taken each
+      // end step for Wren's Run Hydra, "This creature enters with X +1/+1 counters on it", a 0/0 put in without X) a return to the
+      // battlefield whose every card would enter at 0 toughness is left when there is another mode
+      if (legal.length > 1 && g.you) {
+        const zeroIn = d => d && d.isCreature && parseInt(d.baseToughness, 10) === 0 && (d.replacements || []).some(r => ((r.a && r.a.effects) || []).some(x => x && x.op === 'put_counter' && x.n && x.n.kind === 'x'));
+        const deadBack = i => { const os = [].concat((M.options || [])[i]).filter(Boolean); if (os.length !== 1 || os[0].op !== 'reanimate' || os[0].zone_to !== 'battlefield' || !os[0].target || !os[0].target.object || os[0].target.object.zone !== 'graveyard') return false;
+          let fit = []; try { fit = g.you.graveyard.filter(c => F.matches(g, Object.assign({}, os[0].target.object, { zone: null }), c, ctx && ctx.src)); } catch (_) { return false; }
+          return fit.length > 0 && fit.every(c => zeroIn(c.def)); };
+        const kept = legal.filter(i => !deadBack(i)); if (kept.length && kept.length < legal.length) legal = kept; }
       // (u mix490 g15: Endling's "+1/-1 or -1/+1" taken +1/-1 at toughness 1): a mode that only pumps the source itself into toughness
       // at or under its damage is left when there is another
       { const src = ctx && ctx.src;

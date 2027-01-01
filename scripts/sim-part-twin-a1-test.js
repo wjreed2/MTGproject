@@ -2472,6 +2472,20 @@ row('Kick in the Door', () => {
   check('1 life: Lost Mine of Phandelver over Tomb of Annihilation', pick === 0, pick);
 });
 
+console.log('A return to the battlefield of a creature card that enters with X +1/+1 counters and no X is not the mode taken, and its X is 0, no gap (a925 game 31: Abiding Grace returned Wren\'s Run Hydra as a 0/0 each end step, "counter amount: X")');
+row('Abiding Grace', () => {
+  const { H, log } = turn(['Abiding Grace', "Wren's Run Hydra", 'Craw Wurm x20'], null, (H, g) => {
+    puts(H, 'me', 'Forest', 2); H.put('me:Abiding Grace'); H.put("me:Wren's Run Hydra", 'graveyard'); g.you.life = 30;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  H.settle && H.settle();
+  check('end step: 1 life gained, the Hydra left in the graveyard', H.G('me').you.life === 31 && H.z('me', 'graveyard').includes("Wren's Run Hydra"), [H.G('me').you.life, log.slice(-6)]);
+  // put onto the battlefield without being cast: X is 0 (107.3m), no gap
+  const H2 = table(["Wren's Run Hydra", 'Forest x10']); const g2 = H2.G('me'); const w = H2.put("me:Wren's Run Hydra", 'graveyard');
+  g2.move(w, 'battlefield'); H2.settle && H2.settle();
+  check('uncast: enters with no counters and dies, no gap', H2.skips().length === 0 && H2.z('me', 'graveyard').includes("Wren's Run Hydra"), [H2.skips(), H2.bf('me')]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
