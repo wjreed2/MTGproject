@@ -7556,7 +7556,11 @@ function makePilot(options) {
         if (!g.over && ((boardSigPaid(g, a0.obj) === sig0 && (g.you.pool || []).length <= pool0) || (loose1.s === loose0.s && loose1.mana <= loose0.mana && (g.you.pool || []).length <= pool0))) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); }
         continue;
       }
-      { const un = g.unlockOptions()[0]; if (un) { g.unlock(un); continue; } }
+      // (a1101 g63: Ob Nixilis, Captive Kingpin at 4 life unlocked Warped Space, {4}{R}{R}, under its own Manabarbs: out) a door whose
+      // lands' tapped-for-mana damage is our life is not unlocked (tapToll, as for an unearth)
+      { const unOk = u => { if (!g.table || lossMoot(g)) return true; const per = tapToll(g); if (!(per > 0)) return true; const mv = ((u.cost && u.cost.generic) || 0) + ((u.cost && u.cost.pips) || []).length;
+          return per * Math.min(mv, g.bf.filter(x => x.def.isLand && !x.tapped && !x.phasedOut).length) < g.you.life; };
+        const un = g.unlockOptions().find(unOk); if (un) { g.unlock(un); continue; } }
       if (ex('sac') && sacEngine(g)) continue;
       { // a prepared creature's spell
         // (a315 game 68, Eiganjo Dynastorian's Replenish, "Return all enchantment cards from your graveyard to the battlefield", cast for 4

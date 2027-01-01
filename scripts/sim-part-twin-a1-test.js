@@ -3047,6 +3047,19 @@ row('Sunspine Lynx', () => {
   }
 });
 
+console.log('A Room door is not unlocked when the lands it taps under a tapped-for-mana toll take our life (a1101 g63: Ob Nixilis, Captive Kingpin at 4 life unlocked Warped Space, {4}{R}{R}, under its own Manabarbs: out)');
+row('Charred Foyer // Warped Space', () => {
+  for (const life of [5, 20]) {
+    const { g, log } = turn(['Charred Foyer // Warped Space', 'Manabarbs', 'Craw Wurm x30'], ['Plains x8'], (H, g) => {
+      H.put('me:Charred Foyer // Warped Space'); H.put('me:Manabarbs'); puts(H, 'me', 'Mountain', 6); g.you.life = life;
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const un = log.some(l => /unlock Warped Space/.test(l));
+    if (life === 5) check('at 5 life under Manabarbs: Warped Space kept locked, still in the game', !un && !g.eliminated, log.filter(x => /unlock|damage|out/.test(x)).slice(-8));
+    else check('at 20 life: Warped Space unlocked', un, log.slice(-6));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
