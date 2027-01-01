@@ -27443,6 +27443,9 @@ function ownCreatures(g, list) {
    it enters no battlefield, so it has no enters-trigger), another permanent its cost */
 function gyCopyWorth(o) { if (!o || !o.def || o.def.isLand) return 0; if (o.def.isCreature) return (o.def.basePower || 0) > 0 ? 5 + (o.def.mv || 0) : 0; return 1 + (o.def.mv || 0); }
 let EST_DISC_IN = false;   // (estimate: a discard-up-to pick of the AI's is under way)
+const LIB_EMPTY_IF = /^if (?:your library has no cards in it|there are no cards in your library)$/i;
+/** a2158 game 25 (Doctor Doom, Unrivaled): a branch after `e` in the list that wins the game on an empty library */
+function libWinAfter(list, e) { const L = list || [], i = L.indexOf(e); return i >= 0 && L.slice(i + 1).some(x => x && x.op === 'branch' && x.condition && LIB_EMPTY_IF.test(String(x.condition.text || '').trim()) && (x.sub || []).some(y => y && y.op === 'win_game')); }
 function estimate(g, list, ctx) {
   let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false, discNone = false;
   // s301 games 1 and 2 (Cathartic Pyre's "Discard up to two cards, then draw that many cards", Steal the Show's "Target player discards
@@ -27723,7 +27726,10 @@ function estimate(g, list, ctx) {
         // Gathering's "draw cards equal to the greatest power" with Ygra at 132)
         let n = null; if (g.you && g.you.library) try { n = F.quantity(g, e.n || { kind: 'fixed', value: 1 }, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
         const lib = g.you && g.you.library;
-        if (lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length) { v -= 100; break; }
+        // (a2158 game 25: Doctor Doom, Unrivaled's "{T}: You draw a card and lose 1 life. Then if your library has no cards in it, you win
+        // the game" never activated on an empty library, Doom sent to attack instead and the seat decked at its next draw): a draw that
+        // empties the library is the win when a later step of the same list wins the game on an empty library (the branch below)
+        if (lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length && !libWinAfter(list, e)) { v -= 100; break; }
         // (u mix322 g13: a Clue cracked for {2} under an opponent's Narset, Parter of Veils, "Each opponent can't draw more than one card
         // each turn", with the turn's card drawn): a draw for us while we can't draw (Table lock no_draw), or one_draw with a card drawn
         // this turn, draws nothing (Game#draw)
@@ -28082,6 +28088,11 @@ function estimate(g, list, ctx) {
         if (e.op === 'repeat_for_each' && list && list[0] === e && e.n && e.n.kind === 'count' && g.you && rfeOf(e, ctx).form === 'count') {
           let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; }
           if (q === 0) break; }
+        // (a2158 game 25, Doctor Doom, Unrivaled): "Then if your library has no cards in it, you win the game" holds only when the
+        // library, less the draws of ours before it in the list, is empty now
+        if (e.op === 'branch' && e.condition && LIB_EMPTY_IF.test(String(e.condition.text || '').trim()) && g.you && g.you.library) {
+          const before = (list || []).slice(0, Math.max(0, (list || []).indexOf(e))).reduce((k, x) => k + (x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
+          if (g.you.library.length - before > 0) break; }
         v += estimate(g, e.sub, ctx); break; }
       default: break;
     }

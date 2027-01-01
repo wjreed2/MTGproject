@@ -59,6 +59,12 @@ function copyBackPick(g, cands) {
 }
 /** twin-a3 (a2116 game 17: Demonic Consultation cast for Thassa's Oracle in hand, {U}{U}, with Overgrown Tomb, Swamp and Reliquary Tower:
  *  the library exiled, the Oracle never cast, decked): the win card in hand can be cast with the mana we have now (its colors too). */
+/** a2158 game 25 (Doctor Doom, Unrivaled): the list's "Then if your library has no cards in it, you win the game" holds once its own
+ *  draws before it are made from the library we have now */
+function libWinNow(g, effs) { const L = effs || [], i = L.findIndex(x => x && x.op === 'branch' && x.condition && /^if (?:your library has no cards in it|there are no cards in your library)$/i.test(String(x.condition.text || '').trim()) && (x.sub || []).some(y => y && y.op === 'win_game'));
+  if (i < 0 || !g.you || !g.you.library) return false;
+  const before = L.slice(0, i).reduce((k, x) => k + (x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
+  return g.you.library.length - before <= 0; }
 function oracleCastable(g, o) { try { return !!g.castable(o, 'hand'); } catch (_) { return true; } }
 function removalHits(g, o, src) {
   if (!g.foreignBf || !Array.isArray(o) || !o.length) return false;
@@ -6267,7 +6273,10 @@ function makePilot(options) {
         // target players than there are opponents makes us one of them
         const liveOpps = g.table ? g.table.games.filter(h => !h.eliminated && h !== g).length : 1;
         const drawsUs = drawsOwn(effs) || effs.some(e => e && e.op === 'draw' && e.target && e.target.who === 'target_player' && (+e.target.n_targets || 1) > liveOpps);
-        if (drawsUs && (g.you.library.length <= 20 || wouldDeck(g, 2) || (effs.every(e => e.op !== 'mill') && g.you.hand.length >= 10))) continue;   // (house C62: a draw inside a branch counts, Thrasios; C70: no more cards drawn into a hand of ten)
+        // (a2158 game 25: Doctor Doom, Unrivaled's "{T}: You draw a card and lose 1 life. Then if your library has no cards in it, you win
+        // the game" left unused on an empty library, Doom attacking instead, decked at the next draw): a draw that empties the library
+        // for the list's own "if your library has no cards in it, you win the game" is the win, not a draw past the end
+        if (drawsUs && !libWinNow(g, effs) && (g.you.library.length <= 20 || wouldDeck(g, 2) || (effs.every(e => e.op !== 'mill') && g.you.hand.length >= 10))) continue;   // (house C62: a draw inside a branch counts, Thrasios; C70: no more cards drawn into a hand of ten)
         // (mix210 g7, Wight of the Reliquary's "{T}, Sacrifice another creature: Search your library for a land card" with an empty library
         // beside its own Moldervine Reclamation, "Whenever a creature you control dies, you gain 1 life and draw a card"): the draws our
         // dies triggers take for the creature the cost sacrifices (the one that draws least) are not more than our library holds

@@ -2741,5 +2741,17 @@ row('Appa, Loyal Sky Bison', () => {
   check('one airbends the Lieutenant, the other gives flying; nothing fizzles', log.filter(s => /^\[1\] +exile Earth King's Lieutenant/.test(s)).length === 1 && log.some(s => /gains flying/.test(s)) && !log.some(s => /fizzles/.test(s)), log.slice(0, 14));
 });
 
+console.log('Doctor Doom, Unrivaled\'s "{T}: draw a card … if your library has no cards in it, you win the game" is activated on an empty library (a2158 game 25: Demonic Consultation emptied it, Doom attacked instead, decked at the next draw)');
+row('Doctor Doom, Unrivaled', () => {
+  for (const left of [1, 5]) {
+    const { log, g } = turn(['Doctor Doom, Unrivaled', 'Swamp x20'], null, (H, g) => {
+      for (let i = 0; i < 4; i++) H.put('me:Swamp'); const D = H.put('me:Doctor Doom, Unrivaled'); D.sick = false;
+      g.you.library.slice(left).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Doctor Doom, Unrivaled/.test(s));
+    check(left === 1 ? 'library empty after the draw step: activated, the game won' : 'four cards left: not activated', left === 1 ? act && g.won === true : !act && !g.won, log.slice(0, 6));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
