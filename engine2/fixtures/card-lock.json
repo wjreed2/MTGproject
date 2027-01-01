@@ -68,9 +68,6 @@
   "edhrec-ghyrson-pingers": {
    "hash": "ca3a88bae788dff430d32b7c1ad4626a07301561",
    "problems": {
-    "Electrickery": [
-     "the deck check never saw this work: Electrickery deals 1 damage to target creature you don't control."
-    ],
     "Sigil of Sleep": [
      "the deck check never saw this work: Whenever enchanted creature deals damage to a player, return target creature that player controls to its owner's hand."
     ]
@@ -665,7 +662,6 @@
      "the deck check never saw this work: If you control a Liliana planeswalker, each opponent also discards a card."
     ],
     "Tergrid, God of Fright": [
-     "the deck check never saw this work: Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.",
      "the deck check never saw this work: {3}{B}: Untap Tergrid's Lantern.",
      "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card."
     ]

@@ -1780,7 +1780,10 @@ function chosenPlayer(g, e, ctx, ai) {
     try { tpAmt = e.op === 'damage' ? dmgAmount(g, e, e.rd || {}, ctx, ctx.src) : F.quantity(g, e.n, ctx, null); } catch (_) { tpAmt = null; }
     if (!(tpAmt > 0)) tpAmt = null; }
   if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && ((e.n.kind === 'fixed' && e.n.value > 0) || tpAmt)) {
-    const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && it.obj === ctx.src) || (it.src && it.src === ctx.src) || (it.ctx.src && it.ctx.src === ctx.src));
+    // (r, mix853 g16: Tendrils of Agony's six storm copies all aimed at the opponent on 3 life, the four the original and the first
+    // copy left fizzling while another opponent lived on 5): a copy of a spell (copyOf) is the same source as the spell and its other copies
+    const fam = o => (o && o.isCopy && o.copyOf) || o, me = fam(ctx.src);
+    const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && fam(it.obj) === me) || (it.src && it.src === ctx.src) || (it.ctx.src && fam(it.ctx.src) === me));
     // (mix208 g32, Blood Artist beside Bastion of Remembrance: the fixed loss our other triggers on the stack, or waiting to go on it,
     // deal each opponent counts too)
     const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);
@@ -2877,7 +2880,7 @@ function mayDraw(g, e, ctx, rd, seat, n) {
     return !!(ch && ch !== g && ch.pilot && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, seatGame(g, seat) || g), n, ctx));
   }
   if (!h) return true;
-  return !h.pilot.declineDraw(h, n);
+  return !h.pilot.declineDraw(h, n, e, ctx);   // (e, ctx: the steps riding on this draw, pilot.js declineDraw)
 }
 /** Each seat's hand and creatures now (read/draw.js rdWatch: "each player who discarded / sacrificed … this way"). */
 function watchSnap(g) {
