@@ -1908,5 +1908,19 @@ row("Jeska's Will, Mauhúr", () => {
   }
 });
 
+console.log('A bite that kills nothing makes no excess-damage tokens (a908 game 10: Windswift Slice cast with Llanowar Elves into Meren of Clan Nel Toth, 1 damage to a 3/4)');
+row('Windswift Slice', () => {
+  for (const big of [false, true]) {
+    const H = table(['Windswift Slice', 'Llanowar Elves', 'Hill Giant', 'Forest x8'], ['Meren of Clan Nel Toth', 'Plains x8']); const g = H.G('me');
+    H.put('me:' + (big ? 'Hill Giant' : 'Llanowar Elves')); H.put('op:Meren of Clan Nel Toth'); const w = H.put('me:Windswift Slice', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (big) check('with a 3/3: still not worth it into a 3/4', p < 0, p);
+    else check('Llanowar Elves into a 3/4: not worth casting', p < 0, p);
+  }
+  const H = table(['Windswift Slice', 'Craw Wurm', 'Forest x8'], ['Meren of Clan Nel Toth', 'Plains x8']); const g = H.G('me');
+  H.put('me:Craw Wurm'); H.put('op:Meren of Clan Nel Toth'); const w = H.put('me:Windswift Slice', 'hand');
+  check('a 6/4 kills it, with two tokens: worth casting', g.pilot.priority(g, w) > 0, g.pilot.priority(g, w));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

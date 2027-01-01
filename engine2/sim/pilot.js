@@ -1740,6 +1740,18 @@ function makePilot(options) {
   const live0 = ctx => Object.assign({}, ctx || {}, { announcing: true });
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
+    // (a908 game 10: Windswift Slice, "Target creature you control deals damage equal to its power to target creature you don't control.
+    // Create a number of 1/1 green Elf Warrior creature tokens equal to the amount of excess damage dealt this way.", cast with Llanowar
+    // Elves into Meren of Clan Nel Toth, a 3/4): a bite whose strongest biter kills no opponent's creature it may aim at does nothing
+    // worth a card, and the excess after it is none
+    // (a spell's own bite only, with no pump or counter before it that the power would count)
+    if (g.table && biteOf(e) && !(e.rd.fromAim && e.rd.fromAim.n > 1) && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && !spellEffects(ctx.src.def).some(x => x && (x.op === 'pump' || x.op === 'put_counter' || x.op === 'modal' || x.op === 'branch' && x !== e))) {
+      const pw = Math.max(0, ...g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && g.isCreature(o) && !o.phasedOut).map(o => Math.max(0, g.chars(o).power || 0))) * (biteTwice(e) ? 2 : 1);
+      const f = Object.assign({}, e.target && e.target.object, { controller: null }); let kills = true;
+      try { kills = g.foreignBf().some(o => { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || !h.isCreature(o) || h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud') || h.hasKw(o, 'indestructible')) return false;
+        return F.matches(g, f, o, ctx && ctx.src) !== false && h.chars(o).toughness - (o.damage || 0) <= pw; }); } catch (_) { kills = true; }
+      if (!kills) return true; }
+    if (prevDead && e.op === 'create_token' && e.n && /\bexcess damage dealt this way\b/i.test(String(e.n.formula || ''))) return true;
     // (u mix438 g8, Steal the Show cast for its mode "Target player discards any number of cards, then draws that many cards" with nothing
     // in hand to pitch; Cathartic Pyre, Tersa Lightshatter, Greasewrench Goblin, Daretti's +2 the same words): a rummage of our own hand,
     // any number or up to N, does nothing when our own pick of what to discard as it resolves (chooseDiscardUpTo) is none; the "that
