@@ -3557,5 +3557,15 @@ row('Spoils of Evil', () => {
   }
 });
 
+console.log('A champion creature is not cast with nothing of ours to champion (a2105 game 50: Changeling Berserker sacrificed as it entered on turn 2)');
+row('Changeling Berserker', () => {
+  for (const bear of [false, true]) {
+    const { H, log } = turn(['Changeling Berserker', 'Grizzly Bears', 'Mountain x20', 'Craw Wurm x10'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); if (bear) H.put('me:Grizzly Bears'); H.put('me:Changeling Berserker', 'hand'); });
+    const cast = log.some(s => /cast Changeling Berserker/.test(s));
+    check(bear ? 'Grizzly Bears out: cast, the Bears championed' : 'no creature: held', bear ? cast && H.bf('me').some(n => /^Changeling Berserker/.test(n)) : !cast, log.filter(s => /Berserker|champion/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2866,6 +2866,10 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // (a2105 game 50: Changeling Berserker cast on turn 2, "Champion a creature", with no other creature of ours: sacrificed as it
+    // entered): a champion permanent with nothing of ours to exile for it is no cast
+    if (obj.def.isPermanent && /\bchampion an? /i.test(String(obj.def.text || ''))) { let q = null; try { const rc = require('./read/keyword').kw1(obj.def, 'champion'); q = rc && !rc.unread ? rc.param : null; } catch (_) { q = null; }
+      if (q && !g.bf.some(o => o !== obj && (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && (q.types ? g.isCreature(o) : (q.subs || []).some(t => F.hasSub(g, o, t))))) return -1; }
     // (p, r's mix877 g9: Repay in Kind, "Each player's life total becomes the lowest life total among all players", cast at 72 life
     // against 30 and 18: 72 -> 18; mix8xx Sahir at 66): a life total set to the lowest is worth what it takes from the opponents over
     // what it takes from us, once for each of them (each life of ours stands against all of theirs)
