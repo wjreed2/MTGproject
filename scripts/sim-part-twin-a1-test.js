@@ -3754,5 +3754,18 @@ row('Vivi Ornitier', () => {
   }
 });
 
+console.log('The one target a cast was for is not taken again while our own item on the stack already takes it (a2119 game 12: Aether Channeler and its token copy, both bounces at the one Sol Ring, the second fizzling)');
+row('Aether Channeler', () => {
+  const H = table(['Aether Channeler', 'Island x20'], ['Sol Ring', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  const ch = H.put('me:Aether Channeler'), ring = H.put('op:Sol Ring'), giant = H.put('op:Hill Giant');
+  const real = makePilot(), bounce = ch.def.triggers[0].a.effects.find(e => e.op === 'modal').modes.options.flat().find(e => e && e.op === 'bounce') || { op: 'bounce' };
+  g.wantTarget = ring;
+  const pick = () => (real.chooseEnemyTargets(g, [ring, giant], 1, 'bounce', null, false, false, ch) || [])[0];
+  check('nothing on the stack: the Sol Ring in mind', pick() === ring, pick() && pick().def.name);
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: ch, label: 'Aether Channeler', effs: [bounce], ctx: { src: ch, trigger: true, picked: new Map([[bounce, [ring]]]) }, resolve() {} });
+  check('our bounce already at the Sol Ring: the Hill Giant', pick() === giant, pick() && pick().def.name);
+  g.table.stack.pop(); g.wantTarget = null;
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

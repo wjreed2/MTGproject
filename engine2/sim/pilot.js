@@ -11348,7 +11348,10 @@ function makePilot(options) {
         let inc = 0; const hs = new Set(); for (const o of cands) if (atMe(o)) hs.add(o.home);
         for (const h of hs) for (const o of h.bf) if (atMe(o)) { try { inc += Math.max(0, h.combatPower ? h.combatPower(o) : h.chars(o).power); } catch (_) { /* none */ } }
         if (inc >= g.you.life) doom = o => atMe(o) ? -((o.home.combatPower ? o.home.combatPower(o) : o.home.chars(o).power) || 0) - 1 : 0; }
-      return cands.slice().sort((a, b) => (b === want) - (a === want) || lost(a) - lost(b) || (doom ? doom(a) - doom(b) : 0) || shut(a) - shut(b) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
+      // (a2119 game 12: Aether Channeler's bounce, it and its token copy entering together, both at the Sol Ring the cast was for, the
+      // second fizzling): the one thing in mind goes first only while no item of ours on the stack already takes it
+      const wanted = o => (o === want && !aimed(o) ? 1 : 0);
+      return cands.slice().sort((a, b) => wanted(b) - wanted(a) || lost(a) - lost(b) || (doom ? doom(a) - doom(b) : 0) || shut(a) - shut(b) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
     },
     /**
      * You have priority. `v.top` is the top of the stack (null when it is empty), `v.step` the
