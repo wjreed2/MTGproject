@@ -1145,6 +1145,22 @@ function makePilot(options) {
       const v = quietly([g, h], () => threat(g, o), 0) - mine; if (v >= 4 && (!best || v > best.v)) best = { o, v }; }
     return best;
   }
+  /** An opponent's attack at us (atk: the attackers at us): a self-sacrifice ability of ours whose one effect sweeps (massSac), worth it
+   *  as a sweeper with the power it takes off the attack counted on their side once more (pw: an attacker's damage). */
+  function massSacAtk(g, ag, atk, pw) {
+    if (!g.table || !atk.length) return null;
+    for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut || o.isCommander) continue;
+      for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {};
+        if (!(c.sacrifice && c.sacrifice.or_self && !c.sacrifice.other && !(+c.sacrifice.n > 1))) continue;
+        const effs = (a.effects || []).filter(e => e && !(e.op === 'cost_reduction' && /^this ability costs\b/i.test(String(e.text || '').trim())));
+        if (effs.length !== 1) continue;
+        const hits = new Set(); let t = null; try { t = sweepToll(g, o.def, effs, undefined, hits); } catch (_) { t = null; } if (!t || !(t.theirs > 0)) continue;
+        const stop = atk.filter(x => hits.has(x)).reduce((n, x) => n + pw(x), 0); if (!stop) continue;
+        const self = g.isCreature(o) ? Math.max(0, g.chars(o).power) + 2 : Math.max(1, Math.min(6, o.def.mv || 0));
+        let k = -1; try { k = sweepNow(g, t.mine + self, t.theirs + stop); } catch (_) { k = -1; } if (k < 0) continue;
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
+    return null;
+  }
   function actRemovalFor(g, target, h) {
     if (!target || target.zone !== 'battlefield' || target.phasedOut || h.hasKw(target, 'hexproof') || h.hasKw(target, 'shroud')) return null;
     const { parseCost } = require('./mana'), rsv = responseReserve(g), ind = h.hasKw(target, 'indestructible');
@@ -1402,7 +1418,7 @@ function makePilot(options) {
     && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && ((x.target.object.types || []).some(t => /creature|permanent/i.test(t)) || (!(x.target.object.types || []).length && x.target.object.controller === 'opp' && /\bpermanents?\b/i.test(String(x.target.object.text || ''))))
     && (!x.target.object.zone || x.target.object.zone === 'battlefield') && (!x.zone_from || x.zone_from === 'battlefield'));   // (mix23 Crypt Incursion: "exile all creature cards from target player's graveyard" is no sweeper)
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
-  function sweepToll(g, d, only, x) {
+  function sweepToll(g, d, only, x, hits) {
     // A spell's own effects, or (Massacre Wurm) what a permanent does as it enters; `only`: one mode's effects (modalTolls).
     // (Also a Saga's chapters, One Ring to Rule Them All: it sweeps a turn after it is cast. `x`: the X a "deals X damage to each
     // creature" would be cast for.)
@@ -1468,7 +1484,7 @@ function makePilot(options) {
     // (r1 replay of a307 game 11: Divine Reckoning, "Each player chooses a creature they control. Destroy the rest.", cast with each
     // opponent holding one creature: nothing destroyed): each player keeps one, the one worth most of those it would lose
     const keepOne = /\beach player chooses an? (?:creature|nonland permanent|permanent) they control\b[^.]*\. destroy the rest\b/i.test(String(e.text || d.text || ''));
-    const lost = game => { const vs = game.bf.map(o => dies(game, o) ? (things ? Math.max(1, Math.min(6, o.def.mv || 0)) : Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) + (game === g && o.isCommander ? 6 : 0)) : null).filter(v => v != null);
+    const lost = game => { const vs = game.bf.map(o => dies(game, o) ? (hits && hits.add(o), things ? Math.max(1, Math.min(6, o.def.mv || 0)) : Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) + (game === g && o.isCommander ? 6 : 0)) : null).filter(v => v != null);
       return vs.reduce((t, v) => t + v, 0) - (keepOne && vs.length ? Math.max(...vs) : 0) - (spared && !things && vs.length ? (game === g || spared.form === 'rest' ? Math.max(...vs) : Math.min(...vs)) : 0); };
     // A spell in our hand has left it by the time it resolves ("the number of cards in your hand": Nightmare Unmaking): out while counted.
     const hand = g.you.hand, at = d.isPermanent ? -1 : hand.findIndex(o => o.def === d), held = at >= 0 ? hand.splice(at, 1)[0] : null;
@@ -11506,6 +11522,11 @@ function makePilot(options) {
             if (info) return { obj: o, info, etbWant: a };
           }
         }
+        // (q, n's open item: Major Teroh's "{3}{W}{W}, Sacrifice Major Teroh: Exile all black creatures" held while three black
+        // creatures attacked us, massSac weighed only in our own main phase): a sacrifice of the source itself (no commander) whose one
+        // effect sweeps is weighed as the sweeper spell massSac weighs, the power of the attackers at us it removes counted once more
+        // (the damage it stops), at their attack
+        { const ms = massSacAtk(g, ag, mine, pw); if (ms) return ms; }
         // A flash creature, when it makes a good blocker.
         for (const o of g.you.hand) {
           const d = o.def;

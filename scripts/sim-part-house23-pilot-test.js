@@ -6242,6 +6242,19 @@ row("a self-sacrificing graveyard exile that draws a card takes an opponent's ca
     check(`Scrabbling Claws, op's graveyard ${opgy.join(' and ')}: ${want ? want + ' exiled' : 'held'}`, want ? act && !opg.includes(want) : !act, log.filter(s => /activate|exile/.test(s)).slice(0, 3));
   }
 });
+// q-1 (n's open item: Major Teroh held while three black creatures attacked us; massSac only in our own main phase)
+row("a self-sacrifice sweep answers an attack at us, the attackers' power it stops counted on their side: Major Teroh exiles three attacking Vampire Nighthawks, holds against two attacking and against three in our own main phase (q-1)", () => {
+  for (const [k, atk, want] of [[3, true, true], [2, true, false], [3, false, false]]) {
+    const H = mk({ me: ['Major Teroh', 'Plains x20'], op: Array(k).fill('Vampire Nighthawk').concat(['Swamp x8']), op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 5, 'Plains'); H.put('me:Major Teroh').enteredTurn = -5; for (let i = 0; i < k; i++) H.put('op:Vampire Nighthawk').enteredTurn = -5;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    if (atk) H.turn('op', { attack: Array.from({ length: k }, (_, i) => ['op:Vampire Nighthawk' + (i ? '#' + (i + 1) : ''), 'me']) }, {}); else H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Major Teroh/), left = H.G('op').bf.filter(o => o.def.name === 'Vampire Nighthawk').length;
+    check(`Major Teroh vs ${k} Nighthawks${atk ? ' attacking us' : ', our main phase'}: ${want ? 'swept' : 'held'}`, want ? act && left === 0 : !act, log.filter(s => /activate|exile|attack/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
