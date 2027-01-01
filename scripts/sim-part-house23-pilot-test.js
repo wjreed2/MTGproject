@@ -6154,6 +6154,13 @@ row("an ability that exiles its own source and one target permanent is removal p
     check(`Mangara vs ${atk ? 'an attacking ' : ''}${tgt}: ${want ? 'both exiled' : 'held'}`, want ? act && t.zone === 'exile' && !g.bf.some(o => o.def.name === 'Mangara of Corondor') : !act, log.filter(s => /activate|exile/.test(s)).slice(0, 3));
   }
 });
+// k-3 (mix948 g013: Farideh's Fireball cast at 1 life, "Roll a d20. 1—9 | … deals 2 damage to each player": out on a 4)
+row("a spell whose die-roll row deals each player damage as large as our life is not cast: Farideh's Fireball at 2 life is held, at 20 cast at the opponent's Hill Giant (mix948 g013)", () => {
+  const go = life => turn(["Farideh's Fireball", 'Mountain x30'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('op:Hill Giant'); H.put("me:Farideh's Fireball", 'hand'); g.you.life = life; });
+  const a = go(2), b = go(20);
+  check('at 2 life not cast and alive; at 20 cast', !did(a.log, /cast Farideh's Fireball/) && a.g.you.life > 0 && did(b.log, /cast Farideh's Fireball/), [a.log.filter(s => /Fireball|rolled|damage/.test(s)), b.log.filter(s => /Fireball/.test(s))]);
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

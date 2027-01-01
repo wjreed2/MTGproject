@@ -3882,6 +3882,10 @@ function makePilot(options) {
     { const es0 = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []), sacFirst = es0.some(x => x && x.op === 'sacrifice_forced' && x.target && x.target.who === 'you' && x.target.object && [].concat(x.target.object.types || []).includes('creature'));
       const each = es0.filter(x => x && x.op === 'damage' && !x.condition && x.target && x.target.who === 'each_player' && x.n && (x.n.kind === 'fixed' || (sacFirst && x.n.kind === 'variable' && /^that creature's power$/i.test(String(x.n.formula || '').trim())))).reduce((n, x) => n + (x.n.kind === 'fixed' ? +x.n.value || 0 : sacPow()), 0);
       if (each > 0 && each >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= each))) return true;
+      // (k, mix948 g013: Farideh's Fireball cast at 1 life, "Roll a d20. 1—9 | … deals 2 damage to each player": out on a 4): a row of
+      // the spell's die roll whose fixed damage to each player, or loss of ours, with the rest is as large as our life
+      const rollHurt = es0.reduce((m, x) => x && x.op === 'branch' && Array.isArray(x.sub) && x.condition && (/\broll (?:a|an|two) d\d+\b/i.test(String(x.condition.text || '')) || /^d\d+_/.test(String(x.condition.metric || ''))) ? Math.max(m, selfHurt(x.sub)) : m, 0);
+      if (rollHurt > 0 && each + rollHurt >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= each + rollHurt))) return true;
       // (a559 g15, Acidic Soil at 4 life with five lands: "deals damage to each player equal to the number of lands they control"): each
       // player's own lands, ours against our life
       const landsOf = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def && o.def.isLand && (o.home || h) === h).length;
