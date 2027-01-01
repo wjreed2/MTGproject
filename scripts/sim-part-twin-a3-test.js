@@ -2731,5 +2731,15 @@ row('Coalition Victory', () => {
   }
 });
 
+console.log('A second trigger of ours does not airbend the permanent the first already exiles (a2148 game 3: Appa, Loyal Sky Bison\'s enters trigger made twice by Katara, the Fearless, both at Earth King\'s Lieutenant, the second fizzled)');
+row('Appa, Loyal Sky Bison', () => {
+  const { log } = turn(['Appa, Loyal Sky Bison', 'Katara, the Fearless', 'Earth King\'s Lieutenant', 'Hill Giant', 'Plains x20'], null, (H, g) => {
+    for (let i = 0; i < 7; i++) H.put('me:Plains');
+    H.put('me:Katara, the Fearless'); H.put('me:Earth King\'s Lieutenant'); H.put('me:Hill Giant'); H.put('me:Appa, Loyal Sky Bison', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('one airbends the Lieutenant, the other gives flying; nothing fizzles', log.filter(s => /^\[1\] +exile Earth King's Lieutenant/.test(s)).length === 1 && log.some(s => /gains flying/.test(s)) && !log.some(s => /fizzles/.test(s)), log.slice(0, 14));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

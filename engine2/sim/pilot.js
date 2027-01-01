@@ -9066,6 +9066,20 @@ function makePilot(options) {
               && !removalHits(g, os, ctx.src); };
           const kept = legal.filter(i => !dead(i)); if (kept.length && kept.length < legal.length) legal = kept; }
       }
+      // twin-a3 (a2148 game 3: Appa, Loyal Sky Bison's enters trigger made twice by Katara, the Fearless, both "Airbend another target
+      // nonland permanent you control" at Earth King's Lieutenant, the second fizzling; "Target creature you control gains flying" there):
+      // a mode that exiles a target permanent of ours is left, when there is another, while an exile of ours on the stack already takes one
+      // of ours and our own pick for this one (chooseOwnTargets, which passes over the one taken) is none
+      if ((M.choose || 1) === 1 && legal.length > 1 && g.table && !g.isHuman && ctx && ctx.src) {
+        const taken = [...stackTaken(g, new Set(['exile']))].filter(o => (o.home || g) === g);
+        if (taken.length) { const src = ctx.src, dead = i => { const x = [].concat((M.options || [])[i]).filter(Boolean)[0], f = x && x.target && x.target.object;
+            if (!(x && x.op === 'exile' && !x.condition && x.target.n_targets && f && f.controller === 'you' && !f.all && !f.zone && (!x.zone_from || x.zone_from === 'battlefield'))) return false;
+            let cs = []; try { cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!f.other || o !== src) && F.matches(g, f, o, src)); } catch (_) { return false; }
+            if (!cs.some(o => taken.includes(o))) return false;
+            let pick = null; try { pick = this.chooseOwnTargets(g, cs, 1, { op: 'exile', optional: true, src }); } catch (_) { return false; }
+            return !(pick || []).some(o => cs.includes(o)); };
+          const kept = legal.filter(i => !dead(i)); if (kept.length && kept.length < legal.length) legal = kept; }
+      }
       // house60 game 50 (Rankle's Prank cast at 3 life, "Each player loses 4 life" taken with the other two): a mode whose fixed life
       // loss to us is all of our life is left when there is another
       if (!M.against && legal.length > 1 && !lossMoot(g)) {
