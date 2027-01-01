@@ -694,6 +694,10 @@ function classify(e, rd, w, at, def, a) {
     // trip3 (The Ruinous Powers): "choose an opponent at random. Exile the top card of that player's library": that opponent chosen at
     // random as it resolves, no target (effects.js exile 'library' whose 'random_opp': randomPick, the game's rng)
     if ((whose === 'that' || whose === 'target') && /^(?:[^.]*, )?choose an opponent at random\. exile the top card of that player'?s library$/.test(w)) whose = 'random_opp';
+    // (t, mix922 g21: Gonti, Night Minister's "its controller looks at the top card of that opponent's library and exiles it face down"
+    // exiled the top of its own library): "it" after a look at another player's library is that card, from that player's library
+    if (whose === 'you' && /^(?:and |then )?(?:you )?exiles? it\b/.test(w) && a) { const L = listOf(a.effects, []), i = L.indexOf(e), pv = i > 0 ? L[i - 1] : null;
+      if (pv && pv.op === 'look_at' && /\bthe top (?:\w+ )?cards? of (?:that (?:player|opponent)|target (?:player|opponent)|defending player|an opponent)'?s library\b/.test(lc(pv.text || ''))) whose = /\btarget (?:player|opponent)'?s library\b/.test(lc(pv.text || '')) ? 'target' : 'that'; }
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
     // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
     const all = /^(?:then )?(?:you may )?exile all (?:the )?cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || /^that player exiles all cards from their library$/.test(w) || undefined;   // (T326, Thought Lash)

@@ -3975,5 +3975,16 @@ row('a target legal as the spell resolves stays legal for its later steps: Colle
   check('hexproof and indestructible', op.hasKw(tr, 'hexproof') && op.hasKw(tr, 'indestructible'), [op.hasKw(tr, 'hexproof'), op.hasKw(tr, 'indestructible'), H.log(/Collective|gains|Troll/, 6)]);
 });
 
+// t (mix922 g21: Gonti, Night Minister's "Whenever a creature deals combat damage to one of your opponents, its controller looks at the
+// top card of that opponent's library and exiles it face down": each hit exiled the top of Gonti's own library): read/exile.js reads
+// "exiles it" after a look at another player's library as that card, from that player's library
+row('"looks at the top card of that opponent\'s library and exiles it" exiles from that opponent\'s library: Gonti, Night Minister and a Grizzly Bears hit op', () => {
+  const { H, g, log } = turn(['Gonti, Night Minister', 'Grizzly Bears', 'Island x20'], ['Plains x30'], (H, g) => {
+    for (const x of g.table.games) x.you.hand.slice().forEach(o => x.move(o, 'library'));
+    H.put('me:Gonti, Night Minister').enteredTurn = -5; const b = H.put('me:Grizzly Bears'); b.sick = false; b.enteredTurn = -5; });
+  const hits = log.filter(s => /Gonti, Night Minister triggers \(deal_combat_damage\)/.test(s)).length, op = H.G('op');
+  check('op\'s library down by the hits, ours by the draw only', hits > 0 && op.you.library.length === 60 - hits && g.you.library.length === 59, [hits, op.you.library.length, g.you.library.length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
