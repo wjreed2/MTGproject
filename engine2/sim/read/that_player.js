@@ -16,4 +16,16 @@ function says(e, a) {
   CACHE.set(e, r);
   return r;
 }
-module.exports = { says };
+// mix1034 g005 (Havoc Festival, "At the beginning of each player's upkeep, that player loses half their life, rounded up", filed
+// as each player with no words of the step's own: every player lost half on every upkeep): a step of a trigger at the beginning of
+// each player's upkeep / draw step / end step whose ability names "that player" after the step's words is about the player whose
+// step it is, unless the step's own words name a target player or each player of their own.
+//   stepSays(e, a) -> true for such a step.
+const STEP_HEAD = /^at the beginning of each player'?s (?:upkeep|draw step|end step|precombat main phase)\b[^,]*,\s*(.*)$/;
+function stepSays(e, a) {
+  if (!e || typeof e !== 'object' || !a) return false;
+  const m = STEP_HEAD.exec(lc(a.text).replace(/\([^)]*\)/g, ' ').trim()); if (!m) return false;
+  const own = lc(e.text);
+  return /\bthat player\b/.test(m[1]) && !/\btarget (?:player|opponent)\b|\beach (?:other )?(?:player|opponent)\b/.test(own);
+}
+module.exports = { says, stepSays };

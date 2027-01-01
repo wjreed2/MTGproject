@@ -4065,5 +4065,21 @@ row('Sanguine Bond + Exquisite Blood off Lightning Bolt, op2 already out', () =>
   check('op out, never asked for a response at 0 life', h.eliminated && !bad.length, [bad, H.life(), H.log(/loop:|responds|out/, 6)]);
 });
 
+console.log('"At the beginning of each player\'s upkeep, that player …" filed as each player: only the player whose upkeep it is (mix1034 g005: Havoc Festival halved every seat on one upkeep)');
+row('Havoc Festival, Sulfuric Vortex on our side, the opponent\'s upkeep', () => {
+  const H = table(['Havoc Festival', 'Sulfuric Vortex', 'Mountain x10'], ['Plains x10'], ['Plains x10']);
+  H.put('me:Havoc Festival'); H.put('me:Sulfuric Vortex'); for (const s of ['me', 'op', 'op2']) H.G(s).you.life = 20;
+  H.turn('op', {});
+  const L = s => H.G(s).you.life;
+  check('only op loses: half its life and the Vortex 2; me and op2 at 20', L('me') === 20 && L('op2') === 20 && L('op') < 20 && L('op') >= 8, H.life());
+});
+row('Howling Mine on our side, the opponent\'s draw step: only op draws the extra card', () => {
+  const H = table(['Howling Mine', 'Mountain x10'], ['Plains x10'], ['Plains x10']);
+  H.put('me:Howling Mine');
+  const lib = s => H.G(s).you.library.length, b = { me: lib('me'), op: lib('op'), op2: lib('op2') };
+  H.turn('op', {});
+  check('op draws two, me and op2 none', b.op - lib('op') === 2 && b.me === lib('me') && b.op2 === lib('op2'), [b.me - lib('me'), b.op - lib('op'), b.op2 - lib('op2')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

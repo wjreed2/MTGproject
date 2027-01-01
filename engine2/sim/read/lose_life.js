@@ -154,6 +154,9 @@ function read(e, a, def, where) {
   // T118: "At the beginning of each opponent's upkeep, if that player has one or fewer cards in hand, they lose 2 life" (Bandit's
   // Talent): "they" is the player whose turn / event fired it (603.2), not every opponent (the data's each_opponent: both lost)
   if (rd.who === 'opps' && !e.text && /^(?:then )?(?:they|that player|he or she) loses?\b/.test(String(w).trim()) && a && a.trigger && /^(?:opponent|each_opponent|any)$/.test(String(a.trigger.controller_scope || ''))) rd.who = 'that';
+  // mix1034 g005 (Havoc Festival: "At the beginning of each player's upkeep, that player loses half their life, rounded up", filed as
+  // each player with no words of its own): every player lost half on every upkeep; "that player" is the one whose step it is
+  if (rd.who === 'all' && !e.text && /^(?:then )?that player loses?\b/.test(String(w).trim()) && a && a.trigger && a.trigger.controller_scope === 'any' && require('./that_player').stepSays(e, a)) rd.who = 'that';
   // e3e415 (Rix Maadi Guildmage): "Target player who lost life this turn loses 1 life.": the data's condition is the target's own
   // qualifier, only a player who lost life this turn may be targeted (effects.js chosenPlayer lostOnly)
   if (rd.who === 'aim' && /^target player who lost life this turn\.?$/i.test(String((e && e.condition && e.condition.text) || '').trim())) { rd.lostOnly = true; rd.condRead = true; }
