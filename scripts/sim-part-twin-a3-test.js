@@ -1949,5 +1949,14 @@ row('Pinnacle Starcage', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('"Target creature you control deals damage …" never aims at a creature of ours with shroud (a413 game 52: Chandra\'s Ignition aimed at Thanos, the Mad Titan under Lightning Greaves, and fizzled)');
+row("Chandra's Ignition, Lightning Greaves", () => {
+  const H = table(["Chandra's Ignition", 'Thanos, the Mad Titan', 'Hill Giant', 'Lightning Greaves', 'Mountain x8'], ['Memnite', 'Plains x8']); const g = H.G('me');
+  const th = H.put('me:Thanos, the Mad Titan'); H.put('me:Hill Giant'); const lg = H.put('me:Lightning Greaves'); g.attach ? g.attach(lg, th) : (lg.attachedTo = th); H.settle();
+  H.put('op:Memnite'); H.put("me:Chandra's Ignition", 'hand');
+  H.cast("me:Chandra's Ignition", { pool: ['R', 'R', 'C', 'C', 'C'] });
+  check('Thanos has shroud: Hill Giant deals the damage, nothing fizzles', g.hasKw(th, 'shroud') && H.log(/Hill Giant deals 3 damage/, 9).length > 0 && !H.log(/fizzles/, 9).length, H.log(/./, 9));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
