@@ -2349,5 +2349,17 @@ row('Food Fight', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A copy of Stuffy Doll has no chosen player: its "deals that much damage to the chosen player" deals none, with no gap (a1206 game 8: Irma, Part-Time Mutant become a copy of Stuffy Doll, gap "damage: no player for \\"chosen\\" here")');
+row('Irma, Part-Time Mutant', () => {
+  const H = table(['Irma, Part-Time Mutant', 'Stuffy Doll', 'Island x12']); const g = H.G('me');
+  H.put('me:Stuffy Doll'); const ir = H.put('me:Irma, Part-Time Mutant'); H.settle();
+  H.turn('me', {});
+  check('Irma is a copy of Stuffy Doll', /Stuffy Doll|Irma/.test(ir.def.name) && (ir.copyFx || ir.cloneOf), [ir.def.name, !!ir.copyFx, !!ir.cloneOf, H.log(/Irma|copy/, 4)]);
+  const l0 = [H.G('op').you.life, H.G('op2').you.life, g.you.life];
+  H.activate('me:Irma, Part-Time Mutant', 0); H.settle();
+  check('no gap', !H.skips().length, [H.skips(), H.log(/Irma|damage|chosen/, 6)]);
+  check('nobody lost life', H.G('op').you.life === l0[0] && H.G('op2').you.life === l0[1] && g.you.life === l0[2], [l0, H.G('op').you.life, H.G('op2').you.life, g.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
