@@ -2166,6 +2166,11 @@ function makePilot(options) {
       let any = true; try { const gys = [g.you.graveyard].concat(g.opps.filter(q => !q.dead && q.game && q.game.you).map(q => q.game.you.graveyard || []));
         any = gys.some(gy => gy.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
       if (!any) return true; }
+    // (a982 game 17: Shields of Velis Vel, "Creatures target player controls get +0/+1 and gain all creature types until end of turn", cast
+    // on turn 2 with no creature of ours, an opponent's Guide of Souls out): a help for all the creatures of the player it targets is ours
+    // to take, and does nothing with none of ours
+    if (((e.op === 'pump' && e.pump && !(+e.pump.p < 0 || +e.pump.t < 0)) || (prevDead && e.op === 'change_type' && e.becomes && e.becomes.in_addition)) && e.target && e.target.who === 'target_player' && f && f.all && (f.types || []).includes('creature') && !f.text && g.bf) {
+      if (!g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o))) return true; }
     // mix12 (Unleash Fury, "Double the power of target creature", cast with only an opponent's creature out: the pilot would not aim
     // it there, so it did nothing): a step that targets a creature with none it could target (601.2c), and a pump that helps (no
     // negative number) with none of ours

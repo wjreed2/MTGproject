@@ -2118,5 +2118,15 @@ row("Jeska's Will, no mana left", () => {
   }
 });
 
+console.log('"Creatures target player controls get +0/+1" is held with no creature of ours (a982 game 17: Shields of Velis Vel cast on turn 2, only an opponent\'s Guide of Souls out)');
+row('Shields of Velis Vel', () => {
+  for (const mine of [false, true]) {
+    const H = table(['Shields of Velis Vel', 'Savannah Lions', 'Plains x8'], ['Savannah Lions', 'Plains x8']); const g = H.G('me');
+    puts(H, 'me', 'Plains', 2); H.put('op:Savannah Lions'); if (mine) H.put('me:Savannah Lions'); const w = H.put('me:Shields of Velis Vel', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (!mine) check('only an opponent\'s creature: held', p < 0, p); else check('a creature of ours: worth casting', p > 0, p);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
