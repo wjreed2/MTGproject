@@ -6092,6 +6092,40 @@ row("a spell's loss equal to its target's stat counts its own cast toll: Reanima
   check('at 7 life with Murderous Rider beside it, it takes the Rider', did(c.log, /targeting Murderous Rider/) && !did(c.log, /targeting Shivan Dragon/) && c.g.you.life > 0, line(c));
 });
 
+row("an ability that sends every creature back to its owner gets ours back when that is worth more than what it gives back: Homeward Path takes back our Craw Wurm from an opponent; holding their Craw Wurm while they hold our Grizzly Bears, it waits (n: the estimate counted a change of control as nothing)", () => {
+  for (const [mine, theirs, want] of [['Craw Wurm', null, true], ['Grizzly Bears', 'Craw Wurm', false]]) {
+    const { log, H, g } = turn(['Homeward Path', 'Plains x20', mine], (theirs ? [theirs] : []).concat(['Plains x8']), (H, g) => { lands(H, 3, 'Plains'); H.put('me:Homeward Path').enteredTurn = -5;
+      const op = H.G('op'), m = H.put('me:' + mine); m.enteredTurn = -5; op.takeControl(m, {}); if (theirs) { const t = H.put('op:' + theirs); t.enteredTurn = -5; g.takeControl(t, {}); } });
+    const act = did(log, /^\[1\] activate Homeward Path/), back = g.bf.some(o => o.def.name === mine);
+    check(`Homeward Path, op holding our ${mine}${theirs ? ', we holding their ' + theirs : ''}: ${want ? 'taken back' : 'held'}`, want ? act && back : !act, log.filter(s => /activate|control/.test(s)).slice(0, 4));
+  }
+});
+// k-1 (mix974 g023: Likeness Looter's "{T}: Draw a card, then discard a card" at 1 life under an opponent's Megrim, dead on its own
+// loot): our own discards, by an activated ability, a loyalty ability, a hand ability (cycling) or a spell, pay the discard tolls
+row("our own discards pay an opponent's discard tolls: under Megrim (2 damage a discard) at 2 life Merfolk Looter is not looted, Cid is not cycled, Liliana of the Veil's +1 is not used; at 3 life Faithless Looting is not cast; each is at 20 life (mix974 g023)", () => {
+  const alive = r => r.g.you.life > 0 && !r.g.eliminated;
+  const loot = life => turn(['Merfolk Looter', 'Island x30'], ['Megrim', 'Plains x8'], (H, g) => { lands(H, 2, 'Island'); const m = H.put('me:Merfolk Looter'); m.sick = false; H.put('op:Megrim'); H.put('me:Island', 'hand'); g.you.life = life; });
+  const l2 = loot(2), l20 = loot(20);
+  check('Merfolk Looter: at 2 life not activated, at 20 activated', !did(l2.log, /activate Merfolk Looter/) && alive(l2) && did(l20.log, /activate Merfolk Looter/), [l2.log.filter(s => /Looter|discard|Megrim/.test(s)), l20.log.filter(s => /Looter/.test(s))]);
+  const cyc = life => turn(['Cid, Timeless Artificer x2', 'Island x30', 'Plains x30'], ['Megrim', 'Plains x8'], (H, g) => { for (let i = 0; i < 3; i++) { H.put('me:Island'); H.put('me:Plains'); } H.put('me:Cid, Timeless Artificer'); H.put('me:Cid, Timeless Artificer', 'hand'); H.put('op:Megrim'); g.you.life = life; });
+  const c2 = cyc(2), c20 = cyc(20);
+  check('Cid: at 2 life not cycled, at 20 cycled', !did(c2.log, /discard Cid, Timeless Artificer for its ability/) && alive(c2) && did(c20.log, /discard Cid, Timeless Artificer for its ability: Cycling/), [c2.log.filter(s => /Cid|Megrim/.test(s)), c20.log.filter(s => /Cid/.test(s))]);
+  const lil = life => turn(['Liliana of the Veil', 'Hill Giant', 'Swamp x30'], ['Megrim', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('me:Liliana of the Veil'); H.put('op:Megrim'); H.put('me:Hill Giant', 'hand'); g.you.life = life; });
+  const v2 = lil(2), v20 = lil(20);
+  check('Liliana of the Veil: at 2 life no +1, at 20 the +1', !did(v2.log, /Each player discards/) && alive(v2) && did(v20.log, /Each player discards/), [v2.log.filter(s => /Liliana|discard|Megrim/.test(s)), v20.log.filter(s => /Liliana/.test(s))]);
+  const fl = life => turn(['Faithless Looting', 'Hill Giant', 'Mountain x30'], ['Megrim', 'Plains x8'], (H, g) => { lands(H, 1, 'Mountain'); H.put('op:Megrim'); H.put('me:Faithless Looting', 'hand'); H.put('me:Hill Giant', 'hand'); g.you.life = life; });
+  const f3 = fl(3), f20 = fl(20);
+  check('Faithless Looting: at 3 life not cast, at 20 cast', !did(f3.log, /cast Faithless Looting/) && alive(f3) && did(f20.log, /cast Faithless Looting/), [f3.log.filter(s => /Looting|discard|Megrim/.test(s)), f20.log.filter(s => /Looting/.test(s))]);
+});
+
+// k-2: a discard of our own choosing ("discard up to two cards") is no more cards than our life bears in an opponent's discard tolls
+row("a discard of up to N cards of our choosing takes no more cards than our life bears in discard tolls: Daretti, Scrap Savant's +2 under Megrim (2 damage a discard) at 3 life discards one card, at 20 two (k-2)", () => {
+  const go = life => turn(['Daretti, Scrap Savant', 'Mountain x40'], ['Megrim', 'Plains x8'], (H, g) => { lands(H, 7, 'Mountain'); H.put('me:Daretti, Scrap Savant'); H.put('op:Megrim'); H.put('me:Mountain', 'hand'); H.put('me:Mountain', 'hand'); g.you.life = life; });
+  const nd = r => r.log.filter(s => /^\[1\] discard /.test(s)).length;
+  const a = go(3), b = go(20);
+  check('at 3 life at most one card discarded and alive; at 20 two', nd(a) <= 1 && a.g.you.life > 0 && !a.g.eliminated && nd(b) === 2, [nd(a), a.g.you.life, nd(b), a.log.filter(s => /Daretti|discard|Megrim/.test(s))]);
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
