@@ -3999,5 +3999,21 @@ row('a dies trigger that puts a permanent with mana value up to that creature\'s
   }
 });
 
+console.log('"Whenever this or another Goblin you control dies, exile the top card of your library. If it\'s a Goblin creature card, you may cast that card until the end of your next turn" (card lock: krenko-goblins never reached it)');
+row('Rundvelt Hordemaster', () => {
+  for (const top of ['Goblin Piker', 'Hill Giant']) {
+    const H = table(['Rundvelt Hordemaster', 'Goblin Piker x2', 'Hill Giant', 'Mountain x20']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', 4); H.put('me:Rundvelt Hordemaster'); const gp = H.put('me:Goblin Piker');
+    const t = g.you.library.find(o => o.def.name === top && o !== gp); g.you.library.splice(g.you.library.indexOf(t), 1); g.you.library.unshift(t);
+    H.t.active = g; g.phase = 'main1';
+    g.destroy(gp); H.settle();
+    const x = g.you.exile.find(o => o.def.name === top), info = x && g.exilePlayable(x) && g.castable(x, 'exile');
+    if (top === 'Goblin Piker') { check('a Goblin dies: the top card, Goblin Piker, is exiled and may be cast', !!x && !!info, [x && x.zone, H.log(/./, 6)]);
+      if (info) { g.cast(x, info); H.settle(); } check('…and it resolves', H.bf('me').filter(n => n === 'Goblin Piker').length === 1, H.bf('me')); }
+    else check('the top card is Hill Giant (no Goblin): exiled, not castable', !!x && !info, [x && x.zone, !!info]);
+    check(top + ': no gap', !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
