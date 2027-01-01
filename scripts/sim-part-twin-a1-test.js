@@ -3009,6 +3009,16 @@ row('Swarm Intelligence', () => {
   check('Swords cast at Craw Wurm, copied: the copy takes Hill Giant, both exiled', ex(w) && ex(h), [H.log(/Swords|exile|copy/, 10)]);
 });
 
+console.log('"It\'s a Spirit Detective. (It\'s no longer a Human.)" after a return sets its creature types (a1093 g50: Otherworldly Escort came back a Human, so its "if it\'s not a Spirit" returned it a second time)');
+row('Otherworldly Escort', () => { const F = require('../engine2/sim/filter');
+  const H = table(['Otherworldly Escort', 'Plains x8']); const g = H.G('me');
+  const e = H.put('me:Otherworldly Escort'); g.destroy(e); H.settle();
+  const e2 = g.you.battlefield.find(o => o.def.name === 'Otherworldly Escort');
+  check('dies once: back with four charge counters, a Spirit Detective, no Human', !!e2 && (e2.counters || {}).charge === 4 && F.hasSub(g, e2, 'spirit') && F.hasSub(g, e2, 'detective') && !F.hasSub(g, e2, 'human'), e2 && F.subsOf(g, e2));
+  if (e2) { g.destroy(e2); H.settle(); }
+  check('dies again as a Spirit: stays in the graveyard', !g.you.battlefield.some(o => o.def.name === 'Otherworldly Escort'), H.log(/Escort/, 6));
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

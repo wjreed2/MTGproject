@@ -882,6 +882,10 @@ function classify(e, rd, w, at, def, a) {
   { const m = !rd.addSub && /\b(?:that creature|it|he|she)(?: is|'s) an? ([a-z]+) in addition to (?:its|his|her) other (?:creature )?types\b/.exec(at); if (m && SUBS_RA().has(m[1])) rd.addSub = m[1][0].toUpperCase() + m[1].slice(1); }   // (e2 Fang, Roku's Companion: "He's a Spirit …")
   // T313 (Ghouls' Night Out): "They're black Zombies in addition to their other colors and types" after a return of several cards
   { const m = rd.to === 'battlefield' && /\bthey'?re (white|blue|black|red|green) ([a-z]+?)s in addition to their other colou?rs and types\b/.exec(at); if (m && !rd.addColour) { rd.addColour = COLOUR[m[1]]; rd.addSub = m[2][0].toUpperCase() + m[2].slice(1); } }
+  // "It's a Spirit Detective. (It's no longer a Human.)" (Otherworldly Escort): the creature types it has after the return, in place of
+  // its printed ones (a1093 game 50: the Escort came back a Human, so its "if it's not a Spirit" let it return a second time)
+  { const m = rd.to === 'battlefield' && /\bit'?s an? ([a-z]+(?: [a-z]+)*)\.\s*\(it'?s no longer an? ([a-z]+)\.\)/.exec(at);
+    if (m && m[1].split(' ').every(x => SUBS_RA().has(x))) rd.setSubs = m[1].split(' '); }
   if (/\bface down\b[^.]*\.\s*it'?s an? forest land\b/.test(w + '. ' + at)) rd.faceDownForest = true;
   if (/\bif (?:it was|they were) a creature\b/.test(at)) rd.wasCreature = true;
   // "If it would leave the battlefield, exile it instead of putting it anywhere else" (Whip of Erebos, Gruesome Encore, Dreams

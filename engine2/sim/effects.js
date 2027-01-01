@@ -21101,6 +21101,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // it stays on the battlefield (this object, 400.7)
   if (rd.addColour) { const cols = (p.def.colors || []).filter(c => c !== rd.addColour).concat([rd.addColour]); h.recolor(p, cols, null, g); }
   if (rd.addSub) (p.addedSubs = p.addedSubs || []).push({ sub: rd.addSub.toLowerCase(), entry: p.bfEntries || 0 });
+  if (rd.setSubs && p.zone === 'battlefield') { p.setSubs = { subs: rd.setSubs.slice(), entry: p.bfEntries || 0 }; h.dirty(); }   // (read/reanimate.js: "It's a Spirit Detective.")
   if (rd.addColour || rd.addSub) h.dirty();
   // c5c34c (Brilliance Unleashed, read/reanimate.js asCreature): a card that isn't a creature card comes back as an N/N <sub> artifact
   // creature with that keyword (this object, while it stays: formBase is its own card again when it leaves, Game#move)
