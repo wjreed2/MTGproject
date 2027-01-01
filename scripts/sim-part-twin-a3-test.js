@@ -2083,5 +2083,14 @@ row('Scout for Survivors', () => {
   }
 });
 
+console.log('A doubled blink whose exile sits in a branch takes a second creature, not the one the first aims at (a966 game 12: Restoration Angel under Starfield Vocalist, both at Cloudblazer, Mulldrifter there)');
+row('Restoration Angel', () => {
+  const H = table(['Restoration Angel', 'Starfield Vocalist', 'Cloudblazer', 'Mulldrifter', 'Plains x8', 'Island x8']); const g = H.G('me');
+  H.put('me:Starfield Vocalist'); H.put('me:Cloudblazer'); H.put('me:Mulldrifter'); puts(H, 'me', 'Plains', 4); H.put('me:Restoration Angel', 'hand');
+  const n0 = H.log(/./, 99999).length; H.cast('me:Restoration Angel'); H.settle();
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('both triggers blink a creature, none fizzles', !log.some(s => /fizzles/.test(s)) && log.filter(s => /^\[1\] +exile /.test(s)).length === 2, log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

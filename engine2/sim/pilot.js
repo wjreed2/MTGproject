@@ -7014,7 +7014,9 @@ function makePilot(options) {
       // another exile of ours on the stack already aims at is not picked again
       // (a204 game 30, Charming Prince's enters-trigger made twice by Elesh Norn: the exile is one of its modes, so the stack item's
       // effects show 'modal': both exiled Sun Titan, the second fizzled): an exile among the item's modes counts too
-      const exiles = es => (es || []).some(e => e && (e.op === 'exile' || (e.op === 'modal' && e.modes && (e.modes.options || []).some(o => exiles([].concat(o))))));
+      // (a966 game 12: Restoration Angel's "you may exile target non-Angel creature you control, then return that card …", made twice by
+      // Starfield Vocalist, the data's exile inside a branch: both exiled Cloudblazer, the second fizzled, Mulldrifter there): one in a branch too
+      const exiles = es => (es || []).some(e => e && (e.op === 'exile' || (e.op === 'modal' && e.modes && (e.modes.options || []).some(o => exiles([].concat(o)))) || (e.op === 'branch' && (exiles(e.sub) || exiles(e.else)))));
       // (tw a3650 game 80: Displacer Kitten, off a cipher copy of Stolen Identity aimed at our Cloud of Faeries, blinked the Cloud: the copy
       // fizzled, twice): nor one a spell of ours on the stack aims at (the blink would leave it with no target)
       const pend = new Set(); if (info && info.op === 'exile' && g.table) for (const it of g.table.stack || []) if (it && it.g === g && it.ctx && (exiles(it.effs) || it.kind === 'spell')) for (const o of g.aimedBy(it.ctx)) pend.add(o);
