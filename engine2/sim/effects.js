@@ -24231,6 +24231,10 @@ function dmgSources(g, e, rd, ctx) {
         }
         // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
+        // (q, est-all: Kiku, Night's Flower's "Target creature deals damage to itself equal to its power" aimed at our own strongest
+        // creature, the biggest on the table): a creature that deals damage to itself is an opponent's, the one the pilot's aim names
+        // (chooseEnemyTargets), when there is one
+        if (rd.to === 'self' && rd.from === 'aim' && g.pilot.chooseEnemyTargets) { const th = cs.filter(o => (o.home || g) !== g); if (th.length) { const p = (g.pilot.chooseEnemyTargets(g, th, n, 'damage', null, false, false, ctx.src) || []).filter(o => th.includes(o)); return (p.length ? p : th).slice(0, n); } }
         // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
         if (rd.to === 'player' && rd.player === 'aim_ctl' && rd.from === 'aim') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
         // T326 (read/damage.js aim.srcCtl, Mutiny): the other target is that player's: a source whose controller has another creature

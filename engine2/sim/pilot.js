@@ -1145,8 +1145,6 @@ function makePilot(options) {
       const v = quietly([g, h], () => threat(g, o), 0) - mine; if (v >= 4 && (!best || v > best.v)) best = { o, v }; }
     return best;
   }
-  /** An opponent's attack at us (atk: the attackers at us): a self-sacrifice ability of ours whose one effect sweeps (massSac), worth it
-   *  as a sweeper with the power it takes off the attack counted on their side once more (pw: an attacker's damage). */
   /** An ability of ours (mana, {T}, the source itself as costs) whose one effect gains us an amount of life the game counts (not a fixed
    *  number: "equal to the life you've lost this turn"), used when that amount is 4 or more and twice what a sacrificed source is
    *  worth (its threat). {obj, rec, info} or null. */
@@ -1179,6 +1177,8 @@ function makePilot(options) {
         let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
     return null;
   }
+  /** An opponent's attack at us (atk: the attackers at us): a self-sacrifice ability of ours whose one effect sweeps (massSac), worth it
+   *  as a sweeper with the power it takes off the attack counted on their side once more (pw: an attacker's damage). */
   function massSacAtk(g, ag, atk, pw) {
     if (!g.table || !atk.length) return null;
     for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut || o.isCommander) continue;
@@ -1232,6 +1232,17 @@ function makePilot(options) {
         let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info || (xNeed && +info.x !== xNeed)) { g._killWant = kw0; continue; }
         return { obj: o, rec, info }; } }
     return null;
+  }
+  /** (q, est-all: Kiku, Night's Flower's "{2}{B}{B}, {T}: Target creature deals damage to itself equal to its power", Arashi's "{X}{G},
+   *  {T}: … X damage to target creature with flying" used only on an attack at us, estimated as nothing in our main phase) in a main
+   *  phase of our turn, a one-target removal ability actRemovalFor reads kills the opponents' creature worth most (threat 4.5 or more)
+   *  it can: worth 2, aimed through g._killWant. */
+  function actKillMain(g, obj, rec) {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || ''))) return 0;
+    const ts = g.livingOpps().flatMap(p => p.game && !p.game.eliminated ? p.game.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && p.game.isCreature(o)).map(o => ({ o, h: p.game })) : [])
+      .map(x => Object.assign(x, { v: quietly([g, x.h], () => threat(x.h, x.o), 0) })).filter(x => x.v >= 4.5).sort((a, b) => b.v - a.v);
+    for (const { o, h } of ts) { const kw0 = g._killWant; const r = actRemovalFor(g, o, h); if (r && r.obj === obj && r.rec === rec) return 2; g._killWant = kw0; }
+    return 0;
   }
   function removalFor(g, target) {
     let best = null;
@@ -6312,6 +6323,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) { const gv = giveWorth(g, effs, obj, c, rec); if (gv) { v = gv.v; g._giveWant = { o: gv.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, gyWipeWorth(g, effs, obj, c));
         if (!isAttach && v <= 0) v = Math.max(v, gyTapWorth(g, effs, obj, c));
+        if (!isAttach && v <= 0 && c.tap) v = Math.max(v, actKillMain(g, obj, rec));
         { const ww = isAttach ? 0 : wheelWorth(g, effs, obj, c); if (ww > v) v = ww; }
         if (!isAttach && v <= 0) { const gw = gyExileWorth(g, effs, obj, c); if (gw) { v = gw.v; g._killWant = { o: gw.o, src: obj, key: g.turnKey, rec, gy: true }; } }
         if (!isAttach && v <= 0) { const bw = becomeWorth(g, effs, obj, c); if (bw) { v = bw.v; g._killWant = { o: bw.o, src: obj, key: g.turnKey, rec, x: bw.x, gy: bw.o.zone === 'graveyard' }; } }

@@ -6351,6 +6351,21 @@ row('a discard toll worded "they lose" is paid by our own discards: Merfolk Loot
   }
 });
 
+// q-6 (est-all: Kiku, Night's Flower used only on an attack at us, and its "target creature deals damage to itself" aimed at the
+// strongest creature on the table, ours included)
+row("a one-target removal ability the estimate misses kills the opponents' creature worth most in our main phase, a creature dealing damage to itself an opponent's: Kiku, Night's Flower kills a Craw Wurm past our own bigger one, held against a Savannah Lions (q-6)", () => {
+  for (const [tgt, want] of [['Craw Wurm', true], ['Savannah Lions', false]]) {
+    const H = mk({ me: ["Kiku, Night's Flower", 'Swamp x20', 'Craw Wurm'], op: ['Hill Giant', tgt, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 6, 'Swamp'); H.put("me:Kiku, Night's Flower").enteredTurn = -5; const mine = H.put('me:Craw Wurm'); mine.enteredTurn = -5; mine.counters = { '+1/+1': 2 };
+    const t = H.put('op:' + tgt); t.enteredTurn = -5;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Kiku/);
+    check(`Kiku vs ${tgt}: ${want ? "op's Craw Wurm dead, ours alive" : 'held'}`, want ? act && t.zone !== 'battlefield' && mine.zone === 'battlefield' : !act, log.filter(s => /activate|targeting|deals/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
