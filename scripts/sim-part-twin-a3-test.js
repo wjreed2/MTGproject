@@ -2483,5 +2483,18 @@ row('Isolated Watchtower', () => {
   check('activated, no gap', !!info && H.skips().length === 0 && H.log(/scry 1/, 5).length > 0, [!!info, H.skips(), H.log(/./, 6)]);
 });
 
+console.log('"You may cast a spell with mana value 5 or less from your hand without paying its mana cost" counts no spell whose own sacrifice cost can\'t be paid (a2102 game 79: Rishkar\'s Expertise cast with no creature, an Eldritch Evolution the only other spell in hand)');
+row("Rishkar's Expertise", () => {
+  for (const withCr of [false, true]) {
+    const { log } = turn(["Rishkar's Expertise", 'Eldritch Evolution', 'Grizzly Bears', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 6); if (withCr) H.put('me:Grizzly Bears');
+      H.put("me:Rishkar's Expertise", 'hand'); H.put('me:Eldritch Evolution', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Rishkar's Expertise/.test(s));
+    check(withCr ? 'with a Bears: cast' : 'no creature: not cast', cast === withCr, log.filter(s => /cast|draws/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

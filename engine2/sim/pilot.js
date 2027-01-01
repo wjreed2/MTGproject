@@ -2536,7 +2536,10 @@ function makePilot(options) {
     // the battlefield, never activated, a land in hand: this step counted no land card): a put of a land card is the put test above's
     if (e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.who === 'you' && g.you && g.you.hand && !((e.target.object && e.target.object.types) || []).includes('land')) {
       const ff = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null });
-      let any = true; try { any = g.you.hand.some(o => o !== (ctx && ctx.src) && !o.def.isLand && quietMatch(g, ff, o, ctx && ctx.src)); } catch (_) { any = true; }
+      // (a2102 game 79: Rishkar's Expertise cast with no creature, its free spell an Eldritch Evolution, "As an additional cost to cast
+      // this spell, sacrifice a creature", with none to sacrifice): a spell whose own additional cost can't be paid is none (Game#castable 'free')
+      const freeOk = o => { if (!(e.rd && e.rd.free) || typeof g.castable !== 'function' || !(o.def.additional || []).some(x => x && x.kind === 'sacrifice')) return true; try { return g.castable(o, 'free') != null; } catch (_) { return true; } };
+      let any = true; try { any = g.you.hand.some(o => o !== (ctx && ctx.src) && !o.def.isLand && quietMatch(g, ff, o, ctx && ctx.src) && freeOk(o)); } catch (_) { any = true; }
       if (!any) return true; }
     // Tip the Scales with no creature: "Sacrifice a creature." with none of ours to sacrifice (and the step that counts it after)
     if (e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && f && !f.all) {
