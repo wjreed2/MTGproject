@@ -4089,5 +4089,33 @@ row('Back to Basics: our untap step', () => {
   check('Grizzly Bears and Forest untap, Mosswort Bridge stays tapped', !held(b) && !held(f) && held(m), [held(b), held(f), held(m)]);
 });
 
+console.log('A sacrifice cost of "another nontoken creature" the data filed without "nontoken" takes only a nontoken creature (q2-2: Geralf, Visionary Stitcher fed its own Zombie token back in)');
+row('Geralf, Visionary Stitcher with a Zombie token of its own and no other creature', () => {
+  const H = table(['Geralf, Visionary Stitcher', 'Craw Wurm', 'Island x10']); const g = H.G('me');
+  puts(H, 'me', 'Island', 4); const s = H.put('me:Geralf, Visionary Stitcher'); s.enteredTurn = -5; H.put('me:Craw Wurm').enteredTurn = -5;
+  const rec = s.def.activated[0]; let first = null, second = null;
+  H.turn('me', { main1: () => { first = g.activatable(s, rec); if (first) g.activate(s, rec, first, {}); s.tapped = false; second = g.activatable(s, rec); }, attack: [] });
+  const toks = g.bf.filter(o => o.isToken && o.def.name === 'Zombie');
+  check('the Craw Wurm pays for a 4/4 Zombie; then with only that token, no activation', !!first && toks.length === 1 && !second, [!!first, toks.length, !!second, H.log(/activate|sacrifice|create/, 6)]);
+});
+
+console.log('"Whenever a creature dies or a creature card is put into a graveyard from a library": both halves heard, and the library half priced by the pilot (mix1018 g014: Dreadhound)');
+row('Dreadhound: a creature card milled from our library, a land milled, a creature dying', () => {
+  const H = table(['Hill Giant x3', 'Forest x10'], ['Dreadhound', 'Swamp x8']); const g = H.G('me');
+  const d = H.put('op:Dreadhound'); H.settle();
+  const b1 = H.put('me:Hill Giant', 'library'); { const L = g.you.library; L.splice(L.indexOf(b1), 1); L.unshift(b1); const f = L.find(o => o.def.isLand); L.splice(L.indexOf(f), 1); L.splice(1, 0, f); }
+  for (const s of ['me', 'op', 'op2']) H.G(s).you.life = 20;
+  g.mill(2); H.settle();
+  const L = s => H.G(s).you.life;
+  check('a Hill Giant and a land milled: me and op2 lose 1 each, op none', L('me') === 19 && L('op2') === 19 && L('op') === 20, H.life());
+  const hg = H.put('me:Hill Giant'); g.destroy ? g.destroy(hg) : g.move(hg, 'graveyard'); H.settle();
+  check('a creature dying: me and op2 lose 1 more', L('me') === 18 && L('op2') === 18 && L('op') === 20, H.life());
+});
+row('Syr Konrad\'s "{1}{B}: Each player mills a card" under an opponent\'s Dreadhound: not activated at 2 life, activated at 20', () => {
+  for (const [life, act] of [[2, false], [20, true]]) {
+    const r = turn(['Syr Konrad, the Grim', 'Swamp x20'], ['Dreadhound', 'Swamp x8'], (H, g) => { puts(H, 'me', 'Swamp', 2); H.put('me:Syr Konrad, the Grim'); H.put('op:Dreadhound'); H.settle(); g.you.life = life; });
+    check(`at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate Syr Konrad/) === act && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /Konrad|Dreadhound|mills|life/.test(x)).slice(0, 8)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

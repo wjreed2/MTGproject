@@ -6529,12 +6529,53 @@ row("a permanent's own give-away of itself is worth the life its upkeep takes fr
   for (const [mine, want] of [['Llanowar Elves', true], ['Grizzly Bears', false]]) {
     const H = mk({ me: ['Jinxed Idol', mine, 'Forest x10'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
     for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
-    lands(H, 4, 'Forest'); H.put('me:Jinxed Idol').enteredTurn = -5; H.put('me:' + mine).enteredTurn = -5;
+    lands(H, 4, 'Forest'); H.put('me:Jinxed Idol').enteredTurn = -5; H.put('me:' + mine).enteredTurn = -5; for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;   // (the harness's commander is a Grizzly Bears)
     const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
     const n0 = H.log(/./, 99999).length;
     H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
     const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), gone = !g.bf.some(o => nm(o) === 'Jinxed Idol') && g.table.games.some(h => h !== g && h.bf.some(o => nm(o) === 'Jinxed Idol'));
     check(`Jinxed Idol with ${mine}: ${want ? 'handed to an opponent' : 'kept'}`, want ? gone : !gone && !did(log, /activate Jinxed Idol/), log.filter(s => /activate|sacrifice|gain control/.test(s)).slice(0, 4));
+  }
+});
+// q2-3 (q's open item: Ghoulcaller Gisa, Geralf never used in a main phase: the estimate is flat in "the sacrificed creature's power")
+row("a sacrifice of another creature for an amount of its power or toughness is weighed on each creature it could take: Gisa turns a Craw Wurm into six Zombies and keeps a Llanowar Elves; Geralf turns a Wall of Omens into a 4/4 and keeps a Craw Wurm (q2-3)", () => {
+  for (const [src, land, mine, want] of [['Ghoulcaller Gisa', 'Swamp', 'Craw Wurm', 6], ['Ghoulcaller Gisa', 'Swamp', 'Llanowar Elves', 0], ['Geralf, Visionary Stitcher', 'Island', 'Wall of Omens', 1], ['Geralf, Visionary Stitcher', 'Island', 'Craw Wurm', 0]]) {
+    const H = mk({ me: [src, mine, land + ' x20'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 4, land); H.put('me:' + src).enteredTurn = -5; H.put('me:' + mine).enteredTurn = -5; for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), toks = g.bf.filter(o => o.isToken && nm(o) === 'Zombie').length, kept = g.bf.some(o => nm(o) === mine);
+    check(`${src} with ${mine}: ${want ? want + ' Zombie token(s) for it' : 'kept'}`, want ? toks === want && !kept : !toks && kept, log.filter(s => /activate|sacrifice|create/.test(s)).slice(0, 4));
+  }
+});
+// q2-4 (mix1075-1094: Strip Mine 20 games on the battlefield, never used; Ghost Quarter cashed in on an opponent's Plains as a fetch)
+row("a land that sacrifices itself to destroy target land takes an opponent's land that does more than tap for one mana; a search by that land's controller is no fetch of ours: Strip Mine and Ghost Quarter destroy a Gaea's Cradle, leave a Command Tower and the Plains alone (q2-4)", () => {
+  for (const [src, opl, want] of [['Strip Mine', "Gaea's Cradle", true], ['Strip Mine', 'Command Tower', false], ['Ghost Quarter', "Gaea's Cradle", true], ['Ghost Quarter', 'Command Tower', false]]) {
+    const H = mk({ me: [src, 'Plains x30'], op: [opl, 'Plains x20', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 5, 'Plains'); H.put('me:' + src).enteredTurn = -5; for (let i = 0; i < 5; i++) H.put('op:Plains'); H.put('op:' + opl);
+    for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), hit = log.filter(s => /destroy op's/.test(s));
+    check(`${src} vs ${opl}: ${want ? opl + ' destroyed' : 'nothing destroyed'}`, want ? hit.length === 1 && hit[0].includes(opl) : !hit.length && g.bf.some(o => nm(o) === src), log.filter(s => /activate|sacrifice|destroy/.test(s)).slice(0, 4));
+  }
+});
+// q2-5 (mix1000-1094: Birthing Pod 13 games, Prime Speaker Vannifar 14, never activated: landLeftFor read "mana value equal to 1 plus the
+// sacrificed creature's" as no card left)
+row("a sacrifice of a creature for a creature card of mana value 1 more is weighed on each creature it could take: Birthing Pod and Prime Speaker Vannifar turn a Hill Giant into a Serra Angel, not with only a Craw Wurm and a Wall of Omens to find (q2-5)", () => {
+  for (const [src, lib, want] of [['Birthing Pod', ['Serra Angel', 'Craw Wurm'], true], ['Prime Speaker Vannifar', ['Serra Angel', 'Craw Wurm'], true], ['Birthing Pod', ['Wall of Omens', 'Craw Wurm'], false]]) {
+    const H = mk({ me: [src, 'Hill Giant', 'Forest x30'].concat(lib), op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 5, 'Forest'); H.put('me:' + src).enteredTurn = -5; H.put('me:Hill Giant').enteredTurn = -5; for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), angel = g.bf.some(o => nm(o) === 'Serra Angel'), giant = g.bf.some(o => nm(o) === 'Hill Giant');
+    check(`${src} with ${lib.join(' and ')} in the library: ${want ? 'Hill Giant for Serra Angel' : 'Hill Giant kept'}`, want ? angel && !giant : giant && !did(log, /sacrifice Hill Giant/), log.filter(s => /activate|sacrifice|search/.test(s)).slice(0, 4));
   }
 });
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
@@ -6593,6 +6634,24 @@ row('a permanent of ours whose end-step loss takes all our life is given away fi
     const r = turn(['Demonic Lore', 'Harmless Offering', 'Hill Giant x3', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Demonic Lore'); H.put('me:Harmless Offering', 'hand'); for (let i = 0; i < 3; i++) H.put('me:Hill Giant', 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life; });
     const gave = did(r.log, /cast Harmless Offering/) && !r.g.bf.some(o => o.def.name === 'Demonic Lore' && (o.home || r.g) === r.g);
     check(`at ${life} life: Demonic Lore ${give ? 'given away' : 'kept'}, alive`, gave === give && !r.g.you.lost && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /cast|Lore|Offering|out/.test(x))]);
+  }
+});
+row('a spell\'s own "When you cast this spell, search your library" pays the search tolls: Sowing Mycospawn under an opponent\'s River Song, held at 3 life and cast at 20 (mix1075 g020: out to 16)', () => {
+  for (const [life, cast] of [[3, false], [20, true]]) {
+    const r = turn(['Sowing Mycospawn', 'Savannah Lions x20', 'Forest x30'], ['River Song', 'Island x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('op:River Song'); H.put('me:Sowing Mycospawn', 'hand'); g.you.life = life; });
+    check(`Sowing Mycospawn at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Sowing Mycospawn/) === cast && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /Mycospawn|River|damage|search/.test(x)).slice(0, 8)]);
+  }
+});
+row('a sacrifice cost pays the other players\' sacrifice triggers and the drains their life gain sets off: Wayfarer\'s Bauble under an opponent\'s Carmen, Cruel Skymarcher and Marauding Blight-Priest, not activated at 1 life, activated at 20 (mix1077 g001: out)', () => {
+  for (const [life, act] of [[1, false], [20, true]]) {
+    const r = turn(["Wayfarer's Bauble", 'Savannah Lions x20', 'Plains x30'], ['Carmen, Cruel Skymarcher', 'Marauding Blight-Priest', 'Swamp x8'], (H, g) => { lands(H, 2, 'Plains'); H.put("me:Wayfarer's Bauble"); H.put('op:Carmen, Cruel Skymarcher'); H.put('op:Marauding Blight-Priest'); g.you.life = life; });
+    check(`Wayfarer's Bauble at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate Wayfarer's Bauble/) === act && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /Bauble|Carmen|Priest|life|search/.test(x)).slice(0, 8)]);
+  }
+});
+row('our own "first outlaw spell each turn" cast trigger\'s life loss gates the cast: Roshan, Hidden Magister (an Assassin) cast from the command zone beside our own Discreet Retreat, held at 1 life and cast at 20 (mix1084 g015: out)', () => {
+  for (const [life, cast] of [[1, false], [20, true]]) {
+    const r = turn(['Roshan, Hidden Magister', 'Discreet Retreat', 'Dark Ritual', 'Savannah Lions x20', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put('me:Discreet Retreat'); { const b = g.you.command[0]; if (b) { g.move(b, 'exile'); b.isCommander = false; } const L = H.put('me:Roshan, Hidden Magister', 'command'); L.isCommander = true; g.commander = L; } g.you.life = life; H.put('me:Dark Ritual', 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Roshan at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Roshan/) === cast && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /Roshan|Retreat|life|draw/.test(x)).slice(0, 8)]);
   }
 });
 console.log(`${passed} passed, ${failed} failed`);

@@ -2033,6 +2033,10 @@ function finishDef(def) {
       def.handAbilities.push({ a: { kind: 'activated', cost: { other: 'Discard this card' }, activation_limit: 'any_time', effects: [], text: 'Discard this card: (you may discard it any time you could cast an instant)' }, idx: 'dself' });
     // "Sacrifice this creature" filed as an unread cost (Caustic Caterpillar, Seal of Cleansing): the sacrifice-itself cost
     if (a.cost && !a.cost.sacrifice && /^sacrifice (this|~) ?(creature|enchantment|artifact|permanent|land|equipment|aura|vehicle)?$/i.test(String(a.cost.other || '').trim())) a.cost = Object.assign({}, a.cost, { sacrifice: { or_self: true }, other: null });
+    // (q2, q's open item: Geralf, Visionary Stitcher's "{U}, {T}, Sacrifice another nontoken creature" filed without the "nontoken",
+    // so a Zombie token it made paid for the next one): a one-permanent sacrifice cost whose printed words say "nontoken" is of a
+    // nontoken permanent (filter token: false)
+    if (a.cost && a.cost.sacrifice && a.cost.sacrifice.token == null && !a.cost.sacrifice.or_self && /^[^:"]*\bsacrifice (?:a|an|another) nontoken [a-z]+[^:"]*:/i.test(String(a.text || ''))) a.cost = Object.assign({}, a.cost, { sacrifice: Object.assign({}, a.cost.sacrifice, { token: false }) });
     const c = a.cost || {}, other = String(c.other || '').trim();
     // "{2}{R}: Level 2": in the cost, or (newer IR) as the whole ability text with a level counter as its effect
     const lvl = /^level (\d+)$/i.exec(other) || (a.kind === 'activated' && /^(?:\{[^}]+\})+: level (\d+)\.?$/i.exec(String(a.text || '').trim()));
