@@ -3794,5 +3794,15 @@ row('Anthropological Mission', () => {
   }
 });
 
+console.log('"Combined, enchanted, and equipped creatures you control have menace": a creature with an Aura or an Equipment on it (a420 games 41 and 79: Grusilda, Monster Masher, a filter gap each look)');
+row('Grusilda, Monster Masher', () => {
+  const H = table(['Grusilda, Monster Masher', 'Bonesplitter', 'Ethereal Armor', 'Hill Giant x3', 'Swamp x20']); const g = H.G('me');
+  H.put('me:Grusilda, Monster Masher'); const [a, b, c] = [0, 1, 2].map(() => H.put('me:Hill Giant'));
+  H.put('me:Bonesplitter').attachedTo = a; H.put('me:Ethereal Armor').attachedTo = b; g.dirty();
+  const m = o => g.hasKw(o, 'menace');
+  check('equipped and enchanted Hill Giants have menace, the bare one not', m(a) && m(b) && !m(c), [m(a), m(b), m(c)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
