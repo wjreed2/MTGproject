@@ -5354,7 +5354,19 @@ function makePilot(options) {
           if (!g.you.hand.some(h => !h.def.isLand && F.matches(g, Object.assign({}, want, { zone: null, controller: null }), h, obj) && (h.def.mv || 0) >= price + 3)) continue;
         }
         if (c.discard && !comboDisc && !randDisc && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
-        if (c.life && !(fetch && c.life <= 2 && g.you.life > 10)) continue;
+        // (s, mix800-894: Aetherflux Reservoir's "Pay 50 life: This artifact deals 50 damage to any target" 28 games on the battlefield,
+        // left at 115 life beside an opponent at 16; Phyrexian Reclamation 11, Lunar Convocation 8, Mystic Forge 8, Greed 7, Necropotence 7,
+        // Erebos 5, never activated): a fixed life cost is paid from the life over 20 (woundLife), once per ability a turn; a payment
+        // whose damage or loss takes an opponent's whole life is paid from any life above it
+        const lifeCash = !!(c.life && !c.sacrifice && !c.discard && !c.exile && (+c.life || 0) > 0 && (() => {
+          const L = +c.life, wl = woundLife(g);
+          if (wl - L < 1) return false;
+          const opps = g.table ? g.table.games.filter(h => !h.eliminated && h !== g) : [];
+          const hits = effs.reduce((n, e) => n + (e && (e.op === 'damage' || e.op === 'lose_life') && e.target && /^(?:any|opponent|each_opponent|target_player|player)$/.test(String(e.target.who || '')) ? (F.quantity(g, e.n, { src: obj }, 0) || 0) : 0), 0);
+          if (hits > 0 && opps.some(h => h.you.life <= hits)) return true;
+          return wl - L >= 20 && !effs.some(e => e && (e.op === 'pump' || e.op === 'grant_keyword')) && !((obj.used || {})['n' + rec.idx + ':' + g.turnKey] > 0);   // (Game#activate's count this turn)
+        })());
+        if (c.life && !(fetch && c.life <= 2 && g.you.life > 10) && !lifeCash) continue;
         const isAttach = effs.some(e => e.op === 'attach');
         const hasteHost = isAttach && comboPlan(g) && grantsHaste(obj.def) && g.bf.find(o => isHost(g, o.def) && o.sick && o !== obj.attachedTo && (comboState(g).own || comboState(g).missing).length === 0);
         const clamp = isAttach && ex('clamp') && clampHosts(g, obj).length > 0 && !(obj.attachedTo && clampHosts(g, obj).includes(obj.attachedTo));
@@ -6859,6 +6871,8 @@ function makePilot(options) {
       // (r: Mother of Runes answering a Murder) a protective grant to one creature of ours goes to the one an opponent's spell or
       // ability on the stack is aimed at, the most threatening first
       if (purpose === 'protect' && g.table) { const hit = cands.filter(o => !g.isForeign(o) && aimedBy(g, o)); if (hit.length) return hit.sort((a, b) => threat(g, b) - threat(g, a)).slice(0, n); }
+      // (s: regenDoomed / regenCombat) a regeneration shield goes to the creature it was activated for
+      if (purpose === 'regenerate' && g.regenWant && g.table && g.regenWant.key === g.table.turnId() && cands.includes(g.regenWant.o)) return [g.regenWant.o];
       if (/^(?:attach|pump|counters)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && targetDoomed(g, o))) { cands = cands.filter(o => g.isForeign(o) || !targetDoomed(g, o)); if (!cands.length) return []; }
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
       if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
@@ -9445,7 +9459,7 @@ function makePilot(options) {
         const gone = o => !!(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') && doomedOnStack(g, o);
         if (cands.some(gone)) { const rest = cands.filter(o => !gone(o)); if (rest.length) cands = rest; } }
       const want = g.wantTarget                                // cast at instant speed with one thing in mind
-        || (op === 'tap' && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker)
+        || ((op === 'tap' || (g.tapWant && g.tapWant.any)) && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker; mazeAttacker: any op)
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
       }
@@ -9637,6 +9651,7 @@ function makePilot(options) {
             const dies = o => g.isCreature(o) && !o.phasedOut && (ds.op !== 'damage' || !g.hasKw(o, 'indestructible')) && (amt == null || g.chars(o).toughness - (ds.op === 'damage' ? (o.damage || 0) : 0) <= amt);
             const lost = g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && dies(o)).reduce((n, o) => n + Math.max(0, g.combatPower(o)), 0);
             if (lost >= 6) { const pr = P.chooseProtection(g, null, ds.op === 'damage' ? 'damage' : 'pump'); if (pr) return { obj: pr.obj, rec: pr.rec, info: pr.info }; } } }
+        { const rg = P.regenDoomed(g, top); if (rg) return rg; }
         { const sd = P.sacDoomed(g, top); if (sd) return sd; }
         return null;
       }
@@ -9649,6 +9664,7 @@ function makePilot(options) {
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;
         if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
+        if (!mine) { const mz = P.mazeAttacker(g, fs); if (mz) return mz; }
         // T326 (Mirror Match): a spell that makes a token copy blocking each creature attacking us (effects.js 'mirror_block'), cast
         // once blockers are declared when at least one attacker is ours to face
         if (!mine && fs.assign && fs.assign.some(([a, p]) => a && a.zone === 'battlefield' && a.attacking && p && !p.dead && p.game === g)) {
@@ -9663,7 +9679,7 @@ function makePilot(options) {
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
         if (mine) { const sp = P.selfPumpAfterBlocks(g, pairs, unblocked) || P.teamPumpAfterBlocks(g, pairs, unblocked); if (sp) return sp; }
-        return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked }) || P.sacCombatDoomed(g, fs, pairs);
+        return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked }) || P.regenCombat(g, fs, pairs) || P.sacCombatDoomed(g, fs, pairs);
       }
       if (g === v.active) return null;
       if (v.step === 'combat' && !v.top) { const ta = P.tapAttacker(g, v.active); if (ta) return ta; }
@@ -9885,6 +9901,88 @@ function makePilot(options) {
           if (!info || !Array.isArray(info.sac) || !info.sac.includes(f)) continue;
           info.sac = [f]; return { obj: o.obj, rec: o.rec, info };
         }
+      }
+      return null;
+    },
+    // (s, mix800-882: Maze of Ith's "{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt
+    // by that creature this turn" 17 games on the battlefield, Ith, High Arcanist 8, never activated): once blocks are declared on an
+    // opponent's attack, an ability of ours that prevents the combat damage of one target attacking creature is aimed at the attacker
+    // at us that matters most: its unblocked damage, or the blocker of ours it would kill
+    mazeAttacker(g, fs) {
+      const T = g.table; if (!T || !fs || !fs.assign) return null;
+      const ag = fs.ag, offers = [];
+      for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+        for (const rec of o.def.activated || []) { const a = rec.a || {}, es = (a.effects || []).filter(Boolean), c = a.cost || {};
+          if (Object.keys(c).some(k => k !== 'mana' && k !== 'tap' && c[k])) continue;
+          const one = es.find(e => e.target && e.target.n_targets === 1 && e.target.object && /\battacking\b/i.test(String(e.target.object.text || '')));
+          if (!one || !es.some(e => e.op === 'prevent_damage' && e.combat_only) || !/\bcombat damage that would be dealt (?:to and dealt )?by (?:that|target) creature\b|\bdealt to and dealt by (?:that|target) creature\b/i.test(String(a.text || ''))) continue;
+          if (!es.every(e => e === one || e.op === 'prevent_damage' || e.op === 'untap')) continue;
+          offers.push({ o, rec }); } }
+      if (!offers.length) return null;
+      const dmg = a => { const c = ag.chars(a); return Math.max(0, ag.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1); };
+      let best = null;
+      for (const [a, p] of fs.assign) {
+        if (!a || a.zone !== 'battlefield' || !a.attacking || !p || p.game !== g || ag.hasKw(a, 'hexproof') || ag.hasKw(a, 'shroud')) continue;
+        const b = fs.blocks.get(a); let v = 0;
+        if (!b || !b.blockers.some(x => x.zone === 'battlefield')) v = dmg(a) + (a.isCommander ? dmg(a) : 0);
+        else { let r = null; try { r = T.duel(ag, a, b, false); } catch (_) { r = null; } if (!r) continue;
+          v = r.killed.filter(x => (x.home || g) === g).reduce((n, x) => n + threat(g, x), 0) + (r.through || 0) - (r.attDies ? threat(ag, a) : 0); }
+        if (v >= 2 && (!best || v > best.v)) best = { a, v };
+      }
+      if (!best) return null;
+      for (const { o, rec } of offers) {
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+        g.tapWant = { o: best.a, key: T.turnId(), any: true };
+        return { obj: o, rec, info };
+      }
+      return null;
+    },
+    // (s, mix800-882: Swarmyard 17 games on the battlefield, Nightscape Familiar 9, Welding Jar 9, Ragnar 6, Korlash 5, Mire Boa and
+    // 25 more regenerators, never activated: no answer or combat path asked regeneration): a regeneration shield of ours (an ability
+    // whose one effect regenerates this creature or a target creature of ours; cost mana, a tap, or the source itself) for a creature
+    // of ours that is about to be destroyed: an opponent's destroy or lethal damage on the stack (not one that says it can't be
+    // regenerated), or a fight it loses once blocks are declared
+    regenOffers(g, x) {
+      if (!x || x.zone !== 'battlefield' || (x.home || g) !== g || !g.isCreature(x) || g.hasKw(x, 'indestructible')) return [];
+      const key = g.table ? g.table.turnId() : g.turnKey; if (x.regen && x.regen.key === key && x.regen.n > 0) return [];
+      const RG = require('./read/regenerate'), out = [];
+      for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+        for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean);
+          if (es.length !== 1 || es[0].op !== 'regenerate') continue;
+          if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && !(k === 'sacrifice' && c.sacrifice.or_self && o !== x))) continue;
+          if (c.tap && o === x && x.attacking) continue;
+          let rd = null; try { rd = RG.read(es[0], { text: a.text || '', effects: es }, o.def); } catch (_) { rd = null; }
+          if (!rd || rd.unread || rd.soft) continue;
+          if (rd.who === 'self' ? o !== x : rd.who === 'target' ? !(() => { const q0 = g.quietSkips; g.quietSkips = true; try { return F.matches(g, Object.assign({}, es[0].target && es[0].target.object || {}, { controller: null, zone: null }), x, o); } catch (_) { return false; } finally { g.quietSkips = q0; } })() : true) continue;
+          out.push({ o, rec }); } }
+      return out;
+    },
+    regenAct(g, x) {
+      for (const { o, rec } of this.regenOffers(g, x)) { let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+        g.regenWant = { o: x, key: g.table ? g.table.turnId() : g.turnKey }; return { obj: o, rec, info }; }
+      return null;
+    },
+    regenDoomed(g, top) {
+      if (!g.table || !top || top.g === g) return null;
+      if (/\bcan'?t be regenerated\b/i.test(String((top.obj && top.obj.def && top.obj.def.text) || top.label || '')) || (top.effs || []).some(e => e && /\bcan'?t be regenerated\b/i.test(String(e.text || '')))) return null;
+      const tg = top.g, src = top.obj || top.src || null;
+      if (!g.bf.some(o => (o.home || g) === g && g.isCreature(o) && this.regenOffers(g, o).length)) return null;   // (no shield of ours: nothing to read)
+      const qty = e => { if (!e.n) return null; try { const v = F.quantity(tg, e.n, top.ctx, null); return Number.isFinite(+v) && v != null ? +v : null; } catch (_) { return null; } };
+      const dies = (o, e, n) => e.op === 'destroy' ? !e.n : e.op === 'damage' ? n != null && n >= g.chars(o).toughness - (o.damage || 0) && !g.hasKw(o, 'protection') : false;
+      const effs = (top.effs || []).filter(e => e && !e.condition && !e.cond && (e.op === 'destroy' || e.op === 'damage'));
+      const hit = new Set();
+      if (top.ctx && top.ctx.picked) for (const [e, xs] of top.ctx.picked) { if (!effs.includes(e)) continue; const n = qty(e); for (const x of [].concat(xs || [])) if (x && !x.kind && (x.home || g) === g && x.zone === 'battlefield' && g.isCreature(x) && dies(x, e, n)) hit.add(x); }
+      for (const e of effs) { const f = e.target && e.target.object; if (!f || !f.all || f.controller === 'you' || f.zone) continue; const n = qty(e);
+        for (const o of g.bf) { if ((o.home || g) !== g || !g.isCreature(o) || hit.has(o)) continue; let fits = false; const q0 = tg.quietSkips; tg.quietSkips = true; try { fits = F.matches(tg, Object.assign({}, f, { controller: null, all: false }), o, src); } catch (_) { fits = false; } finally { tg.quietSkips = q0; } if (fits && dies(o, e, n)) hit.add(o); } }   // (a look ahead: a filter it can't read is the sweep's own gap when it resolves, not ours to record: Fell the Mighty)
+      for (const x of [...hit].filter(x => threat(g, x) >= 2).sort((a, b) => threat(g, b) - threat(g, a))) { const r = this.regenAct(g, x); if (r) return r; }
+      return null;
+    },
+    regenCombat(g, fs, pairs) {
+      const T = g.table; if (!T || !T.duel) return null;
+      for (const { att, block } of pairs) {
+        let r = null; try { r = T.duel(fs.ag, att, block, false); } catch (_) { r = null; } if (!r) continue;
+        const lost = fs.ag === g ? (r.attDies ? [att] : []) : block.dg === g ? r.killed.filter(b => (b.home || g) === g) : [];
+        for (const x of lost.filter(x => threat(g, x) >= 2)) { const a = this.regenAct(g, x); if (a) return a; }
       }
       return null;
     },

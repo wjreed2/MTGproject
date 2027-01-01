@@ -5553,6 +5553,36 @@ row('a cost of our own resource tokens is paid after the main play: Peregrin Too
     check(`${src} with ${n} ${kind}s: ${min}-${max} activations` + (kind === 'Treasure' ? ', a Treasure left' : ''), k >= min && k <= max && (kind !== 'Treasure' || left >= 1), [k, left, log.filter(x => /activate|sacrifice/.test(x)).slice(0, 4)]);
   }
 });
+row('Maze of Ith is used on an opponent\'s attack once blocks are declared, at the attacker at us that matters most: Gigantosaurus unblocked beside a Craw Wurm; life 30 to 24 (s, mix800-882: Maze of Ith 17 games on the battlefield, Ith, High Arcanist 8, never activated)', () => {
+  const H = mk({ me: ['Maze of Ith', 'Swamp x8'], op: ['Gigantosaurus', 'Craw Wurm', 'Forest x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  for (const x of [g, op]) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+  H.put('me:Maze of Ith'); for (const n of ['Gigantosaurus', 'Craw Wurm']) { const o = H.put('op:' + n); o.enteredTurn = -5; }
+  g.you.life = 30; H.G('op2').eliminated = true;
+  for (const x of [g, op]) { const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') x.pilot[k] = real[k]; }
+  const n0 = H.log(/./, 99999).length; H.turn('op', {});
+  const log = H.log(/./, 99999).slice(n0);
+  check('Maze aimed at Gigantosaurus, 24 life', did(log, /targeting op's Gigantosaurus/) && g.you.life === 24, [g.you.life, log.filter(x => /Maze|target|attack|prevent/.test(x)).slice(0, 5)]);
+});
+row('a regeneration shield of ours is used for a creature about to be destroyed: Mire Boa ("{G}: Regenerate this creature") answers a Murder, and regenerates when it chump-blocks a Craw Wurm at 5 life (s, mix800-882: Swarmyard 17 games, Nightscape Familiar 9, Welding Jar 9 and 28 more regenerators on the battlefield, never activated)', () => {
+  const setup = (op) => { const H = mk({ me: ['Mire Boa', 'Forest x8', 'Swamp x8'], op, op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of [g, H.G('op')]) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    H.put('me:Forest'); H.put('me:Swamp'); const b = H.put('me:Mire Boa'); b.enteredTurn = -5; H.G('op2').eliminated = true; return { H, g, b }; };
+  { const { H, g, b } = setup(['Murder', 'Swamp x8']);
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.cast('op:Murder', { aim: 'me:Mire Boa' }); const log = H.log(/./, 99999).slice(n0);
+    check('Murder: regenerated, on the battlefield', b.zone === 'battlefield' && did(log, /activate Mire Boa/), log.filter(x => /Boa|Murder/.test(x)).slice(0, 5)); }
+  { const { H, g, b } = setup(['Craw Wurm', 'Forest x8']); const w = H.put('op:Craw Wurm'); w.enteredTurn = -5; g.you.life = 5;
+    for (const x of [g, H.G('op')]) { const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') x.pilot[k] = real[k]; }
+    const n0 = H.log(/./, 99999).length; H.turn('op', {}); const log = H.log(/./, 99999).slice(n0);
+    check('chump block: regenerated, 5 life', b.zone === 'battlefield' && g.you.life === 5 && did(log, /activate Mire Boa/), [g.you.life, log.filter(x => /Boa|block/.test(x)).slice(0, 5)]); }
+});
+row('a fixed life cost is paid from the life over 20, once a turn, or from any life when its damage kills an opponent: Aetherflux Reservoir ("Pay 50 life") at 115 life beside an opponent at 16, not at 45 beside one at 40; Greed ("{B}, Pay 2 life: Draw a card") once at 40 life, not at 21 (s, mix800-894: Aetherflux 28 games on the battlefield, Phyrexian Reclamation 11, Lunar Convocation 8, Greed 7, Erebos 5, never activated)', () => {
+  for (const [card, life, opLife, n] of [['Aetherflux Reservoir', 115, 16, 1], ['Aetherflux Reservoir', 45, 40, 0], ['Greed', 40, 40, 1], ['Greed', 21, 40, 0]]) {
+    const r = turn([card, 'Savannah Lions x40', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 8, 'Swamp'); H.put('me:' + card).enteredTurn = -5; g.you.life = life; H.G('op').you.life = opLife; H.G('op2').you.life = 40; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const k = r.log.filter(x => x.startsWith('[1] activate ' + card)).length;
+    check(`${card} at ${life} life, an opponent at ${opLife}: activated ${n ? 'once' : 'not'}${card === 'Aetherflux Reservoir' && n ? ', that opponent out' : ''}`, (card === 'Greed' ? k === n : (k >= 1) === !!n) && (card !== 'Aetherflux Reservoir' || !n || r.H.G('op').you.life <= 0) && r.g.you.life > 0, [k, r.g.you.life, r.H.G('op').you.life]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

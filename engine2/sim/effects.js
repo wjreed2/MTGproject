@@ -15706,7 +15706,11 @@ const OPS = {
     }
     const sh = { rd, h: g, obj: ctx.src || null };
     const t = rd.to, f = rd.from || {};
-    const that = () => (ctx.last && ctx.last.find(o => o && o.zone === 'battlefield')) || (ctx.aimed && ctx.aimed.find(o => o && o.zone === 'battlefield')) || (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null);
+    // (s, mix800-882: Maze of Ith's "Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that
+    // creature this turn" prevented nothing: the untap leaves no ctx.last when the creature was untapped already, and the data gives the
+    // prevention no words of its own): "that creature" is, failing those, the permanent the ability's earlier step targeted (ctx.picked)
+    const that = () => (ctx.last && ctx.last.find(o => o && o.zone === 'battlefield')) || (ctx.aimed && ctx.aimed.find(o => o && o.zone === 'battlefield')) || (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null)
+      || (ctx.picked ? [...ctx.picked.entries()].filter(([k]) => k !== e).flatMap(([, v]) => [].concat(v || [])).find(o => o && o.def && !o.kind && o.zone === 'battlefield') || null : null);
     let keyed = false;                          // the effect's own key holds its first target; a second has a key of its own
     const keyOf = () => { if (!keyed) { keyed = true; return e; } if (!e.pvKey2) Object.defineProperty(e, 'pvKey2', { value: { op: 'prevent_damage', second: true }, enumerable: false }); if (ctx.announcing && ctx.announced) ctx.announced.add(e.pvKey2); return e.pvKey2; };
     // ── who is protected ──
@@ -27861,7 +27865,12 @@ function estimate(g, list, ctx) {
       // (mix462 g15, There's Coffee in that Nebula held at 8-9 mana: "Look at the top five … You may reveal a Plains card or nonland
       // permanent card … and put it into your hand"; Commune with Nature the same): a pick from our library into our hand is a card,
       // a little under a draw (it may find nothing)
-      case 'reveal': if ((e.zone_from === 'library' || (e.target && e.target.object && e.target.object.zone === 'library')) && e.zone_to === 'hand' && (!e.target || !e.target.who || e.target.who === 'you') && g.you && g.you.library && g.you.library.length > 0) v += 1.5; break;
+      // (s, mix800-894: Icon of Ancestry's "{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the
+      // chosen type from among them and put it into your hand" 10 games on the battlefield, never activated: the data gives that pick no
+      // zones): the pick read/reveal.js reads from among the cards a look at our library just showed, into our hand, is the same card
+      case 'reveal': if ((((e.zone_from === 'library' || (e.target && e.target.object && e.target.object.zone === 'library')) && e.zone_to === 'hand')
+          || ((list || []).slice(0, (list || []).indexOf(e)).some(x => x && x.op === 'look_at' && (!x.target || !x.target.who || x.target.who === 'you')) && (r => !!r && r.form === 'pick' && r.pick === 'among' && r.to === 'hand')((() => { try { return e.rd && e.rd.form ? e.rd : RRV.read(e, ctx && ctx.rec && ctx.rec.a, ctx && ctx.src && ctx.src.def); } catch (_) { return null; } })())))
+        && (!e.target || !e.target.who || e.target.who === 'you') && g.you && g.you.library && g.you.library.length > 0) v += 1.5; break;
       case 'scry': case 'surveil': case 'mill': case 'attach': {
         // (u mix306 g22: Gnostro, Voice of the Crags' "{T}: Choose one. X is the number of spells you've cast this turn. • Scry X."
         // taken with no spell cast, Gnostro tapped for nothing): a look at the library counted off something that counts 0 now (an X the

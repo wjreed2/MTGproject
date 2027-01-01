@@ -3880,5 +3880,24 @@ row('an activation restriction\'s "only if an opponent has eight or more cards i
   check('F.condition "only if an opponent has eight or more cards in their graveyard" with eight: true', F.condition(H.G('me'), { text: 'only if an opponent has eight or more cards in their graveyard' }, {}) === true);
 });
 
+// s (mix800-882: Maze of Ith on the battlefield 17 games, never activated; once activated it prevented nothing): the prevention's
+// "that creature" (the data gives it no words of its own) is the creature the untap targeted, untapped or not
+row('Maze of Ith ("Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn") aimed at an attacking Craw Wurm: its combat damage to us is prevented', () => {
+  const H = table(['Maze of Ith', 'Plains x8'], ['Craw Wurm', 'Plains x8']); const g = H.G('me'), op = H.G('op');
+  H.put('me:Maze of Ith'); const w = H.put('op:Craw Wurm'); w.enteredTurn = -5; H.G('op2').eliminated = true;
+  H.resp.me = (gg, v) => { if (gg !== g || v.step !== 'blockers' || H._mz) return null; H._mz = true; const m = g.bf.find(o => o.def.name === 'Maze of Ith'); H.aim(g, w); g.pilot.chooseEnemyTargets = () => [w]; g.pilot.chooseCreatures = () => [w]; const rec = m.def.activated[0]; return { obj: m, rec, info: g.activatable(m, rec) }; };
+  const L0 = g.you.life; H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('Craw Wurm deals no combat damage (life ' + L0 + ')', g.you.life === L0 && did(H.log(/./, 40), /activate Maze of Ith/), [g.you.life, H.log(/Maze|prevent|Wurm/, 8)]);
+});
+
+// s (mix800-894: Icon of Ancestry on the battlefield 10 games, never activated: the data gives its "You may reveal a creature card of
+// the chosen type from among them and put it into your hand" no zones, so the pick was estimated as nothing): a pick read/reveal.js
+// reads from among the cards a look at our library showed, into our hand, is worth a card
+row('a look at the top of our library with a pick from among them into our hand is worth a card: Icon of Ancestry (chosen type Cat) finds a Savannah Lions', () => {
+  const { log, g } = turn(['Icon of Ancestry', 'Savannah Lions x30', 'Plains x8'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Plains', 6); const ic = H.put('me:Icon of Ancestry'); ic.enteredTurn = -5; ic.chosenType = 'cat'; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+  const lions = g.you.library.filter(o => o.def.name === 'Savannah Lions').length;
+  check('Icon of Ancestry activated; a Lions taken (28 left of 30 after the draw)', did(log, /^\[1\] activate Icon of Ancestry/) && lions === 28, [lions, log.filter(s => /Icon|Lions/.test(s)).slice(0, 5)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
