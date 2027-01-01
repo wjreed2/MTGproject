@@ -2793,6 +2793,22 @@ row('Mastermind Plum', () => {
   }
 });
 
+console.log('A copy of ours, or a cast, whose own enters trigger deals each player damage as large as our life, counted as many times as Panharmonicon makes it trigger, is not made (a1019 game 6: The Fire Crystal copied Themberchaud at 11 life with 6 Mountains beside Panharmonicon: 12 to us, out)');
+row('The Fire Crystal', () => {
+  const H = table(['The Fire Crystal', 'Themberchaud', 'Grizzly Bears', 'Panharmonicon', 'Mountain x30']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 6); const th = H.put('me:Themberchaud'); const gb = H.put('me:Grizzly Bears'); H.put('me:The Fire Crystal'); H.put('me:Panharmonicon');
+  g.you.life = 11; const real = makePilot();
+  const pick = (real.chooseCreatures(g, [th, gb], 1, 'copy', {}) || [])[0], alone = real.chooseCreatures(g, [th], 1, 'copy', {}) || [];
+  check('at 11 life beside Panharmonicon: the copy is of Grizzly Bears; Themberchaud alone (6 twice) is not copied', pick === gb && !alone.includes(th), [pick && pick.def.name, alone.map(o => o.def.name)]);
+  for (const pan of [true, false]) {
+    const { log } = turn(['Themberchaud', 'Panharmonicon', 'Craw Wurm x20'], ['Grizzly Bears', 'Hill Giant x20'], (H, g) => {
+      puts(H, 'me', 'Mountain', 7); if (pan) H.put('me:Panharmonicon'); H.put('me:Themberchaud', 'hand'); H.put('op:Grizzly Bears'); g.you.life = 13;
+    });
+    const cast = log.some(l => /cast Themberchaud/.test(l));
+    check(`Themberchaud cast at 13 life with 7 Mountains${pan ? ' beside Panharmonicon (14): held' : ' (7): cast'}`, pan ? !cast : cast, log.slice(0, 6));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

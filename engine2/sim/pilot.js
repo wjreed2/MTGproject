@@ -3709,14 +3709,10 @@ function makePilot(options) {
     // flying and each player, where X is the number of Mountains you control", at 8 life with 8 Mountains; cast itself the same): the
     // damage to each player of its own enters trigger as large as our life, unless every opponent dies of it too — for a spell that
     // copies a creature of ours, when every creature it could copy does that
-    { const eachEtb = (cd, src) => { let n = 0; for (const r of (cd && cd.triggers) || []) { const t = r && r.a && r.a.trigger;
-          if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || t.subject.types || t.condition || /\bmay\b/i.test(String(r.a.text || ''))) continue;
-          for (const x of r.a.effects || []) { if (!x || x.op !== 'damage' || x.condition || !x.target || x.target.who !== 'each_player' || x.target.object || !x.n) continue;
-            if (x.n.kind === 'fixed') n += +x.n.value || 0;
-            else if (x.n.kind === 'count') { const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src, phantom: true }, 0); n += Number.isFinite(v) ? v : 0; } catch (_) { /* unknown */ } finally { g.skip = s0; } } } }
-        return n; };
+    { const eachEtb = (cd, src) => eachEtbDmg(g, cd, src);
       const kills = n => n > 0 && n >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= n));
-      if (d.isPermanent && kills(eachEtb(d, obj))) return true;
+      // (twin-a1 a1019 game 6: beside Panharmonicon the trigger happens twice, etbTimes)
+      if (d.isPermanent && kills(eachEtb(d, obj) * etbTimes(g, g, obj))) return true;
       if (!d.isPermanent) { const cl = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.op === 'clone' && x.target && x.target.n_targets && x.target.object && x.target.object.controller === 'you');
         if (cl) { let cands = []; const q0 = g.quietSkips; g.quietSkips = true; try { cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, cl.target.object, o, obj)); } catch (_) { cands = []; } finally { g.quietSkips = q0; }
           if (cands.length && cands.every(o => kills(eachEtb(o.def, o)))) return true; } } }
@@ -4249,6 +4245,14 @@ function makePilot(options) {
         for (const e of r.a.effects || []) { if (!e || (e.op !== 'lose_life' && e.op !== 'damage') || e.condition || !e.n || !e.target || !/^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || '')) || (e.target.object && (e.target.object.types || []).length)) continue;
           if (e.n.kind === 'fixed') out.fixed += +e.n.value || 0; else if (/^that much(?: life)?$/i.test(String(e.n.formula || '').trim())) out.per += 1; } } }
     return out; };
+  // The damage to each player a permanent's own enters trigger deals (Themberchaud: "he deals X damage to … each player, where X is the
+  // number of Mountains you control"), its count read now
+  const eachEtbDmg = (g, cd, src) => { let n = 0; for (const r of (cd && cd.triggers) || []) { const t = r && r.a && r.a.trigger;
+          if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || t.subject.types || t.condition || /\bmay\b/i.test(String(r.a.text || ''))) continue;
+          for (const x of r.a.effects || []) { if (!x || x.op !== 'damage' || x.condition || !x.target || x.target.who !== 'each_player' || x.target.object || !x.n) continue;
+            if (x.n.kind === 'fixed') n += +x.n.value || 0;
+            else if (x.n.kind === 'count') { const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src, phantom: true }, 0); n += Number.isFinite(v) ? v : 0; } catch (_) { /* unknown */ } finally { g.skip = s0; } } } }
+        return n; };
   // mix154 g22 (Threefold Thunderhulk cast at 2 life into an opponent's Gideon the Oathless, "Whenever a creature an opponent controls
   // enters, Gideon deals 1 damage to that player", beside its Panharmonicon): h's etb triggers happen again for each of its
   // "triggers an additional time" statics that fits the creature entering
@@ -7414,6 +7418,14 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
+      // (twin-a1 a1019 game 6: The Fire Crystal's "create a token that's a copy of target creature you control" took Themberchaud, "he
+      // deals X damage to … each player, where X is the number of Mountains you control", at 11 life with 6 Mountains beside Panharmonicon:
+      // 12 to us, out): a copy of ours whose own enters trigger's damage to each player, as many times as it triggers, takes all our life
+      // is not made, unless every opponent dies of it too
+      if (purpose === 'copy' && g.you && !lossMoot(g)) { const kills = o => { if (!o || !o.def || (o.home || g) !== g || g.isForeign(o)) return false; let k = 0;
+          const q0 = g.quietSkips; g.quietSkips = true; try { k = eachEtbDmg(g, o.def, o) * etbTimes(g, g, o); } catch (_) { k = 0; } finally { g.quietSkips = q0; }
+          return k > 0 && k >= g.you.life && !(g.table && g.livingOpps().every(p => p.game && p.game.you.life <= k)); };
+        if (cands.some(kills)) cands = cands.filter(o => !kills(o)); }
       // (r: Mother of Runes answering a Murder) a protective grant to one creature of ours goes to the one an opponent's spell or
       // ability on the stack is aimed at, the most threatening first
       if (purpose === 'protect' && g.table) { const hit = cands.filter(o => !g.isForeign(o) && aimedBy(g, o)); if (hit.length) return hit.sort((a, b) => threat(g, b) - threat(g, a)).slice(0, n); }
