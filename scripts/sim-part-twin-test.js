@@ -4013,5 +4013,21 @@ row('Doctor Jane Foster enters with Voice of the Blessed in our graveyard: to ou
   }
 });
 
+console.log('A card another player may cast from exile has one stand-in per player, never a stand-in of a stand-in, and once cast it ends in its owner\'s graveyard (mix948 g11: Ian Malcolm, Chaotician exiled a Dark Ritual cast 16,000 times)');
+row('Ian Malcolm exiles op\'s Dark Ritual; op2 casts it, then nobody can again', () => {
+  const H = table(['Ian Malcolm, Chaotician', 'Swamp x8'], ['Dark Ritual x60']); const g = H.G('me'), op = H.G('op'), o2 = H.G('op2');
+  for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+  H.put('me:Ian Malcolm, Chaotician');
+  { const L = op.you.library, rs = L.filter(o => o.def.name === 'Dark Ritual'); for (const r of rs.slice(0, 4)) { L.splice(L.indexOf(r), 1); L.unshift(r); } }
+  op.draw(1); H.settle(); op.draw(1); H.settle();
+  for (const h of g.table.games) h.syncExiledWith();
+  const rit = h => h.you.exile.filter(o => o.def.name === 'Dark Ritual');
+  check('one card in op\'s exile, one stand-in each for me and op2, none of a stand-in', rit(op).length === 1 && !rit(op)[0].stolen && rit(g).length === 1 && rit(o2).length === 1 && [...rit(g), ...rit(o2)].every(o => o.stolen && !o.stolen.card.stolen), [rit(op).length, rit(g).length, rit(o2).length]);
+  g.table.active = o2; const x = rit(o2)[0]; for (const m of 'BBB') o2.you.pool.push(m);
+  const info = x && o2.castable(x, 'exile'); if (info) { o2.cast(x, info); H.settle(); } o2.you.pool.length = 0;
+  for (const h of g.table.games) h.syncExiledWith();
+  check('cast once: in op\'s graveyard, no stand-in left', !!info && op.you.graveyard.filter(o => o.def.name === 'Dark Ritual').length === 1 && !g.table.games.some(h => rit(h).length), [op.you.graveyard.length, g.table.games.map(h => rit(h).length)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

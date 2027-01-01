@@ -12765,6 +12765,9 @@ class Game {
    * it would go to a graveyard, hand or library it goes to its owner's.
    */
   borrow(h, card, zone) {
+    // t-18 (mix948 g11, Ian Malcolm, Chaotician: 16,000 casts of one Dark Ritual): a stand-in is never borrowed itself; the card it
+    // stands for is, from its owner (a stand-in of a stand-in sent the card back to exile each time it resolved, never to a graveyard)
+    if (card && card.stolen && card.stolen.card && card.zone === 'exile') { h = card.stolen.from; card = card.stolen.card; if (!h || card.zone !== 'exile') return null; if (h === this) return card; const had = this.you.exile.find(x => x.stolen && x.stolen.card === card); if (had) return had; }
     if (h === this) { if (card.zone !== 'exile') this.move(card, 'exile'); return card; }
     if (h.eliminated) return null;
     if (card.zone !== 'exile') { if (zone === 'quiet') { h._remove(card); card.zone = 'exile'; h.you.exile.push(card); } else h.move(card, 'exile'); }
@@ -12797,7 +12800,7 @@ class Game {
     }
     if (!ks.length) return;
     for (const h of this.table.games) if (h !== this) for (const c of h.you.exile.slice()) {
-      if (!c.exiledWith || !ks.some(k => k.src === c.exiledWith)) continue;
+      if (c.stolen || !c.exiledWith || !ks.some(k => k.src === c.exiledWith)) continue;   // (t-18: another player's stand-in is not a card of theirs)
       if (this.you.exile.some(x => x.stolen && x.stolen.card === c)) continue;
       const n = this.borrow(h, c, 'quiet'); if (n) n.viaExiledWith = c.exiledWith;   // not exiledWith: "cards exiled with it" effects find the real card
     }
