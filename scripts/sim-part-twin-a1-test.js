@@ -2861,6 +2861,17 @@ row('Sunspine Lynx', () => {
   check('at 2 life with two nonbasic lands: Sunspine Lynx not blinked, we live', !log.some(l => /exile Sunspine Lynx/.test(l)) && !g.you.lost && g.you.life === 2, log.filter(l => /Closet|Lynx|out/.test(l)));
 });
 
+console.log('An optional gain of ours is declined while a replacement turns our gains into losses (a1039 game 2: Sangromancer\'s "you may gain 3 life" at 2 life under an opponent\'s Plague Drone: out)');
+row('Sangromancer', () => {
+  for (const drone of [true, false]) {
+    const H = table(['Sangromancer', 'Swamp x20'], ['Grizzly Bears', 'Plague Drone', 'Plains x8']); const g = H.G('me');
+    H.put('me:Sangromancer'); const gb = H.put('op:Grizzly Bears'); if (drone) H.put('op:Plague Drone'); H.settle(); g.you.life = 2;
+    H.G('op').move(gb, 'graveyard'); H.settle();
+    if (drone) check('under Plague Drone: the gain declined, still at 2', g.you.life === 2 && !g.you.lost, [g.you.life, H.log(/Sangromancer|life|declines/, 20)]);
+    else check('no Plague Drone: 3 life gained', g.you.life === 5, g.you.life);
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

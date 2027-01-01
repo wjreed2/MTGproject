@@ -8897,6 +8897,11 @@ function makePilot(options) {
     chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
     chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
     chooseOptional(g, ctx, may, e) {
+      // (twin-a1 a1039 game 2: Sangromancer's "you may gain 3 life" taken at 2 life under an opponent's Plague Drone, "If an opponent would
+      // gain life, that player loses that much life instead": out): an optional gain of ours, and nothing else, is declined while a
+      // replacement turns our gains into losses
+      if (e && [].concat(e, e.op === 'branch' ? e.sub || [] : []).filter(x => x && x.op !== 'branch').every(x => x.op === 'gain_life' && (!x.target || x.target.who === 'you')) && [].concat(e, e.sub || []).some(x => x && x.op === 'gain_life')) {
+        let bad = false; try { bad = gainLoses(g); } catch (_) { bad = false; } if (bad) return false; }
       // (twin-a1 a1027 game 50: Shirei, Shizo's Caretaker's "you may return that card to the battlefield at the beginning of the next end
       // step" took Dusk Legion Zealot back at 1 life, "When this creature enters, you draw a card and you lose 1 life": out): an optional
       // return of our card whose own enters trigger's loss takes all our life is declined
