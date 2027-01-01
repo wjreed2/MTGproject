@@ -6223,6 +6223,25 @@ row("an exile of a target player's graveyard is used on the opponent who brings 
     check(`Tormod's Crypt, ${rec ? 'with' : 'without'} Phyrexian Reclamation: ${rec ? "op2's graveyard exiled" : 'held'}`, rec ? act && !o2.you.graveyard.some(o => o.def.isCreature) && op.you.graveyard.length === 1 : !act, log.filter(s => /activate|exile/.test(s)).slice(0, 3));
   }
 });
+row("an each-player wheel (discard their hand, draw N) is used when it gives us more than it gives them: Magus of the Wheel wheels from an empty hand against two five-card hands, not against two one-card hands (n: never activated)", () => {
+  for (const [oh, want] of [[5, true], [1, false]]) {
+    const H = mk({ me: ['Magus of the Wheel', 'Mountain x40'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 4, 'Mountain'); H.put('me:Magus of the Wheel').enteredTurn = -5; for (const s of ['op', 'op2']) { const h = H.G(s); for (let i = 0; i < oh; i++) h.move(h.you.library[0], 'hand'); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Magus of the Wheel/);
+    check(`Magus of the Wheel, empty hand vs two ${oh}-card hands: ${want ? 'wheeled' : 'held'}`, want ? act && did(log, /me draws 7/) : !act, log.filter(s => /activate|discards|draws/.test(s)).slice(0, 3));
+  }
+});
+row("a self-sacrificing graveyard exile that draws a card takes an opponent's card worth the card: Scrabbling Claws exiles the Craw Wurm from their graveyard and draws; with only a Savannah Lions there it holds (n: gyExileWorth took {T}-only costs)", () => {
+  for (const [opgy, want] of [[['Craw Wurm', 'Savannah Lions'], 'Craw Wurm'], [['Savannah Lions'], null]]) {
+    const { log, H } = turn(['Scrabbling Claws', 'Plains x20'], opgy.concat(['Plains x8']), (H, g) => { lands(H, 4, 'Plains'); H.put('me:Scrabbling Claws').enteredTurn = -5;
+      const op = H.G('op'); for (const n of opgy) op.move(op.you.library.find(o => o.def.name === n), 'graveyard'); });
+    const act = did(log, /^\[1\] activate Scrabbling Claws: \{1\}, Sacrifice/), opg = H.G('op').you.graveyard.map(o => o.def.name);
+    check(`Scrabbling Claws, op's graveyard ${opgy.join(' and ')}: ${want ? want + ' exiled' : 'held'}`, want ? act && !opg.includes(want) : !act, log.filter(s => /activate|exile/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

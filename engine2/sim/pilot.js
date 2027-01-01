@@ -5939,7 +5939,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && gyWipeWorth(g, effs, obj, c) > 0)) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && (gyWipeWorth(g, effs, obj, c) > 0 || wheelWorth(g, effs, obj, c) > 0 || !!gyExileWorth(g, effs, obj, c)))) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -6203,6 +6203,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) { const sw = stealWorth(g, effs, obj, c); if (sw) { v = sw.v; g._killWant = { o: sw.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, homeWorth(g, effs, c));
         if (!isAttach && v <= 0) v = Math.max(v, gyWipeWorth(g, effs, obj, c));
+        { const ww = isAttach ? 0 : wheelWorth(g, effs, obj, c); if (ww > v) v = ww; }
         if (!isAttach && v <= 0) { const gw = gyExileWorth(g, effs, obj, c); if (gw) { v = gw.v; g._killWant = { o: gw.o, src: obj, key: g.turnKey, rec, gy: true }; } }
         if (!isAttach && v <= 0) { const bw = becomeWorth(g, effs, obj, c); if (bw) { v = bw.v; g._killWant = { o: bw.o, src: obj, key: g.turnKey, rec, x: bw.x, gy: bw.o.zone === 'graveyard' }; } }
         { const sgShape = selfGoneStep(effs) && /^(?:destroy|exile)$/.test(effs[1].op) && !!effs[1].target && effs[1].target.n_targets === 1, sg = sgShape ? selfGoneKill(g, obj, rec) : null; if (sgShape && !sg) continue; if (sg) { v = Math.max(v, 2); g._killWant = { o: sg.o, src: obj, key: g.turnKey, rec }; } }
@@ -6671,14 +6672,22 @@ function makePilot(options) {
    * ability: 2 more), in a main phase of our turn. { o, v } or null.
    */
   const gyExileWorth = (g, effs, src, cost) => {
-    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return null;
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || !effs.length || effs.length > 2) return null;
     const e = effs[0], t = e && e.target, f = t && t.object; if (!e || e.op !== 'exile' || e.condition || !t || t.n_targets !== 1 || t.up_to || !f || f.all || f.zone !== 'graveyard' || f.controller === 'you') return null;
-    if (Object.keys(cost || {}).some(k => cost[k] && k !== 'tap') || !cost || !cost.tap) return null;
+    // (n: Scrabbling Claws' "{1}, Sacrifice this artifact: Exile target card from a graveyard. Draw a card.") with a draw of ours after
+    // it, the source itself and mana may pay for it too (the card replaces itself), for a card worth 2 or more
+    const cantrip = effs.length === 2 && effs[1] && effs[1].op === 'draw' && !effs[1].condition && (!effs[1].target || effs[1].target.who === 'you');
+    if (effs.length === 2 && !cantrip) return null;
+    const sacs = !!(cost && cost.sacrifice && cost.sacrifice.or_self && !cost.sacrifice.other);
+    if (!cost || Object.keys(cost).some(k => cost[k] && k !== 'tap' && !(cantrip && (k === 'mana' || (k === 'sacrifice' && sacs))))) return null;
+    if (!cantrip && !cost.tap) return null;
+    if (cantrip) { const mc = require('./mana').parseCost(String(cost.mana || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < responseReserve(g) || src.isCommander) return null; }
+    const floor = sacs ? 2 : 1;
     let best = null;
     for (const p of g.livingOpps()) { const h = p.game; if (!h || h.eliminated) continue;
       for (const o of h.you.graveyard) { if (!o.def || o.def.isLand) continue;
         if (!quietly([g, h], () => F.matches(g, Object.assign({}, f, { controller: null, zone: null }), o, src), false)) continue;
-        const v = gyCardWorth(h, o); if (v >= 1 && (!best || v > best.v)) best = { o, v }; } }
+        const v = gyCardWorth(h, o); if (v >= floor && (!best || v > best.v)) best = { o, v }; } }
     return best;
   };
   /** (n) what a card in h's graveyard is worth to h there: a creature card half its mana value (at most 3), one playable from the
@@ -6692,6 +6701,22 @@ function makePilot(options) {
    * more, in a main phase of our turn; mana, {T} and the source itself as
    * costs. effects.js names the opponent whose graveyard is worth most (gyWorthOf). The worth, or 0.
    */
+  /**
+   * (n, est-all: Magus of the Wheel's "{1}{R}, {T}, Sacrifice this creature: Each player discards their hand, then draws seven cards"
+   * never activated with an empty hand) an ability whose effects are each player discarding their hand and then each drawing N is worth
+   * half what it gives us (N less our hand) over what it gives an opponent on average, when that is 2 or more, in our first main phase,
+   * with N + 5 cards left to draw; mana, {T} and the source itself as costs. The worth, or 0.
+   */
+  const wheelWorth = (g, effs, src, cost) => {
+    const T = g.table; if (!T || T.active !== g || g.phase !== 'main1' || !effs || effs.length !== 2) return 0;
+    const [d, w] = effs; if (!d || d.op !== 'discard' || d.condition || !d.target || d.target.who !== 'each_player' || !d.n || !/^their hand$/i.test(String(d.n.formula || '').trim())) return 0;
+    if (!w || w.op !== 'draw' || w.condition || !w.target || w.target.who !== 'each_player' || !w.n || w.n.kind !== 'fixed') return 0;
+    if (Object.keys(cost || {}).some(k => cost[k] && k !== 'mana' && k !== 'tap' && !(k === 'sacrifice' && cost.sacrifice.or_self && !cost.sacrifice.other))) return 0;
+    const mc = require('./mana').parseCost(String((cost && cost.mana) || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < 0) return 0;
+    const N = +w.n.value || 0, hs = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated).map(h => h.you.hand.length); if (!hs.length || g.you.library.length < N + 5) return 0;
+    const v = ((N - g.you.hand.length) - hs.reduce((a, b) => a + (N - b), 0) / hs.length) / 2;
+    return v >= 2 ? v : 0;
+  };
   const gyWipeWorth = (g, effs, src, cost) => {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return 0;
     const e = effs[0], t = e && e.target; if (!e || e.op !== 'exile' || e.condition || e.n || e.zone_from !== 'graveyard' || !t || t.who !== 'target_player' || (t.object && (t.object.types || []).length)) return 0;
