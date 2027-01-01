@@ -2417,5 +2417,16 @@ row('Angel of Serenity', () => {
   check('all four exiled, no fizzle', !H.bf('op').length && !H.bf('op2').length && !H.log(/fizzles/, 5).length, [H.bf('op'), H.bf('op2'), H.log(/Angel|targeting|fizzle|exile/, 10)]);
 });
 
+console.log('Under "No more than one creature can attack each combat", a creature that must attack takes the one place: no other creature of ours is pumped for the attack (a1390 game 23: Akroma, Angel of Fury pumped {R} 171 times beside Silent Arbiter, then Jhoira, Weatherlight Corsair, goaded, attacked alone)');
+row('Silent Arbiter', () => {
+  const { H, log } = turn(['Shivan Dragon', 'Grizzly Bears', 'Mountain x20'], ['Silent Arbiter', 'Plains x8'], (H, g) => {
+    for (let i = 0; i < 10; i++) H.put('me:Mountain');
+    const d = H.put('me:Shivan Dragon'), b = H.put('me:Grizzly Bears'); d.sick = b.sick = false;
+    H.put('op:Silent Arbiter'); g.goad(b, H.G('op'), true);
+  });
+  const pumps = log.filter(s => /activate Shivan Dragon/.test(s)).length;
+  check('no pump of Shivan Dragon, the Bears attack', pumps === 0 && log.some(s => /attack with Grizzly Bears/.test(s)), [pumps, log.filter(s => /attack|Shivan|Arbiter/.test(s)).slice(0, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -6390,6 +6390,10 @@ function makePilot(options) {
             if (mod.p > 0 || mod.t < 0) { const had = obj.mods, rng = g.rng, pulled = g._pulled;
               try { obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { obj.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); } } }
           if (plan && !plan.includes(obj)) continue;
+          // (tw a1390 game 23: Akroma, Angel of Fury pumped 171 times beside an opponent's Silent Arbiter, "No more than one creature can
+          // attack each combat", then our goaded Jhoira, Weatherlight Corsair took the one place): with one attacker allowed and another
+          // creature of ours that must attack, this one does not attack
+          if (g.table.locked(g, 'one_attacker') && g.bf.some(o => o !== obj && o.zone === 'battlefield' && !o.tapped && g.isCreature(o) && g.mustAttackNow(o) && !g.cantAttackWhy(o))) continue;
           // (p, mix737 g1: Rograkh, Son of Rohgahh wearing Paradise Mantle, "{R}: This creature gets +1/+0", pumped six times, its own
           // mana tap paying the last, then no attack): the pump is paid only with mana that taps no creature the plan sends
           if (plan && info.cost && !paysSparing(g, info.cost, plan, { abilityOf: obj, rec })) continue;
