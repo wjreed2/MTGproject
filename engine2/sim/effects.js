@@ -28054,6 +28054,15 @@ function estimate(g, list, ctx) {
         if (e.op === 'repeat_for_each' && list && list[0] === e && e.n && e.n.kind === 'count' && g.you && rfeOf(e, ctx).form === 'count') {
           let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; }
           if (q === 0) break; }
+        // (q2, mix895-1114: Ashling the Pilgrim's "{1}{R}: Put a +1/+1 counter on Ashling. If this is the third time this ability has
+        // resolved this turn, remove all +1/+1 counters from Ashling, and it deals that much damage to each creature and each player"
+        // never activated, estimated -47.5: the third time's step counted on the first): a branch on how many times this ability has
+        // resolved this turn (Game's src.resN) counts only when the next resolution is the one its condition names
+        if (e.op === 'branch' && e.condition && ctx && ctx.src && ctx.resolveCount == null && g.you) {
+          const s = ctx.src, k = (g.table ? g.table.turnId() : g.turnKey) + ':' + (s.moves || 0); let n = 1;
+          if (s.resN) for (const [arr, r] of s.resN) if (Array.isArray(arr) && arr.includes(e) && r && r.k === k) n = r.n + 1;
+          const at = c => { try { return F.condition(g, e.condition, Object.assign(Object.create(ctx), { resolveCount: c })); } catch (_) { return null; } };
+          if (at(n) === false && [1, 2, 3, 4, 5].some(c => c !== n && at(c) === true)) break; }   // (true at another count only: a count condition, not met now)
         v += estimate(g, e.sub, ctx); break; }
       default: break;
     }

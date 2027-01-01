@@ -29,7 +29,7 @@ function item(words, raw, p) {
   for (let i = 0; i < words.length; i++) {
     const w = words[i], s = sing(w);
     if (w === 'or' || w === 'and' || w === 'and/or') { if (i === 0 || i === words.length - 1) return null; afterOr = true; continue; }
-    if (FLAGS.has(w)) { if (noun) return null; p.flags[w] = true; continue; }
+    if (FLAGS.has(w)) { if (noun) return null; if (afterOr && i >= 2 && FLAGS.has(words[i - 2])) p.flagOr = true; p.flags[w] = true; continue; }   // ("tapped or blocking": either one, Game#wordTargetsOk)
     if (COL[w]) { if (noun) return null; p.cols.push(COL[w]); continue; }
     if (/^non/.test(w) && COL[w.slice(3)]) { if (noun) return null; p.notCols.push(COL[w.slice(3)]); continue; }
     if (/^non-?/.test(w) && TYPES.includes(sing(w.replace(/^non-?/, '')))) { if (noun) return null; p.not.push(sing(w.replace(/^non-?/, ''))); continue; }

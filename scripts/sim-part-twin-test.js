@@ -1268,6 +1268,18 @@ row('AI: Pact of Negation', () => {
   }
 });
 
+console.log('A pact does not count a mana creature among the sources for its upkeep payment (mix1130 g023: Pact of Negation cast with four lands and H.E.R.B.I.E., which died before the upkeep: the game lost)');
+row('AI: Pact of Negation with a mana creature', () => {
+  for (const [elf, n, want] of [[true, 4, false], [false, 5, true]]) {
+    const H = table(['Pact of Negation', 'Llanowar Elves', 'Island x30'], ['Craw Wurm', 'Forest x8']); const g = H.G('me'), op = H.G('op');
+    puts(H, 'me', 'Island', n); if (elf) { const e = H.put('me:Llanowar Elves'); e.sick = false; } H.put('me:Pact of Negation', 'hand');
+    const sp = H.put('op:Craw Wurm', 'hand'); op.move(sp, 'stack'); const top = { kind: 'spell', g: op, obj: sp, label: 'Craw Wurm', ctx: {}, resolve() {} }; H.t.stack.push(top);
+    const c = makePilot().chooseCounter(g, top);
+    check(`${n} Islands${elf ? ' and Llanowar Elves' : ''}: ${want ? 'countered with Pact' : 'no Pact'}`, !!(c && c.obj.def.name === 'Pact of Negation') === want, c && c.obj.def.name);
+    H.t.stack.length = 0;
+  }
+});
+
 console.log('"Untap all nonland permanents you control" cast for less mana than it gives back (r3 game 33: Dramatic Reversal for 2 to untap one Mox Diamond)');
 row('AI: Dramatic Reversal for one mana rock', () => {
   for (const n of [1, 3]) {

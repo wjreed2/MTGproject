@@ -9914,7 +9914,10 @@ class Game {
       } else {
         const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' || (o3 && o3.foeOnly) ? this.foreignBf() : this.bf.concat(this.foreignBf());   // (o3.foeOnly: removal the AI aims only at opponents')
         k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
-          if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
+          // (q2: Tetsuo Umezawa's "target tapped or blocking creature": flags joined by "or" (read/cast_targets.js flagOr) are either one)
+          if (p.flagOr && p.flags.tapped && p.flags.blocking && !p.flags.attacking) { if (!o.tapped && !this.blockingNow(o)) return false; }
+          else if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped)) return false;
+          if ((p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
           if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.nonlegendary && (h.chars(o).supertypes || o.def.supertypes || new Set()).has('legendary')) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
           if (o3 && o3.targetIf && obj && obj.targetIf && obj.targetIf.perm && !obj.targetIf.fits(o)) return false;   // (a target its tax keeps out of reach, not paid: castable)
           try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;
