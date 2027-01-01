@@ -385,7 +385,10 @@ function interpretText(text) {
   eat(/\bthat are equipped\b/g, (g, o) => ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.isEquipment)));
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
-    if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo || src.def.bestowDef || src.def.bestowed)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"
+    if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo || src.def.bestowDef || src.def.bestowed)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0))
+      // (n: Path to Redemption's "{5}, Sacrifice this Aura: Exile enchanted creature": no creature exiled) an Aura the cost took away
+      // enchanted what it last did, still on the battlefield (Game#move leftHost, 608.2h)
+      || (src.zone !== 'battlefield' && src.zone !== 'stack' && !!src.leftHost && src.leftHost === o && o.zone === 'battlefield');   // "whenever equipped creature dies"
     const eq = /equipped/.test(key);
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
