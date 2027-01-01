@@ -1121,19 +1121,39 @@ function makePilot(options) {
    * no cost but mana and {T} (its mana leaving a held answer's, responseReserve), that may target `target` (a creature of `h`'s):
    * { obj, rec, info } (the target hinted, g._killWant), else null.
    */
+  /** (n: Mangara of Corondor's "{T}: Exile Mangara and target permanent") an ability whose first step exiles or sacrifices its own
+   *  source, with one more step after it: the source is given up as a sacrifice cost is (actRemovalFor, selfGoneKill). */
+  function selfGoneStep(es) { const x = es && es.length === 2 && es[0], t = x && x.target, f = t && t.object;
+    return !!(x && /^(?:exile|sacrifice_forced)$/.test(x.op) && !x.condition && f && f.or_self && !f.all && (!t.who || t.who === 'you') && !t.n_targets); }
+  /**
+   * (n) the same ability in a main phase of our turn: the opposing permanent (no land) its one-target exile or destroy takes that is worth
+   * 4 or more over the source it gives up (threat), the best one; mana and {T} costs only, no commander or land as the source. { o, v }
+   * or null.
+   */
+  function selfGoneKill(g, obj, rec) {
+    const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean); if (!selfGoneStep(es) || !g.table || g.table.active !== g || !/^main[12]$/.test(String(g.phase || ''))) return null;
+    const e = es[1], t = e && e.target, f = t && t.object; if (!e || e.condition || !/^(?:destroy|exile)$/.test(e.op) || !t || t.n_targets !== 1 || t.up_to || !f || f.all || f.zone || f.controller === 'you') return null;
+    if (obj.isCommander || obj.def.isLand || Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) return null;
+    const mc = require('./mana').parseCost(String(c.mana || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < responseReserve(g)) return null;
+    const mine = quietly([g], () => threat(g, obj), 0); let best = null;
+    for (const o of g.foreignBf()) { const h = o.home; if (!h || o.zone !== 'battlefield' || o.phasedOut || o.def.isLand || h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud') || (e.op === 'destroy' && h.hasKw(o, 'indestructible'))) continue;
+      if (!quietly([g, h], () => F.matches(g, Object.assign({}, f, { controller: null }), o, obj) && effects.legalTarget(g, o, { src: obj }), false)) continue;
+      const v = quietly([g, h], () => threat(g, o), 0) - mine; if (v >= 4 && (!best || v > best.v)) best = { o, v }; }
+    return best;
+  }
   function actRemovalFor(g, target, h) {
     if (!target || target.zone !== 'battlefield' || target.phasedOut || h.hasKw(target, 'hexproof') || h.hasKw(target, 'shroud')) return null;
     const { parseCost } = require('./mana'), rsv = responseReserve(g), ind = h.hasKw(target, 'indestructible');
     for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
-      for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), e = es[0];
+      for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es0 = (a.effects || []).filter(Boolean), gone = selfGoneStep(es0), es = gone ? es0.slice(1) : es0, e = es[0];
         if (es.length !== 1 || !e || e.condition || e.cond || !/^(?:destroy|exile|damage|pump)$/.test(e.op) || !e.target || e.target.n_targets !== 1 || e.target.up_to) continue;
         // (n) a -X/-X (minusXKill): the X that kills; its X may be counters removed from among our creatures (Retribution of the Ancients)
         const mx = e.op === 'pump' ? minusXKill(g, o, rec, target, h) : 0; if (e.op === 'pump' && !mx) continue;
         const ctrX = !!mx && typeof c.remove_counter === 'string' && (() => { let rc = null; try { rc = RA.read(a, o.def).counter; } catch (_) { rc = null; } return !!(rc && rc.x && rc.from && rc.from.among); })();
-        const f = e.target.object; if (!f || f.all || f.zone || f.controller === 'you' || !(f.types || []).includes('creature')) continue;
+        const f = e.target.object; if (!f || f.all || f.zone || f.controller === 'you' || !(f.types || []).some(t => t === 'creature' || t === 'permanent')) continue;   // (n: "target permanent", Mangara)
         // (z: Soul Snare's "{W}, Sacrifice this enchantment: Exile target creature that's attacking you", the Seals) the source itself as
         // the cost, when it is no land or commander and the creature it takes is worth 4 more than it (threat)
-        const selfSac = !!(c.sacrifice && c.sacrifice.or_self && !c.sacrifice.other && !(+c.sacrifice.n > 1));
+        const selfSac = gone || !!(c.sacrifice && c.sacrifice.or_self && !c.sacrifice.other && !(+c.sacrifice.n > 1));
         // (z: Font of Agonies' "{1}{B}, Remove four blood counters from this enchantment: Destroy target creature") counters removed from
         // the source itself, a noncreature, non-planeswalker permanent whose counters are only that ability's fuel (Game#activatable pays)
         const ownCtr = typeof c.remove_counter === 'string' && !/\bamong\b|\byou control\b|\banother\b|\btarget\b|\bx\b/i.test(c.remove_counter) && !g.isCreature(o) && !(o.def.types && o.def.types.has('planeswalker'));
@@ -6143,6 +6163,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) { const dw = dmgTrigWorth(g, effs, obj, c); if (dw) { v = dw.v; g._evadeWant = { o: dw.a, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) { const sw = stealWorth(g, effs, obj, c); if (sw) { v = sw.v; g._killWant = { o: sw.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, homeWorth(g, effs, c));
+        { const sgShape = selfGoneStep(effs) && /^(?:destroy|exile)$/.test(effs[1].op) && !!effs[1].target && effs[1].target.n_targets === 1, sg = sgShape ? selfGoneKill(g, obj, rec) : null; if (sgShape && !sg) continue; if (sg) { v = Math.max(v, 2); g._killWant = { o: sg.o, src: obj, key: g.turnKey, rec }; } }
         if (!isAttach && v <= 0) { const fw = fightWorth(g, effs, obj, c, a.text); if (fw) { v = fw.v; g._fightWant = { o: fw.foe, src: obj, key: g.turnKey }; } }
         if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
         // Tapping an attacker to mill instead: only when it mills far more than it would hit for.
