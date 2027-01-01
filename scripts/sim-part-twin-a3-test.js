@@ -2255,5 +2255,78 @@ row('Darksteel Monolith', () => {
   check("Kozilek's Command costed with no nested re-ask of the pilot, quickly", deep <= 2 && ms < 5000, [calls, deep, ms]);
 });
 
+console.log('"Cast instant and sorcery spells from the top of your graveyard" reads the top card only, with no gap (a1068 game 2: Bösium Strip, gap "filter: from the top of your graveyard")');
+row('Bösium Strip', () => {
+  for (const top of ['Mountain', 'Lava Axe']) {
+    const { H, log } = turn(['Bösium Strip', 'Lava Axe', 'Shock', 'Mountain x12'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 8); H.put('me:Bösium Strip');
+      for (const n of (top === 'Lava Axe' ? ['Shock', 'Lava Axe'] : ['Shock', 'Mountain'])) H.put('me:' + n, 'graveyard');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Bösium Strip/.test(s));
+    if (top === 'Lava Axe') check('Lava Axe on top: Bösium Strip activated, Lava Axe cast', act && log.some(s => /cast Lava Axe/.test(s)), log);
+    else check('a land on top: Bösium Strip not activated', !act, log);
+    check(`${top} on top: no gap`, !H.skips().length, H.skips());
+  }
+});
+
+console.log('Exchanged text boxes: a legend\'s short name "Sharae" (of "Sharae of Numbing Depths") in the moved text names the creature that now has it (a1072 game 7: Exchange of Words on Yennett, Cryptic Sovereign and Sharae, gap "enters trigger not read: when sharae enters" at each land)');
+row('Exchange of Words', () => {
+  const H = table(['Exchange of Words', 'Yennett, Cryptic Sovereign', 'Island x12'], ['Sharae of Numbing Depths', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Island', 3); const y = H.put('me:Yennett, Cryptic Sovereign'); const sh = H.put('op:Sharae of Numbing Depths');
+  H.put('me:Exchange of Words', 'hand'); H.cast('me:Exchange of Words', { pool: ['U', 'U', 'U'] }); H.settle();
+  check('Yennett has the "When Yennett enters" text', /When Yennett enters/.test(y.def.text || '') && /When Sharae enters/.test(sh.def.text || '') === false, [y.def.text, sh.def.text, H.log(/Exchange|text box/, 5)]);
+  H.put('me:Island'); H.settle();
+  check('a land enters: no gap', !H.skips().length, H.skips());
+});
+
+console.log('A graveyard-return reading the pilot\'s estimate left unread is read again at resolution (a1072 game 7: Jeskai Infiltrator cast by the pilot, then its combat damage: gap "graveyard return not read: no return sentence | then manifest those cards", nothing manifested)');
+row('Jeskai Infiltrator', () => {
+  const { H, g, log } = turn(['Jeskai Infiltrator', 'Hill Giant', 'Island x12'], null, (H, g) => {
+    puts(H, 'me', 'Island', 3); H.put('me:Jeskai Infiltrator', 'hand');
+  });
+  check('the pilot cast Jeskai Infiltrator', log.some(s => /cast Jeskai Infiltrator/.test(s)), log);
+  const ji = g.bf.find(o => o.def.name === 'Jeskai Infiltrator'); if (ji) ji.sick = false;
+  H.turn('me', { attack: [['me:Jeskai Infiltrator', 'op']] });
+  const fd = g.bf.filter(c => c.faceDown);
+  check('its combat damage: it and the top card manifested', fd.length === 2 && fd.includes(ji), [fd.map(c => c.def.name), ji && ji.zone, H.log(/Infiltrator|manifest|exile/, 6)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A transformed double-faced card another player took leaves the battlefield as its front face (a1090 game 6: Sephiroth, One-Winged Angel stolen by Volatile Stormdrake and sacrificed: to the command zone as its back face, "no mana cost — never cast")');
+row('Sephiroth, Fabled SOLDIER', () => {
+  const H = table(['Sephiroth, Fabled SOLDIER', 'Swamp x12']); const g = H.G('me'), op = H.G('op');
+  const s = H.put('me:Sephiroth, Fabled SOLDIER'); H.settle(); g.transform(s); H.settle();
+  check('transformed: Sephiroth, One-Winged Angel', s.def.name === 'Sephiroth, One-Winged Angel', s.def.name);
+  const n = op.takeControl(s, {}); H.settle();
+  check('op controls it', !!n && op.bf.includes(n), !!n);
+  op.move(n, 'graveyard'); H.settle();
+  check('in my graveyard as Sephiroth, Fabled SOLDIER', s.zone === 'graveyard' && s.def.name === 'Sephiroth, Fabled SOLDIER' && g.you.graveyard.includes(s), [s.zone, s.def.name]);
+});
+
+console.log('"Exile up to one target card from an opponent\'s graveyard" triggers together aim at a card no other trigger of ours takes, else at none (a1106 game 19: thirteen Lord Skitter, Sewer King triggers at a graveyard of four cards, nine fizzled)');
+row('Lord Skitter, Sewer King', () => {
+  const H = table(['Lord Skitter, Sewer King', 'Swamp x12'], ['Shock', 'Lava Axe', 'Plains x8']); const g = H.G('me'), op = H.G('op');
+  H.put('me:Lord Skitter, Sewer King'); H.put('op:Shock', 'graveyard'); H.put('op:Lava Axe', 'graveyard'); H.settle();
+  const n0 = H.log(/./, 99999).length;
+  for (let i = 0; i < 4; i++) g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Rat', types: 'Creature — Rat', pt: '1/1' }));
+  H.settle(); const log = H.log(/./, 99999).slice(n0);
+  check("both of op's graveyard cards exiled", !op.you.graveyard.some(o => /Shock|Lava Axe/.test(o.def.name)), [op.you.graveyard.map(o => o.def.name), log]);
+  check('no trigger fizzles', !log.some(s => /fizzles/.test(s)), log);
+});
+
+console.log('Earthbend\'s "target land you control" is never a land with shroud (a1106 game 36: Toph, Earthbending Master\'s attack trigger aimed at a Forest wearing Lightning Greaves, and fizzled)');
+row('Toph, Earthbending Master', () => {
+  const H = table(['Toph, Earthbending Master', 'Forest x12']); const g = H.G('me');
+  const t = H.put('me:Toph, Earthbending Master'); t.sick = false; const f = H.put('me:Forest'); f.mods = [{ kw: 'shroud', until: 'eot' }]; g.dirty();   // (as Lightning Greaves on the land creature gave it)
+  const f2 = H.put('me:Forest'); H.settle();
+  check('the one Forest has shroud', g.hasKw(f, 'shroud'), null);
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { attack: [['me:Toph, Earthbending Master', 'op']] });
+  const log = H.log(/./, 99999).slice(n0);
+  check('earthbend aims at the other Forest, no fizzle', !log.some(s => /fizzles/.test(s)) && log.some(s => /earthbend \d+: Forest/.test(s)) && g.isCreature(f2), log.filter(s => /Toph|earthbend|targeting|fizzle/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

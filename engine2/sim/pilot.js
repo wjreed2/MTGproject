@@ -7684,9 +7684,12 @@ function makePilot(options) {
       return pick ? left(pick) : 0;
     },
     /** "Exile target … card from a graveyard": an opponent's card worth the most to them first, then the cheapest of your own. */
-    chooseGraveyardTargets(g, cands, n, src) {
+    chooseGraveyardTargets(g, cands, n, src, opts) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       const mine = o => g.you.graveyard.includes(o), taken = stackGyTaken(g), tk = o => (taken.has(o) ? 1 : 0);
+      // (a1106 game 19: thirteen Lord Skitter, Sewer King triggers, "exile up to one target card from an opponent's graveyard", at a
+      // graveyard of four cards: nine aimed at a card another already took, and fizzled): "up to" targets none our stack already takes
+      if (opts && opts.optional && !g.isHuman) cands = cands.filter(o => !taken.has(o));
       // (a305 game 21, Scavenging Ooze: "Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on this
       // creature and you gain 1 life"): with that rider, an opponent's creature card first, then a creature card of ours over an
       // opponent's other card, our own other cards last
