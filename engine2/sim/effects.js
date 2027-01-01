@@ -24392,9 +24392,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
     // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
     // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target
     // keeps the AI's old aim, the player: the sparring games and their tests are built on it)
-    // (y: Prodigal Pyromancer's "{T}: 1 damage to any target" shot at a player past a Savannah Lions it kills) the one target's amount
-    // goes along as `one`, for the pilot to weigh a kill against the player with (chooseDamageTargets); `amount` stays as it was
-    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : N > 1 ? dmgAmount(g, e, rd, ctx, src) : null, one: amount == null && N === 1 && !rd.divided && perms ? dmgAmount(g, e, rd, ctx, src) : null, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
+    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : N > 1 ? dmgAmount(g, e, rd, ctx, src) : null, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
   }
   if (!T) return picks.map(p => ({ pick: p }));
   // T162: the flagbearer rule (flagRuleOn): a damage target list with no Flagbearer in it, while one is a legal target, gets one

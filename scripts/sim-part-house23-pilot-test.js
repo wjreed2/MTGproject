@@ -5924,13 +5924,6 @@ row('an activated steal of one target creature for as long as a condition holds 
     check(`${opc}: ${want ? 'taken' : 'left'}`, want ? act && g.bf.some(o => o.def.name === opc) : !act, log.filter(x => /activate|control/.test(x)).slice(0, 3));
   }
 });
-row('an "any target" pinger kills a creature when that beats the damage to a player: Prodigal Pyromancer shoots a Savannah Lions, but the player at 1 life (y: the one-target aim was always the player)', () => {
-  for (const [life, want] of [[40, 'creature'], [1, 'player']]) {
-    const { log, H } = turn(['Prodigal Pyromancer', 'Mountain x12'], ['Savannah Lions', 'Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Prodigal Pyromancer').enteredTurn = -5; H.put('op:Savannah Lions').enteredTurn = -5; H.G('op').you.life = life; });
-    const lions = H.G('op').bf.some(o => o.def.name === 'Savannah Lions');
-    check(`op at ${life}: the ${want}`, want === 'creature' ? !lions && H.G('op').you.life === 40 : H.G('op').you.life <= 0 || !!H.G('op').eliminated, log.filter(x => /activate|damage/.test(x)).slice(0, 3));
-  }
-});
 row('an activated removal ability whose damage is X or a stat answers a creature attacking us: Arashi pays the X that kills an attacking Serra Angel (leaving the rest), Kiku has an attacking Hill Giant deal damage to itself equal to its power; Arashi holds against a Hill Giant (no flying) and when the X that kills is more than the mana (z: actRemovalFor read only fixed damage)', () => {
   for (const [src, atk, land, n, want, left] of [['Arashi, the Sky Asunder', 'Serra Angel', 'Forest', 6, true, 1], ["Kiku, Night's Flower", 'Hill Giant', 'Swamp', 4, true, 0], ['Arashi, the Sky Asunder', 'Hill Giant', 'Forest', 6, false], ['Arashi, the Sky Asunder', 'Serra Angel', 'Forest', 4, false]]) {
     const H = mk({ me: [src, land + ' x12'], op: [atk, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');

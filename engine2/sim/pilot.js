@@ -9265,13 +9265,6 @@ function makePilot(options) {
       // original aims at) come after the others
       const spread = g.spreadTargets, sp = o => (spread && spread.has(o) ? 1 : 0);
       const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
-      // (y: Prodigal Pyromancer, Cunning Sparkmage and other "any target" pingers shot the player past a creature they kill) an activated
-      // ability's one target (spec.one: its amount) aims at a creature of an opponent's it kills when that beats the damage to a player:
-      // the creature's threat 1 + half a point a point of damage or more, and no player that damage takes out
-      if (per === 0 && spec.amount == null && spec.n === 1 && !spec.divided && +spec.one > 0 && ctx && ctx.activated) {
-        const d = +spec.one, lethalPl = cs.some(p => p.opp && (() => { const h = p.opp.game || p.opp; return !!(h && h.you && h.you.life <= d); })());
-        if (!lethalPl && theirs.some(p => (p.obj.home || g).isCreature(p.obj) && need(p.obj) <= d && threat(g, p.obj) >= 1 + d * 0.5)) per = d;
-      }
       let left = per;
       for (const p of theirs) { if (out.length >= spec.n) break; const k = spec.divided ? need(p.obj) : per; if ((spec.divided ? left - k >= 0 : need(p.obj) <= per) && out.length < spec.n) { out.push(p); if (spec.divided) left -= k; } }
       const opp = g.targetOpp && g.targetOpp(), players = cs.filter(p => p.opp);
