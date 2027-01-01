@@ -2377,5 +2377,74 @@ row('Perplexing Chimera', () => {
   check('the Chimera stays with op, Mana Drain stays ours', H.bf('op').includes('Perplexing Chimera') && !H.bf('me').includes('Perplexing Chimera') && H.log(/declines the exchange/, 2).length === 1, [H.bf('op'), H.bf('me'), H.log(/Chimera|Mana Drain|Divination|exchange|counter/, 8)]);
 });
 
+console.log('"Exile any number of other nonland permanents you control until ~ leaves" keeps the Aura whose leaving sacrifices ~ (a1114 game 6: Abdel Adrian, Gorion\'s Ward, returned by Necromancy, exiled Necromancy: sacrificed, returned, again, until the game was drawn)');
+row("Abdel Adrian, Gorion's Ward", () => {
+  const H = table(["Abdel Adrian, Gorion's Ward", 'Necromancy', 'Swamp x12']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const ab = H.put("me:Abdel Adrian, Gorion's Ward", 'graveyard'); const nc = H.put('me:Necromancy', 'hand');
+  g.table.active = g; g.phase = 'main1';
+  H.cast('me:Necromancy', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  check('Abdel Adrian on the battlefield under Necromancy', ab.zone === 'battlefield' && nc.zone === 'battlefield' && nc.attachedTo === ab, [ab.zone, nc.zone, H.log(/Abdel|Necromancy|draw|loop/, 10)]);
+  check('no loop', !H.log(/loop|draw/, 5).some(s => /loop/.test(s)), H.log(/loop/, 3));
+});
+
+console.log('The attack plan asks whether a blocker may block an attacker once per pair (a1390 game 23: Kobold tokens against a dozen attackers, each of Akroma, Angel of Fury\'s {R} pumps weighed the attack again for ~4 s, and the game never ended)');
+row('Akroma, Angel of Fury', () => {
+  let calls = 0;
+  const { log } = turn(['Hill Giant x10', 'Mountain x20'], ['Ornithopter x12', 'Plains x8'], (H, g) => {
+    for (let i = 0; i < 10; i++) { const o = H.put('me:Hill Giant'); o.sick = false; }
+    for (let i = 0; i < 6; i++) H.put('op:Ornithopter'); H.G('op').you.life = 20;
+    const T = g.table, cb = T.canBlock; T.canBlock = function () { calls++; return cb.apply(this, arguments); };
+  });
+  check('no more than twice the 60 blocker-attacker pairs asked', calls <= 120, [calls, log.filter(s => /attack/.test(s)).slice(0, 3)]);
+});
+
+console.log('Two "target opponent loses that much life" triggers from one life gain: the second passes over the opponent the first already takes to 0 (a1406 game 22: Sanguine Bond and Enduring Tenacity both at Sephiroth\'s player at 1 life, Tenacity fizzled)');
+row('Enduring Tenacity', () => {
+  const H = table(['Sanguine Bond', 'Enduring Tenacity', 'Island x12']); const g = H.G('me');
+  H.put('me:Sanguine Bond'); H.put('me:Enduring Tenacity'); H.settle();
+  H.G('op').you.life = 2; const l2 = H.G('op2').you.life;
+  g.gainLife(3, { src: g.bf.find(o => o.def.name === 'Sanguine Bond') }); H.settle();
+  check('one trigger takes op, the other op2; no fizzle', H.G('op').eliminated && H.G('op2').you.life === l2 - 3 && !H.log(/fizzles/, 5).length, [H.G('op').you.life, !!H.G('op').eliminated, l2, H.G('op2').you.life, H.log(/Sanguine|Tenacity|fizzle|life/, 8)]);
+});
+
+console.log('Two Angel of Serenity enters triggers ("exile up to three other target creatures from the battlefield and/or creature cards from graveyards") aim at creatures the other does not already take (a1412 game 27: Panharmonicon, both at the same three, the second fizzled)');
+row('Angel of Serenity', () => {
+  const H = table(['Angel of Serenity', 'Panharmonicon', 'Plains x8'], ['Hill Giant', 'Craw Wurm', 'Plains x8'], ['Hill Giant', 'Craw Wurm', 'Plains x8']);
+  H.put('me:Panharmonicon'); H.put('op:Hill Giant'); H.put('op:Craw Wurm'); H.put('op2:Hill Giant'); H.put('op2:Craw Wurm'); H.settle();
+  H.cast('me:Angel of Serenity'); H.settle();
+  check('all four exiled, no fizzle', !H.bf('op').length && !H.bf('op2').length && !H.log(/fizzles/, 5).length, [H.bf('op'), H.bf('op2'), H.log(/Angel|targeting|fizzle|exile/, 10)]);
+});
+
+console.log('Under "No more than one creature can attack each combat", a creature that must attack takes the one place: no other creature of ours is pumped for the attack (a1390 game 23: Akroma, Angel of Fury pumped {R} 171 times beside Silent Arbiter, then Jhoira, Weatherlight Corsair, goaded, attacked alone)');
+row('Silent Arbiter', () => {
+  const { H, log } = turn(['Shivan Dragon', 'Grizzly Bears', 'Mountain x20'], ['Silent Arbiter', 'Plains x8'], (H, g) => {
+    for (let i = 0; i < 10; i++) H.put('me:Mountain');
+    const d = H.put('me:Shivan Dragon'), b = H.put('me:Grizzly Bears'); d.sick = b.sick = false;
+    H.put('op:Silent Arbiter'); g.goad(b, H.G('op'), true);
+  });
+  const pumps = log.filter(s => /activate Shivan Dragon/.test(s)).length;
+  check('no pump of Shivan Dragon, the Bears attack', pumps === 0 && log.some(s => /attack with Grizzly Bears/.test(s)), [pumps, log.filter(s => /attack|Shivan|Arbiter/.test(s)).slice(0, 6)]);
+});
+
+console.log('Two "target opponent loses 1 life and you gain 1 life" triggers of two permanents at once: the second passes over the opponent the first already takes to 0 (a1472 game 32: Sephiroth, One-Winged Angel and its emblem both at Maralen\'s player at 1 life, one fizzled)');
+row('Blood Artist', () => {
+  const H = table(['Blood Artist x2', 'Grizzly Bears', 'Island x12']); const g = H.G('me');
+  H.put('me:Blood Artist'); H.put('me:Blood Artist'); const b = H.put('me:Grizzly Bears'); H.settle();
+  H.G('op').you.life = 1; const l2 = H.G('op2').you.life;
+  g.destroy ? g.destroy(b) : g.move(b, 'graveyard'); H.settle();
+  check('one drain takes op, the other op2; no fizzle', H.G('op').eliminated && H.G('op2').you.life === l2 - 1 && !H.log(/fizzles/, 5).length, [H.G('op').you.life, !!H.G('op').eliminated, l2, H.G('op2').you.life, H.log(/Blood Artist|fizzle|life|dies/, 8)]);
+});
+
+console.log('Chief Magistrate of Mercadia\'s upkeep: "Then if you\'re the monarch, for each creature token you control, create a token that\'s a copy of it" is read (a1482 game 7: gap "repeat_for_each: then if you\'re the monarch, …")');
+row('Chief Magistrate of Mercadia', () => {
+  const H = table(['Chief Magistrate of Mercadia', 'Plains x12']); const g = H.G('me');
+  H.put('me:Chief Magistrate of Mercadia'); H.settle(); g.you.monarch = true;
+  const toks = () => g.bf.filter(o => o.isToken && /Goblin/.test(o.def.name)).length;
+  H.turn('me', {});
+  check('no gap; two Goblins (one made, one copied)', !H.skips().some(s => /repeat_for_each/.test(s)) && toks() === 2, [H.skips(), toks(), H.log(/Magistrate|Goblin|copy/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

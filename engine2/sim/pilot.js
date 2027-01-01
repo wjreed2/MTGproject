@@ -6538,6 +6538,10 @@ function makePilot(options) {
             if (mod.p > 0 || mod.t < 0) { const had = obj.mods, rng = g.rng, pulled = g._pulled;
               try { obj.mods = (obj.mods || []).concat([mod]); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; } finally { obj.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap; g.walkerPlan = wp; g.dirty(); } } }
           if (plan && !plan.includes(obj)) continue;
+          // (tw a1390 game 23: Akroma, Angel of Fury pumped 171 times beside an opponent's Silent Arbiter, "No more than one creature can
+          // attack each combat", then our goaded Jhoira, Weatherlight Corsair took the one place): with one attacker allowed and another
+          // creature of ours that must attack, this one does not attack
+          if (g.table.locked(g, 'one_attacker') && g.bf.some(o => o !== obj && o.zone === 'battlefield' && !o.tapped && g.isCreature(o) && g.mustAttackNow(o) && !g.cantAttackWhy(o))) continue;
           // (p, mix737 g1: Rograkh, Son of Rohgahh wearing Paradise Mantle, "{R}: This creature gets +1/+0", pumped six times, its own
           // mana tap paying the last, then no attack): the pump is paid only with mana that taps no creature the plan sends
           if (plan && info.cost && !paysSparing(g, info.cost, plan, { abilityOf: obj, rec })) continue;
@@ -7211,13 +7215,16 @@ function makePilot(options) {
     if (!all.length || !opps.length) return [];
     const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && p.game.blockReady(o))]));
     const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
+    // tw a1390 game 23 (a board of Kobold tokens and a dozen attackers: each of Akroma, Angel of Fury's {R} pumps weighed the attack
+    // again, ~4 s each, and the game never ended): whether b may block a is asked once per plan (nothing on the board changes in it)
+    const cbMemo = new Map(), canBl = (h, b, a) => { let m = cbMemo.get(b); if (!m) { m = new Map(); cbMemo.set(b, m); } let v = m.get(a); if (v === undefined) { v = !!T.canBlock(h, b, g, a); m.set(a, v); } return v; };
     let budget = g.available();
     // Damage that reaches p if these attack and p blocks as well as it can (each blocker stops the biggest attacker it may block).
     const through = (p, atts) => {
       const bl = blockersOf.get(p).slice(); let n = 0, cmd = 0;
       for (const a of atts) {
         const A = g.chars(a), need = A.keywords.has('menace') ? 2 : 1;
-        const can = bl.filter(b => T.canBlock(p.game, b, g, a));
+        const can = bl.filter(b => canBl(p.game, b, a));
         if (can.length >= need) {
           can.sort((x, y) => p.game.chars(y).toughness - p.game.chars(x).toughness);
           const took = can.slice(0, need);
@@ -7262,7 +7269,7 @@ function makePilot(options) {
         if (g.mayAttackAt && !g.mayAttackAt(a, p)) continue;
         const tax = taxOf.get(p) + T.attackTaxEach(g, p.game, a);   // (T326 Nils: the attacker's own part)
         if (tax > budget || (tax && ap < 2)) continue;
-        const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
+        const bl = blockersOf.get(p).filter(b => canBl(p.game, b, a));
         // tw a32 game 32 (Karlov of the Ghost Council, 2/2, into Knight of the White Orchid, 2/2 first strike): first strike decides who
         // deals damage at all (510.4): a first-striking blocker that kills ours takes none back; ours that kills it first is never hit
         const fsOf = C => C.keywords.has('first strike') || C.keywords.has('double strike'), fsA = fsOf(A);
@@ -7302,7 +7309,7 @@ function makePilot(options) {
         }
         if (score > bestScore) { bestScore = score; best = p; }
       }
-      if (process.env.DEBUG_ATTACK === '2' && !(best && bestScore > -Infinity)) g.note(`      [home] ${a.def.name} ${ap}/${A.toughness} dork:${hasTapAbility(g, a)} cmd:${!!a.isCommander} engine:${profile(g, a.def).engine} pool:${pool.length} vs ${opps.map(p => { const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a)); return bl.length + 'bl/thr' + through(p, pool).n + '/tax' + taxOf.get(p); }).join(' ')}`);
+      if (process.env.DEBUG_ATTACK === '2' && !(best && bestScore > -Infinity)) g.note(`      [home] ${a.def.name} ${ap}/${A.toughness} dork:${hasTapAbility(g, a)} cmd:${!!a.isCommander} engine:${profile(g, a.def).engine} pool:${pool.length} vs ${opps.map(p => { const bl = blockersOf.get(p).filter(b => canBl(p.game, b, a)); return bl.length + 'bl/thr' + through(p, pool).n + '/tax' + taxOf.get(p); }).join(' ')}`);
       if (best && bestScore > -Infinity) { cand.push({ a, p: best, score: bestScore }); budget -= taxOf.get(best) + T.attackTaxEach(g, best.game, a); }
     }
     // 3. The swing back: would any one opponent who survives kill us through the blockers we leave home?
@@ -7366,7 +7373,7 @@ function makePilot(options) {
       // …and attackers headed at someone else's face, when this player has nothing that can block them and that
       // other player is not about to die: a planeswalker left alone wins the game by itself.
       const spare = ex('walker2') ? cand.filter(c => c.p !== p && !c.a.isCommander && !g.walkerPlan.has(c.a) && c.p.life > total * 2
-        && !blockersOf.get(p).some(b => T.canBlock(p.game, b, g, c.a)) && taxOf.get(p) <= taxOf.get(c.p)) : [];
+        && !blockersOf.get(p).some(b => canBl(p.game, b, c.a)) && taxOf.get(p) <= taxOf.get(c.p)) : [];
       const mine = cand.filter(c => c.p === p && !c.a.isCommander).concat(spare).sort((x, y) => (x.p === p ? 0 : 1) - (y.p === p ? 0 : 1) || dmg(x.a) - dmg(y.a));
       for (const w of walkers) {
         let need = w.counters.loyalty; const use = [];
@@ -7380,7 +7387,7 @@ function makePilot(options) {
     if (ex('battle') && g.battlesToAttack) for (const { b, p } of g.battlesToAttack().filter(x => x.b.home === g || g.bf.includes(x.b)).sort((x, y) => x.b.counters.defense - y.b.counters.defense)) {
       if (!survivors.includes(p)) continue;
       // the protector's untapped creatures may block (blocked damage is lost): it is enough only if what they cannot stop is
-      const bls = blockersOf.get(p), stoppable = c => bls.some(bl => T.canBlock(p.game, bl, g, c.a));
+      const bls = blockersOf.get(p), stoppable = c => bls.some(bl => canBl(p.game, bl, c.a));
       const free = cand.filter(c => !c.a.isCommander && !g.walkerPlan.has(c.a) && (c.p === p || c.p.life > total * 2)).sort((x, y) => (stoppable(x) ? 1 : 0) - (stoppable(y) ? 1 : 0) || dmg(x.a) - dmg(y.a));
       const through = us => { const st = us.filter(stoppable).map(c => dmg(c.a)).sort((x, y) => y - x); return us.reduce((n, c) => n + dmg(c.a), 0) - st.slice(0, bls.length).reduce((n, v) => n + v, 0); };
       const use = [];
@@ -8378,14 +8385,19 @@ function makePilot(options) {
           if (!(X > 0)) return false;
           const ours = g.bf.filter(c => c !== o && !c.phasedOut && g.isCreature(c) && !(oc[1] && g.chars(c).keywords.has('flying'))).length;
           return X + X * ours >= g.you.life; };
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
+        // (a1114 game 6: Abdel Adrian, Gorion's Ward, back under Necromancy, exiled Necromancy "until Abdel Adrian leaves": its "When
+        // Necromancy leaves the battlefield, that creature's controller sacrifices it" took Abdel, Necromancy returned with him, and
+        // the loop drew the game): an Aura or Equipment on the source whose leaving sacrifices the source is not taken, nor, for "any
+        // number of", made up as the one pick
+        const holdsSrc = o => info.op === 'exile' && !!info.src && o.attachedTo === info.src && /\bwhen [^.]*\bleaves the battlefield, [^.]*\bsacrifices? (?:it|that creature|the creature)\b/i.test(String(o.def.text || ''));
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) || holdsSrc(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {
           // (house C64, Emiel the Blessed on an Orc Army token: a token exiled or returned to hand is simply gone, so of our own
           // permanents a token is the last one a required blink or bounce takes)
           const cost = o => (info.op === 'bounce' && ownBounceFine(g, o, info.src) ? -20 : 0) + (info.op === 'bounce' && g.isLandObj(o) && !o.tapped ? 0.5 : 0) + (o === info.src && info.op === 'bounce' ? -5 : 0) + (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);   // (a212 game 1: ownBounceFine ahead of the source)
-          picks = cands.slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
+          picks = (info.anyNum ? cands.filter(o => !holdsSrc(o)) : cands).slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
         }
       }
       // e3e415 (Temporal Tribulation: "exile two target permanents you control"): a fixed number of targets is that many (601.2c), the

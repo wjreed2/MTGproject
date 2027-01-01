@@ -18567,7 +18567,10 @@ function exileBy(g, e, ctx, rd) {
           const bfC = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o !== ctx.src && o.zone === 'battlefield' && h.isCreature(o) && F.matches(h, Object.assign({}, ff, { other: false }), o, ctx.src)
             && !h.hasKw(o, 'shroud') && !(h !== g && h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) && !(TB.protTexts(h, o).length && TB.protectedFrom(h, o, ctx.src))));
           if (!g.isHuman) {
-            const theirs = bfC.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+            // (a1412 game 27: two Angel of Serenity enters triggers, Panharmonicon's, both at the same three creatures: the second
+            // fizzled): a creature another exile or destroy of ours on the stack already takes comes after the rest
+            const gone = new Set(); for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked || it.ctx === ctx || !(it.effs || []).some(x => x && (x.op === 'exile' || x.op === 'destroy'))) continue; for (const [, xs] of it.ctx.picked) for (const x of [].concat(xs || [])) if (x && x.zone === 'battlefield') gone.add(x); }
+            const theirs = bfC.filter(o => (o.home || g) !== g).sort((a, b) => (gone.has(a) ? 1 : 0) - (gone.has(b) ? 1 : 0) || (b.def.mv || 0) - (a.def.mv || 0));
             const ps = theirs.concat(g.pilot.chooseGraveyardTargets(g, cands.filter(c => !g.you.graveyard.includes(c)), cands.length, ctx.src)).slice(0, n);
             return ps;
           }
@@ -19473,7 +19476,7 @@ function removal(g, e, ctx, act) {
     const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
     const attackBack = e.op === 'exile' && !!(ctx.next && /\breturn (?:it|that card|them) to the battlefield [^.]*\btapped and attacking\b/i.test(String(ctx.next.text || '')));
-    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !!xTo || (!(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets)) || (!optional && e.target && e.target.n_targets > 1) }));   // (e3e415: "two target permanents": exactly two, 601.2c)   // T280: strive: exactly as many as paid for
+    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, anyNum: /^(?:exile )?any number of\b/i.test(String(e.text || (e.target && e.target.object && e.target.object.text) || '').trim()), exact: !!xTo || (!(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets)) || (!optional && e.target && e.target.n_targets > 1) }));   // (e3e415: "two target permanents": exactly two, 601.2c)   // T280: strive: exactly as many as paid for
     if (!picks.length) ctx.removedAll = ctx.removedAll || [];   // online b9 (Abdel Adrian: none exiled: "a token for each permanent exiled this way" is 0, not unknown)
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }

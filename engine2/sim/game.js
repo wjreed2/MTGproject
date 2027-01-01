@@ -3607,7 +3607,16 @@ class Game {
       // tw a1280 game 31 (Sanguine Bond + Exquisite Blood drained Cecil's player, kept in the game by Phyrexian Unlife, to -179985
       // and the game was drawn by 104.4b): an opponent at 0 or less life who can't lose the game for it is the last one to aim at
       const held = o => { if (o.life > 0 || !this.table || !this.table.cantLose) return false; try { return !!this.table.cantLose(o.game, 'life total reached 0'); } catch (_) { return false; } };
-      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof(this) && (!best || (held(best) && !held(o)) || (held(best) === held(o) && o.life < best.life))) best = o; return best;
+      // (a1406 game 22: Sanguine Bond and Enduring Tenacity, one life gain, both at the opponent at 1 life: the second fizzled): an
+      // opponent our own life-loss or damage already on the stack takes to 0 is passed over while there is another
+      const due = new Map();
+      if (!this.isHuman && this.table) for (const it of this.table.stack || []) { if (!it || it.g !== this || !it.ctx || !it.ctx.tpPick) continue;
+        for (const [e, pk] of it.ctx.tpPick) { if (!e || !pk || !pk.opp || (e.op !== 'lose_life' && e.op !== 'damage' && e.op !== 'drain') || !e.n) continue;
+          let n = 0; const q0 = this.quietSkips; this.quietSkips = true; try { n = +F.quantity(this, e.n, it.ctx, 0) || 0; } catch (_) { n = 0; } finally { this.quietSkips = q0; }
+          if (n > 0) due.set(pk.opp, (due.get(pk.opp) || 0) + n); } }
+      const doomed = o => due.has(o) && o.life - due.get(o) <= 0 && !held({ life: 0, game: o.game });
+      const rank = o => (held(o) ? 2 : 0) + (doomed(o) ? 1 : 0);
+      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof(this) && (!best || rank(o) < rank(best) || (rank(o) === rank(best) && o.life < best.life))) best = o; return best;
     }
     return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp();
   }
