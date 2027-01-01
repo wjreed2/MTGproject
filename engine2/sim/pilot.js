@@ -6178,6 +6178,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) { const dw = dmgTrigWorth(g, effs, obj, c); if (dw) { v = dw.v; g._evadeWant = { o: dw.a, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) { const sw = stealWorth(g, effs, obj, c); if (sw) { v = sw.v; g._killWant = { o: sw.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, homeWorth(g, effs, c));
+        if (!isAttach && v <= 0) { const bw = becomeWorth(g, effs, obj, c); if (bw) { v = bw.v; g._killWant = { o: bw.o, src: obj, key: g.turnKey, rec, x: bw.x, gy: bw.o.zone === 'graveyard' }; } }
         { const sgShape = selfGoneStep(effs) && /^(?:destroy|exile)$/.test(effs[1].op) && !!effs[1].target && effs[1].target.n_targets === 1, sg = sgShape ? selfGoneKill(g, obj, rec) : null; if (sgShape && !sg) continue; if (sg) { v = Math.max(v, 2); g._killWant = { o: sg.o, src: obj, key: g.turnKey, rec }; } }
         if (!isAttach && v <= 0) { const fw = fightWorth(g, effs, obj, c, a.text); if (fw) { v = fw.v; g._fightWant = { o: fw.foe, src: obj, key: g.turnKey }; } }
         if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
@@ -6629,6 +6630,29 @@ function makePilot(options) {
         if (h !== g && o.stolen.from === g) v += quietly([g, h], () => threat(g, o), 0);
         else if (h === g && rd.who !== 'you') v -= quietly([g], () => threat(g, o), 0); } }
     return v >= 2 ? v : 0;
+  };
+  /**
+   * (n, z's open item: Lazav, the Multifarious's "{X}: Lazav becomes a copy of target creature card in your graveyard with mana value
+   * X, except …" never activated with a Craw Wurm in our graveyard): a creature of ours whose one effect makes it a copy of a target
+   * creature for good (read/copy_permanent.js 'become', no duration) is worth the power and toughness it gains, half of it, when that is
+   * 3 or more, in a main phase of our turn; "with mana value X" is paid with {X} equal to the card's mana value. Mana costs only; its mana
+   * leaves a held answer's (responseReserve). { o, v, x } or null.
+   */
+  const becomeWorth = (g, effs, src, cost) => {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1 || !g.isCreature(src) || src.isCommander) return null;
+    const e = effs[0], rd = e && e.rd, t = e && e.target, f = t && t.object; if (!e || e.op !== 'clone' || e.condition || e.duration || !rd || rd.form !== 'become' || rd.until || !t || t.n_targets !== 1 || !f || f.all || !(f.types || []).includes('creature')) return null;
+    if (Object.keys(cost || {}).some(k => cost[k] && k !== 'mana')) return null;
+    const mc = require('./mana').parseCost(String((cost && cost.mana) || '')), xMv = /^with mana value x$/i.test(String(f.text || '').trim());
+    if (mc.x && !xMv) return null;
+    const left = g.available() - mc.generic - mc.pips.length - responseReserve(g); if (left < 0) return null;
+    const ch = g.chars(src), now = Math.max(0, ch.power) + Math.max(0, ch.toughness);
+    const pool = f.zone === 'graveyard' ? g.you.graveyard.filter(o => o.def.isCreature) : f.zone ? [] : g.bf.concat(g.foreignBf()).filter(o => o !== src && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+    let best = null;
+    for (const o of pool) { const x = xMv ? +o.def.mv || 0 : 0; if (xMv && (x < 1 || x > left)) continue;
+      if (!quietly([g], () => F.matches(g, Object.assign({}, f, { controller: null, zone: null, text: xMv ? null : f.text }), o, src), false)) continue;
+      const p = parseInt(o.def.basePower, 10), q = parseInt(o.def.baseToughness, 10); if (!Number.isFinite(p) || !Number.isFinite(q)) continue;
+      const gain = Math.max(0, p) + Math.max(0, q) - now; if (gain >= 3 && (!best || gain > best.gain)) best = { o, gain, x: x || undefined, v: gain / 2 }; }
+    return best;
   };
   const stealWorth = (g, effs, src, cost) => {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !g.foreignBf || !effs || effs.length !== 1) return null;
@@ -8596,7 +8620,7 @@ function makePilot(options) {
     // first noncreature spell each turn, that player loses life equal to that spell's mana value"): a cast toll counted on the mana
     // value with X in it, X lowered until the toll leaves us alive (none: the spell waits)
     // (z) the X of an activated ability of ours (Game#activatable): the X actRemovalFor weighed (g._killWant), not all the mana
-    chooseActX(g, obj, rec, max) { const kw = g._killWant; return kw && kw.key === g.turnKey && kw.src === obj && kw.rec === rec && kw.x >= 1 && kw.x <= max && kw.o && kw.o.zone === 'battlefield' ? kw.x : max; },
+    chooseActX(g, obj, rec, max) { const kw = g._killWant; return kw && kw.key === g.turnKey && kw.src === obj && kw.rec === rec && kw.x >= 1 && kw.x <= max && kw.o && (kw.o.zone === 'battlefield' || (kw.gy && kw.o.zone === 'graveyard')) ? kw.x : max; },
     chooseCastX(g, obj, max) { let x = g.table && xSweeper(obj.def) ? sweepX(g, obj.def, max) : max;
       const per = (obj.def.cost && +obj.def.cost.x) || 1;
       // (only a toll that grows with the mana value: one base and one top probe, then down only while the top one kills; the busy flag

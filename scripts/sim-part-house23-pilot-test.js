@@ -6168,6 +6168,14 @@ row("an Aura of ours on an opponent's creature whose ability exiles that creatur
     check(`${aura} on ${tgt}: ${want ? 'exiled' : 'held'}`, want ? act && !t : !act, log.filter(s => /activate|exile|sacrifice/.test(s)).slice(0, 4));
   }
 });
+row("a creature of ours that becomes a copy of a bigger creature for good takes it: Lazav pays {6} to become the Craw Wurm in our graveyard; with five lands it cannot and holds (n: the estimate counted a copy as nothing)", () => {
+  for (const [n, want] of [[8, true], [4, false]]) {
+    const { log, g } = turn(['Lazav, the Multifarious', 'Craw Wurm', 'Savannah Lions', 'Island x30'], ['Plains x8'], (H, g) => { lands(H, n, 'Island'); H.put('me:Lazav, the Multifarious').enteredTurn = -5;
+      for (const nm of ['Craw Wurm', 'Savannah Lions']) g.move(g.you.library.find(o => o.def.name === nm), 'graveyard'); });
+    const act = did(log, /^\[1\] activate Lazav/), l = g.bf.find(o => o.def.name === 'Lazav, the Multifarious');
+    check(`Lazav with ${n} lands: ${want ? 'a copy of Craw Wurm' : 'held'}`, want ? act && did(log, /becomes a copy of Craw Wurm/) && l && g.chars(l).power === 6 : !act, log.filter(s => /activate|becomes/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
