@@ -10639,8 +10639,11 @@ function makePilot(options) {
         for (const rec of o.def.activated || []) { const a = rec.a || {}, es = (a.effects || []).filter(Boolean), c = a.cost || {};
           if (Object.keys(c).some(k => k !== 'mana' && k !== 'tap' && c[k])) continue;
           const one = es.find(e => e.target && e.target.n_targets === 1 && e.target.object && /\battacking\b/i.test(String(e.target.object.text || '')));
-          if (!one || !es.some(e => e.op === 'prevent_damage' && e.combat_only) || !/\bcombat damage that would be dealt (?:to and dealt )?by (?:that|target) creature\b|\bdealt to and dealt by (?:that|target) creature\b/i.test(String(a.text || ''))) continue;
-          if (!es.every(e => e === one || e.op === 'prevent_damage' || e.op === 'untap')) continue;
+          // (z) "Exile target attacking creature an opponent controls. At the beginning of the next end step, return it to the battlefield"
+          // (Mystifying Maze): out of the combat, back after it: the same as its combat damage prevented
+          const blink = !!one && es.length === 2 && one === es[0] && one.op === 'exile' && es[1].op === 'reanimate' && es[1].zone_from === 'exile' && /^at the beginning of the next end step, return it to the battlefield\b/i.test(String(es[1].text || '').trim());
+          if (!blink && (!one || !es.some(e => e.op === 'prevent_damage' && e.combat_only) || !/\bcombat damage that would be dealt (?:to and dealt )?by (?:that|target)(?: attacking)? creature\b|\bdealt to and dealt by (?:that|target) creature\b/i.test(String(a.text || '')))) continue;
+          if (!blink && !es.every(e => e === one || e.op === 'prevent_damage' || e.op === 'untap')) continue;
           offers.push({ o, rec }); } }
       if (!offers.length) return null;
       const dmg = a => { const c = ag.chars(a); return Math.max(0, ag.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1); };

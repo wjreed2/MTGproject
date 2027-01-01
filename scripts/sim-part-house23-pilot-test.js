@@ -5959,6 +5959,17 @@ row('a discard that regrows a better card from our graveyard trades up: Tortured
     check(`${hand} in hand, ${gy} in the graveyard: ${want ? 'traded up' : 'held'}`, want ? act && did(r.log, /return Bloodgift Demon/) && did(r.log, /^\[1\] cast Bloodgift Demon/) : !act, r.log.filter(x => /activate|discard|return|cast/.test(x)).slice(0, 5));
   }
 });
+row("an ability that stops one attacker's combat damage this turn is aimed at the biggest attacker at us: Kor Haven (\"dealt by target attacking creature\") and Mystifying Maze (exile it, back at the next end step) take the Craw Wurm beside a Gray Ogre (z: mazeAttacker read only Maze of Ith's words)", () => {
+  for (const src of ['Kor Haven', 'Mystifying Maze']) {
+    const H = mk({ me: [src, 'Plains x12'], op: ['Craw Wurm', 'Gray Ogre', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 5, 'Plains'); H.put('me:' + src).enteredTurn = -5; const w = H.put('op:Craw Wurm'); w.enteredTurn = -5; H.put('op:Gray Ogre').enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const L0 = g.you.life, n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:Gray Ogre', 'me'], ['op:Craw Wurm', 'me']] }, {});
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`${src} takes the Craw Wurm's damage: only the Ogre's 2 dealt`, did(log, new RegExp('^\\[1\\] activate ' + src)) && did(log, /targeting op's Craw Wurm/) && g.you.life === L0 - 2 && w.zone === 'battlefield', log.filter(x => /activate|targeting|prevent|exile/.test(x)).slice(0, 4).concat(['life ' + g.you.life]));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
