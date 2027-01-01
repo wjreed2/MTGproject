@@ -2754,6 +2754,124 @@ row("Conjurer's Closet", () => {
   }
 });
 
+console.log('Immortal Coil is not cast while the opposing creatures\' power could empty our graveyard through its prevention (a1007 game 26: cast with 2 cards there against 7 power, a 2-damage ping emptied it, Phage lost)');
+row('Immortal Coil', () => {
+  for (const gy of [2, 6]) {
+    const { g, log } = turn(['Immortal Coil', 'Craw Wurm x40'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.put('me:Immortal Coil', 'hand'); H.put('op:Hill Giant'); H.put('op:Hill Giant');
+      for (let i = 0; i < gy; i++) H.put('me:Craw Wurm', 'graveyard');
+    });
+    const cast = log.some(l => /\] cast Immortal Coil/.test(l));
+    check(`graveyard of ${gy} against two Hill Giants (6 power): Coil ${gy > 6 ? 'cast' : 'held'}`, gy > 6 ? cast : !cast, log.filter(x => /cast|lose/.test(x)));
+  }
+  const { log } = turn(['Immortal Coil', 'Craw Wurm x40'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 4); H.put('me:Immortal Coil', 'hand'); H.put('op:Hill Giant'); H.put('op:Hill Giant');
+    for (let i = 0; i < 7; i++) H.put('me:Craw Wurm', 'graveyard');
+  });
+  check('graveyard of 7 against 6 power: Coil cast', log.some(l => /\] cast Immortal Coil/.test(l)), log.filter(x => /cast|lose/.test(x)));
+});
+
+console.log('A copy of our spell whose loss is the target card\'s stat counts the losses our other copies on the stack already aim at (a1009 game 50: Codie and Veyran copied Reanimate at 9 life onto cards of mana value 4, 3 and 4: out)');
+row('Reanimate', () => {
+  const { g, log } = turn(['Reanimate', 'Swarm Intelligence', 'Craw Wurm', 'Hill Giant', 'Swamp x40'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 2); H.put('me:Swarm Intelligence'); H.put('me:Reanimate', 'hand'); H.put('me:Craw Wurm', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); g.you.life = 8;
+  });
+  check('at 8 life: Reanimate and its copy bring back no more than 7 mana value in all, we live', !g.you.lost && !g.eliminated && g.you.life > 0 && log.some(x => /return Craw Wurm|return Hill Giant/.test(x)), [g.you.life, log.filter(x => /cast|return|targeting|copy|life/.test(x))]);
+});
+
+console.log('A cast whose cost its own reduction cuts is judged at that cost for our "if mana from a Treasure was spent to cast it, … lose 1 life" triggers (a1011 game 6: Prosper, at 2 life with only Treasures, cast Bloodsoaked Insight, {5}{B/R}{B/R} cut to 2, beside Smaug, Wicked Worm and Mastermind Plum: out)');
+row('Mastermind Plum', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Frogmite', 'Mastermind Plum', 'Smaug, Wicked Worm', 'Craw Wurm x40'], null, (H, g) => {
+      H.put('me:Mastermind Plum'); H.put('me:Smaug, Wicked Worm'); for (const t of g.bf.filter(o => (o.def.subLc || []).includes('treasure'))) g.move(t, 'exile');
+      H.put('me:Frogmite', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      const TD = require(path.join(__dirname, '../engine2/sim/cards')).tokenDef; for (let i = 0; i < 3; i++) g.createToken(TD({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+    });
+    const cast = log.some(l => /cast Frogmite/.test(l));
+    if (life === 2) check('at 2 life: Frogmite (affinity leaves {1}, a Treasure pays it, 2 losses) held', !cast && !g.you.lost, log.slice(0, 8));
+    else check('at 3 life: Frogmite cast, still in', cast && !g.you.lost, log.slice(0, 8));
+  }
+});
+
+console.log('A copy of ours, or a cast, whose own enters trigger deals each player damage as large as our life, counted as many times as Panharmonicon makes it trigger, is not made (a1019 game 6: The Fire Crystal copied Themberchaud at 11 life with 6 Mountains beside Panharmonicon: 12 to us, out)');
+row('The Fire Crystal', () => {
+  const H = table(['The Fire Crystal', 'Themberchaud', 'Grizzly Bears', 'Panharmonicon', 'Mountain x30']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 6); const th = H.put('me:Themberchaud'); const gb = H.put('me:Grizzly Bears'); H.put('me:The Fire Crystal'); H.put('me:Panharmonicon');
+  g.you.life = 11; const real = makePilot();
+  const pick = (real.chooseCreatures(g, [th, gb], 1, 'copy', {}) || [])[0], alone = real.chooseCreatures(g, [th], 1, 'copy', {}) || [];
+  check('at 11 life beside Panharmonicon: the copy is of Grizzly Bears; Themberchaud alone (6 twice) is not copied', pick === gb && !alone.includes(th), [pick && pick.def.name, alone.map(o => o.def.name)]);
+  for (const pan of [true, false]) {
+    const { log } = turn(['Themberchaud', 'Panharmonicon', 'Craw Wurm x20'], ['Grizzly Bears', 'Hill Giant x20'], (H, g) => {
+      puts(H, 'me', 'Mountain', 7); if (pan) H.put('me:Panharmonicon'); H.put('me:Themberchaud', 'hand'); H.put('op:Grizzly Bears'); g.you.life = 13;
+    });
+    const cast = log.some(l => /cast Themberchaud/.test(l));
+    check(`Themberchaud cast at 13 life with 7 Mountains${pan ? ' beside Panharmonicon (14): held' : ' (7): cast'}`, pan ? !cast : cast, log.slice(0, 6));
+  }
+});
+
+console.log('The AI\'s look-ahead at a splice card\'s effects is quiet on every seat (a1021 game 5: Fell Beast\'s Shriek weighed for a splice onto Over the Top logged "filter: the chosen creatures" as a gap on each opponent)');
+row("Fell Beast's Shriek", () => {
+  const H = table(["Fell Beast's Shriek", 'Over the Top', 'Mountain x20'], ['Hill Giant', 'Plains x8'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  for (let i = 0; i < 6; i++) H.put('me:Mountain'); for (let i = 0; i < 6; i++) H.put('me:Island');
+  const a = H.put('op:Hill Giant'), b = H.put('op2:Grizzly Bears'); H.put("me:Fell Beast's Shriek", 'hand'); H.put('me:Over the Top', 'hand');
+  H.cast('me:Over the Top');
+  const spliced = H.log(/splices it onto Over the Top/, 40).length > 0;
+  check('spliced onto Over the Top: both chosen creatures tapped, no gap on any seat', spliced && a.tapped && b.tapped && !H.skips().length, [spliced, a.tapped, b.tapped, H.skips()]);
+});
+
+console.log('"With different names", a rule of a pick across several graveyard targets, is not read as a filter on one card when the AI weighs the spell (a1023 game 24: Behold the Sinister Six! weighed for casualty logged "filter: with different names")');
+row('Behold the Sinister Six!', () => {
+  const { H, log } = turn(['Behold the Sinister Six!', 'Anhelo, the Painter', 'Grizzly Bears', 'Hill Giant', 'Craw Wurm', 'Swamp x30'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 7); H.put('me:Anhelo, the Painter'); H.put('me:Grizzly Bears'); H.put('me:Behold the Sinister Six!', 'hand');
+    H.put('me:Hill Giant', 'graveyard'); H.put('me:Craw Wurm', 'graveyard');
+  });
+  const cast = log.some(l => /cast Behold the Sinister Six!/.test(l));
+  check('cast with Anhelo\'s casualty on offer: Hill Giant and Craw Wurm back, no gap', cast && H.bf('me').some(n => /Hill Giant/.test(n)) && H.bf('me').some(n => /Craw Wurm/.test(n)) && !H.skips().length, [log.slice(0, 8), H.skips()]);
+});
+
+console.log('An optional return of our card to the battlefield is declined when its own enters trigger\'s loss takes all our life (a1027 game 50: Shirei, Shizo\'s Caretaker returned Dusk Legion Zealot at 1 life: out)');
+row("Shirei, Shizo's Caretaker", () => {
+  for (const life of [1, 3]) {
+    const H = table(["Shirei, Shizo's Caretaker", 'Dusk Legion Zealot', 'Swamp x20']); const g = H.G('me');
+    H.put("me:Shirei, Shizo's Caretaker"); const z = H.put('me:Dusk Legion Zealot'); H.settle(); g.you.life = life;
+    g.move(z, 'graveyard'); H.settle(); H.turn('me', {});
+    const back = H.bf('me').some(n => /Dusk Legion Zealot/.test(n));
+    if (life === 1) check('at 1 life: Zealot left in the graveyard, we live', !back && g.you.life === 1 && !g.you.lost, [H.bf('me'), g.you.life]);
+    else check('at 3 life: Zealot returned (3 to 2)', back && g.you.life === 2, [H.bf('me'), g.you.life]);
+  }
+});
+
+console.log('A permanent whose enters trigger makes us sacrifice a creature counts our own dies triggers\' loss (a1031 game 8: Fleshbag Marauder cast at 1 life beside our Midnight Reaper, "deals 1 damage to you": out)');
+row('Fleshbag Marauder', () => {
+  for (const life of [1, 3]) {
+    const { g, log } = turn(['Fleshbag Marauder', 'Midnight Reaper', 'Grizzly Bears', 'Swamp x30'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Midnight Reaper'); H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); H.put('me:Fleshbag Marauder', 'hand'); g.you.life = life;
+    });
+    const cast = log.some(l => /cast Fleshbag Marauder/.test(l));
+    if (life === 1) check('at 1 life: Fleshbag Marauder held', !cast && !g.you.lost, log.slice(0, 8));
+    else check('at 3 life: Fleshbag Marauder cast, still in', cast && !g.you.lost, log.slice(0, 8));
+  }
+});
+
+console.log('Damage "to each player equal to the number of nonbasic lands that player controls" counts our nonbasic lands as our share (a1037 game 64: Conjurer\'s Closet blinked Sunspine Lynx at 1 life with two nonbasic lands: out)');
+row('Sunspine Lynx', () => {
+  const { g, log } = turn(["Conjurer's Closet", 'Sunspine Lynx', 'Terrain Generator x2', 'Craw Wurm x20'], ['Grizzly Bears', 'Hill Giant x20'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('me:Terrain Generator'); H.put('me:Terrain Generator'); H.put('me:Sunspine Lynx'); H.put("me:Conjurer's Closet"); g.you.life = 2;
+  });
+  check('at 2 life with two nonbasic lands: Sunspine Lynx not blinked, we live', !log.some(l => /exile Sunspine Lynx/.test(l)) && !g.you.lost && g.you.life === 2, log.filter(l => /Closet|Lynx|out/.test(l)));
+});
+
+console.log('An optional gain of ours is declined while a replacement turns our gains into losses (a1039 game 2: Sangromancer\'s "you may gain 3 life" at 2 life under an opponent\'s Plague Drone: out)');
+row('Sangromancer', () => {
+  for (const drone of [true, false]) {
+    const H = table(['Sangromancer', 'Swamp x20'], ['Grizzly Bears', 'Plague Drone', 'Plains x8']); const g = H.G('me');
+    H.put('me:Sangromancer'); const gb = H.put('op:Grizzly Bears'); if (drone) H.put('op:Plague Drone'); H.settle(); g.you.life = 2;
+    H.G('op').move(gb, 'graveyard'); H.settle();
+    if (drone) check('under Plague Drone: the gain declined, still at 2', g.you.life === 2 && !g.you.lost, [g.you.life, H.log(/Sangromancer|life|declines/, 20)]);
+    else check('no Plague Drone: 3 life gained', g.you.life === 5, g.you.life);
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
