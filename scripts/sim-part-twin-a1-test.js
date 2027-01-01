@@ -2667,6 +2667,16 @@ row('Jhoira, Weatherlight Corsair', () => {
     check(`life ${life}: Jhoira ${life === 1 ? 'stays home' : 'attacks'}`, life === 1 ? !atk : atk, log.filter(l => /attack|life/.test(l)).slice(0, 4));
   }
 });
+console.log('A permanent whose own enters trigger exiles our library until a nonland card is not cast with only lands left in it (a987 game 34 l217: Q, Stacking the Deck recast with 78 Mountains left: all exiled, out at the next draw)');
+row('Q, Stacking the Deck', () => {
+  for (const spell of [false, true]) {
+    const { g, log } = turn(['Q, Stacking the Deck', 'Hill Giant', 'Mountain x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Q, Stacking the Deck', 'hand');
+      if (!spell) g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const cast = log.some(l => /cast Q, Stacking the Deck/.test(l));
+    check(`${spell ? 'a Hill Giant' : 'only Mountains'} in the library: ${spell ? 'cast' : 'held'}`, cast === spell && g.you.library.length > 0, [cast, g.you.library.length]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

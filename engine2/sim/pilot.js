@@ -2556,6 +2556,11 @@ function makePilot(options) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
     if (cloneDies(g, obj)) return -1;
+    // (twin-a1 a987 game 34 l217: Q, Stacking the Deck recast from the command zone with only lands left in a 78-card library, "When Q enters,
+    // shuffle your library, then exile cards from the top of your library until you exile a nonland card": all of it exiled, out at
+    // the next draw): an enters trigger of its own that exiles our library until a nonland card, with none left in it, is not cast
+    if (d.isPermanent && g.you.library.length && !g.you.library.some(c => c && c !== obj && c.def && !c.def.isLand)
+      && (d.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'etb' && t.subject && t.subject.or_self && /\bexile cards from the top of your library until you exile a nonland card\b/i.test(String(r.a.text || '')); })) return -1;
     // tw a901 game 37 (Thassa's Oracle cast beside Demonic Consultation in hand: its trigger went with 73 cards left, the Consultation after
     // it decked Oloro): the Oracle waits while a Consultation in hand can empty the library first
     if (ORACLE_WIN.test(String(d.text || '')) && g.you.library.length > 3 && g.you.hand.some(o => o !== obj && o.def && CONSULT.test(String(o.def.text || '')))) return -1;
