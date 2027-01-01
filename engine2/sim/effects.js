@@ -18552,11 +18552,15 @@ function exileBy(g, e, ctx, rd) {
     case 'evt_spell': {
       // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
       if (ctx.announcing) return false;
-      const T = g.table, ev = ctx.evt && ctx.evt.obj, item = T && ev ? T.stack.find(x => x.kind === 'spell' && x.obj === ev && !x.copy) : null;
+      const T = g.table, ev = ctx.evt && ctx.evt.obj; let item = T && ev ? T.stack.find(x => x.kind === 'spell' && x.obj === ev && !x.copy) : null;
       if (!item || !item.obj || item.obj.zone !== 'stack') { g.note('    the spell is no longer on the stack: nothing exiled'); return false; }
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
-      h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
+            h.move(item.obj, 'exile', { commanderExile: true });
+      // (a969 g14: a card cast from another player's exile, Court of Locthwain's Aura Gnarlid: the stand-in is gone, the card itself is in its
+      // owner's exile and is "the spell" for the time counters and suspend after it)
+      { const oc = item.obj.zone !== 'exile' && item.obj.ownerCard; if (oc && oc.card && oc.card.zone === 'exile') item = Object.assign(Object.create(item), { obj: oc.card }); }
+      ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
       ctx.evtCaster = h;   // (trip3 Knowledge Pool: "the player" who cast it, read/play_from_zone.js pool 'xw_evt')
       if (rd.marks && ctx.src && item.obj.zone === 'exile') item.obj.exiledWith = ctx.src;   // (trip3: "cards exiled with this artifact" include it)
       // trip3 (Possibility Storm, read/exile.js storm): the caster exiles from the top of their library until a card that shares a card type
@@ -18595,9 +18599,11 @@ function exileBy(g, e, ctx, rd) {
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
       if (item.copy || item.obj.isCopy) { g.note(`    ${item.obj.def.name} (a copy) is exiled and ceases to exist`); return true; }
-      h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; ctx.removed = item.obj; ctx.thatController = h;
+      h.move(item.obj, 'exile', { commanderExile: true });
+      const exo = item.obj.zone !== 'exile' && item.obj.ownerCard && item.obj.ownerCard.card && item.obj.ownerCard.card.zone === 'exile' ? item.obj.ownerCard.card : item.obj;   // (as evt_spell: a card cast from another player's exile is in its owner's exile now)
+      ctx.last = [exo]; ctx.removed = exo; ctx.thatController = h;
       g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
-      if (rd.plot && item.obj.zone === 'exile') (item.obj.home || h).plot(item.obj, ctx.src && ctx.src.def.name);   // T190: "It becomes plotted." (Aven Interrupter)
+      if (rd.plot && exo.zone === 'exile') (exo.home || h).plot(exo, ctx.src && ctx.src.def.name);   // T190: "It becomes plotted." (Aven Interrupter)
       return true;
     }
     case 'among': {   // T326 (read/exile.js 'among', Durnan): one of the cards just looked at that fits the filter, chosen
@@ -22024,6 +22030,23 @@ function gyReturn(g, e, ctx) {
     if (!ch.isHuman && ch.pilot.wantsAttach && (rd.upTo || rd.any) && (rd.attachHost || rd.attachedTo === 'that creature' || rd.attachedTo === 'a creature you control')) {
       const host = rd.attachHost ? ctx.src && ctx.src.attachedTo : rd.attachedTo === 'that creature' ? ctx.returnedCreature : ch.bf.find(x => ch.isCreature(x));
       if (host && host.zone === 'battlefield') { cs = cs.filter(o => !o.def.isAura || ch.pilot.wantsAttach(ch, o, host)); if (!cs.length) return []; }
+    }
+    // (twin-a1 a939 game 23: Yuna, Hope of Spira's end-step "return up to one target enchantment card from your graveyard to the
+    // battlefield" took Eidolon of Blossoms back with an empty library beside Setessan Champion, "Whenever … an enchantment you control
+    // enters, … draw a card": decked): a card whose entering sets off more mandatory draws of ours (its own enters triggers, our
+    // permanents' "another … enters") than the library holds is passed over; of "up to", none
+    if (!ch.isHuman && ch === g && rd.to === 'battlefield' && (rd.control || 'you') === 'you' && g.you.library.length < 20) {
+      const drawsOf = o => { let n = 0;
+        for (const src of g.bf.concat([o])) for (const rec of (src.def && src.def.triggers) || []) { const tr = rec.a && rec.a.trigger; if (!tr || tr.event !== 'etb' || tr.controller_scope === 'opponent' || tr.condition) continue;
+          const dr = (rec.a.effects || []).reduce((z, x) => z + (x && x.op === 'draw' && !x.condition && !/\bmay\b/i.test(String(x.text || '') + ' ' + String(rec.a.text || '')) && (!x.target || /^(?:you|controller)$/.test(String(x.target.who || ''))) && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
+          if (!dr) continue; const sub = tr.subject || {};
+          if (src === o) { if (sub.or_self || !Object.keys(sub).length) n += dr; else { let ok = false; try { ok = F.matches(g, Object.assign({}, sub, { or_self: null, controller: null }), o, src) !== false; } catch (_) { ok = false; } if (ok) n += dr; } continue; }
+          if (sub.or_self && !(sub.types || []).length && !(sub.sub || []).length) continue;
+          if (!Object.keys(sub).filter(x => x !== 'or_self').length) continue;
+          let ok = false; try { ok = F.matches(g, Object.assign({}, sub, { or_self: null, controller: null }), o, src) !== false; } catch (_) { ok = false; } if (ok) n += dr; }
+        return n * ((g.rules && g.rules().drawMult) || 1); };
+      const safe = cs.filter(o => drawsOf(o) <= g.you.library.length);
+      if (safe.length < cs.length) { const opt = !!(rd.upTo || rd.any); if (safe.length >= k || (opt && safe.length)) cs = safe; else if (opt) return []; }
     }
     const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, Math.min(k, cs.length), where) : ch.pilot.chooseCards(ch, cs, Math.min(k, cs.length), where);
     // T245 rd.min ("one, two, or three target ..."): at least that many when there are (read/reanimate.js)

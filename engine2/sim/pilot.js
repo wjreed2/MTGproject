@@ -226,6 +226,15 @@ function pactUnpayable(g, d) {
     const creatureSac = a => { const sc = a.cost && a.cost.sacrifice; return !!sc && [].concat(sc.types || []).includes('creature') && !/^this\b/i.test(sc.text || ''); };
     return ms.some(a => makes(a) && creatureSac(a)) && !ms.some(a => makes(a) && !creatureSac(a)); };
   for (const [k, n] of Object.entries(cols)) { let have = 0; for (const o of srcs) { let ps; try { ps = g.landProduces(o); } catch (_) { ps = null; } if ((!ps || !ps.length || ps.includes(k)) && !sacOnly(o, k)) have++; } if (have < n) return true; }
+  // (twin-a1 a943 game 45 l164: Pact of Negation cast on turn 4 with Mana Confluence, Hallowed Fountain, Badlands, Rakdos Signet and a
+  // Mox Opal without metalcraft, five "sources" for {3}{U}{U} that make four: lost at the upkeep): the payment planned on our
+  // permanents as the untap step leaves them, the pool empty
+  if (typeof g.planPay === 'function') {
+    const untap = srcs.filter(o => o.tapped), pool = g.you.pool; let q = null;
+    try { untap.forEach(o => { o.tapped = false; }); g.you.pool = []; q = g.planPay(parseCost(m[1].toUpperCase()), null); } catch (_) { q = true; }
+    finally { untap.forEach(o => { o.tapped = true; }); g.you.pool = pool; }
+    if (!q) return true;
+  }
   return false;
 }
 // a4 (t175 Demonic Counsel with delirium fetched Lord of the Pit with no other creature: 7 damage to us each upkeep): a permanent's own
@@ -2675,6 +2684,14 @@ function makePilot(options) {
     // off as they enter ("whenever this or another enchantment you control enters, draw a card"), theirs and our permanents', that
     // would deck us
     if (!d.isPermanent && g.you.library.length <= 40) { const ret = massReturnDraws(g, d); if (ret > 0 && (ret >= g.you.library.length - 1 || wouldDeck(g, ret))) return -1; }
+    // (twin-a1 a937 game 40 l474: Change of Fortune, "Discard your hand, then draw a card for each card you've discarded this turn",
+    // cast with an empty hand after Sire of Insanity's discard the turn before: drew nothing for 4 mana): the draws are the discards
+    // this turn so far plus the rest of our hand; none, not cast
+    { const es = spellEffects(d);
+      if (!d.isPermanent && es.length === 2 && es[0] && es[0].op === 'discard' && es[0].n && es[0].n.kind === 'count' && es[0].n.of && es[0].n.of.zone === 'hand' && es[1] && es[1].op === 'draw'
+        && es[1].n && /^for each card you'?ve discarded this turn$/i.test(String(es[1].n.formula || '').trim())) {
+        let v = 0; try { v = F.quantity(g, es[1].n, { src: obj, g }); } catch (_) { v = 0; }
+        if ((Number.isFinite(v) ? v : 0) + g.you.hand.filter(x => x !== obj).length <= 0) return -1; } }
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
@@ -4131,7 +4148,10 @@ function makePilot(options) {
         // (a306 seed-77306 g100, a land played at 1 life beside our own Nissa, Leyline Tamer, "Landfall — Whenever a land you control
         // enters, draw a card", under an opponent's Scrawling Crawler, "Whenever an opponent draws a card, that player loses 1 life"):
         // our landfall's own draws pay the draw tolls
-        if (h === g) for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g);
+        // (twin-a1 a967 game 12 l677: Nekusar at 1 life played a Swamp beside its own Horn of Greed, "Whenever a player plays a land, that
+        // player draws a card", and Spiteful Visions, "Whenever a player draws a card, … 1 damage to that player": out) "that player
+        // draws", anyone's trigger, is our draw too
+        for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && ((h === g && (!e.target || e.target.who === 'you')) || (e.target && e.target.who === 'controller')) && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g);
         // (a583 g4, Flubs, the Fool: "Whenever you play a land …, draw a card if you have no cards in hand. Otherwise, discard a card"):
         // our landfall's own discard, with a card still in hand once the land is played, pays the discard tolls
         if (h === g && g.you.hand.filter(c => c && c.def && !c.def.isLand).length + Math.max(0, g.you.hand.filter(c => c && c.def && c.def.isLand).length - 1) > 0) for (const e of r.a.effects || []) {
@@ -4453,6 +4473,15 @@ function makePilot(options) {
           const sb = t.subject || {}, you = youW(sb.text) || !!(t.condition && youW(t.condition.text)); if (sb.or_self || (t.condition && !you)) continue;
           if (you && h === g) continue;
           let k = 0; for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && !optional(r, e) && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') k += +e.n.value || 0;
+          // (twin-a1 a945 game 50 l722: Doctor Doom at 3 life attacking the last opponent, Scriv, the Obligator, with its Contract tokens
+          // attached, "Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents.
+          // Otherwise, its controller loses 2 life": out): the "otherwise" loss is the attack's at the token's controller
+          if (h !== g) { const es = r.a.effects || []; let ow = 0;
+            for (let i = 1; i < es.length; i++) { const e = es[i], p0 = es[i - 1];
+              if (!(e && e.op === 'branch' && e.condition && /^otherwise$/i.test(String(e.condition.text || '').trim()) && p0 && p0.op === 'branch' && p0.condition && /^if it'?s attacking one of your opponents$/i.test(String(p0.condition.text || '').trim()))) continue;
+              for (const x of e.sub || []) if (x && (x.op === 'lose_life' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'controller') ow += +x.n.value || 0; }
+            if (ow) { let fit = false; const s0 = g.skip; g.skip = () => {}; try { fit = F.matches(h, Object.assign({}, sb, { controller: null }), a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
+              if (fit) byDef.set(h, (byDef.get(h) || 0) + ow); } }
           if (!k) continue;
           if (you) { byDef.set(h, (byDef.get(h) || 0) + k); continue; }
           let fit = false; const s0 = g.skip; g.skip = () => {}; try { fit = F.matches(h, Object.assign({}, sb, { controller: null }), a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
@@ -4917,7 +4946,7 @@ function makePilot(options) {
       }
       if (o.def.awakenDef) {
         const pr = priority(g, o); if (pr <= 0) continue;
-        const info = g.castable(o, 'awaken'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+        const info = g.castable(o, 'awaken'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) || castGate(g, o)) continue;
         for (let i = out.length - 1; i >= 0; i--) if (out[i].obj === o) out.splice(i, 1);
         out.push({ obj: o, info, pr: pr + 2 });
       }
@@ -4932,6 +4961,10 @@ function makePilot(options) {
       const pb0 = priority(g, { def: o.def.backDef, isCommander: o.isCommander }), pf = priority(g, o), i = out.findIndex(x => x.obj === o), pb = pb0 > 0 ? pb0 : pf;
       if (pb <= 0 || (i >= 0 && !(pb0 > pf))) continue;
       const info = g.castable(o, 'mtmte'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+      // (twin-a1 a945 game 29 l586: Slicer, High-Speed Antagonist cast converted at 1 life as the turn's second spell beside our own
+      // Lotho, Corrupt Shirriff, "Whenever a player casts their second spell each turn, you lose 1 life": out): the converted cast
+      // passes the gates any cast does, judged as the back face
+      if (castGate(g, Object.assign(Object.create(o), { def: o.def.backDef, isCommander: o.isCommander }))) continue;
       if (i >= 0) out.splice(i, 1);
       out.push({ obj: o, info, pr: pb });
     }
@@ -7068,6 +7101,17 @@ function makePilot(options) {
         // (r11 game 41: Romana II copied an opponent's Belladonna Took token beside our own Belladonna Took: the copies died to the legend
         // rule) an opponent's legend whose name we already control is the same
         if (purpose === 'copy' && o.def.isLegendary && (!g.isForeign(o) || g.bf.some(x => x !== o && !g.isForeign(x) && x.zone === 'battlefield' && x.def.name === o.def.name)) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -900 + profile(g, o.def).value;
+        // (twin-a1 a967 game 8 l416: Cursed Mirror made a copy of Titan Hunter, "At the beginning of each player's end step, if no
+        // creatures died this turn, this creature deals 4 damage to that player", at 6 life in our own turn beside an opponent's Titan
+        // Hunter: 8 at our end step, out): a copy whose own end-step hit on "that player", with the ones at the table, takes our life
+        // this turn is the last choice
+        if ((purpose === 'copy' || purpose === 'populate') && g.table && g.table.active === g) {
+          const hit = d => ((d && d.triggers) || []).reduce((k, r) => { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'end_step' || t.controller_scope !== 'any' || t.once_each_turn) return k;
+            if (t.condition) { let ok = false; try { ok = F.condition(g, t.condition, { src: o }) === true; } catch (_) { ok = false; } if (!ok) return k; }
+            return k + (r.a.effects || []).reduce((z, e) => z + (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller' && !e.target.object ? +e.n.value || 0 : 0), 0); }, 0);
+          const own = hit(o.def);
+          if (own > 0) { const others = g.table.games.filter(h => !h.eliminated).reduce((k, h) => k + h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered).reduce((z, x) => z + hit(x.def), 0), 0);
+            if (own + others >= g.you.life && !g.lifeFrozen()) return -900; } }
         if (purpose === 'copy' || purpose === 'populate') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
@@ -7580,6 +7624,13 @@ function makePilot(options) {
         if (src && src.zone === 'battlefield' && legal.length > 1 && g.isCreature && (src.home || g).isCreature(src)) { const h = src.home || g, left = h.chars(src).toughness - (src.damage || 0);
           const dies = i => { const os = [].concat((M.options || [])[i]).filter(Boolean); return os.length > 0 && os.every(x => x.op === 'pump' && !x.target && x.pump && Number.isFinite(+x.pump.t)) && left + os.reduce((k, x) => k + +x.pump.t, 0) <= 0; };
           const kept = legal.filter(i => !dies(i)); if (kept.length && kept.length < legal.length) legal = kept; } }
+      // (twin-a1 a965 game 33 l495: Rakdos Charm's "Each creature deals 1 damage to its controller" chosen at 3 life with three creatures
+      // of ours, then City of Brass's 1: out): a mode whose damage to each creature's controller takes our life with ours is left when
+      // there is another
+      if (legal.length > 1 && g.you && !g.lifeFrozen()) {
+        const own = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && g.isCreature(o)).length;
+        const selfHit = i => [].concat((M.options || [])[i]).filter(Boolean).reduce((k, x) => k + (x.op === 'damage' && x.n && x.n.kind === 'fixed' && /^each creature deals \d+ damage to its controller\b/i.test(String(x.text || '').trim()) ? (+x.n.value || 0) * own : 0), 0);
+        const kept = legal.filter(i => selfHit(i) < g.you.life); if (kept.length && kept.length < legal.length) legal = kept; }
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
