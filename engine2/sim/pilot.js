@@ -1097,12 +1097,22 @@ function makePilot(options) {
         const f = e.target.object; if (!f || f.all || f.zone || f.controller === 'you' || !(f.types || []).includes('creature')) continue;
         if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) continue;
         if (e.op !== 'exile' && ind) continue;
-        if (e.op === 'damage') { const n = e.n && e.n.kind === 'fixed' ? +e.n.value : NaN; if (!(n >= h.chars(target).toughness - (target.damage || 0)) || h.hasKw(target, 'protection')) continue; }
+        const mc = parseCost(String(c.mana || '')); let xNeed = 0;
+        if (e.op === 'damage') { if (h.hasKw(target, 'protection')) continue;
+          // (z) the amount the damage reader names: fixed; {X} (Arashi: the X that kills); a stat of what deals it, the target itself
+          // ("target creature deals damage to itself equal to its power", Kiku) or our source ("equal to its power"); deathtouch: 1 kills
+          const rd = e.rd || {}, by = rd.from === 'aim' && rd.to === 'self' ? target : rd.from === 'self' || !rd.from ? o : null; if (!by) continue;
+          const left = h.chars(target).toughness - (target.damage || 0), need = (by.home || g).hasKw(by, 'deathtouch') ? Math.min(1, left) : left;
+          let n = NaN;
+          if (e.n && e.n.kind === 'fixed') n = +e.n.value;
+          else if (e.n && e.n.kind === 'x' && mc.x === 1 && !rd.amount) { xNeed = Math.max(1, need); n = xNeed; }
+          else if (rd.amount === 'stat' && rd.statOf === 'src' && (rd.stat === 'power' || rd.stat === 'toughness')) n = Math.max(0, (by.home || g).chars(by)[rd.stat]);
+          if (!(n >= 1 && n >= need)) continue; }
         else if (e.n) continue;
-        const mc = parseCost(String(c.mana || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < rsv) continue;
+        if ((mc.x && !xNeed) || g.available() - mc.generic - mc.pips.length - xNeed < rsv) continue;
         if (!quietly([g, h], () => F.matches(h, Object.assign({}, f, { controller: null }), target, o) && effects.legalTarget(g, target, { src: o }), false)) continue;
-        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
-        g._killWant = { o: target, src: o, key: g.turnKey };
+        const kw0 = g._killWant; g._killWant = { o: target, src: o, key: g.turnKey, rec, x: xNeed || undefined };
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info || (xNeed && +info.x !== xNeed)) { g._killWant = kw0; continue; }
         return { obj: o, rec, info }; } }
     return null;
   }
@@ -3251,6 +3261,25 @@ function makePilot(options) {
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
   // The n cards we would discard (not `except`) are all worth little: madness to cast, lands we don't need.
+  /**
+   * (z, y's open item: Throne of Geth's "{T}, Sacrifice an artifact: Proliferate", Yawgmoth's "{B}{B}, Discard a card: Proliferate",
+   * Staff of Compleation's "{T}, Pay 3 life: Proliferate" never activated, a proliferate estimated 1 however many counters it adds):
+   * what one proliferate adds, from what the pilot would choose (chooseProliferate): a loyalty counter 1, a +1/+1 counter 0.75, another
+   * counter of ours 0.5, a -1/-1 counter that kills an opponent's creature its threat (else 0.5), a poison counter 1 (the tenth: 20)
+   */
+  function prolifWorth(g, src) {
+    if (!g.table || !g.pilot.chooseProliferate) return 0;
+    const has = c => Object.entries(c || {}).some(([, n]) => n > 0), games = g.table.games.filter(h => !h.eliminated);
+    const perms = games.flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters));
+    const players = games.filter(h => has(h.you.pcounters) || (h.you.poison || 0) > 0);
+    let pk = null; try { pk = g.pilot.chooseProliferate(g, perms, players, src); } catch (_) { pk = null; } if (!pk) return 0;
+    let v = 0;
+    for (const o of pk.perms || []) { const h = o.home || g, ct = o.counters || {};
+      if (h === g) { v += (ct.loyalty || 0) > 0 ? 1 : (ct['+1/+1'] || 0) > 0 && h.isCreature(o) ? 0.75 : 0.5; continue; }
+      v += (ct['-1/-1'] || 0) > 0 && h.isCreature(o) && h.chars(o).toughness - (o.damage || 0) <= 1 && !h.hasKw(o, 'indestructible') ? Math.max(0.5, quietly([g, h], () => threat(g, o), 0.5)) : 0.5; }
+    for (const h of pk.players || []) v += h === g ? 0.5 : (h.you.poison || 0) >= 9 ? 20 : (h.you.poison || 0) > 0 ? 1 : 0.5;
+    return v;
+  }
   function cheapDiscard(g, except, n) {
     const hand = g.you.hand.filter(o => o !== except);
     if (hand.length < n) return false;
@@ -5636,6 +5665,8 @@ function makePilot(options) {
         // Thopters beside it, Goblin Bombardment 20, Ayara 13, Yawgmoth 7, Vampiric Rites 6, never activated): a sacrifice of one or two
         // other permanents of a kind, paid in the second main phase with our small tokens (power 1 or less, no mana ability, no commander),
         // one kept back, for an effect worth 1 or more that discards nothing (estimate); a life cost only from 15 life up
+        // (z) a proliferate's worth: the counters it adds (prolifWorth), where the estimate sees 1
+        const prolif = effs.length && effs.every(e => e && e.op === 'proliferate' && !e.condition && !e.n) ? prolifWorth(g, obj) : 0;
         const tokSac = !!(c.sacrifice && !c.sacrifice.or_self && !c.discard && !c.exile && g.phase === 'main2' && g.table && g.table.active === g && effs.length && !effs.some(e => e && (e.op === 'discard' || e.op === 'sacrifice_forced')) && (() => {
           const NW = { a: 1, an: 1, one: 1, two: 2 }, om = /^sacrifice (a|an|one|two) /i.exec(String(c.other || '').trim()), need = c.other ? (om ? NW[om[1].toLowerCase()] : 0) : 1;
           if (!need || (c.life && g.you.life - (+c.life || 0) < 15)) return false;
@@ -5652,7 +5683,7 @@ function makePilot(options) {
             const hit = b => pw.slice(Math.max(0, b)).reduce((n, x) => n + x, 0);
             const lost = Math.min(need, toks.filter(o => !o.tapped || g.hasKw(o, 'vigilance')).length);   // (a tapped token given up blocks nothing anyway)
             if (lost > 0 && g.you.life - hit(guards - lost) < 5) return false; }
-          let est = 0; try { est = effects.estimate(g, effs, { src: obj }); } catch (_) { est = 0; } if (!(est >= 1)) return false;
+          let est = 0; try { est = effects.estimate(g, effs, { src: obj }); } catch (_) { est = 0; } if (!(Math.max(est, prolif) >= 1)) return false;
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !small(pick)) return false; }
           return true; })());
@@ -5708,7 +5739,7 @@ function makePilot(options) {
         // the hand can spare (cheapDiscard: spare lands, madness) pays for any effect worth more than those cards (estimate 1.5 a card),
         // after the turn's main play (second main)
         const discCash = typeof c.discard === 'number' && c.discard >= 1 && c.discard <= 2 && !c.sacrifice && g.phase === 'main2' && g.table && g.table.active === g && cheapDiscard(g, obj, c.discard)
-          && (() => { let v = 0; try { v = effects.estimate(g, effs, { src: obj }); } catch (_) { v = 0; } return v >= 1.5 * c.discard; })();
+          && (() => { let v = 0; try { v = effects.estimate(g, effs, { src: obj }); } catch (_) { v = 0; } return Math.max(v, prolif) >= 1.5 * c.discard; })();
         // (y, w's open item: Ghostly Pilferer's "Discard a card: this creature can't be blocked this turn" and Key to the City never used):
         // a discard of one or two cards the hand can spare (cheapDiscard) pays for a one-creature evasion grant in main 1 that lets an
         // attacker past every opponent's blockers (evadeWorth), worth more than the cards (1.5 a card)
@@ -5726,6 +5757,8 @@ function makePilot(options) {
           const hits = effs.reduce((n, e) => n + (e && (e.op === 'damage' || e.op === 'lose_life') && e.target && /^(?:any|opponent|each_opponent|target_player|player)$/.test(String(e.target.who || '')) ? (F.quantity(g, e.n, { src: obj }, 0) || 0) : 0), 0);
           // (merge with tw a901's lifeKill: with another opponent left, the kill keeps 10 life over)
           if (hits > 0 && opps.some(h => h.you.life <= hits) && (opps.length === 1 || wl - L >= 10)) return true;
+          // (z) a proliferate worth 2 or more and at least a point a life paid, from the life over 20 (Staff of Compleation), once a turn
+          if (prolif >= Math.max(2, L) && wl - L >= 5 && !((obj.used || {})['n' + rec.idx + ':' + g.turnKey] > 0)) return true;
           return wl - L >= 20 && !effs.some(e => e && (e.op === 'pump' || e.op === 'grant_keyword')) && !((obj.used || {})['n' + rec.idx + ':' + g.turnKey] > 0);   // (Game#activate's count this turn)
         })());
         // (tw a901 game 19: Queza at 160 life beside its own Aetherflux Reservoir, "Pay 50 life: This artifact deals 50 damage to any target",
@@ -5877,6 +5910,7 @@ function makePilot(options) {
           if (untapUses(g, obj, rec) >= 2) continue;
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
+        if (prolif > v && v > 0) v = prolif;
         // (s, mix800-894: Mutavault 11 games on the battlefield, Lair of the Hydra 11, Faerie Conclave 9, Restless Vinestalk 7, Mishra's
         // Factory 5, Lumbering Falls 5 and 25 more creature lands, never animated: a land made a creature until end of turn is estimated
         // as nothing): a permanent that makes itself a fixed-size creature until end of turn is worth it when some opponent has no
@@ -8240,6 +8274,8 @@ function makePilot(options) {
     // (q mix842 g15, United Front cast with X=106 at 34 life into an opponent's The Frightful Four, "Whenever an opponent casts their
     // first noncreature spell each turn, that player loses life equal to that spell's mana value"): a cast toll counted on the mana
     // value with X in it, X lowered until the toll leaves us alive (none: the spell waits)
+    // (z) the X of an activated ability of ours (Game#activatable): the X actRemovalFor weighed (g._killWant), not all the mana
+    chooseActX(g, obj, rec, max) { const kw = g._killWant; return kw && kw.key === g.turnKey && kw.src === obj && kw.rec === rec && kw.x >= 1 && kw.x <= max && kw.o && kw.o.zone === 'battlefield' ? kw.x : max; },
     chooseCastX(g, obj, max) { let x = g.table && xSweeper(obj.def) ? sweepX(g, obj.def, max) : max;
       const per = (obj.def.cost && +obj.def.cost.x) || 1;
       // (only a toll that grows with the mana value: one base and one top probe, then down only while the top one kills; the busy flag

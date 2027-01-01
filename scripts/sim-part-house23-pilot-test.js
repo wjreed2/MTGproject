@@ -5931,6 +5931,26 @@ row('an "any target" pinger kills a creature when that beats the damage to a pla
     check(`op at ${life}: the ${want}`, want === 'creature' ? !lions && H.G('op').you.life === 40 : H.G('op').you.life <= 0 || !!H.G('op').eliminated, log.filter(x => /activate|damage/.test(x)).slice(0, 3));
   }
 });
+row('an activated removal ability whose damage is X or a stat answers a creature attacking us: Arashi pays the X that kills an attacking Serra Angel (leaving the rest), Kiku has an attacking Hill Giant deal damage to itself equal to its power; Arashi holds against a Hill Giant (no flying) and when the X that kills is more than the mana (z: actRemovalFor read only fixed damage)', () => {
+  for (const [src, atk, land, n, want, left] of [['Arashi, the Sky Asunder', 'Serra Angel', 'Forest', 6, true, 1], ["Kiku, Night's Flower", 'Hill Giant', 'Swamp', 4, true, 0], ['Arashi, the Sky Asunder', 'Hill Giant', 'Forest', 6, false], ['Arashi, the Sky Asunder', 'Serra Angel', 'Forest', 4, false]]) {
+    const H = mk({ me: [src, land + ' x12'], op: [atk, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, n, land); H.put('me:' + src).enteredTurn = -5; const a = H.put('op:' + atk); a.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:' + atk, 'me']] }, {});
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, new RegExp('^\\[1\\] activate ' + src.split(',')[0])), up = g.bf.filter(o => o.def.isLand && !o.tapped).length;
+    check(`${src} vs an attacking ${atk} with ${n} lands: ${want ? 'killed, ' + left + ' left' : 'held'}`, want ? act && a.zone === 'graveyard' && up === left : !act, log.filter(x => /activate|destroy|damage|attack/.test(x)).slice(0, 4).concat(['untapped ' + up]));
+  }
+});
+row("a proliferate paid with a discard is worth the counters it adds: Yawgmoth's \"{B}{B}, Discard a card: Proliferate\" discards a spare land with a planeswalker and a +1/+1 creature of ours out, not with no counters anywhere (z: a proliferate was estimated 1 however many counters, under the discard's 1.5)", () => {
+  for (const ctr of [true, false]) {
+    const r = turn(['Yawgmoth, Thran Physician', 'Chandra, Torch of Defiance', 'Savannah Lions', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 8, 'Swamp'); H.put('me:Yawgmoth, Thran Physician').enteredTurn = -5;
+      if (ctr) { const p = H.put('me:Chandra, Torch of Defiance'); p.counters = Object.assign(p.counters || {}, { loyalty: 3 }); p.enteredTurn = -5; const c = H.put('me:Savannah Lions'); c.counters = Object.assign(c.counters || {}, { '+1/+1': 2 }); c.enteredTurn = -5; }
+      for (let i = 0; i < 3; i++) g.move(g.you.library.find(o => o.def.name === 'Swamp'), 'hand'); });
+    const act = did(r.log, /^\[1\] activate Yawgmoth, Thran Physician: \{B\}\{B\}, Discard a card: Proliferate/);
+    check(`Yawgmoth ${ctr ? 'proliferates with counters out' : 'holds with no counters'}`, ctr ? act && did(r.log, /proliferates: .*Chandra/) : !act, r.log.filter(x => /activate|discard|prolif/.test(x)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

@@ -12261,6 +12261,8 @@ class Game {
       x = Math.floor((this.available({ abilityOf: obj, rec }) + (rd.waterbend && !cost.pips.length ? this.waterHelpers(obj).length : 0) - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);   // (e2: Waterbend {X}, Katara: each helper pays {1})
       if (gyX) x = Math.min(x, gyX.cands.length);
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
+      // (z) the AI's X for an ability whose X the pilot weighed (pilot.js chooseActX: the X that kills its target), no more
+      if (!this.isHuman && !gyX && !rd.xColour && this.pilot.chooseActX && x >= 1) { const k = +this.pilot.chooseActX(this, obj, rec, x); if (Number.isFinite(k) && k >= 1 && k < x) x = Math.floor(k); }
       if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
       if (extra && extra.gyMvX) { const fit = extra.gyMvX.mvs.filter(k => k <= x); if (!fit.length) return null; x = fit[0]; extra.gyMvX.st.x = x; }   // T324: {X} and an exiled card of mana value X (Osgir)
       // (u mix498 g18, Geth, Lord of the Vault: read/activated.js rd.tgtMvX): the AI's X is the most it pays that a legal target's mana
