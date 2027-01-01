@@ -1244,6 +1244,25 @@ function makePilot(options) {
     for (const { o, h } of ts) { const kw0 = g._killWant; const r = actRemovalFor(g, o, h); if (r && r.obj === obj && r.rec === rec) return 2; g._killWant = kw0; }
     return 0;
   }
+  /** (q, est-all: Brion Stoutarm's "{R}, {T}, Sacrifice another creature: Brion Stoutarm deals damage equal to the sacrificed creature's
+   *  power to target player or planeswalker", Jarad's "Each opponent loses life equal to …", never used with an opponent in reach) an
+   *  ability whose cost sacrifices another creature of ours and whose one effect deals a target player damage, or each opponent a life
+   *  loss, of the sacrificed creature's power or toughness, goes when one of ours has enough of it to take an opponent's last life:
+   *  that creature (chooseSacrifice) and that opponent (chooseDamageTargets), g._flingWant. {o, p} or null. */
+  function flingKill(g, obj, effs, c) {
+    if (!g.table || !effs || effs.length !== 1 || lossMoot(g)) return null;
+    const e = effs[0], sc = c && c.sacrifice; if (!e || e.condition || !sc || !sc.other || sc.or_self || +sc.n > 1 || !(sc.types || []).includes('creature')) return null;
+    if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && k !== 'sacrifice')) return null;
+    const m = /^the sacrificed creature's (power|toughness)$/i.exec(String((e.n && e.n.formula) || '').trim()); if (!m) return null;
+    const rd = e.rd || {}, dmg = e.op === 'damage' && rd.to === 'aim' && rd.aim && rd.aim.player, loss = e.op === 'lose_life' && e.target && /^(?:each_opponent|target_opponent|target_player)$/.test(String(e.target.who || ''));
+    if (!dmg && !loss) return null;
+    const cs = g.bf.filter(o => (o.home || g) === g && o !== obj && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && quietly([g], () => F.matches(g, Object.assign({}, sc, { other: null, n: null }), o, obj), false));
+    const stat = o => Math.max(0, g.chars(o)[m[1].toLowerCase()] || 0);
+    const opps = g.livingOpps().filter(p => p.game && !p.game.eliminated && !(dmg && quietly([g], () => p.game.playerHexproof && p.game.playerHexproof(g), false)));
+    let best = null;
+    for (const o of cs) { const v = stat(o); for (const p of opps) if (v >= p.game.you.life && (!best || quietly([g], () => threat(g, o), 0) < best.t)) best = { o, p, t: quietly([g], () => threat(g, o), 0) }; }
+    return best ? { o: best.o, p: best.p } : null;
+  }
   function removalFor(g, target) {
     let best = null;
     for (const o of g.you.hand) {
@@ -6054,7 +6073,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && (gyWipeWorth(g, effs, obj, c) > 0 || wheelWorth(g, effs, obj, c) > 0 || !!gyExileWorth(g, effs, obj, c))) && !giveWorth(g, effs, obj, c, rec)) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && (gyWipeWorth(g, effs, obj, c) > 0 || wheelWorth(g, effs, obj, c) > 0 || !!gyExileWorth(g, effs, obj, c))) && !giveWorth(g, effs, obj, c, rec) && !flingKill(g, obj, effs, c)) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -6324,6 +6343,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) v = Math.max(v, gyWipeWorth(g, effs, obj, c));
         if (!isAttach && v <= 0) v = Math.max(v, gyTapWorth(g, effs, obj, c));
         if (!isAttach && v <= 0 && c.tap) v = Math.max(v, actKillMain(g, obj, rec));
+        { const fk = isAttach ? null : flingKill(g, obj, effs, c); if (fk) { v = Math.max(v, 50); g._flingWant = { o: fk.o, p: fk.p, src: obj, key: g.turnKey }; } }
         { const ww = isAttach ? 0 : wheelWorth(g, effs, obj, c); if (ww > v) v = ww; }
         if (!isAttach && v <= 0) { const gw = gyExileWorth(g, effs, obj, c); if (gw) { v = gw.v; g._killWant = { o: gw.o, src: obj, key: g.turnKey, rec, gy: true }; } }
         if (!isAttach && v <= 0) { const bw = becomeWorth(g, effs, obj, c); if (bw) { v = bw.v; g._killWant = { o: bw.o, src: obj, key: g.turnKey, rec, x: bw.x, gy: bw.o.zone === 'graveyard' }; } }
@@ -7926,6 +7946,7 @@ function makePilot(options) {
       const p = g.attackPlan && g.attackPlan.get(a); return !!(p && p.game && !p.dead && p.game.you && p.game.you.life <= (g.chars(a).power || 0));
     },
     chooseSacrifice(g, cands, n, src) {
+      { const fw = g._flingWant; if (fw && fw.key === g.turnKey && fw.src === src && n === 1 && cands.includes(fw.o)) return [fw.o]; }   // (q: flingKill's creature)
       // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
       // thing to give up (it can't block and leaves after attacking anyway).
       const grown = o => (ex('sacval') && o.counters ? 2 * Math.max(0, (o.counters['+1/+1'] || 0) - (o.counters['-1/-1'] || 0)) : 0);
@@ -9787,6 +9808,7 @@ function makePilot(options) {
      * after, then other opponents, at least `spec.min`. Divided damage is split as they are chosen (effects.js lethalFirst).
      */
     chooseDamageTargets(g, ctx, spec) {
+      { const fw = g._flingWant, cs = spec.cands || []; if (fw && fw.key === g.turnKey && ctx && fw.src === ctx.src) { const pk = cs.find(x => x && x.opp && (x.opp === fw.p || x.opp.game === fw.p.game)); if (pk) return [pk]; } }   // (q: flingKill's opponent)
       const cs0 = spec.cands || [], out = [];
       let per = spec.amount != null ? spec.amount : 0;
       // (a322 game 91, a310 game 46: Walking Ballista cast for X=13, all thirteen counters shot at an opponent on 50 life, their 1/1s
