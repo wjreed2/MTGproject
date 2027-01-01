@@ -6073,6 +6073,14 @@ row('a one-target -X/-X paid with X counters from among our creatures spends the
     check(`Retribution vs ${atk ? 'an attacking ' : ''}${tgt}: ${x ? 'X = ' + x + ', it dies' : 'held'}`, x ? act && t.zone === 'graveyard' && b.counters['+1/+1'] === 3 - x : !act, log.filter(s => /activate|removes|gets/.test(s)).slice(0, 4));
   }
 });
+row('an artifact or enchantment answer paid with mana and +1/+1 counters from among our creatures takes a permanent worth it: Hopeful Initiate destroys the Sol Ring beside an Arcane Signet, and holds against an Arcane Signet alone (n: the estimate saw nothing in it, never activated)', () => {
+  for (const [ops, want] of [[['Arcane Signet', 'Sol Ring'], 'Sol Ring'], [['Arcane Signet'], null]]) {
+    const { log, H, g } = turn(['Hopeful Initiate', 'Grizzly Bears', 'Plains x20'], ops.concat(['Plains x8']), (H, g) => { lands(H, 4, 'Plains'); H.put('me:Hopeful Initiate').enteredTurn = -5;
+      const b = H.put('me:Grizzly Bears'); b.enteredTurn = -5; b.counters = Object.assign(b.counters || {}, { '+1/+1': 2 }); for (const n of ops) H.put('op:' + n).enteredTurn = -5; });
+    const act = did(log, /^\[1\] activate Hopeful Initiate/), left = H.G('op').bf.map(o => o.def.name);
+    check(`Hopeful Initiate vs ${ops.join(' and ')}: ${want ? want + ' destroyed' : 'held'}`, want ? act && !left.includes(want) && left.includes('Arcane Signet') : !act, log.filter(s => /activate|removes|destroy/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

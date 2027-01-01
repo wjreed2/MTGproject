@@ -5652,6 +5652,16 @@ function makePilot(options) {
         const giveUp = selfSac && ansEffs.length ? Math.max(3.5, threat(g, obj) + 1) : 0;
         const answerSac = selfSac && g.table && ansEffs.some(e => (e.op === 'destroy' || e.op === 'exile') && effects.isPhantom(e)
           && g.foreignBf().some(o => quietly([g, o.home], () => F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, obj), false) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && threat(g, o) >= ((o.home || g).isCreature(o) ? 6 : giveUp)));
+        // (n, z's open item: Hopeful Initiate's "{2}{W}, Remove two +1/+1 counters from among creatures you control: Destroy target
+        // artifact or enchantment" never activated, the estimate seeing nothing in a noncreature answer): the same answer with a cost
+        // that gives up no card (mana, {T}, a fixed number of +1/+1 counters from among ours) on an opponent's noncreature permanent
+        // worth 3.5 or more (Sol Ring, Rhystic Study; an Arcane Signet is not), at most one counter a point of it
+        const ansCtr = (() => { if (!c.remove_counter) return 0; let rc = null; try { rc = RA.read(a, obj.def).counter; } catch (_) { rc = null; }
+          return rc && rc.from && rc.from.among && rc.kind === '+1/+1' && !rc.x && !rc.oneOrMore && rc.n > 0 ? rc.n : -1; })();
+        const answerAct = !selfSac && g.table && ansCtr >= 0 && Object.keys(c).every(k => !c[k] || k === 'mana' || k === 'tap' || k === 'remove_counter')
+          && !(c.tap && g.isCreature(obj) && g.table.active === g && g.phase === 'main1' && canAttack(g, obj))
+          && ansEffs.some(e => (e.op === 'destroy' || e.op === 'exile') && effects.isPhantom(e) && !((e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature')
+            && g.foreignBf().some(o => !(o.home || g).isCreature(o) && quietly([g, o.home], () => F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, obj) && effects.legalTarget(g, o, { src: obj }), false) && quietly([g, o.home], () => threat(g, o), 0) >= Math.max(3.5, ansCtr)));
         // A combo deck: a sacrifice outlet that puts a wanted piece into the graveyard.
         const comboSac = c.sacrifice && comboPlan(g) && comboState(g).missing.length && g.bf.some(o => o !== obj && comboWanted(g, o.def) && F.matches(g, Object.assign({}, c.sacrifice, { other: false }), o, obj));
         // A permanent that cashes itself in for tokens (Crowded Crypt: a 2/2 for each corpse counter): when it makes at least two
@@ -6046,7 +6056,7 @@ function makePilot(options) {
         if (landCash && v <= 0) v = 1;   // (s: Command Beacon's commander into hand, estimated as nothing)
         // (r, mix830-878: Haywire Mite cast 22 times, Cathar Commando 24, never cashed in, a Smothering Tithe across the table): the
         // estimate sees no gain in an aimed artifact or enchantment answer; a cash-in the gate above found worth the trade is worth it
-        if (answerSac && v <= 0) v = 2;
+        if ((answerSac || answerAct) && v <= 0) v = 2;
         // mix370 g17 (Rogue's Passage's "{4}, {T}: Target creature can't be blocked this turn" left up with six Forests, an 80/79 Titanbones
         // and the last opponent at 15 behind one blocker, no attack): making a creature of ours unblockable is worth it when its hit then kills
         if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;
