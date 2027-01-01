@@ -852,8 +852,11 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
     const pick = pool.length && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, pool, cctx.src) : null;
     fresh.aim = pick && cands.includes(pick) ? pick : ic.aim;
   }
-  const sp0 = g.spreadTargets; g.spreadTargets = spread; g.wantTarget = fresh.want;
-  try { announce(g, effs, fresh); } finally { g.wantTarget = null; g.spreadTargets = sp0; }
+  // (twin-a1 a1009 game 50: the AI's pick of a copy's targets knows which spell it is announcing for, as a cast's does: Reanimate's
+  // "you lose life equal to that card's mana value", pilot.chooseCards)
+  const sp0 = g.spreadTargets, an0 = g.announcingSrc; g.spreadTargets = spread; g.wantTarget = fresh.want;
+  if (!an0 && cctx.src && cctx.src.def) g.announcingSrc = cctx.src;
+  try { announce(g, effs, fresh); } finally { g.wantTarget = null; g.spreadTargets = sp0; g.announcingSrc = an0; }
   for (const [k, xs] of fresh.picked) if (xs && xs.length) { cctx.picked.set(k, xs); cctx.announced.add(k); for (const x of xs) notePick(x, cctx); }
   for (const k of fresh.announced) cctx.announced.add(k);
   for (const [k, p] of fresh.tpPick || []) if (p) (cctx.tpPick = cctx.tpPick || new Map()).set(k, p);
@@ -17996,7 +17999,10 @@ function rollPlanar(g, n, ctx) {
 function earthbendTarget(g, e, ctx) {
   const rd = e.rdEb;
   return chosen(g, e, ctx, () => {
-    const own = g.bf.filter(o => o.zone === 'battlefield' && o.def.isLand);
+    // (a1106 game 36, Toph, Earthbending Master: the Forest it had made a creature, wearing Lightning Greaves, targeted: the trigger
+    // fizzled): a land with shroud or protection from the source is no legal target (702.18a, 702.16b)
+    const TB = require('./table');
+    const own = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && !g.hasKw(o, 'shroud') && !(ctx.src && TB.protTexts(g, o).length && TB.protectedFrom(g, o, ctx.src)));
     if (!own.length) return [];
     const p = g.pilot.chooseEarthbendLand ? g.pilot.chooseEarthbendLand(g, own, ctx.src, rd.n != null ? rd.n : 'X') : own[0];
     return p ? [p] : [];
@@ -20909,7 +20915,8 @@ function populate(g, ctx) {
 }
 // ── graveyard returns (P19): every wording was read by read/reanimate.js (e.rd); these read fields only ──
 const RR = require('./read/reanimate');
-function rdGy(e, ctx) { return e.rd && e.rd.gy && e.rd.form ? e.rd : RR.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def); }
+// (tw a1072 g7, Jeskai Infiltrator: a reading left unread by a look-ahead with no ability, the pilot's estimate, is read again with it)
+function rdGy(e, ctx) { return e.rd && e.rd.gy && e.rd.form && e.rd.form !== 'unread' ? e.rd : RR.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def); }
 /** The seat whose graveyard (or exile) holds `o` now, or null. */
 function holderOf(g, o, zone) {
   const z = zone || 'graveyard';
@@ -27714,7 +27721,10 @@ function estimate(g, list, ctx) {
         if (f && g.you && g.you.graveyard) {
           const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
           const permOnly = !(f.types || []).length && /\bpermanent cards?\b/i.test(String(f.text || ''));   // ("multicolored permanent card": the words' permanent)
-          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && F.matches(g, Object.assign({}, f, { zone: null, controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          // (twin-a1 a1023 game 24: Behold the Sinister Six!'s "up to six target creature cards with different names", weighed for casualty:
+          // the words are a rule of the pick across the targets, not of any one card, logged as a gap): left out here, as reanimate's pick does
+          const fText = f.text ? String(f.text).replace(/,?\s*(?:with )?different names\b/i, '').trim() || null : f.text;
+          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && F.matches(g, Object.assign({}, f, { zone: null, controller: null, text: fText }), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
         v += 3; break; }
@@ -27996,7 +28006,13 @@ function graveyardReady(g, list, ctx, min) {
     if (pz.length && !other.length) { const src = ctx && ctx.src;
       const hand = pz.some(e => /\bfrom your graveyard and\/or hand\b|\bfrom your hand and\/or graveyard\b/i.test(String(e.text || '')));
       const pool = g.you.graveyard.concat(hand ? g.you.hand : []).filter(c => c !== src);
-      if (!pz.some(e => pool.some(c => F.matches(g, Object.assign({}, e.target.object, { zone: null, controller: null }), c, src)))) return false; } }
+      // (tw a1068 g2, Bösium Strip "cast instant and sorcery spells from the top of your graveyard": the top card only (the
+      // last one put there); the look-ahead records no gap of its own)
+      const topGy = e => /^from the top of your graveyard$/i.test(String(e.target.object.text || '').trim());
+      const fit = (e, c) => { const q0 = g.quietSkips; g.quietSkips = true;
+        try { return F.matches(g, Object.assign({}, e.target.object, { zone: null, controller: null }, topGy(e) ? { text: null, textHead: null, rdq: null } : {}), c, src); } finally { g.quietSkips = q0; } };
+      const top = g.you.graveyard[g.you.graveyard.length - 1];
+      if (!pz.some(e => (topGy(e) ? (top && top !== src ? [top] : []) : pool).some(c => fit(e, c)))) return false; } }
   // tw a179 (Walking Atlas "{T}: You may put a land card from your hand onto the battlefield" tapped with no land in hand; Lady Octopus
   // "{T}: You may cast an artifact spell from your hand with mana value less than or equal to the number of ingenuity counters on Lady
   // Octopus …" tapped with none that fits): an ability that only puts or casts a card of ours from hand does nothing with none there
