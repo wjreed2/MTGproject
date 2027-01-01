@@ -6388,7 +6388,10 @@ function makePilot(options) {
     // 1. Anyone who dies this turn: the most dangerous first, with no more than it takes.
     for (const p of ex('kill') ? ranked : []) {
       const tax = taxOf.get(p);
-      let set = tax ? pool.slice(0, Math.floor(budget / tax)) : pool.slice();
+      // (t, mix917 g5: Captain Benjamin Sisko under a vow counter, "can't attack you", planned at that player and sent by the engine
+      // at the next one, into an untapped 4/5): an attacker goes only at a player it may attack (Game#mayAttackAt)
+      const may = g.mayAttackAt ? pool.filter(a => g.mayAttackAt(a, p)) : pool;
+      let set = tax ? may.slice(0, Math.floor(budget / tax)) : may.slice();
       if (!set.length || !kills(p, set)) continue;
       for (let i = set.length - 1; i >= 0; i--) { const less = set.slice(0, i).concat(set.slice(i + 1)); if (less.length && kills(p, less)) set = less; }
       for (const a of set) plan.set(a, p);
@@ -6410,6 +6413,7 @@ function makePilot(options) {
       if (ex('dork') && hasTapAbility(g, a) && ap <= 2 && !A.keywords.has('vigilance') && (a.shape ? a.shape.def0 : a.def).isCreature) continue;            // a mana creature or an engine is not a 1/1 attacker
       let best = null, bestScore = -Infinity;
       for (const p of opps) {
+        if (g.mayAttackAt && !g.mayAttackAt(a, p)) continue;
         const tax = taxOf.get(p) + T.attackTaxEach(g, p.game, a);   // (T326 Nils: the attacker's own part)
         if (tax > budget || (tax && ap < 2)) continue;
         const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));

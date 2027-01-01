@@ -5815,6 +5815,19 @@ row('a "Sacrifice another creature: <this> gains indestructible" answers removal
     check(`${ours} with ${fod}: ${saved ? 'saved, ' + fod + ' sacrificed' : fod + ' kept'}`, saved ? kept && !fodKept : fodKept && !kept, log.filter(x => /activate|sacrifice|destroy/.test(x)).slice(0, 4));
   }
 });
+row('an attacker barred from one player is planned only at players it may attack: a 4/4 Hill Giant under a vow against op stays home from op2\'s untapped 4/5 Reaper of the Wilds, and attacks op2 with the Reaper gone (t, mix917 g5: Captain Benjamin Sisko under Promise of Loyalty\'s vow, planned at the vow\'s player, sent at the next one into a 4/5, died)', () => {
+  for (const [vow, reaper, want] of [[true, true, 'home'], [true, false, 'op2'], [false, true, 'op']]) {
+    const H = mk({ me: ['Hill Giant', 'Plains x8'], op: ['Plains x8'], op2: ['Reaper of the Wilds', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    const a = H.put('me:Hill Giant'); a.sick = false; a.enteredTurn = -5; a.counters = { '+1/+1': 1 };
+    if (reaper) H.put('op2:Reaper of the Wilds').enteredTurn = -5;
+    if (vow) { a.counters.vow = 1; a.vowAgainst = { by: H.G('op'), counter: 'vow' }; }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') for (const x of g.table.games) x.pilot[k] = real[k];
+    H.turn('me', { main1: () => real.mainPhase(g) });
+    const got = H.G('op').you.life < 40 ? 'op' : H.G('op2').you.life < 40 ? 'op2' : 'home';
+    check(`vow ${vow}, Reaper ${reaper}: ${want}`, got === want && a.zone === 'battlefield', [got, a.zone, H.G('op').you.life, H.G('op2').you.life]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
