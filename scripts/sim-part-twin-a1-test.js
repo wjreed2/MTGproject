@@ -2541,6 +2541,18 @@ row('Jaws, Relentless Predator', () => {
   check('Ornithopter (an artifact creature): nothing', g.sacPing(orn) === 0, g.sacPing(orn));
   check('no gap', H.skips().length === 0, H.skips());
 });
+console.log('A pact\'s next-upkeep cost is planned on the mana our permanents really make (a943 game 45 l164: Pact of Negation on turn 4 with Mana Confluence, Hallowed Fountain, Badlands, Rakdos Signet and a Mox Opal without metalcraft: four mana for {3}{U}{U}, lost)');
+row('Pact of Negation', () => {
+  const { pactUnpayable } = require('../engine2/sim/pilot');
+  for (const land of [false, true]) {
+    const H = table(['Pact of Negation', 'Mana Confluence', 'Hallowed Fountain', 'Badlands', 'Rakdos Signet', 'Mox Opal', 'Island x20']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Mana Confluence', 'Hallowed Fountain', 'Badlands', 'Rakdos Signet', 'Mox Opal']) H.put('me:' + n);
+    if (land) H.put('me:Island');
+    const p = H.put('me:Pact of Negation', 'hand');
+    check(`${land ? 'an Island too: payable' : 'four mana from five permanents: unpayable'}`, pactUnpayable(g, p.def) === !land, pactUnpayable(g, p.def));
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

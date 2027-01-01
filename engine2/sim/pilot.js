@@ -226,6 +226,15 @@ function pactUnpayable(g, d) {
     const creatureSac = a => { const sc = a.cost && a.cost.sacrifice; return !!sc && [].concat(sc.types || []).includes('creature') && !/^this\b/i.test(sc.text || ''); };
     return ms.some(a => makes(a) && creatureSac(a)) && !ms.some(a => makes(a) && !creatureSac(a)); };
   for (const [k, n] of Object.entries(cols)) { let have = 0; for (const o of srcs) { let ps; try { ps = g.landProduces(o); } catch (_) { ps = null; } if ((!ps || !ps.length || ps.includes(k)) && !sacOnly(o, k)) have++; } if (have < n) return true; }
+  // (twin-a1 a943 game 45 l164: Pact of Negation cast on turn 4 with Mana Confluence, Hallowed Fountain, Badlands, Rakdos Signet and a
+  // Mox Opal without metalcraft, five "sources" for {3}{U}{U} that make four: lost at the upkeep): the payment planned on our
+  // permanents as the untap step leaves them, the pool empty
+  if (typeof g.planPay === 'function') {
+    const untap = srcs.filter(o => o.tapped), pool = g.you.pool; let q = null;
+    try { untap.forEach(o => { o.tapped = false; }); g.you.pool = []; q = g.planPay(parseCost(m[1].toUpperCase()), null); } catch (_) { q = true; }
+    finally { untap.forEach(o => { o.tapped = true; }); g.you.pool = pool; }
+    if (!q) return true;
+  }
   return false;
 }
 // a4 (t175 Demonic Counsel with delirium fetched Lord of the Pit with no other creature: 7 damage to us each upkeep): a permanent's own
