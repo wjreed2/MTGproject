@@ -2707,5 +2707,15 @@ row('Vengeance Mission', () => {
   check('two at the opponent on 3 (out), the third at the other; none fizzles', H.G('op').eliminated && H.G('op2').you.life === 28 && fz === 0, [fz, H.life(), H.log(/Vengeance|life|fizzles/, 12)]);
 });
 
+console.log('"Gain control of target creature … Until end of turn, it has base power and toughness 10/10 and gains trample, annihilator 2, and haste" gives all of it to that creature (a2138 game 22: Flayer of Loyalties, the keywords went to creatures of our own)');
+row('Flayer of Loyalties', () => {
+  const H = table(['Flayer of Loyalties', 'Hill Giant', 'Wastes x20'], ['Llanowar Elves', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const hg = H.put('me:Hill Giant'), el = H.put('op:Llanowar Elves'); puts(H, 'me', 'Wastes', 10);
+  H.cast('me:Flayer of Loyalties');
+  const kw = o => o ? ['trample', 'haste', 'annihilator'].filter(k => g.hasKw(o, k)) : [], mine = g.bf.find(o => o.def.name === 'Llanowar Elves');
+  check('the Elves ours, 10/10, with trample, haste and annihilator; Hill Giant with none', !!mine && g.chars(mine).power === 10 && kw(mine).length === 3 && kw(hg).length === 0, [!!mine, kw(mine), kw(hg), H.log(/Flayer|gains|control/, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

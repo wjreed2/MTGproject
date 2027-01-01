@@ -2023,6 +2023,11 @@ function pointsBack(e, ctx) {
   // A wordless put_counter does point back when its sentence is "put a <kind> counter on it" (Crimestopper Sprite: "tap target
   // creature. If evidence was collected, put a stun counter on it": the stun counter went on the Sprite)
   if (!t && n === 1 && e.op === 'put_counter') return /(?:^|[.,]\s*)put an? [a-z0-9+\/-]+ counter on it\b/i.test(at);
+  // (twin-a3, a2138 game 22: Flayer of Loyalties, "gain control of target creature … it has base power and toughness 10/10 and gains trample,
+  // annihilator 2, and haste": the data's "annihilator 2" and "and haste." aimed at creatures of our own) a keyword grant whose words are
+  // only its keyword (a piece of the list the clause before began), in an ability of one target, points back too
+  if (t && n === 1 && e.op === 'grant_keyword' && e.keyword) { const w = t.toLowerCase().replace(/^and\s+/, '').replace(/[.,]$/, '').trim(), k = String(e.keyword).toLowerCase();
+    if (w === k || w === k + ' ' + String(e.keyword_param == null ? '' : e.keyword_param).toLowerCase()) return true; }
   return t ? PRIOR_WORDS.test(t) : n === 1 && /^(?:grant_keyword|grant_ability|pump)$/.test(String(e.op || ''));
 }
 function isAnaphor(e) { const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');   /* a mode's name first (Jin Sakai's "Standoff — It …") */
@@ -2540,6 +2545,12 @@ function ownTargets(g, e, ctx, opts) {
   // is "put a <kind> counter on it" (Crimestopper Sprite: the stun counter went on the Sprite): that step's target (pointsBack)
   if (f && !bare && e.op === 'put_counter' && !String(e.text || '').trim() && !(e.target && e.target.n_targets) && !ctx.announcing && pointsBack(e, ctx)) {
     const pa = priorAim(e, Object.assign({}, ctx, { aimed: null })); if (pa) return pa.filter(o => o.zone === 'battlefield'); }   // (the announced pick: ctx.aimed held the Sprite itself here)
+  // (twin-a3, a2138 game 22: Flayer of Loyalties, "gain control of target creature until end of turn. Untap that creature. Until end of turn,
+  // it has base power and toughness 10/10 and gains trample, annihilator 2, and haste": the data gave the grants a bare "creature" object
+  // of our own and no target, and our Hill Giant took trample, annihilator and haste): a step whose object is only a card type and whose
+  // words point back (pointsBack) is the earlier step's target (a keyword grant: a pump's "that creature" is read its own way below)
+  if (f && !bare && e.op === 'grant_keyword' && !(e.target && e.target.n_targets) && !f.all && !f.text && !f.zone && !f.or_self && !f.sub && Array.isArray(f.types) && f.types.length && Object.keys(f).every(k => k === 'types' || k === 'controller') && pointsBack(e, ctx)) {
+    const pa = priorAim(e, ctx); if (pa && pa.length) return pa.filter(o => o.zone === 'battlefield'); }
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
     // (c5c34c Razorfield Ripper: "whenever this creature or equipped creature attacks, … it gets": the data's or_self object, the event's
