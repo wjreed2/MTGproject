@@ -7651,6 +7651,14 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
+      // (a1212 game 6: two Seasoned Dungeoneer attack triggers, "target attacking Cleric, Rogue, Warrior, or Wizard gains protection
+      // from creatures until end of turn. It explores.", both at Terra, Herald of Hope: the first's protection made the second fizzle, no
+      // explore): a creature another ability of ours on the stack already gives this keyword is passed over while there is another
+      if (purpose === 'grant_keyword' && op && !g.isHuman && g.table && Array.isArray(cands) && cands.length > 1) {
+        const kw = String(op).toLowerCase();
+        const has = o => (g.table.stack || []).some(it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.picked && (it.effs || []).some(e => e && e.op === 'grant_keyword' && String(e.keyword || '').toLowerCase() === kw)
+          && [...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o)));
+        if (cands.some(has)) { const rest = cands.filter(o => !has(o)); if (rest.length) cands = rest; } }
       // (twin-a1 a1019 game 6: The Fire Crystal's "create a token that's a copy of target creature you control" took Themberchaud, "he
       // deals X damage to … each player, where X is the number of Mountains you control", at 11 life with 6 Mountains beside Panharmonicon:
       // 12 to us, out): a copy of ours whose own enters trigger's damage to each player, as many times as it triggers, takes all our life
