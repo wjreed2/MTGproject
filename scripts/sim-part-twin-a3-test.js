@@ -2013,5 +2013,16 @@ row('Necrotic Wound', () => {
   }
 });
 
+console.log('Lands given "Sacrifice this land: Add {B}." are a ritual: cast only for what the lands alone cannot pay (a934 game 17: Rain of Filth cast on turn 1 off the one Swamp, nothing bought)');
+row('Rain of Filth', () => {
+  for (const n of [1, 2]) {
+    const H = table(['Rain of Filth', 'Necropotence', 'Shivan Dragon x3', 'Swamp x8']); const g = H.G('me');
+    for (let i = 0; i < n; i++) H.put('me:Swamp'); const w = H.put('me:Rain of Filth', 'hand'); H.put('me:Necropotence', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (n === 1) check('one Swamp: nothing it buys, not cast', p < 0, p);
+    else check('two Swamps: buys Necropotence, cast', p > 0, p);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
