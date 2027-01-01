@@ -2568,5 +2568,17 @@ row('Ghalta, Stampede Tyrant', () => {
   check('all three Behemoths put in', H.bf('me').filter(x => /^Regal Behemoth/.test(x)).length === 3, [H.bf('me'), H.log(/put/, 6)]);
 });
 
+console.log('A creature that has another\'s "choose a card name … create a copy of the card with the chosen name" copies from that card\'s names (a418 game 27: Marvin, Murderous Mimic with Garth One-Eye\'s ability: "no card data for Disenchant")');
+row('Marvin, Murderous Mimic', () => {
+  const H = table(['Marvin, Murderous Mimic', 'Garth One-Eye', 'Swamp x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const M = H.put('me:Marvin, Murderous Mimic'); M.sick = false; H.put('me:Garth One-Eye'); puts(H, 'me', 'Swamp', 2); const hg = H.put('op:Hill Giant');
+  const rec = g.grantedAbilities(M).find(r => r.from === 'Garth One-Eye'), info = rec && g.activatable(M, rec);
+  check('Marvin has Garth\'s ability, activatable', !!info, [!!rec, info]);
+  if (info) { g.activate(M, rec, info); H.settle(); }
+  check('a name chosen, its copy cast: Terror destroys Hill Giant', hg.zone === 'graveyard' && M.namesChosen && M.namesChosen.s.has('Terror'), [hg.zone, H.log(/Marvin|Terror|copy|name/, 8)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

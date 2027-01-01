@@ -31,6 +31,9 @@ const notCond = (c, of) => c._not || Object.defineProperty(c, '_not', { value: {
 // T326 (Living Conundrum): does this condition head the static's one sentence ("As long as …, <everything else>.")?
 const headsSentence = (at, ct) => { const t = String(at || '').trim(), c = String(ct || '').trim().replace(/[.,]$/, ''); if (!c || !t.toLowerCase().startsWith(c.toLowerCase() + ',')) return false; return !/[.!?]\s+\S/.test(t.replace(/"[^"]*"/g, '').replace(/\([^)]*\)/g, '')); };
 const RM = require('./read/add_mana');
+// twin-a3 (Marvin, Murderous Mimic): an inherited activated ability keeps the def of the card it is from (not enumerable): what its
+// words point into, such as Garth One-Eye's named cards (effects.js namedDef)
+const withFromDef = (r, d) => Object.defineProperty(r, 'fromDef', { value: d, enumerable: false, configurable: true, writable: true });
 const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
 //
@@ -1375,8 +1378,8 @@ class Game {
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
     if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (!(rec.ts && this.lostSince(obj, rec.ts)) && !(rec.while && !rec.while()) && (rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0)))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
-    if (inh && !inh.holders) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }, inh.once ? { idx: 'inh:' + c.def.name + ':' + rec.idx, inhOnce: true } : {}));   // (T326 Mairsil: each inherited ability once each turn, its own idx)
-    for (const s of this.inheritSources(obj)) for (const c of this.inheritFrom(s)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));   // T18 (Agatha's Soul Cauldron)
+    if (inh && !inh.holders) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(withFromDef(Object.assign({}, rec, { granted: true, from: c.def.name }, inh.once ? { idx: 'inh:' + c.def.name + ':' + rec.idx, inhOnce: true } : {}), c.def));   // (T326 Mairsil: each inherited ability once each turn, its own idx)
+    for (const s of this.inheritSources(obj)) for (const c of this.inheritFrom(s)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(withFromDef(Object.assign({}, rec, { granted: true, from: c.def.name }), c.def));   // T18 (Agatha's Soul Cauldron)
     return out;
   }
   /** T18: the permanents of ours whose "creatures you control with +1/+1 counters on them have all activated abilities of …"
@@ -12793,6 +12796,7 @@ class Game {
     try {
     this._ability(obj, obj.def.name, rd.costEcho ? a.effects.filter(e => !rd.costEcho.includes(e)) : a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, actUnits: ((info.plan && info.plan.spentUnits) || []).map(x => String(x.u || '')), removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
+      abilityFromDef: (rec.granted && rec.fromDef) || undefined,   // (twin-a3, Marvin with Garth One-Eye's ability: the def of that card, its named cards; effects.js namedDef)
       abilityFrom: (rec.granted && rec.from) || undefined,   // (an inherited ability, Necrotic Ooze: the card it comes from, whose name its words use; read/gain_control.js of)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costToGy: costToGy || undefined, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
