@@ -8185,7 +8185,16 @@ function makePilot(options) {
         // "he deals X damage to … each player, where X is the number of Mountains you control", at 7 life with 7 Mountains: out): a blink
         // whose return's own enters trigger takes all our life (the cast gate's reading) is not taken
         const killsBack = o => { if (info.op !== 'exile' || !o.def || !o.def.isPermanent || o.zone !== 'battlefield') return false;
-          const q0 = g.quietSkips; g.quietSkips = true; try { return !!lethalSelfLoss(g, o); } catch (_) { return false; } finally { g.quietSkips = q0; } };
+          const q0 = g.quietSkips; g.quietSkips = true; try { if (lethalSelfLoss(g, o)) return true; } catch (_) { return false; } finally { g.quietSkips = q0; }
+          // (a1123 g46, the same Closet on Themberchaud at 7 life with 5 Mountains beside our own Repercussion, "Whenever a creature is dealt
+          // damage, Repercussion deals that much damage to that creature's controller", and our Stuffy Doll: 5 to us, 5 more off the Doll: out):
+          // its damage to each other creature of ours comes back at us under a Repercussion
+          if (!g.table || lossMoot(g) || !reperOn(g.table)) return false;
+          const tx = String(o.def.text || ''), oc = /\bdeals? X damage to each other creature( without flying)?\b/i.exec(tx); if (!oc) return false;
+          let X = 0; const q1 = g.quietSkips; g.quietSkips = true; try { X = eachEtbDmg(g, o.def, o); } catch (_) { X = 0; } finally { g.quietSkips = q1; }
+          if (!(X > 0)) return false;
+          const ours = g.bf.filter(c => c !== o && !c.phasedOut && g.isCreature(c) && !(oc[1] && g.chars(c).keywords.has('flying'))).length;
+          return X + X * ours >= g.you.life; };
         const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);

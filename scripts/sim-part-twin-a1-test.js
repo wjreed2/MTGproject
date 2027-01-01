@@ -3093,6 +3093,19 @@ row("Nashi, Moon Sage's Scion", () => {
   check('Nashi hits at 5 life: the top cards exiled, no life paid for them', g.you.life === 5 && !g.eliminated && H.log(/Nashi/, 20).some(l => /triggers/.test(l)), [g.you.life, H.log(/Nashi|pay|exile/, 8)]);
 });
 
+console.log('A blink does not take a creature whose enters damage to our other creatures comes back at us under our Repercussion (a1123 g46: Conjurer\'s Closet blinked Themberchaud at 7 life with 5 Mountains beside Repercussion and Stuffy Doll: out)');
+row('Repercussion', () => {
+  for (const rep of [true, false]) {
+    const { g, log } = turn(['Themberchaud', "Conjurer's Closet", 'Repercussion', 'Grizzly Bears', 'Craw Wurm x30'], ['Plains x8'], (H, g) => {
+      H.put('me:Themberchaud'); H.put("me:Conjurer's Closet"); if (rep) H.put('me:Repercussion'); H.put('me:Grizzly Bears'); puts(H, 'me', 'Mountain', 5); g.you.life = rep ? 7 : 20;
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const blinked = log.some(l => /exile Themberchaud/.test(l));
+    if (rep) check('Repercussion out, 7 life: Themberchaud not blinked, still in the game', !blinked && !g.eliminated, log.filter(x => /Themberchaud|damage|out/.test(x)).slice(-6));
+    else check('no Repercussion, 20 life: Themberchaud blinked', blinked && !g.eliminated, log.filter(x => /Themberchaud|Closet|damage|out/.test(x)).slice(-8));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
