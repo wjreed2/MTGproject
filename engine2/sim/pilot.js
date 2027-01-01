@@ -3843,8 +3843,12 @@ function makePilot(options) {
   // would the payment for this cast tap a Treasure (as Game#planPay makes it)? (a306 seed-99306 g66, Ragavan dashed off a Treasure at
   // 3 life beside three Smaug, Wicked Worm: altCostNow, the alternative cost castOptions judges, set while castGate asks)
   let altCostNow = null;
+  // (twin-a1 a1011 game 6: Bloodsoaked Insight, {5}{B/R}{B/R} cut to 2 by its own reduction, cast at 2 life off Treasures beside Smaug,
+  // Wicked Worm and Mastermind Plum: the printed cost could not be planned, read as no Treasure, and the two losses killed Prosper): a card
+  // cast from the hand is planned at the cost Game#spellCost gives it, its reductions in
+  const costNow = (g, obj) => { if (altCostNow) return altCostNow; if (obj && obj.zone === 'hand' && g.spellCost) { try { const c = g.spellCost(obj, 'hand'); if (c) return c; } catch (_) { /* the printed cost */ } } return obj.def.cost; };
   const treasurePaid = (g, obj) => {
-    try { const d = obj.def, cost = altCostNow || d.cost; if (!cost || !g.planPay) return false; const q = g.planPay(cost, obj); if (!q || !q.tap) return false;
+    try { const d = obj.def, cost = costNow(g, obj); if (!cost || !g.planPay) return false; const q = g.planPay(cost, obj); if (!q || !q.tap) return false;
       return q.tap.some(id => { const o = g.bf.find(x => x.id === id); return !!(o && o.def && (o.def.subLc || []).includes('treasure')); }); } catch (_) { return false; }
   };
   // mix147 game 30 (The Ur-Sphinx's free casts at 6 life into an opponent's Tokka & Rahzar, "Whenever a player casts a spell, if the amount
@@ -3943,7 +3947,7 @@ function makePilot(options) {
             if (!t.condition) fires = ownCastFits(g, r, o, obj);
             else if (spent) { const kindOk = !/creature/i.test(spent[1]) || !!obj.def.isCreature;
               const cmd = g.commander && g.commander.def, shares = !/\bshares a creature type with your commander\b/i.test(spent[2]) || (!!cmd && (obj.def.subLc || []).some(x => (cmd.subLc || []).includes(x)));
-              let taps = false; try { const cost = altCostNow || obj.def.cost, q = cost && g.planPay ? g.planPay(cost, obj) : null; taps = !!(q && q.tap && q.tap.includes(o.id)); } catch (_) { taps = false; }
+              let taps = false; try { const cost = costNow(g, obj), q = cost && g.planPay ? g.planPay(cost, obj) : null; taps = !!(q && q.tap && q.tap.includes(o.id)); } catch (_) { taps = false; }
               fires = kindOk && shares && taps; }
             if (fires) { let sc = 0; try { sc = searchToll(g, true); } catch (_) { sc = 0; } n += sc; } }
           if (h === g ? t.controller_scope !== 'any' : (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;

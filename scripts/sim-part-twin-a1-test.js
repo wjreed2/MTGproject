@@ -2779,6 +2779,20 @@ row('Reanimate', () => {
   check('at 8 life: Reanimate and its copy bring back no more than 7 mana value in all, we live', !g.you.lost && !g.eliminated && g.you.life > 0 && log.some(x => /return Craw Wurm|return Hill Giant/.test(x)), [g.you.life, log.filter(x => /cast|return|targeting|copy|life/.test(x))]);
 });
 
+console.log('A cast whose cost its own reduction cuts is judged at that cost for our "if mana from a Treasure was spent to cast it, … lose 1 life" triggers (a1011 game 6: Prosper, at 2 life with only Treasures, cast Bloodsoaked Insight, {5}{B/R}{B/R} cut to 2, beside Smaug, Wicked Worm and Mastermind Plum: out)');
+row('Mastermind Plum', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Frogmite', 'Mastermind Plum', 'Smaug, Wicked Worm', 'Craw Wurm x40'], null, (H, g) => {
+      H.put('me:Mastermind Plum'); H.put('me:Smaug, Wicked Worm'); for (const t of g.bf.filter(o => (o.def.subLc || []).includes('treasure'))) g.move(t, 'exile');
+      H.put('me:Frogmite', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      const TD = require(path.join(__dirname, '../engine2/sim/cards')).tokenDef; for (let i = 0; i < 3; i++) g.createToken(TD({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+    });
+    const cast = log.some(l => /cast Frogmite/.test(l));
+    if (life === 2) check('at 2 life: Frogmite (affinity leaves {1}, a Treasure pays it, 2 losses) held', !cast && !g.you.lost, log.slice(0, 8));
+    else check('at 3 life: Frogmite cast, still in', cast && !g.you.lost, log.slice(0, 8));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
