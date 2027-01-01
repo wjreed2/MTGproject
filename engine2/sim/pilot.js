@@ -11482,8 +11482,13 @@ function makePilot(options) {
       // hand", "Exile all attacking creatures target player controls", "For each attacking creature, its owner puts it …") or prevents
       // all the combat damage that would be dealt to us is a fog too
       const MASS = /^(?:prevent all combat damage that would be dealt to you this turn|(?:return|exile|destroy) all attacking creatures\b|for each attacking creature, its owner puts it\b)/i;
-      for (const o of g.you.hand) if (!o.def.isPermanent && (FOG.test(o.def.text || '') || MASS.test(String(o.def.text || '').trim()))) { const info = handCast(g, o); if (info) return { obj: o, info }; }
-      for (const o of g.bf) for (const rec of o.def.activated) if (FOG.test(rec.a.text || '')) { const info = g.activatable(o, rec); if (info) return { obj: o, rec, info }; }
+      // (a1099 g40: Fog cast beside an opponent's Sunspine Lynx, "Damage can't be prevented.": 24 through, out) a prevention is no fog
+      // when every attacker's combat damage can't be prevented
+      const atts = [...fs.assign].map(x => x[0]).filter(x => x && x.zone === 'battlefield');
+      const unprev = atts.length > 0 && atts.every(x => { try { return !!g.table.unpreventable(x.home || fs.ag, true, x); } catch (_) { return false; } });
+      const PREV = /^prevent\b/i, prevOnly = t => unprev && (FOG.test(t) || PREV.test(t.trim()));
+      for (const o of g.you.hand) if (!o.def.isPermanent && (FOG.test(o.def.text || '') || MASS.test(String(o.def.text || '').trim())) && !prevOnly(String(o.def.text || ''))) { const info = handCast(g, o); if (info) return { obj: o, info }; }
+      for (const o of g.bf) for (const rec of o.def.activated) if (FOG.test(rec.a.text || '') && !unprev) { const info = g.activatable(o, rec); if (info) return { obj: o, rec, info }; }
       return null;
     },
     /** Illusionist's Gambit: the same danger as a fog, and the attackers go at someone else in an extra combat. */

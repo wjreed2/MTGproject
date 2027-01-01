@@ -3032,6 +3032,21 @@ row('Jinxed Idol', () => {
   }
 });
 
+console.log('A prevention fog is not cast when every attacker\'s damage can\'t be prevented (a1099 g40: Fog cast beside an opponent\'s Sunspine Lynx, "Damage can\'t be prevented.": all of it through)');
+row('Sunspine Lynx', () => {
+  for (const lynx of [true, false]) {
+    const H = table(['Fog', 'Forest x20'], ['Craw Wurm x2', 'Sunspine Lynx', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Forest', 1); H.put('me:Fog', 'hand'); g.you.life = 10;
+    const w1 = H.put('op:Craw Wurm'), w2 = H.put('op:Craw Wurm'); w1.sick = w2.sick = false; if (lynx) H.put('op:Sunspine Lynx');
+    const n0 = H.log(/./, 99999).length;
+    H.turn('op', { attack: [['op:Craw Wurm', 'me'], ['op:Craw Wurm', 'me']] });
+    const cast = H.log(/./, 99999).slice(n0).some(l => /cast Fog/.test(l));
+    if (lynx) check('Sunspine Lynx on their side: Fog kept', !cast, H.log(/Fog|attack|life/, 8));
+    else check('no Lynx: Fog cast at 12 coming at 10 life', cast, H.log(/Fog|attack|life/, 8));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
