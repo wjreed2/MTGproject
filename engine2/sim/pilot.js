@@ -3444,7 +3444,9 @@ function makePilot(options) {
         for (const o of h.bf) { if (o.zone !== 'battlefield' || o.phasedOut) continue;
           if ((f.controller === 'you' && h !== g) || (f.controller === 'opp' && h === g)) continue;
           if (h !== g && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud'))) continue;
-          let ok = false; try { ok = F.matches(g, Object.assign({}, f, { controller: null }), o, src); } catch (_) { ok = false; }
+          // (a look ahead: a filter it can't read is the spell's own gap when it resolves, not one to record here: Theater of Horrors'
+          // "target opponent or planeswalker", the push card lock 31 Dec)
+          let ok = false; const q0 = g.quietSkips; g.quietSkips = true; try { ok = F.matches(g, Object.assign({}, f, { controller: null }), o, src); } catch (_) { ok = false; } finally { g.quietSkips = q0; }
           if (ok) fits.push(o); } }
       if (fits.length && fits.every(o => wardBarred(g, o, spent))) return true;
     }
@@ -5410,7 +5412,13 @@ function makePilot(options) {
         const drawLocked = () => { try { return !!(g.table && (g.table.locked(g, 'no_draw') || (g.table.locked(g, 'one_draw') && (g.you.drawnThisTurn || 0) >= 1))); } catch (_) { return false; } };
         const cardSac = selfSac && !obj.isToken && !g.isCreature(obj) && !(obj.def.manaAbilities || []).length && effs.length > 0 && !effs.some(e => e && e.op === 'add_mana')
           && effs.every(e => e && (landToHand(e) || (CARD_OPS.has(e.op) && (e.op !== 'draw' || !e.target || e.target.who === 'you'))))
-          && (effs.some(landToHand) ? !g.you.hand.some(h => h.def && h.def.isLand) && ((g.phase === 'main1' && g.you.landsPlayed < g.landPlays()) || g.phase === 'main2') : g.phase === 'main2' && effs.some(e => e.op === 'draw') && !drawLocked());
+          && (effs.some(landToHand) ? !g.you.hand.some(h => h.def && h.def.isLand) && ((g.phase === 'main1' && g.you.landsPlayed < g.landPlays()) || g.phase === 'main2') : g.phase === 'main2' && effs.some(e => e.op === 'draw') && !drawLocked())
+          // (x, push card lock 31 Dec: Maze Skullbomb's "{1}, Sacrifice: Draw a card" cashed in every second main, so its "{2}{G},
+          // Sacrifice: Target creature you control gets +3/+3 and gains trample until end of turn. Draw a card." never came up): not
+          // while another sacrifice of the same permanent gets those cards and more, with a target for its aimed steps now
+          && !(obj.def.activated || []).some(r2 => { const a2 = r2 && r2 !== rec && r2.a; if (!a2 || !a2.cost || !a2.cost.sacrifice || !a2.cost.sacrifice.or_self) return false;
+            const e2 = (a2.effects || []).filter(Boolean); if (e2.length <= effs.length || !effs.every(e => e2.some(x => x.op === e.op))) return false;
+            return e2.filter(x => x.target && x.target.object).every(x => g.bf.some(o => o !== obj && !o.phasedOut && (() => { try { return F.matches(g, x.target.object, o, obj) !== false; } catch (_) { return false; } })())); });
         // (s, mix800-882: Buried Ruin 53 games on the battlefield, Inventors' Fair 35, Command Beacon 19, Haven of the Spirit Dragon 13,
         // Mudflat Village 12, Maelstrom of the Spirit Dragon 9, never activated): a land that sacrifices itself for one card into our hand
         // (a target card of ours back from the graveyard, a search of our library, our commander from the command zone) is cashed in

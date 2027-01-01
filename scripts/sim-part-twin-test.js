@@ -3899,5 +3899,42 @@ row('a look at the top of our library with a pick from among them into our hand 
   check('Icon of Ancestry activated; a Lions taken (28 left of 30 after the draw)', did(log, /^\[1\] activate Icon of Ancestry/) && lions === 28, [lions, log.filter(s => /Icon|Lions/.test(s)).slice(0, 5)]);
 });
 
+// x (push card lock 31 Dec: the deck games shifted when a sparring deck's Arbor Elf began untapping a Forest for one more mana, and
+// three cards' lines no longer came up there): each played by name here
+row('Combustible Gearhulk ("target opponent may have you draw three cards. If the player doesn\'t, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards"): let draw, three cards drawn; refused, three milled and their total mana value dealt', () => {
+  for (const lets of [true, false]) {
+    const H = table(['Combustible Gearhulk', 'Craw Wurm x6', 'Mountain x10'], ['Plains x12']); const g = H.G('me'), op = H.G('op');
+    H.G('op2').eliminated = true; puts(H, 'me', 'Mountain', 6); op.pilot.letOppDraw = () => lets;
+    const L = g.you.library; for (const w of L.filter(o => o.def.name === 'Craw Wurm')) { L.splice(L.indexOf(w), 1); L.unshift(w); }
+    const hand0 = g.you.hand.length, gy0 = g.you.graveyard.length, life0 = op.you.life;
+    H.cast('me:Combustible Gearhulk', { aim: op });
+    const drawn = g.you.hand.length - hand0, milled = g.you.graveyard.length - gy0, dealt = life0 - op.you.life;
+    check(lets ? 'let: three drawn, no damage' : 'refused: three Craw Wurms milled, 18 damage', lets ? drawn === 3 && dealt === 0 : milled === 3 && dealt === 18 && drawn === 0, [drawn, milled, dealt, H.log(/Gearhulk|draw|mill|damage|lets/, 6)]);
+  }
+});
+row('Rift Elemental ("{1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn"): with a suspended Sol Talisman (3 time counters) it gets +2/+0 and the Talisman has 2 left; with no time counter anywhere it cannot be activated', () => {
+  for (const susp of [true, false]) {
+    const H = table(['Rift Elemental', 'Sol Talisman', 'Mountain x10'], ['Plains x8']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', 2); const r = H.put('me:Rift Elemental'); r.enteredTurn = -5;
+    let st = null; if (susp) { st = H.put('me:Sol Talisman', 'exile'); st.counters = Object.assign({}, st.counters, { time: 3 }); }
+    const p0 = g.combatPower(r); g.phase = 'main1';
+    const ok = H.activate('me:Rift Elemental', 0, { pool: ['R', 'C'] });
+    const p1 = g.combatPower(r);
+    check(susp ? 'activated: power ' + p0 + ' -> ' + (p0 + 2) + ', 2 time counters left' : 'no time counter: not activatable', susp ? ok === true && p1 === p0 + 2 && st.counters.time === 2 && g.suspendedNow(st) : ok == null && p1 === p0, [ok, p0, p1, st && st.counters, H.log(/Rift|time counter/, 4)]);
+  }
+});
+row('Summon: Fenrir chapter III ("Draw a card if you control the creature with the greatest power or tied for the greatest power"): our Craw Wurm against their Hill Giant, a card; their Craw Wurm against our Grizzly Bears, none', () => {
+  for (const mine of [true, false]) {
+    const H = table(['Summon: Fenrir', 'Craw Wurm', 'Grizzly Bears', 'Forest x20'], ['Hill Giant', 'Craw Wurm', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 4); H.put(mine ? 'me:Craw Wurm' : 'me:Grizzly Bears'); H.put(mine ? 'op:Hill Giant' : 'op:Craw Wurm');
+    const f = H.put('me:Summon: Fenrir'); f.counters = Object.assign({}, f.counters, { lore: 2 });
+    const lib0 = g.you.library.length;
+    H.turn('me', {});
+    const drawn = lib0 - g.you.library.length;   // (the draw step's card, and chapter III's)
+    check((mine ? 'greatest power ours: ' : 'greatest power theirs: ') + (mine ? 2 : 1) + ' cards drawn this turn, the Saga gone', drawn === (mine ? 2 : 1) && f.zone !== 'battlefield' && did(H.log(/./, 200), /Summon: Fenrir — chapter III/), [drawn, f.zone, H.log(/Fenrir|draw/, 6)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

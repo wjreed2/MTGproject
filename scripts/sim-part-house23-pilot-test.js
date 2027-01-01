@@ -5583,6 +5583,23 @@ row('a fixed life cost is paid from the life over 20, once a turn, or from any l
     check(`${card} at ${life} life, an opponent at ${opLife}: activated ${n ? 'once' : 'not'}${card === 'Aetherflux Reservoir' && n ? ', that opponent out' : ''}`, (card === 'Greed' ? k === n : (k >= 1) === !!n) && (card !== 'Aetherflux Reservoir' || !n || r.H.G('op').you.life <= 0) && r.g.you.life > 0, [k, r.g.you.life, r.H.G('op').you.life]);
   }
 });
+// x (push card lock 31 Dec, weak-samwise-food: Maze Skullbomb's "{1}, Sacrifice this artifact: Draw a card" cashed in every second
+// main, so its "{2}{G}, Sacrifice this artifact: Target creature you control gets +3/+3 and gains trample until end of turn. Draw a
+// card. Activate only as a sorcery" never came up): a draw-only cash-in waits while another sacrifice of the permanent draws as well
+// and does more, with a target for it
+row('Maze Skullbomb is not cashed in for its draw alone while we control a creature its "+3/+3 and trample … Draw a card" mode can aim at; with no creature it is; that mode on a Grizzly Bears makes a 5/5 trampler and draws a card', () => {
+  for (const bears of [true, false]) {
+    const { log, g } = turn(['Maze Skullbomb', 'Grizzly Bears', 'Forest x10', 'Ornithopter x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); const m = H.put('me:Maze Skullbomb'); m.enteredTurn = -5; if (bears) { const b = H.put('me:Grizzly Bears'); b.enteredTurn = -5; } });
+    const drawOnly = did(log, /^\[1\] activate Maze Skullbomb: \{1\}, Sacrifice/);
+    check(bears ? 'a Grizzly Bears: not cashed for the draw alone' : 'no creature: cashed in for the draw', bears ? !drawOnly : drawOnly, log.filter(s => /Skullbomb|attack/.test(s)).slice(0, 5));
+  }
+  const H = mk({ me: ['Maze Skullbomb', 'Grizzly Bears', 'Forest x10', 'Ornithopter x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 3, 'Forest'); const m = H.put('me:Maze Skullbomb'); const b = H.put('me:Grizzly Bears'); g.phase = 'main1'; const hand0 = g.you.hand.length;
+  const ok = H.activate('me:Maze Skullbomb', 1, { aim: b, pool: ['G', 'C', 'C'] });
+  let pw = 0, tr = false; try { pw = g.combatPower(b); tr = g.chars(b).keywords.has('trample'); } catch (_) { /* */ }
+  check('"{2}{G}, Sacrifice this artifact": Grizzly Bears 5/5 with trample, a card drawn, the Skullbomb gone', ok === true && pw === 5 && tr && g.you.hand.length === hand0 + 1 && m.zone === 'graveyard', [ok, pw, tr, g.you.hand.length - hand0, m.zone, H.log(/Skullbomb|Bears|draw/, 5)]);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
