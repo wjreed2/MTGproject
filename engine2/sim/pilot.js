@@ -11037,6 +11037,7 @@ function makePilot(options) {
         { const rg = P.regenDoomed(g, top); if (rg) return rg; }
         { const bs = P.bounceDoomed(g, top); if (bs) return bs; }
         { const sh = P.shieldDoomed(g, top); if (sh) return sh; }
+        { const ss = P.selfSaveSac(g, top); if (ss) return ss; }
         { const sd = P.sacDoomed(g, top); if (sd) return sd; }
         return null;
       }
@@ -11251,6 +11252,32 @@ function makePilot(options) {
     // Good 13, Vampiric Rites 11, never activated; removal and sweepers took the creatures they could have eaten): with an opponent's
     // spell or ability on the stack that destroys, exiles or kills with damage or -N/-N a creature of ours, that creature is
     // sacrificed first to an outlet of ours whose effect is worth something (no mana outlet: its mana would float away)
+    // (q, est-all: Ghost Council of Orzhova's "{1}, Sacrifice a creature: Exile Ghost Council of Orzhova. Return it to the battlefield …
+    // at the beginning of the next end step" paid with itself against a Murder, a Grizzly Bears beside it; Yahenni's "Sacrifice another
+    // creature: Yahenni gains indestructible until end of turn" never used) with an opponent's spell or ability on the stack aimed at a
+    // creature of ours that destroys, exiles or kills it with damage, an ability of that creature's own that saves it (it gains
+    // indestructible, against destroy and damage; it exiles itself and returns, against any), paid with a sacrifice of the creature
+    // other than it we would give up first (chooseSacrifice), a token or one of mana value no more than its
+    selfSaveSac(g, top) {
+      if (!g.table || !top || top.g === g || !top.ctx || !top.ctx.picked) return null;
+      const tg = top.g, qty = e => { if (!e.n) return null; try { const v = F.quantity(tg, e.n, top.ctx, null); return Number.isFinite(+v) && v != null ? +v : null; } catch (_) { return null; } };
+      const selfObj = e => e && e.target && e.target.object && e.target.object.or_self && !e.target.object.all;
+      for (const [e, xs] of top.ctx.picked) { if (!e || e.condition || e.cond || !(top.effs || []).includes(e) || !/^(?:destroy|exile|damage)$/.test(e.op)) continue;
+        for (const x of [].concat(xs || [])) { if (!x || x.kind || x.zone !== 'battlefield' || x.phasedOut || (x.home || g) !== g || !g.isCreature(x) || g.hasKw(x, 'indestructible')) continue;
+          if (e.op === 'damage') { const n = qty(e); if (n == null || n < g.chars(x).toughness - (x.damage || 0)) continue; }
+          for (const rec of x.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), sc = c.sacrifice;
+            if (!sc || sc.or_self || +sc.n > 1 || !(sc.types || []).includes('creature') || Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'sacrifice')) continue;
+            const indy = es.length === 1 && es[0].op === 'grant_keyword' && /^indestructible$/i.test(String(es[0].keyword || '')) && selfObj(es[0]) && !es[0].condition;
+            const blink = es.length === 2 && es[0].op === 'exile' && selfObj(es[0]) && es[1].op === 'reanimate' && es[1].zone_from === 'exile' && selfObj(es[1]) && !es[0].condition && !es[1].condition;
+            if (!(blink || (indy && e.op !== 'exile'))) continue;
+            const cs = g.bf.filter(o => o !== x && (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !o.isCommander && quietly([g], () => F.matches(g, Object.assign({}, sc, { other: null, n: null }), o, x), false));
+            const f0 = cs.length ? (quietly([g], () => api.chooseSacrifice(g, cs, 1, x), []) || [])[0] : null;
+            if (!f0 || !cs.includes(f0) || (!f0.isToken && (f0.def.mv || 0) > (x.def.mv || 0))) continue;
+            let info = null; try { info = g.activatable(x, rec); } catch (_) { info = null; }
+            if (!info || !Array.isArray(info.sac) || !info.sac.includes(f0)) continue;
+            info.sac = [f0]; return { obj: x, rec, info }; } } }
+      return null;
+    },
     sacDoomed(g, top) {
       if (!g.table || !top || top.g === g || !g.sacOutlets) return null;
       let outs; try { outs = g.sacOutlets().filter(o => !o.mana && !o.many); } catch (_) { outs = []; }

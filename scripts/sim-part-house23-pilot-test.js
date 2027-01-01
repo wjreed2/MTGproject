@@ -6411,6 +6411,21 @@ row("an ability whose activation needs an attacking creature is weighed on our a
     check(`Glint-Horn attacking, hand ${hand.join('+')}: ${want ? 'a Plains rummaged' : 'held'}`, want ? act && did(log, /discard Plains/) : !act, log.filter(s => /activate|discard/.test(s)).slice(0, 3));
   }
 });
+// q-9 (est-all: Ghost Council of Orzhova paid its own blink with itself against a Murder; Yahenni's "Sacrifice another creature: Yahenni
+// gains indestructible" never used)
+row("a creature's own sacrifice ability that saves it (indestructible, or exile and return) answers removal aimed at it, paid with our least other creature: Yahenni and Ghost Council give up a Savannah Lions to a Murder, Yahenni alone dies (q-9)", () => {
+  for (const [src, fodder, want] of [['Yahenni, Undying Partisan', true, true], ['Ghost Council of Orzhova', true, true], ['Yahenni, Undying Partisan', false, false]]) {
+    const H = mk({ me: ['Hill Giant', src, 'Savannah Lions', 'Plains x10'], op: ['Murder', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(x => s.move(x, 'library')); s.you.command.slice().forEach(x => s.move(x, 'exile')); }
+    lands(H, 3, 'Plains'); const x = H.put('me:' + src); x.enteredTurn = -5; const l = fodder ? H.put('me:Savannah Lions') : null; if (l) l.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.settle(); o.phase = 'main1'; o.move(o.you.library.find(c => nm(c) === 'Murder'), 'hand');
+    const n0 = H.log(/./, 99999).length;
+    H.cast('op:Murder', { pool: ['B', 'B', 'C'], aim: x }); H.settle();
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, new RegExp('^\\[1\\] activate ' + src.split(',')[0]));
+    check(`${src}${fodder ? ' + Savannah Lions' : ' alone'} vs Murder: ${want ? 'saved, the Lions given up' : 'dies'}`, want ? act && x.zone !== 'graveyard' && l.zone === 'graveyard' : !act && x.zone === 'graveyard', log.filter(s => /activate|sacrifice|Murder|destroy/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
