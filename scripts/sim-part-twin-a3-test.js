@@ -2316,5 +2316,17 @@ row('Lord Skitter, Sewer King', () => {
   check('no trigger fizzles', !log.some(s => /fizzles/.test(s)), log);
 });
 
+console.log('Earthbend\'s "target land you control" is never a land with shroud (a1106 game 36: Toph, Earthbending Master\'s attack trigger aimed at a Forest wearing Lightning Greaves, and fizzled)');
+row('Toph, Earthbending Master', () => {
+  const H = table(['Toph, Earthbending Master', 'Forest x12']); const g = H.G('me');
+  const t = H.put('me:Toph, Earthbending Master'); t.sick = false; const f = H.put('me:Forest'); f.mods = [{ kw: 'shroud', until: 'eot' }]; g.dirty();   // (as Lightning Greaves on the land creature gave it)
+  const f2 = H.put('me:Forest'); H.settle();
+  check('the one Forest has shroud', g.hasKw(f, 'shroud'), null);
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { attack: [['me:Toph, Earthbending Master', 'op']] });
+  const log = H.log(/./, 99999).slice(n0);
+  check('earthbend aims at the other Forest, no fizzle', !log.some(s => /fizzles/.test(s)) && log.some(s => /earthbend \d+: Forest/.test(s)) && g.isCreature(f2), log.filter(s => /Toph|earthbend|targeting|fizzle/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

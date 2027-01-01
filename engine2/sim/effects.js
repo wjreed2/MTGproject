@@ -17996,7 +17996,10 @@ function rollPlanar(g, n, ctx) {
 function earthbendTarget(g, e, ctx) {
   const rd = e.rdEb;
   return chosen(g, e, ctx, () => {
-    const own = g.bf.filter(o => o.zone === 'battlefield' && o.def.isLand);
+    // (a1106 game 36, Toph, Earthbending Master: the Forest it had made a creature, wearing Lightning Greaves, targeted: the trigger
+    // fizzled): a land with shroud or protection from the source is no legal target (702.18a, 702.16b)
+    const TB = require('./table');
+    const own = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && !g.hasKw(o, 'shroud') && !(ctx.src && TB.protTexts(g, o).length && TB.protectedFrom(g, o, ctx.src)));
     if (!own.length) return [];
     const p = g.pilot.chooseEarthbendLand ? g.pilot.chooseEarthbendLand(g, own, ctx.src, rd.n != null ? rd.n : 'X') : own[0];
     return p ? [p] : [];
