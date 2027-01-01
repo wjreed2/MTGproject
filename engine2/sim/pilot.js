@@ -5680,7 +5680,12 @@ function makePilot(options) {
         // after the turn's main play (second main)
         const discCash = typeof c.discard === 'number' && c.discard >= 1 && c.discard <= 2 && !c.sacrifice && g.phase === 'main2' && g.table && g.table.active === g && cheapDiscard(g, obj, c.discard)
           && (() => { let v = 0; try { v = effects.estimate(g, effs, { src: obj }); } catch (_) { v = 0; } return v >= 1.5 * c.discard; })();
-        if (c.discard && !comboDisc && !randDisc && !discCash && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
+        // (y, w's open item: Ghostly Pilferer's "Discard a card: this creature can't be blocked this turn" and Key to the City never used):
+        // a discard of one or two cards the hand can spare (cheapDiscard) pays for a one-creature evasion grant in main 1 that lets an
+        // attacker past every opponent's blockers (evadeWorth), worth more than the cards (1.5 a card)
+        const discEvade = typeof c.discard === 'number' && c.discard >= 1 && c.discard <= 2 && !c.sacrifice && !c.exile && !randDisc && g.phase === 'main1' && g.table && g.table.active === g && cheapDiscard(g, obj, c.discard)
+          && (() => { const ev = evadeWorth(g, effs, obj, c, a.text); return !!ev && ev.v >= 1.5 * c.discard; })();
+        if (c.discard && !comboDisc && !randDisc && !discCash && !discEvade && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
         // (s, mix800-894: Aetherflux Reservoir's "Pay 50 life: This artifact deals 50 damage to any target" 28 games on the battlefield,
         // left at 115 life beside an opponent at 16; Phyrexian Reclamation 11, Lunar Convocation 8, Mystic Forge 8, Greed 7, Necropotence 7,
         // Erebos 5, never activated): a fixed life cost is paid from the life over 20 (woundLife), once per ability a turn; a payment
@@ -5859,6 +5864,7 @@ function makePilot(options) {
         // and the last opponent at 15 behind one blocker, no attack): making a creature of ours unblockable is worth it when its hit then kills
         if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;
         if (!isAttach && v <= 0) { const ev = evadeWorth(g, effs, obj, c, a.text); if (ev) { v = ev.v; g._evadeWant = { o: ev.a, src: obj, key: g.turnKey }; } }
+        if (!isAttach && v <= 0) { const dw = dmgTrigWorth(g, effs, obj, c); if (dw) { v = dw.v; g._evadeWant = { o: dw.a, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) { const fw = fightWorth(g, effs, obj, c, a.text); if (fw) { v = fw.v; g._fightWant = { o: fw.foe, src: obj, key: g.turnKey }; } }
         if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
         // Tapping an attacker to mill instead: only when it mills far more than it would hit for.
@@ -6244,6 +6250,44 @@ function makePilot(options) {
       try { a.mods = (had || []).concat(kws.map(kw => ({ kw, until: 'eot' }))); g.rng = () => 0.5; g.dirty(); plan = expertAttack(g); } catch (_) { plan = null; }
       finally { a.mods = had; g.rng = rng; g._pulled = pulled; g.attackPlan = ap0; g.walkerPlan = wp0; g.dirty(); }
       if (plan && !plan.includes(a)) return null; }
+    return best;
+  };
+  /**
+   * (y, w's open item: Herd Heirloom's "{T}: Until end of turn, target creature you control with power 4 or greater gains trample and
+   * 'Whenever this creature deals combat damage to a player, draw a card'" never activated, the estimate counts a granted trigger as
+   * nothing): a grant to one creature of ours of a combat-damage trigger (with keywords beside it, no others), in our first main phase,
+   * is worth what the trigger does (effects.estimate of its effects) on the attacker of ours the attack planner sends that it may
+   * target, in full when no opponent can block it, 0.75 with trample, else 0.4. Its mana leaves a held answer's (responseReserve).
+   * { a, v } or null.
+   */
+  const dmgTrigWorth = (g, effs, src, cost) => {
+    const T = g.table; if (!T || T.active !== g || g.phase !== 'main1' || !g.livingOpps || !effs || !effs.length) return null;
+    const e0 = effs[0], f0 = e0 && e0.target && e0.target.object; if (!f0) return null;
+    const self = !!f0.or_self && !e0.target.n_targets && !f0.types && !f0.sub;
+    if (!self && (e0.target.n_targets !== 1 || f0.all || f0.zone || f0.controller === 'opp')) return null;
+    const key = JSON.stringify(f0); let subs = null, tramp = false;
+    for (const e of effs) {
+      if (!e || e.condition || e.cond || !e.target || JSON.stringify(e.target.object) !== key) return null;
+      if (e.op === 'grant_keyword' && !e.keyword_param) { if (String(e.keyword || '').toLowerCase() === 'trample') tramp = true; continue; }
+      if (e.op === 'grant_ability' && e.granted && e.granted.kind === 'triggered' && /^deal_combat_damage(?:_player)?$/.test(String(e.granted.event || '')) && Array.isArray(e.sub) && e.sub.length && !subs) { subs = e.sub; continue; }
+      return null;
+    }
+    if (!subs) return null;
+    const mc = require('./mana').parseCost(String((cost && cost.mana) || '')); if (mc.x) return null;
+    if (g.available() - mc.generic - mc.pips.length < responseReserve(g)) return null;
+    let worth = 0; try { worth = effects.estimate(g, subs, { src }); } catch (_) { worth = 0; } if (!(worth > 0)) return null;
+    const rng = g.rng, pulled = g._pulled, ap0 = g.attackPlan, wp0 = g.walkerPlan; let plan = null;
+    try { g.rng = () => 0.5; plan = expertAttack(g); } catch (_) { plan = null; } finally { g.rng = rng; g._pulled = pulled; g.attackPlan = ap0; g.walkerPlan = wp0; g.dirty(); }
+    if (!plan || !plan.length) return null;
+    const ff = self ? null : Object.assign({}, f0, { controller: null });
+    let best = null;
+    for (const a of plan) {
+      if (!a || a.zone !== 'battlefield' || (a.home || g) !== g || (a === src && cost && cost.tap)) continue;
+      if (self ? a !== src : (f0.other && a === src) || !quietly([g], () => F.matches(g, ff, a, src), false)) continue;
+      const free = g.livingOpps().some(p => !p.dead && !p.game.bf.some(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, a)));
+      const v = worth * (free ? 1 : (tramp || g.hasKw(a, 'trample')) ? 0.75 : 0.4);
+      if (!best || v > best.v) best = { a, v };
+    }
     return best;
   };
   /**
@@ -10825,6 +10869,31 @@ function makePilot(options) {
       }
       if (w.next && ex('spareprot')) { const sp = this.spareGuard(g); if (sp) return sp; }
       if (w.next) { const to = this.topOrder(g); if (to) return to; }
+      if (w.next && !(g.table.stack || []).length) { const ic = this.idleCash(g); if (ic) return ic; }
+      return null;
+    },
+    /**
+     * (y, w's open item: Treasure Vault's "{X}{X}, {T}, Sacrifice this land: Create X Treasure tokens" 6 games on the battlefield, never
+     * activated) At the end step of the player before us, with mana that untaps anyway: an ability of ours with an {X} mana cost whose
+     * every effect is a lasting gain scaled by X (X tokens, X cards drawn), no cost but mana, {T} and the source itself, paid with all the
+     * mana there is, once: X of 1 or more; 2 or more when the source goes; 3 or more, with seven lands, when that source is a land.
+     */
+    idleCash(g) {
+      const key = g.table ? g.table.turnId() : g.turnKey; if (g._idleCash === key) return null;
+      const { parseCost } = require('./mana');
+      const xn = e => !!(e && e.n && e.n.kind === 'x');
+      const gain = e => e && !e.condition && !e.cond && xn(e) && ((e.op === 'create_token' && (!e.target || e.target.who === 'you')) || (e.op === 'draw' && (!e.target || e.target.who === 'you')));
+      for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+        for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean);
+          if (!es.length || !es.every(gain)) continue;
+          if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && k !== 'sacrifice')) continue;
+          if (c.sacrifice && !(c.sacrifice.or_self && !c.sacrifice.other && !(+c.sacrifice.n > 1))) continue;
+          const mc = parseCost(String(c.mana || '')); if (!mc.x) continue;
+          if (es.some(e => e.op === 'draw') && (g.you.library.length <= 20 || g.you.hand.length >= 7)) continue;
+          let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+          const x = +info.x || 0, lo = !c.sacrifice ? 1 : o.def.isLand ? 3 : 2;
+          if (x < lo || (c.sacrifice && o.def.isLand && landsInPlay(g) < 7)) continue;
+          g._idleCash = key; return { obj: o, rec, info }; } }
       return null;
     },
     // (w, mix600-896: Sensei's Divining Top's "{1}: Look at the top three cards of your library, then put them back in any order" 73
