@@ -2092,5 +2092,16 @@ row('Restoration Angel', () => {
   check('both triggers blink a creature, none fizzles', !log.some(s => /fizzles/.test(s)) && log.filter(s => /^\[1\] +exile /.test(s)).length === 2, log);
 });
 
+console.log('"Untap all creatures you control" counts no mana from a summoning-sick mana creature (a968 game 36: Vitalize cast beside two Elf Druids, one made that turn)');
+row('Vitalize', () => {
+  for (const sick of [true, false]) {
+    const H = table(['Vitalize', 'Llanowar Elves x2', 'Craw Wurm x2', 'Forest x8']); const g = H.G('me');
+    puts(H, 'me', 'Forest', 2); H.put('me:Llanowar Elves'); const e2 = H.put('me:Llanowar Elves'); if (sick) e2.sick = true;
+    H.put('me:Craw Wurm', 'hand'); const w = H.put('me:Vitalize', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (sick) check('one Elf sick: break-even, not cast', p < 0, p); else check('two Elves able to tap: nets one, cast', p > 0, p);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
