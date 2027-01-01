@@ -3863,10 +3863,12 @@ function makePilot(options) {
   // (a831 game 75: Golgari Grave-Troll, a 0/0 that "enters with a +1/+1 counter on it for each creature card in your graveyard", cast with
   // none there: it died at once): the +1/+1 counters a creature enters with by its own replacement, when each is a count of things now
   // (not X, not chosen); null when it has another kind of entering counter, or none
-  const ownEnterCounters = (g, obj) => {
+  // (a418 game 10: Primordial Hydra, "enters with X +1/+1 counters", cast off Maralen, Fae Ascendant without paying its mana cost: a
+  // 0/0) xZero: a cast paying no mana cost, where X is 0 (107.3b): an X count is 0
+  const ownEnterCounters = (g, obj, xZero) => {
     const d = obj.def; let n = 0, any = false;
     for (const rec of d.replacements || []) { const a = rec && rec.a; if (!a || !a.replaces || a.replaces.event !== 'etb' || !(a.replaces.scope || {}).or_self) continue;
-      for (const e of a.effects || []) { if (!e || e.op !== 'put_counter' || e.condition) return null; if (e.counter_kind !== '+1/+1' || !e.n || e.n.kind !== 'count') return null;
+      for (const e of a.effects || []) { if (!e || e.op !== 'put_counter' || e.condition) return null; if (xZero && e.counter_kind === '+1/+1' && e.n && e.n.kind === 'x') { any = true; continue; } if (e.counter_kind !== '+1/+1' || !e.n || e.n.kind !== 'count') return null;
         let k = null; try { k = F.quantity(g, e.n, { src: obj }, null); } catch (_) { k = null; } if (k == null || isNaN(+k)) return null; n += +k; any = true; } }
     return any ? n : null;
   };
@@ -3907,7 +3909,8 @@ function makePilot(options) {
   const deadOnArrival = (g, obj) => {
     const d = obj.def;
     let plus = 0;
-    if (d.isCreature && d.baseToughness === 0 && /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) { const k = ownEnterCounters(g, obj); if (k == null) return false; plus = k; }
+    const xZero = freeCastNow || (obj.zone === 'exile' && !!(obj.playFree || obj.playLife));   // (no mana cost paid: X is 0)
+    if (d.isCreature && d.baseToughness === 0 && /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) { const k = ownEnterCounters(g, obj, xZero); if (k == null) return false; plus = k; }
     else if (!d.isCreature || !(d.baseToughness > 0) || /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) return false;
     let dead = false; try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); dead = !!c && c.toughness + plus <= 0; } catch (_) { return false; }
     // mix401 g16 (Solemn Simulacrum held with 18 mana under Night of Souls' Betrayal and Ascendant Evincar, 0/0): a creature whose own

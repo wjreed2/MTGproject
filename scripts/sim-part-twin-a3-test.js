@@ -2580,5 +2580,21 @@ row('Marvin, Murderous Mimic', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('A 0/0 that "enters with X +1/+1 counters" is not cast without paying its mana cost (X is 0) (a418 game 10: Primordial Hydra cast free off Maralen, Fae Ascendant, died at once)');
+row('Primordial Hydra', () => {
+  { const H = table(['Primordial Hydra', 'Grizzly Bears', 'Forest x20']); const g = H.G('me');
+    const P = makePilot(), hy = H.put('me:Primordial Hydra', 'exile'), gb = H.put('me:Grizzly Bears', 'exile');
+    check('a free cast (cascade, suspend): the Hydra is gated, the Bears not', P.freeCastGate(g, hy) === true && P.freeCastGate(g, gb) === false, [P.freeCastGate(g, hy), P.freeCastGate(g, gb)]); }
+  for (const from of ['exile', 'hand']) {
+    const { log } = turn(['Primordial Hydra', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 6); g.you.library.forEach(o => { if (!o.def.isLand) g.move(o, 'exile'); });
+      const hy = H.put('me:Primordial Hydra', from);
+      if (from === 'exile') { hy.playFree = true; const c0 = g.castFromOptions.bind(g); g.castFromOptions = () => c0().concat(hy.zone === 'exile' ? [{ obj: hy, info: g.castable(hy, 'exile') }] : []); }
+    });
+    const c = log.find(s => /cast Primordial Hydra/.test(s));
+    check(from === 'exile' ? 'free from exile: not cast (a 0/0)' : 'from hand with six lands: cast with X', from === 'exile' ? !c : !!c, log.slice(0, 8));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
