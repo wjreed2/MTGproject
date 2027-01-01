@@ -3597,6 +3597,18 @@ class Game {
     if (o.playUntilOf && o.playableUntil === Infinity) return !o.playUntilOf.game.eliminated && (o.playUntilOf.game.turnSeq || 0) === o.playUntilOf.seq;   // T326 (Memory Vessel): until that player's next turn
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
+  /**
+   * (a2113 game 18: Orcish Bowmasters' "1 damage to any target" triggers all aimed at the opponent at 1 life whom the Psychosis Crawler
+   * triggers below them, "each opponent loses 1 life", already took out; 59 fizzled, their amass with them): the life each opponent
+   * loses to our own untargeted fixed "each opponent loses N life" / "N damage to each opponent" on the stack
+   */
+  eachOppLossDue() {
+    if (this.isHuman || !this.table) return 0;
+    let n = 0;
+    for (const it of this.table.stack || []) { if (!it || it.g !== this || !Array.isArray(it.effs)) continue;
+      for (const e of it.effs) if (e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.target && e.target.who === 'each_opponent' && e.n && e.n.kind === 'fixed' && +e.n.value > 0) n += +e.n.value; }
+    return n;
+  }
   targetOpp() {
     if (this.thatGone) return null;   // the step's words mean a player who has left the game (effects.js runList): no other opponent in their place
     // T42 (CR 722): the person controls this seat's turn: "target opponent" is theirs to say (live/driver.js chooseOpponent)
@@ -3614,7 +3626,7 @@ class Game {
         for (const [e, pk] of it.ctx.tpPick) { if (!e || !pk || !pk.opp || (e.op !== 'lose_life' && e.op !== 'damage' && e.op !== 'drain') || !e.n) continue;
           let n = 0; const q0 = this.quietSkips; this.quietSkips = true; try { n = +F.quantity(this, e.n, it.ctx, 0) || 0; } catch (_) { n = 0; } finally { this.quietSkips = q0; }
           if (n > 0) due.set(pk.opp, (due.get(pk.opp) || 0) + n); } }
-      const doomed = o => due.has(o) && o.life - due.get(o) <= 0 && !held({ life: 0, game: o.game });
+      const each = this.eachOppLossDue(), doomed = o => (due.has(o) || each > 0) && o.life - (due.get(o) || 0) - each <= 0 && !held({ life: 0, game: o.game });
       const rank = o => (held(o) ? 2 : 0) + (doomed(o) ? 1 : 0);
       let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof(this) && (!best || rank(o) < rank(best) || (rank(o) === rank(best) && o.life < best.life))) best = o; return best;
     }

@@ -722,6 +722,9 @@ function makePilot(options) {
       if (gone && src === gone) continue;
       // (a415 game 16: Pyretic Ritual cast in a first main phase with nothing to buy, Zuko, Firebending Master's "Whenever you cast a
       // spell during combat, you get an experience counter" weighed as its payoff): a during-combat trigger only while a combat is on
+      // (a2111 game 15: Groundswell cast after combat with nothing to pump for, Gonti, Night Minister's "Whenever a player casts a spell
+      // they don't own, that player creates a Treasure token" weighed as its payoff): a don't-own trigger only for a card we don't own
+      if (/\bcasts? a spell (?:they|you) don'?t own$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim()) && !(obj.stolen || (obj.ownerCard && obj.ownerCard.h && obj.ownerCard.h !== g))) continue;
       if (/^during combat$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) { const ag = g.table ? g.table.active : g; if (!(ag && ag.phase === 'combat' && ag.combat)) continue; }
       // (a888 game 30: Seething Song cast under Birgi, God of Storytelling, "Whenever you cast a spell, add {R}. Until end of turn, you
       // don't lose this mana as steps and phases end.", with nothing it could buy): a trigger that only adds mana is no payoff of its own
@@ -2212,8 +2215,13 @@ function makePilot(options) {
       if (q === 0) return true; }
     // (its "If that creature would die this turn, exile it instead" after a step that does nothing: nothing either)
     if (prevDead && e.op === 'branch' && e.condition && /^if that creature would die this turn$/i.test(String(e.condition.text || '').trim())) return true;
-    if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:vigilance|menace|trample)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
+    if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:vigilance|menace|trample|flying|double strike|first strike)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
       && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0)) return true;
+    // (a2111 game 2: Akroma's Will cast in main 2 after the last combat, "Creatures you control gain lifelink, indestructible, and
+    // protection from each color until end of turn"): from an instant that could wait, a guard for our creatures till our turn ends is
+    // spent on nothing cast then (held, it answers a sweeper or a removal spell when one comes)
+    if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:lifelink|indestructible|protection|hexproof|shroud)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
+      && ctx && ctx.src && ctx.src.zone === 'hand' && !ctx.src.def.isPermanent && isInstant(ctx.src.def) && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0) && !(g.table.stack || []).length) return true;
     if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
@@ -2599,7 +2607,10 @@ function makePilot(options) {
           // (a968 game 36: Vitalize cast beside two Elf Druid tokens, one made that turn: it can't be tapped to pay, so untaps nothing worth it)
           const sickNow = o => !o.tapped && !!o.sick && g.isCreature(o) && !g.hasKw(o, 'haste');
           const hit = mine.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !(nonland && g.isLandObj(o)) && (tapUse(o) || g.isLandObj(o)) && !sickNow(o) && quietMatch(g, Object.assign({}, f, { all: null }), o, sp)));
-          const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
+          // (a2115 game 35: Dramatic Reversal cast after Emry, Lurker of the Loch's "{T}: Choose target artifact card in your graveyard"
+          // had taken the only one there; untapped, nothing came of it): a tapped {T} ability with a target only while it has one
+          const tapOk = (o, r) => { if (!g.targetsAvailable) return true; try { return g.targetsAvailable((r.a.effects || []), o) !== false; } catch (_) { return true; } };
+          const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap && tapOk(o, r)));
           // each tapped to pay for it, then untapped: what they make again (Sol Ring two) at least its mana value (house23 Vitalize beside one Elf, break-even)
           const makes = o => Math.max(g.isLandObj(o) ? 1 : 0, ...(o.def.manaAbilities || []).map(r => { const e = r.a && r.a.effects && r.a.effects[0], n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
             // (tw a37 game 9: Talisman of Progress's "Add {W} or {U}" is one mana, not two: the unbroken run of symbols after "Add")
@@ -10237,7 +10248,7 @@ function makePilot(options) {
           for (const e of effs) if (e && !e.condition && (e.op === 'lose_life' || e.op === 'damage') && e.target && e.target.who === 'each_opponent' && !e.target.object && e.n && e.n.kind === 'fixed') each += +e.n.value || 0; }
         const pend = p => each + g.table.stack.reduce((n, it) => { if (!it || it.g !== g || it.ctx === ctx || !it.ctx || !it.ctx.anyPick || !it.ctx.anyDmg) return n;
           for (const [k, q] of it.ctx.anyPick) if (q && q.opp && gameOf(q) === gameOf(p)) n += it.ctx.anyDmg.get(k) || 0; return n; }, 0);
-        const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - pend(p) : 1; };
+        const each = g.eachOppLossDue ? g.eachOppLossDue() : 0, left = p => { const h = gameOf(p); return h && h.you ? h.you.life - pend(p) - each : 1; };
         if ((gameOf(first).you || {}).life > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
       }
       /* v302 game 65 (Boros Charm's "4 damage to target player or planeswalker" at Teval, whose Glacial Chasm prevents all damage that

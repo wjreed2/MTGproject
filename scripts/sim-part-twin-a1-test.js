@@ -3601,5 +3601,68 @@ row("Yuna's Decision", () => {
   }
 });
 
+console.log('A combat trick is not cast after combat for a "spell they don\'t own" trigger our own card cannot set off (a2111 game 15: Groundswell cast in main 2 beside Gonti, Night Minister)');
+row('Groundswell', () => {
+  for (const late of [true, false]) {
+    const H = table(['Groundswell', 'Grizzly Bears', 'Gonti, Night Minister', 'Forest x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 2); H.put('me:Grizzly Bears'); H.put('me:Gonti, Night Minister');
+    if (!late) H.put('me:Groundswell', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length, lands = () => g.you.battlefield.filter(o => o.def.isLand);
+    H.turn('me', { main1: () => { if (late) lands().forEach(o => { o.tapped = true; }); else real.mainPhase(g); },
+      main2: () => { if (late) { lands().forEach(o => { o.tapped = false; }); g.move(g.you.library.find(o => o.def.name === 'Groundswell'), 'hand'); } real.mainPhase(g); } });
+    const log = H.log(/./, 99999).slice(n0), i = log.findIndex(s => /cast Groundswell/.test(s)), b = log.findIndex(s => /after blockers/.test(s));
+    check(late ? 'drawn after combat: held in main 2' : 'in hand for combat: cast after blockers', late ? i < 0 : i > b && b >= 0, log.filter(s => /cast|attack|blockers/.test(s)));
+  }
+});
+
+console.log('An instant that only guards or arms our creatures till end of turn is not cast in main 2 after the last combat (a2111 game 2: Akroma\'s Will cast after combat for both modes)');
+row("Akroma's Will", () => {
+  for (const late of [true, false]) {
+    const H = table(["Akroma's Will", 'Grizzly Bears', 'Plains x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Plains', 4); H.put('me:Grizzly Bears');
+    if (!late) H.put("me:Akroma's Will", 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length, lands = () => g.you.battlefield.filter(o => o.def.isLand);
+    H.turn('me', { main1: () => { if (late) lands().forEach(o => { o.tapped = true; }); else real.mainPhase(g); },
+      main2: () => { if (late) { lands().forEach(o => { o.tapped = false; }); g.move(g.you.library.find(o => o.def.name === "Akroma's Will"), 'hand'); } real.mainPhase(g); } });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Akroma's Will/.test(s));
+    check(late ? 'drawn after combat: held in main 2' : 'in hand before combat: cast, the Bears hit for double strike', late ? !cast : cast && H.G('op').you.life <= 36, log.filter(s => /cast|attack/.test(s)));
+  }
+});
+
+console.log('A player target passes over the opponent our own "each opponent loses N life" on the stack already kills (a2113 game 18: 60 Orcish Bowmasters triggers at the opponent at 1 life, Psychosis Crawler triggers below them; all fizzled, their amass too)');
+row('Orcish Bowmasters', () => {
+  const H = table(['Psychosis Crawler', 'Orcish Bowmasters', 'Island x10'], ['Plains x10'], ['Plains x10']); const g = H.G('me');
+  const cr = H.put('me:Psychosis Crawler'), bm = H.put('me:Orcish Bowmasters');
+  H.G('op').you.life = 1; H.G('op2').you.life = 20;
+  const opps = g.livingOpps();
+  const dmg = () => { const r = g.pilot.chooseDamageTargets(g, { src: bm, trigger: true }, { aim: { player: 'all', creature: true, planeswalker: true }, n: 1, min: 1, amount: null, one: 1, cands: opps.map(o => ({ opp: o })) }); return r && r[0] && r[0].opp ? r[0].opp.game.name : null; };
+  const tp = () => { g.tpTargeting = true; try { const r = g.targetOpp(); return r ? r.game.name : null; } finally { g.tpTargeting = false; } };
+  check('nothing on the stack: the opponent at 1', dmg() === 'op' && tp() === 'op', [dmg(), tp()]);
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: cr, label: 'Psychosis Crawler', effs: cr.def.triggers[0].a.effects, ctx: { src: cr, trigger: true }, resolve() {} });
+  check('a Psychosis Crawler trigger below: the other opponent (damage and target player)', dmg() === 'op2' && tp() === 'op2', [dmg(), tp()]);
+  g.table.stack.pop();
+});
+
+console.log('An untap-all spell is not cast for a tapped {T} ability with nothing to target (a2115 game 35: Dramatic Reversal untapped Emry, Lurker of the Loch with no artifact card left in the graveyard)');
+row('Dramatic Reversal', () => {
+  for (const art of [false, true]) {
+    const H = table(['Dramatic Reversal', 'Emry, Lurker of the Loch', 'Ornithopter', 'Island x10', 'Craw Wurm x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 5); const em = H.put('me:Emry, Lurker of the Loch');
+    g.move(g.you.library.find(o => o.def.name === 'Ornithopter'), art ? 'graveyard' : 'exile');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    H.put('me:Dramatic Reversal', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { em.tapped = true; real.mainPhase(g); }, main2: () => {} });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Dramatic Reversal/.test(s));
+    check(art ? 'Ornithopter in the graveyard: cast, Emry used again' : 'no artifact card in the graveyard: held', art ? cast && log.some(s => /cast Ornithopter/.test(s)) : !cast, log.filter(s => /cast|activate/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
