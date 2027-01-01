@@ -2294,5 +2294,16 @@ row('Jeskai Infiltrator', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A transformed double-faced card another player took leaves the battlefield as its front face (a1090 game 6: Sephiroth, One-Winged Angel stolen by Volatile Stormdrake and sacrificed: to the command zone as its back face, "no mana cost — never cast")');
+row('Sephiroth, Fabled SOLDIER', () => {
+  const H = table(['Sephiroth, Fabled SOLDIER', 'Swamp x12']); const g = H.G('me'), op = H.G('op');
+  const s = H.put('me:Sephiroth, Fabled SOLDIER'); H.settle(); g.transform(s); H.settle();
+  check('transformed: Sephiroth, One-Winged Angel', s.def.name === 'Sephiroth, One-Winged Angel', s.def.name);
+  const n = op.takeControl(s, {}); H.settle();
+  check('op controls it', !!n && op.bf.includes(n), !!n);
+  op.move(n, 'graveyard'); H.settle();
+  check('in my graveyard as Sephiroth, Fabled SOLDIER', s.zone === 'graveyard' && s.def.name === 'Sephiroth, Fabled SOLDIER' && g.you.graveyard.includes(s), [s.zone, s.def.name]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
