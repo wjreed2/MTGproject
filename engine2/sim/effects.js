@@ -21829,6 +21829,10 @@ function gyReturn(g, e, ctx) {
       its = its.filter(o => o && (fromLib ? o.zone === 'library' : o.zone === (rd.fromExile ? 'exile' : 'graveyard')) && !o.isToken);   // (D4f Athreos: read/reanimate.js rd.fromExile, the exiled card)
       // P27: the card that died is found only while it is the same object (400.7): it may have left the graveyard and come back
       its = its.filter(o => !(ctx.evt && o === ctx.evt.obj && ctx.evt.objMoves != null && o.moves !== ctx.evt.objMoves));
+      // t-17 (mix940 g2, Doctor Jane Foster: "return target creature card … to your hand. If you gained life this turn, return that card
+      // to the battlefield instead"): "that card" of an instead-return is the card the return it replaces targeted (lastPick), still
+      // in the graveyard as that return did not run, when the trigger's own object (the creature that entered) is no such card
+      if (!its.length && rd.instead && !fromLib && lp && lp.zone === (rd.fromExile ? 'exile' : 'graveyard') && !lp.isToken) its = [lp];
       // (T326 Aether Rift: "discard a card at random. If you discard a creature card this way, return it": the card the discard took, ctx.discarded)
       if (!its.length) return false;
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
@@ -24380,7 +24384,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
     // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
     // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target
     // keeps the AI's old aim, the player: the sparring games and their tests are built on it)
-    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : N > 1 ? dmgAmount(g, e, rd, ctx, src) : null, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
+    // (y: Prodigal Pyromancer's "{T}: 1 damage to any target" shot at a player past a Savannah Lions it kills) the one target's amount
+    // goes along as `one`, for the pilot to weigh a kill against the player with (chooseDamageTargets); `amount` stays as it was
+    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : N > 1 ? dmgAmount(g, e, rd, ctx, src) : null, one: amount == null && N === 1 && !rd.divided && perms ? dmgAmount(g, e, rd, ctx, src) : null, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
   }
   if (!T) return picks.map(p => ({ pick: p }));
   // T162: the flagbearer rule (flagRuleOn): a damage target list with no Flagbearer in it, while one is a legal target, gets one

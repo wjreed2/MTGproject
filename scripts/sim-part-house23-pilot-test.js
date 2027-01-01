@@ -5888,6 +5888,49 @@ row('an ability of ours that copies a triggered ability of ours copies one worth
   const { log, g } = turn(['Tatyova, Benthic Druid', 'Strionic Resonator', 'Forest x12'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:Tatyova, Benthic Druid').enteredTurn = -5; H.put('me:Strionic Resonator').enteredTurn = -5; H.put('me:Forest', 'hand'); });
   check('the landfall trigger copied once, 42 life', log.filter(x => /^\[1\] activate Strionic Resonator/.test(x)).length === 1 && g.you.life === 42, [g.you.life, log.filter(x => /activate|copy|landfall/.test(x)).slice(0, 4)]);
 });
+row('an activated removal ability of ours answers a creature attacking us: Royal Assassin ("Destroy target tapped creature") and Tor Wauki ("2 damage to target attacking or blocking creature") kill an attacking Gray Ogre; Tor Wauki holds against a Craw Wurm it cannot kill (y: only removal spells in hand were asked at an attack)', () => {
+  for (const [src, atk, want] of [['Royal Assassin', 'Gray Ogre', true], ['Tor Wauki', 'Gray Ogre', true], ['Tor Wauki', 'Craw Wurm', false]]) {
+    const H = mk({ me: [src, 'Swamp x12'], op: [atk, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 4, 'Swamp'); H.put('me:' + src).enteredTurn = -5; const a = H.put('op:' + atk); a.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:' + atk, 'me']] }, {});
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, new RegExp('^\\[1\\] activate ' + src));
+    check(`${src} vs an attacking ${atk}: ${want ? 'killed' : 'held'}`, want ? act && a.zone === 'graveyard' : !act, log.filter(x => /activate|destroy|damage|attack/.test(x)).slice(0, 4));
+  }
+});
+row('an activated removal ability of ours kills the blocker that would kill our attacker: Tor Wauki shoots the Gray Ogre blocking our Savannah Lions (y, with actRemovalFor)', () => {
+  const H = mk({ me: ['Tor Wauki', 'Savannah Lions', 'Mountain x12'], op: ['Gray Ogre', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+  lands(H, 4, 'Mountain'); H.put('me:Tor Wauki').enteredTurn = -5; const l = H.put('me:Savannah Lions'); l.enteredTurn = -5; const b = H.put('op:Gray Ogre'); b.enteredTurn = -5;
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { attack: [['me:Savannah Lions', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Savannah Lions' } } });
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+  check('Tor Wauki kills the Gray Ogre, the Lions live', did(log, /^\[1\] activate Tor Wauki/) && b.zone === 'graveyard' && l.zone === 'battlefield', log.filter(x => /activate|block|damage/.test(x)).slice(0, 5));
+});
+row('an activated removal ability that wants a creature that dealt us damage is used as combat ends: Spear of Heliod destroys the Hill Giant that hit us, not before (y, with actRemovalFor)', () => {
+  const H = mk({ me: ['Spear of Heliod', 'Plains x12'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+  lands(H, 4, 'Plains'); H.put('me:Spear of Heliod').enteredTurn = -5; const a = H.put('op:Hill Giant'); a.enteredTurn = -5;
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:Hill Giant', 'me']] }, {});
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+  check('37 life, the Hill Giant destroyed', g.you.life === 37 && a.zone === 'graveyard' && did(log, /^\[1\] activate Spear of Heliod/), [g.you.life, log.filter(x => /activate|destroy|damage/.test(x)).slice(0, 4)]);
+});
+row('an activated steal of one target creature for as long as a condition holds is used on one worth it: Merieke Ri Berit takes a Craw Wurm, not a Savannah Lions (y, w list: Merieke never activated, a steal estimated as nothing)', () => {
+  for (const [opc, want] of [['Craw Wurm', true], ['Savannah Lions', false]]) {
+    const { log, g } = turn(['Merieke Ri Berit', 'Island x12'], [opc, 'Plains x8'], (H, g) => { lands(H, 4, 'Island'); H.put('me:Merieke Ri Berit').enteredTurn = -5; H.put('op:' + opc).enteredTurn = -5; });
+    const act = did(log, /^\[1\] activate Merieke Ri Berit/);
+    check(`${opc}: ${want ? 'taken' : 'left'}`, want ? act && g.bf.some(o => o.def.name === opc) : !act, log.filter(x => /activate|control/.test(x)).slice(0, 3));
+  }
+});
+row('an "any target" pinger kills a creature when that beats the damage to a player: Prodigal Pyromancer shoots a Savannah Lions, but the player at 1 life (y: the one-target aim was always the player)', () => {
+  for (const [life, want] of [[40, 'creature'], [1, 'player']]) {
+    const { log, H } = turn(['Prodigal Pyromancer', 'Mountain x12'], ['Savannah Lions', 'Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Prodigal Pyromancer').enteredTurn = -5; H.put('op:Savannah Lions').enteredTurn = -5; H.G('op').you.life = life; });
+    const lions = H.G('op').bf.some(o => o.def.name === 'Savannah Lions');
+    check(`op at ${life}: the ${want}`, want === 'creature' ? !lions && H.G('op').you.life === 40 : H.G('op').you.life <= 0 || !!H.G('op').eliminated, log.filter(x => /activate|damage/.test(x)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

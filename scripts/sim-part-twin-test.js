@@ -3999,5 +3999,19 @@ row('a dies trigger that puts a permanent with mana value up to that creature\'s
   }
 });
 
+console.log('A return that another replaces with "return that card to the battlefield instead" moves the card the first one targeted (mix940 g2: Doctor Jane Foster returned nothing in each of four turns with life gained)');
+row('Doctor Jane Foster enters with Voice of the Blessed in our graveyard: to our hand, or to the battlefield once we gained life this turn', () => {
+  for (const [gain, want] of [[0, 'hand'], [2, 'battlefield']]) {
+    const H = table(['Doctor Jane Foster', 'Voice of the Blessed', 'Plains x8']); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const v = g.you.library.find(o => o.def.name === 'Voice of the Blessed'); g.move(v, 'graveyard');
+    if (gain) g.gainLife(gain);
+    puts(H, 'me', 'Plains', 4); g.move(g.you.library.find(o => o.def.name === 'Doctor Jane Foster'), 'hand');
+    H.cast('me:Doctor Jane Foster');
+    check(`gained ${gain}: Voice of the Blessed to the ${want}`, v.zone === want || (want === 'battlefield' && g.bf.some(o => o.def.name === 'Voice of the Blessed')), v.zone);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

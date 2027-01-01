@@ -1083,6 +1083,29 @@ function makePilot(options) {
   function selfEtbOf(d) {
     return (d.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []);
   }
+  /**
+   * (y) An activated ability of ours whose one effect destroys, exiles or deals fixed damage that kills one target creature, with
+   * no cost but mana and {T} (its mana leaving a held answer's, responseReserve), that may target `target` (a creature of `h`'s):
+   * { obj, rec, info } (the target hinted, g._killWant), else null.
+   */
+  function actRemovalFor(g, target, h) {
+    if (!target || target.zone !== 'battlefield' || target.phasedOut || h.hasKw(target, 'hexproof') || h.hasKw(target, 'shroud')) return null;
+    const { parseCost } = require('./mana'), rsv = responseReserve(g), ind = h.hasKw(target, 'indestructible');
+    for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+      for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), e = es[0];
+        if (es.length !== 1 || !e || e.condition || e.cond || !/^(?:destroy|exile|damage)$/.test(e.op) || !e.target || e.target.n_targets !== 1 || e.target.up_to) continue;
+        const f = e.target.object; if (!f || f.all || f.zone || f.controller === 'you' || !(f.types || []).includes('creature')) continue;
+        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) continue;
+        if (e.op !== 'exile' && ind) continue;
+        if (e.op === 'damage') { const n = e.n && e.n.kind === 'fixed' ? +e.n.value : NaN; if (!(n >= h.chars(target).toughness - (target.damage || 0)) || h.hasKw(target, 'protection')) continue; }
+        else if (e.n) continue;
+        const mc = parseCost(String(c.mana || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < rsv) continue;
+        if (!quietly([g, h], () => F.matches(h, Object.assign({}, f, { controller: null }), target, o) && effects.legalTarget(g, target, { src: o }), false)) continue;
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+        g._killWant = { o: target, src: o, key: g.turnKey };
+        return { obj: o, rec, info }; } }
+    return null;
+  }
   function removalFor(g, target) {
     let best = null;
     for (const o of g.you.hand) {
@@ -5871,6 +5894,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;
         if (!isAttach && v <= 0) { const ev = evadeWorth(g, effs, obj, c, a.text); if (ev) { v = ev.v; g._evadeWant = { o: ev.a, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) { const dw = dmgTrigWorth(g, effs, obj, c); if (dw) { v = dw.v; g._evadeWant = { o: dw.a, src: obj, key: g.turnKey }; } }
+        if (!isAttach && v <= 0) { const sw = stealWorth(g, effs, obj, c); if (sw) { v = sw.v; g._killWant = { o: sw.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) { const fw = fightWorth(g, effs, obj, c, a.text); if (fw) { v = fw.v; g._fightWant = { o: fw.foe, src: obj, key: g.turnKey }; } }
         if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
         // Tapping an attacker to mill instead: only when it mills far more than it would hit for.
@@ -6294,6 +6318,25 @@ function makePilot(options) {
       const v = worth * (free ? 1 : (tramp || g.hasKw(a, 'trample')) ? 0.75 : 0.4);
       if (!best || v > best.v) best = { a, v };
     }
+    return best;
+  };
+  /**
+   * (y, w's list: Merieke Ri Berit's "{T}: Gain control of target creature for as long as you control Merieke Ri Berit" with a Craw Wurm
+   * across the table, never activated; the estimate counts a steal as nothing): an ability whose one effect takes control of one target
+   * permanent of an opponent's for good or while a condition holds (not until end of turn), mana and {T} costs only, in a main phase of
+   * our turn, is worth the threat of the best one it may take (4.5 or more: a Hill Giant, not a Grizzly Bears). Its mana leaves a held answer's (responseReserve). { o, v } or null.
+   */
+  const stealWorth = (g, effs, src, cost) => {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !g.foreignBf || !effs || effs.length !== 1) return null;
+    const e = effs[0]; if (!e || e.op !== 'gain_control' || e.condition && !e.duration || e.cond || e.duration === 'eot' || !e.target || e.target.n_targets !== 1 || e.target.up_to) return null;
+    if (/^(?:target_player|target_opponent|each_player|each_opponent)$/.test(String(e.target.who || ''))) return null;
+    const f = e.target.object; if (!f || f.all || f.zone || f.controller === 'you') return null;
+    if (Object.keys(cost || {}).some(k => cost[k] && k !== 'mana' && k !== 'tap')) return null;
+    const mc = require('./mana').parseCost(String((cost && cost.mana) || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < responseReserve(g)) return null;
+    let best = null;
+    for (const o of g.foreignBf()) { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || o.def.isLand || o.isCommander) continue;
+      if (!quietly([g, h], () => F.matches(h, Object.assign({}, f, { controller: null }), o, src) && effects.legalTarget(g, o, { src }), false)) continue;
+      const v = threat(g, o); if (v >= 4.5 && (!best || v > best.v)) best = { o, v }; }
     return best;
   };
   /**
@@ -9089,6 +9132,13 @@ function makePilot(options) {
       // original aims at) come after the others
       const spread = g.spreadTargets, sp = o => (spread && spread.has(o) ? 1 : 0);
       const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
+      // (y: Prodigal Pyromancer, Cunning Sparkmage and other "any target" pingers shot the player past a creature they kill) an activated
+      // ability's one target (spec.one: its amount) aims at a creature of an opponent's it kills when that beats the damage to a player:
+      // the creature's threat 1 + half a point a point of damage or more, and no player that damage takes out
+      if (per === 0 && spec.amount == null && spec.n === 1 && !spec.divided && +spec.one > 0 && ctx && ctx.activated) {
+        const d = +spec.one, lethalPl = cs.some(p => p.opp && (() => { const h = p.opp.game || p.opp; return !!(h && h.you && h.you.life <= d); })());
+        if (!lethalPl && theirs.some(p => (p.obj.home || g).isCreature(p.obj) && need(p.obj) <= d && threat(g, p.obj) >= 1 + d * 0.5)) per = d;
+      }
       let left = per;
       for (const p of theirs) { if (out.length >= spec.n) break; const k = spec.divided ? need(p.obj) : per; if ((spec.divided ? left - k >= 0 : need(p.obj) <= per) && out.length < spec.n) { out.push(p); if (spec.divided) left -= k; } }
       const opp = g.targetOpp && g.targetOpp(), players = cs.filter(p => p.opp);
@@ -10018,6 +10068,8 @@ function makePilot(options) {
     },
     /** Removal: the most dangerous thing an opponent controls. */
     chooseEnemyTargets(g, cands, n, op, legal, _exact, _opt, src) {
+      // (y: actRemovalFor's attacker, for the ability it was weighed for)
+      { const kw = g._killWant, sp = src || g.announcingSrc; if (kw && kw.key === g.turnKey && n === 1 && sp === kw.src) { let pool = cands; if (!pool.length && typeof legal === 'function') { try { pool = legal() || []; } catch (_) { pool = []; } } if (pool.includes(kw.o)) return [kw.o]; } }
       // (w: fightWorth's opponent creature, for the fight it was weighed for)
       { const fw = g._fightWant, sp = src || g.announcingSrc; if (fw && fw.key === g.turnKey && n === 1 && op === 'damage' && sp === fw.src) { let pool = cands; if (!pool.length && typeof legal === 'function') { try { pool = legal() || []; } catch (_) { pool = []; } } if (pool.includes(fw.o)) return [fw.o]; } }
       // house33 mix46 (Devour in Shadow at 2 life: "Destroy target creature. … You lose life equal to that creature's toughness", aimed
@@ -10284,10 +10336,18 @@ function makePilot(options) {
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
         if (mine) { const sp = P.selfPumpAfterBlocks(g, pairs, unblocked) || P.teamPumpAfterBlocks(g, pairs, unblocked); if (sp) return sp; }
+        // (y: Tor Wauki's "… target attacking or blocking creature", Tetsuo Umezawa's "Destroy target tapped or blocking creature") an
+        // activated removal ability of ours (actRemovalFor) kills the one blocker that would kill our attacker, the one worth most first
+        if (mine) for (const { att, block } of pairs.slice().sort((x, y) => threat(g, y.att) - threat(g, x.att))) {
+          const bs = block.blockers.filter(b => b.zone === 'battlefield'); if (bs.length !== 1) continue;
+          let r0 = null; try { r0 = g.table.duel(fs.ag, att, block, false); } catch (_) { r0 = null; } if (!r0 || !r0.attDies) continue;
+          const r = actRemovalFor(g, bs[0], block.dg); if (r) return r;
+        }
         return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked }) || P.regenCombat(g, fs, pairs) || P.sacCombatDoomed(g, fs, pairs);
       }
       if (g === v.active) return null;
       if (v.step === 'combat' && !v.top) { const ta = P.tapAttacker(g, v.active); if (ta) return ta; }
+      if (v.step === 'damage' && !v.top) { const pk = P.postDamageKill(g, v.active); if (pk) return pk; }
       if (v.step === 'end_combat') return P.endCombatAct(g, v.active);   // T326 (Desert)
       if (v.step === 'attackers') return P.instantAction(g, { kind: 'attack', active: v.active });
       if (v.step === 'end') return P.instantAction(g, { kind: 'end', active: v.active, next: g.table.nextLiving(v.active) === g });
@@ -10348,6 +10408,15 @@ function makePilot(options) {
         const info = g.activatable(o, rec);
         if (info) return { obj: o, rec, info, target: kill.sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] };
       }
+      return null;
+    },
+    /** (y: Spear of Heliod's "Destroy target creature that dealt damage to you this turn" never used; Tor Wauki on an attacker its blocker
+     *  hurt) Another player's combat damage dealt: an activated removal ability of ours (actRemovalFor) on an attacker of 2 power or more,
+     *  the strongest first. */
+    postDamageKill(g, ag) {
+      if (!ag || ag === g || !ag.combat || !ag.livingOpps || !ag.livingOpps().some(p => p.game === g)) return null;
+      const pw = a => Math.max(0, ag.chars(a).power);
+      for (const a of ag.bf.filter(x => x.zone === 'battlefield' && x.attacking && ag.isCreature(x) && pw(x) >= 2).sort((x, y) => pw(y) - pw(x))) { const r = actRemovalFor(g, a, ag); if (r) return r; }
       return null;
     },
     /** a3604 game 22: blockers declared, an attacker of ours with a self pump paid with mana (selfPumpOnly): unblocked, pumped
@@ -10851,6 +10920,14 @@ function makePilot(options) {
           if (!(lethal || pw(a) >= 5 || (a.isCommander && pw(a) >= 3))) continue;
           const r = removalFor(g, a);
           if (r) return Object.assign(r, { target: a });
+        }
+        // (y: Tor Wauki's "{T}: Tor Wauki deals 2 damage to target attacking or blocking creature", Royal Assassin-like "destroy target
+        // tapped creature" abilities, never used on an attack at us: only spells in hand were asked): an activated ability of ours that
+        // kills one target creature (actRemovalFor), aimed at an attacker at us of 2 power or more, the strongest first
+        for (const a of mine.slice().sort((x, y) => pw(y) - pw(x))) {
+          if (!(lethal || pw(a) >= 2)) continue;
+          const r = actRemovalFor(g, a, ag);
+          if (r) return r;
         }
         // (a340 game 35: Solitude evoked at 2 life after a lethal attack, its enters exile aimed at a creature that was not attacking):
         // a flash permanent whose own enters-trigger removes a creature, aimed at the attacker that matters (etbWant, Table#run)
