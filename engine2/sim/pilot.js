@@ -57,6 +57,9 @@ function copyBackPick(g, cands) {
   const own = (cands || g.bf).filter(o => o.zone === 'battlefield' && !g.isForeign(o) && g.isCreature(o) && !o.isToken && !o.def.isLegendary && !g.hasKw(o, 'shroud') && !g.hasKw(o, 'indestructible') && worth(o) > 0);
   return own.sort((a, b) => worth(b) - worth(a))[0] || null;
 }
+/** twin-a3 (a2116 game 17: Demonic Consultation cast for Thassa's Oracle in hand, {U}{U}, with Overgrown Tomb, Swamp and Reliquary Tower:
+ *  the library exiled, the Oracle never cast, decked): the win card in hand can be cast with the mana we have now (its colors too). */
+function oracleCastable(g, o) { try { return !!g.castable(o, 'hand'); } catch (_) { return true; } }
 function removalHits(g, o, src) {
   if (!g.foreignBf || !Array.isArray(o) || !o.length) return false;
   // T326 (Sawblade Slinger): "this creature fights target <kind> an opponent controls": worth it when the source kills one of
@@ -5251,7 +5254,7 @@ function makePilot(options) {
     // counts only when its win is not an enters trigger that already went; one in hand only with the mana for both
     if (/\bexile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name\b/i.test(String(d.text || ''))
       && !g.bf.concat(g.you.hand).some(o => o !== obj && o.def && /\byou win the game\b/i.test(String(o.def.text || '')) && /\blibrary\b/i.test(String(o.def.text || ''))
-        && (g.you.hand.includes(o) ? g.available() >= (+d.mv || 0) + (+o.def.mv || 0) : !ORACLE_WIN.test(String(o.def.text || ''))))) return true;
+        && (g.you.hand.includes(o) ? g.available() >= (+d.mv || 0) + (+o.def.mv || 0) && oracleCastable(g, o) : !ORACLE_WIN.test(String(o.def.text || ''))))) return true;
     // (a306 seed-55306 g58, Jodah: Immortal Coil, "When there are no cards in your graveyard, you lose the game", cast with an empty
     // graveyard and lost at once): a permanent whose own state trigger loses the game on an empty graveyard, while ours is empty
     // (the spell itself goes to the battlefield, not the graveyard)
@@ -9373,7 +9376,7 @@ function makePilot(options) {
       // its cards has (the Oracle's own)
       if (src && src.def && CONSULT.test(String(src.def.text || '')) && !(ctx && ctx.nameFrom && ctx.nameFrom !== g)) {
         const orc = g.you.hand.find(o => o.def && ORACLE_WIN.test(String(o.def.text || '')) && !g.you.library.some(c => c.def && c.def.name === o.def.name) && CH.nameFits(rd || {}, o.def));
-        if (orc && g.available() >= (+orc.def.mv || 0)) return orc.def.name; }
+        if (orc && g.available() >= (+orc.def.mv || 0) && oracleCastable(g, orc)) return orc.def.name; }
       if (!(ctx && ctx.nameFrom && ctx.nameFrom !== g) && /\breveal cards from the top of your library until you reveal a card with (?:the chosen|that) name\b/i.test(String((src && src.def && src.def.text) || ''))) {
         const own = g.you.library.filter(fits), pool = own.some(o => !o.def.isLand) ? own.filter(o => !o.def.isLand) : own;
         if (pool.length) return pool.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0].def.name; }

@@ -2669,5 +2669,19 @@ row('Rogues\' Gallery', () => {
   }
 });
 
+console.log('Demonic Consultation is not cast to empty the library for Thassa\'s Oracle while the Oracle\'s own cost can\'t be paid (a2116 game 17: turn 3, Overgrown Tomb, Swamp and Reliquary Tower, no blue: the library exiled, decked)');
+row('Demonic Consultation', () => {
+  for (const blue of [false, true]) {
+    const { log, H, g } = turn(['Demonic Consultation', 'Thassa\'s Oracle', 'Swamp x10', 'Forest x10', 'Island x10'], null, (H, g) => {
+      H.put('me:Swamp'); if (blue) { H.put('me:Island'); H.put('me:Island'); } else { H.put('me:Forest'); H.put('me:Forest'); }
+      H.put('me:Demonic Consultation', 'hand'); H.put('me:Thassa\'s Oracle', 'hand');
+      g.you.library.filter(o => o.def.isLand).slice(0, 20).forEach(o => g.move(o, 'exile'));
+      g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const c = log.some(s => /cast Demonic Consultation/.test(s));
+    check(blue ? 'two Islands: Consultation cast (then the Oracle)' : 'no blue source: Consultation not cast, the library kept', blue ? c : !c && g.you.library.length > 0, [g.you.library.length, log.slice(0, 10)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
