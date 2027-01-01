@@ -172,6 +172,10 @@ function oppTax(g, e, ctx) {
  * rd.unless): the mana its controller may pay, or null when the counter has no such words. X is the X this spell was cast
  * with; "for each" counts on the counter's controller's side as it resolves.
  */
+// (r, mix875 g20: Mausoleum Wanderer, "Sacrifice this creature: Counter target instant or sorcery spell unless its controller pays
+// {X}, where X is this creature's power", sacrificed as a 1/1, and the Blasphemous Act's controller paid {0}): a source gone from the
+// battlefield as the ability resolves counts its power as it last existed there (608.2h)
+const powerLki = o => Math.max(0, !o ? 0 : o.lastPower != null ? o.lastPower : (o.lki && o.lki.power) || 0);
 function counterTax(g, e, ctx) {
   const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def), u = rd && rd.unless;
   if (!u) return null;
@@ -185,7 +189,7 @@ function counterTax(g, e, ctx) {
     const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
     return { n: it && it.kind === 'spell' && it.obj ? (it.obj.def.mv || 0) + (it.obj.castX || 0) : 0 };
   }
-  let n = u.mana === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : u.mana === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : 0) : u.mana;
+  let n = u.mana === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : u.mana === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : powerLki(ctx.src)) : u.mana;
   if (u.per) {
     const k = u.per === 'revealed' ? (ctx.revealedWay || []).length : u.per === 'gy_you' ? g.you.graveyard.length : u.per === 'artifacts_you' ? g.bf.filter(o => o.def.types.has('artifact')).length
       : u.per === 'creatures_you' ? g.bf.filter(o => g.isCreature(o)).length
@@ -15723,7 +15727,11 @@ const OPS = {
     }
     const sh = { rd, h: g, obj: ctx.src || null };
     const t = rd.to, f = rd.from || {};
-    const that = () => (ctx.last && ctx.last.find(o => o && o.zone === 'battlefield')) || (ctx.aimed && ctx.aimed.find(o => o && o.zone === 'battlefield')) || (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null);
+    // (s, mix800-882: Maze of Ith's "Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that
+    // creature this turn" prevented nothing: the untap leaves no ctx.last when the creature was untapped already, and the data gives the
+    // prevention no words of its own): "that creature" is, failing those, the permanent the ability's earlier step targeted (ctx.picked)
+    const that = () => (ctx.last && ctx.last.find(o => o && o.zone === 'battlefield')) || (ctx.aimed && ctx.aimed.find(o => o && o.zone === 'battlefield')) || (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null)
+      || (ctx.picked ? [...ctx.picked.entries()].filter(([k]) => k !== e).flatMap(([, v]) => [].concat(v || [])).find(o => o && o.def && !o.kind && o.zone === 'battlefield') || null : null);
     let keyed = false;                          // the effect's own key holds its first target; a second has a key of its own
     const keyOf = () => { if (!keyed) { keyed = true; return e; } if (!e.pvKey2) Object.defineProperty(e, 'pvKey2', { value: { op: 'prevent_damage', second: true }, enumerable: false }); if (ctx.announcing && ctx.announced) ctx.announced.add(e.pvKey2); return e.pvKey2; };
     // ── who is protected ──
@@ -18560,11 +18568,15 @@ function exileBy(g, e, ctx, rd) {
     case 'evt_spell': {
       // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
       if (ctx.announcing) return false;
-      const T = g.table, ev = ctx.evt && ctx.evt.obj, item = T && ev ? T.stack.find(x => x.kind === 'spell' && x.obj === ev && !x.copy) : null;
+      const T = g.table, ev = ctx.evt && ctx.evt.obj; let item = T && ev ? T.stack.find(x => x.kind === 'spell' && x.obj === ev && !x.copy) : null;
       if (!item || !item.obj || item.obj.zone !== 'stack') { g.note('    the spell is no longer on the stack: nothing exiled'); return false; }
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
-      h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
+            h.move(item.obj, 'exile', { commanderExile: true });
+      // (a969 g14: a card cast from another player's exile, Court of Locthwain's Aura Gnarlid: the stand-in is gone, the card itself is in its
+      // owner's exile and is "the spell" for the time counters and suspend after it)
+      { const oc = item.obj.zone !== 'exile' && item.obj.ownerCard; if (oc && oc.card && oc.card.zone === 'exile') item = Object.assign(Object.create(item), { obj: oc.card }); }
+      ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
       ctx.evtCaster = h;   // (trip3 Knowledge Pool: "the player" who cast it, read/play_from_zone.js pool 'xw_evt')
       if (rd.marks && ctx.src && item.obj.zone === 'exile') item.obj.exiledWith = ctx.src;   // (trip3: "cards exiled with this artifact" include it)
       // trip3 (Possibility Storm, read/exile.js storm): the caster exiles from the top of their library until a card that shares a card type
@@ -18603,9 +18615,11 @@ function exileBy(g, e, ctx, rd) {
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
       if (item.copy || item.obj.isCopy) { g.note(`    ${item.obj.def.name} (a copy) is exiled and ceases to exist`); return true; }
-      h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; ctx.removed = item.obj; ctx.thatController = h;
+      h.move(item.obj, 'exile', { commanderExile: true });
+      const exo = item.obj.zone !== 'exile' && item.obj.ownerCard && item.obj.ownerCard.card && item.obj.ownerCard.card.zone === 'exile' ? item.obj.ownerCard.card : item.obj;   // (as evt_spell: a card cast from another player's exile is in its owner's exile now)
+      ctx.last = [exo]; ctx.removed = exo; ctx.thatController = h;
       g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
-      if (rd.plot && item.obj.zone === 'exile') (item.obj.home || h).plot(item.obj, ctx.src && ctx.src.def.name);   // T190: "It becomes plotted." (Aven Interrupter)
+      if (rd.plot && exo.zone === 'exile') (exo.home || h).plot(exo, ctx.src && ctx.src.def.name);   // T190: "It becomes plotted." (Aven Interrupter)
       return true;
     }
     case 'among': {   // T326 (read/exile.js 'among', Durnan): one of the cards just looked at that fits the filter, chosen
@@ -22033,6 +22047,23 @@ function gyReturn(g, e, ctx) {
       const host = rd.attachHost ? ctx.src && ctx.src.attachedTo : rd.attachedTo === 'that creature' ? ctx.returnedCreature : ch.bf.find(x => ch.isCreature(x));
       if (host && host.zone === 'battlefield') { cs = cs.filter(o => !o.def.isAura || ch.pilot.wantsAttach(ch, o, host)); if (!cs.length) return []; }
     }
+    // (twin-a1 a939 game 23: Yuna, Hope of Spira's end-step "return up to one target enchantment card from your graveyard to the
+    // battlefield" took Eidolon of Blossoms back with an empty library beside Setessan Champion, "Whenever … an enchantment you control
+    // enters, … draw a card": decked): a card whose entering sets off more mandatory draws of ours (its own enters triggers, our
+    // permanents' "another … enters") than the library holds is passed over; of "up to", none
+    if (!ch.isHuman && ch === g && rd.to === 'battlefield' && (rd.control || 'you') === 'you' && g.you.library.length < 20) {
+      const drawsOf = o => { let n = 0;
+        for (const src of g.bf.concat([o])) for (const rec of (src.def && src.def.triggers) || []) { const tr = rec.a && rec.a.trigger; if (!tr || tr.event !== 'etb' || tr.controller_scope === 'opponent' || tr.condition) continue;
+          const dr = (rec.a.effects || []).reduce((z, x) => z + (x && x.op === 'draw' && !x.condition && !/\bmay\b/i.test(String(x.text || '') + ' ' + String(rec.a.text || '')) && (!x.target || /^(?:you|controller)$/.test(String(x.target.who || ''))) && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
+          if (!dr) continue; const sub = tr.subject || {};
+          if (src === o) { if (sub.or_self || !Object.keys(sub).length) n += dr; else { let ok = false; try { ok = F.matches(g, Object.assign({}, sub, { or_self: null, controller: null }), o, src) !== false; } catch (_) { ok = false; } if (ok) n += dr; } continue; }
+          if (sub.or_self && !(sub.types || []).length && !(sub.sub || []).length) continue;
+          if (!Object.keys(sub).filter(x => x !== 'or_self').length) continue;
+          let ok = false; try { ok = F.matches(g, Object.assign({}, sub, { or_self: null, controller: null }), o, src) !== false; } catch (_) { ok = false; } if (ok) n += dr; }
+        return n * ((g.rules && g.rules().drawMult) || 1); };
+      const safe = cs.filter(o => drawsOf(o) <= g.you.library.length);
+      if (safe.length < cs.length) { const opt = !!(rd.upTo || rd.any); if (safe.length >= k || (opt && safe.length)) cs = safe; else if (opt) return []; }
+    }
     const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, Math.min(k, cs.length), where) : ch.pilot.chooseCards(ch, cs, Math.min(k, cs.length), where);
     // T245 rd.min ("one, two, or three target ..."): at least that many when there are (read/reanimate.js)
     if (rd.min && (up || []).length < Math.min(rd.min, cs.length)) return (up || []).concat(ch.pilot.chooseCards(ch, cs.filter(o => !(up || []).includes(o)), Math.min(rd.min, cs.length) - (up || []).length, where));
@@ -24331,7 +24362,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
     const cands0 = legal().filter(lethal), cands = cands0.some(o => !doomed(o)) ? cands0.filter(o => !doomed(o)) : cands0.filter(o => !doomed(o) || !legal().some(x => !doomed(x)));
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
     // (e3 Twinstrike: "each of two target creatures" needs two (min): the AI fills the rest from the other legal ones, the strongest first)
-    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => (doomed(x) ? 1 : 0) - (doomed(y) ? 1 : 0)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }
+    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => (doomed(x) ? 1 : 0) - (doomed(y) ? 1 : 0)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0)).sort((x, y) => (g.pilot.aimBarred && g.pilot.aimBarred(g, x) ? 1 : 0) - (g.pilot.aimBarred && g.pilot.aimBarred(g, y) ? 1 : 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }   // (t: a ward we can't pay last, pilot aimBarred)
   } else if (g.pilot.chooseDamageTargets) {
     // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
     // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target
@@ -27881,7 +27912,12 @@ function estimate(g, list, ctx) {
       // (mix462 g15, There's Coffee in that Nebula held at 8-9 mana: "Look at the top five … You may reveal a Plains card or nonland
       // permanent card … and put it into your hand"; Commune with Nature the same): a pick from our library into our hand is a card,
       // a little under a draw (it may find nothing)
-      case 'reveal': if ((e.zone_from === 'library' || (e.target && e.target.object && e.target.object.zone === 'library')) && e.zone_to === 'hand' && (!e.target || !e.target.who || e.target.who === 'you') && g.you && g.you.library && g.you.library.length > 0) v += 1.5; break;
+      // (s, mix800-894: Icon of Ancestry's "{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the
+      // chosen type from among them and put it into your hand" 10 games on the battlefield, never activated: the data gives that pick no
+      // zones): the pick read/reveal.js reads from among the cards a look at our library just showed, into our hand, is the same card
+      case 'reveal': if ((((e.zone_from === 'library' || (e.target && e.target.object && e.target.object.zone === 'library')) && e.zone_to === 'hand')
+          || ((list || []).slice(0, (list || []).indexOf(e)).some(x => x && x.op === 'look_at' && (!x.target || !x.target.who || x.target.who === 'you')) && (r => !!r && r.form === 'pick' && r.pick === 'among' && r.to === 'hand')((() => { try { return e.rd && e.rd.form ? e.rd : RRV.read(e, ctx && ctx.rec && ctx.rec.a, ctx && ctx.src && ctx.src.def); } catch (_) { return null; } })())))
+        && (!e.target || !e.target.who || e.target.who === 'you') && g.you && g.you.library && g.you.library.length > 0) v += 1.5; break;
       case 'scry': case 'surveil': case 'mill': case 'attach': {
         // (u mix306 g22: Gnostro, Voice of the Crags' "{T}: Choose one. X is the number of spells you've cast this turn. • Scry X."
         // taken with no spell cast, Gnostro tapped for nothing): a look at the library counted off something that counts 0 now (an X the
