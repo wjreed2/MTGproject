@@ -6390,6 +6390,14 @@ row("a sacrifice of another creature for damage or life loss of its power goes w
     check(`Brion Stoutarm, opponent on ${life}: ${want ? 'Craw Wurm flung, opponent out' : 'held'}`, want ? act && w.zone !== 'battlefield' && op.you.life <= 0 : !act, log.filter(s => /activate|sacrifice|damage/.test(s)).slice(0, 3));
   }
 });
+row('a discovered card is cast free only past the free cast\'s gates: Geological Appraiser\'s discover 3 puts Savannah Lions into hand at 3 life under an opponent\'s Tokka & Rahzar, casts it at 10 (mix1013 g013 class)', () => {
+  for (const life of [3, 10]) {
+    const r = turn(['Geological Appraiser', 'Savannah Lions', 'Mountain x30'], ['Tokka & Rahzar, Terrible Twos', 'Island x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('op:Tokka & Rahzar, Terrible Twos'); H.put('me:Geological Appraiser', 'hand'); g.you.life = life; });
+    const disc = did(r.log, /discover 3: Savannah Lions/), cast = did(r.log, /cast Savannah Lions/), lions = r.g.bf.concat(r.g.you.hand).find(o => o.def.name === 'Savannah Lions');
+    check(`at ${life} life: discovered, ${life > 3 ? 'cast' : 'into hand'}, alive`, disc && cast === life > 3 && r.g.you.life > 0 && !r.g.you.lost, [life, r.g.you.life, lions && lions.zone, r.log.filter(s => /discover|Lions|Tokka|Appraiser/.test(s)).slice(0, 8)]);
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

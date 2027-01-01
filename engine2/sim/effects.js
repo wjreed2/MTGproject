@@ -27084,7 +27084,7 @@ function runList0(g, list, ctx) {
         const seen = []; let hit = null;
         while (D.you.library.length) { const c = D.you.library[0]; D.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
         if (hit) {
-          const info = (D.pilot.mayCast ? D.pilot.mayCast(D, hit, 'free') : D.pilot.priority(D, hit) > 0) ? D.castable(hit, 'free') : null;
+          const info = (D.pilot.mayCast ? D.pilot.mayCast(D, hit, 'free') : D.pilot.priority(D, hit) > 0 && !(D.pilot.freeCastGate && D.pilot.freeCastGate(D, hit))) ? D.castable(hit, 'free') : null;   // (mix1013 g013 class: the free cast's gates, pilot.js freeCastGate)
           D.note(`    discover ${n}: ${hit.def.name}`);
           if (info) { hit.castFree = true; D.cast(hit, info); } else D.move(hit, 'hand');
           ctx.discovered = hit; ctx.last = [hit];   // T175: "the discovered card" (Hit the Mother Lode: its mana value, the difference)
