@@ -1754,9 +1754,12 @@ function chosenPlayer(g, e, ctx, ai) {
     // them (the default opponent while it has any)
     else if ((who === 'target_opponent' || who === 'target_player') && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && hitsEachOfPlayer(e)) {
       const f = Object.assign({}, e.target.object, { all: null, controller: null });
+      // (a1026 game 32: Settle the Wreckage, "Exile all attacking creatures target player controls": the player words are the target's,
+      // not the filter's, and the look-ahead records no gap of its own)
+      if (f.text) { const t = String(f.text).replace(/\s*\b(?:target player|target opponent|that player) controls\b/i, '').trim(); f.text = t || null; }
       // (v, mix453 g13: Sleep, "Tap all creatures target player controls …", aimed at the opponent whose creatures were all tapped and
       // stunned while another had an untapped blocker): a tap of each counts only what is untapped
-      const worth = o => { const h = o && o.game; if (!h) return 0; try { return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !(e.op === 'tap' && x.tapped) && F.matches(h, f, x, ctx && ctx.src)).reduce((n, x) => n + 1 + (h.isCreature(x) ? Math.max(0, h.chars(x).power) / 2 : 0), 0); } catch (_) { return 0; } };
+      const worth = o => { const h = o && o.game; if (!h) return 0; try { return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !(e.op === 'tap' && x.tapped) && (() => { const q0 = h.quietSkips; h.quietSkips = true; try { return F.matches(h, f, x, ctx && ctx.src); } finally { h.quietSkips = q0; } })()).reduce((n, x) => n + 1 + (h.isCreature(x) ? Math.max(0, h.chars(x).power) / 2 : 0), 0); } catch (_) { return 0; } };
       const o0 = g.targetOpp();
       const os = o0 && worth(o0) > 0 ? [] : g.livingOpps().filter(o => worth(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => worth(b) - worth(a));
       pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;

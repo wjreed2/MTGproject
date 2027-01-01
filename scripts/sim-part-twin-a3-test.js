@@ -2213,5 +2213,13 @@ row('Zuko, Firebending Master', () => {
   check('Pyretic Ritual kept in the main phase', !log.some(s => /cast Pyretic Ritual/.test(s)), log);
 });
 
+console.log('"Exile all attacking creatures target player controls": aimed at the player whose creatures attack, the player words no filter gap (a1026 game 32: Settle the Wreckage)');
+row('Settle the Wreckage', () => {
+  const H = table(['Settle the Wreckage', 'Plains x10'], ['Hill Giant', 'Grizzly Bears', 'Plains x20'], ['Serra Angel', 'Plains x8']);
+  H.put('op:Hill Giant'); H.put('op:Grizzly Bears'); H.put('op2:Serra Angel').attacking = true;
+  H.cast('me:Settle the Wreckage', { keepTurn: true });
+  check('op2\'s attacking Serra Angel exiled, op\'s creatures kept, no gap', !H.bf('op2').includes('Serra Angel') && H.bf('op').includes('Hill Giant') && !H.skips().length, [H.log(/Settle|exile|search/, 5), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
