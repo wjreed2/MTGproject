@@ -1,4 +1,7 @@
 'use strict';
+// A look ahead (an estimate, not the real resolve) at a filter or a target: the unread words it meets are no gap of its own
+// (Game#skip: quietSkips), on every game it reads (t-15: the class w-7's tokSac look-ahead opened)
+const quietly = (gs, fn, dflt) => { const q0 = gs.map(h => h && h.quietSkips); for (const h of gs) if (h) h.quietSkips = true; try { return fn(); } catch (_) { return dflt; } finally { gs.forEach((h, i) => { if (h) h.quietSkips = q0[i]; }); } };
 // P17: does a search (read/search_library.js e.rd) find a land? (a land card, a basic land card, a Forest card …)
 const searchFindsLand = e => { if (!e || e.op !== 'search_library') return false; const rd = e.rd || require('./read/search_library').read(e, null, null); return !!(rd && rd.find && rd.find.alts && rd.find.alts.some(a => a.types.includes('land') || a.subs.some(x => require('./read/search_library').BASIC_TYPES.includes(x)))); };
 const RKWp = require('./read/keyword');   // P38c: what an Aura enchants (rdKw.enchant)
@@ -1887,7 +1890,7 @@ function makePilot(options) {
     // damage comes from a target permanent of ours does nothing with none of that kind we could target
     if (g.table && e.op === 'damage' && e.rd && e.rd.from === 'aim_own' && e.rd.fromAim && e.rd.fromAim.mine && !e.rd.fromAim.kind && /^(?:creature|planeswalker)$/.test(String(e.rd.fromAim.sub || 'creature'))) {
       const pwk = e.rd.fromAim.sub === 'planeswalker'; let any = true;
-      try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (pwk ? (o.def.isPlaneswalker || (g.chars(o).types || o.def.types).has('planeswalker')) : g.isCreature(o)) && effects.legalTarget(g, o, { src: ctx && ctx.src })); } catch (_) { any = true; }
+      any = quietly([g], () => g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (pwk ? (o.def.isPlaneswalker || (g.chars(o).types || o.def.types).has('planeswalker')) : g.isCreature(o)) && effects.legalTarget(g, o, { src: ctx && ctx.src })), true);
       if (!any) return true; }
     // (a920 game 15, Compel Brutality: a bite that is one mode of a modal spell, the steps of that mode)
     const biteSibs = () => { const top = spellEffects(ctx.src.def); if (top.includes(e)) return top; for (const m of top) if (m && m.op === 'modal' && m.modes) for (const o of m.modes.options || []) if ([].concat(o).includes(e)) return [].concat(o); return null; };
@@ -5503,7 +5506,7 @@ function makePilot(options) {
         const ansEffs = effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) ? effs[0].modes.options.filter(m => Array.isArray(m) && m.length === 1).map(m => m[0]) : effs.length === 1 ? effs : [];
         const giveUp = selfSac && ansEffs.length ? Math.max(3.5, threat(g, obj) + 1) : 0;
         const answerSac = selfSac && g.table && ansEffs.some(e => (e.op === 'destroy' || e.op === 'exile') && effects.isPhantom(e)
-          && g.foreignBf().some(o => F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, obj) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && threat(g, o) >= ((o.home || g).isCreature(o) ? 6 : giveUp)));
+          && g.foreignBf().some(o => quietly([g, o.home], () => F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, obj), false) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && threat(g, o) >= ((o.home || g).isCreature(o) ? 6 : giveUp)));
         // A combo deck: a sacrifice outlet that puts a wanted piece into the graveyard.
         const comboSac = c.sacrifice && comboPlan(g) && comboState(g).missing.length && g.bf.some(o => o !== obj && comboWanted(g, o.def) && F.matches(g, Object.assign({}, c.sacrifice, { other: false }), o, obj));
         // A permanent that cashes itself in for tokens (Crowded Crypt: a 2/2 for each corpse counter): when it makes at least two
@@ -5592,7 +5595,7 @@ function makePilot(options) {
           if (c.life && g.you.life - (+c.life || 0) < 10) return false;
           const ff = Object.assign({}, f, { zone: null, controller: null, all: null });
           const worth = o => o.def.isLand ? 1 : +o.def.mv || 0;
-          const pool = g.you.graveyard.filter(o => { try { return F.matches(g, ff, o, obj); } catch (_) { return false; } });
+          const pool = g.you.graveyard.filter(o => quietly([g], () => F.matches(g, ff, o, obj), false));
           if (!pool.length) return false;
           const got = rd.all ? pool.reduce((n, o) => n + worth(o), 0) : Math.max(...pool.map(worth));
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
@@ -7989,7 +7992,7 @@ function makePilot(options) {
       const deadRemoval = o => { const x = [].concat(o)[0]; if (M.against || !x || !(REMOVAL_OPS.has(x.op) || (x.op === 'damage' && x.target && x.target.object && (x.target.object.types || []).length && !/\b(?:player|opponent|any target)\b/i.test(String(x.text || '')))) || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || (x.zone_from && x.zone_from !== 'battlefield') || !g.foreignBf) return false;
         // (v, mix412 g23: Spectacular Tactics' "Destroy target creature with power 4 or greater" chosen with only an indestructible Hyperion,
         // Supreme Hero of theirs to take): a destroy finds nothing in an indestructible permanent
-        const f = Object.assign({}, x.target.object, { controller: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && !(x.op === 'destroy' && (p.home || g).hasKw(p, 'indestructible')) && F.matches(p.home || g, f, p, ctx && ctx.src) && effects.legalTarget(g, p, { src: ctx && ctx.src }); } catch (_) { return true; } }); };
+        const f = Object.assign({}, x.target.object, { controller: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && !(x.op === 'destroy' && (p.home || g).hasKw(p, 'indestructible')) && quietly([g, p.home], () => F.matches(p.home || g, f, p, ctx && ctx.src) && effects.legalTarget(g, p, { src: ctx && ctx.src }), true); } catch (_) { return true; } }); };
       // tw a210 game 16 (Jeska's Will: "Add {R} for each card in target opponent's hand" chosen over "Exile the top three cards of your
       // library. You may play them this turn", with only Stroke of Genius, a blue spell, in hand: seven red mana spent on nothing): a mode
       // that only adds mana is worth nothing when there is another and no card in hand (nor the commander) it would let us cast now
@@ -8067,7 +8070,7 @@ function makePilot(options) {
         let best = 0;
         for (const p of g.foreignBf()) { if (p.zone !== 'battlefield' || p.phasedOut) continue; const h = p.home || g;
           if (amt != null) { if (h.isCreature(p)) { if (h.hasKw(p, 'indestructible') || h.chars(p).toughness - (p.damage || 0) > amt) continue; } else if (!((p.counters || {}).loyalty > 0 && p.counters.loyalty <= amt)) continue; }
-          let ok = false; try { ok = F.matches(h, Object.assign({}, f, { controller: null }), p, ctx && ctx.src) && effects.legalTarget(g, p, { src: ctx && ctx.src }); } catch (_) { ok = false; }
+          const ok = quietly([g, h], () => F.matches(h, Object.assign({}, f, { controller: null }), p, ctx && ctx.src) && effects.legalTarget(g, p, { src: ctx && ctx.src }), false);
           if (ok) best = Math.max(best, threat(g, p)); }
         return best; };
       const kill = o => { const k = takeVal(o); return k > 0 ? k / 2 + (hits(o) ? 0 : 2) : 0; };
@@ -10518,7 +10521,7 @@ function makePilot(options) {
         for (const rec of o.def.activated || []) { const es = ((rec.a || {}).effects || []).filter(Boolean), e = es[0], rd = e && e.rd;
           if (!e || e.op !== 'exile' || !rd || es.slice(1).some(x => x.op !== 'draw') || rd.chooser === 'owner') continue;
           let fits = false;
-          if (rd.form === 'gy_target' && rd.gy === 'any' && !rd.nX) { fits = !e.target.object || !(e.target.object.types || []).length || (() => { try { return F.matches(owner, Object.assign({}, e.target.object, { zone: null, controller: null }), card, o); } catch (_) { return false; } })(); }
+          if (rd.form === 'gy_target' && rd.gy === 'any' && !rd.nX) { fits = !e.target.object || !(e.target.object.types || []).length || quietly([owner, g], () => F.matches(owner, Object.assign({}, e.target.object, { zone: null, controller: null }), card, o), false); }
           else if (rd.form === 'graveyard' && rd.whole) {
             if (rd.whose === 'target' || rd.whose === 'target_players') fits = owner !== g;
             else if (rd.whose === 'each_opponent') fits = owner !== g;

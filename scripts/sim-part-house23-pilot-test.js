@@ -5828,6 +5828,15 @@ row('an attacker barred from one player is planned only at players it may attack
     check(`vow ${vow}, Reaper ${reaper}: ${want}`, got === want && a.zone === 'battlefield', [got, a.zone, H.G('op').you.life, H.G('op2').you.life]);
   }
 });
+row('a look ahead at a mode\'s targets records no unread-words gap: a destroy mode aimed at "creature with mana value of the chosen quality" with no choice held leaves g.skips empty when the pilot weighs its modes (t-15, the class of w-7\'s tokSac look-ahead: a lock-test gap from an estimate, not a resolve)', () => {
+  const H = mk({ me: ['Grizzly Bears', 'Forest x8'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const src = H.put('me:Grizzly Bears'); H.put('op:Hill Giant');
+  const e = { op: 'modal', modes: { choose: 1, options: [[{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], text: 'creature with mana value of the chosen quality' }, n_targets: 1 } }], [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }]] } };
+  for (const x of g.table.games) x.skips.clear();
+  const r = makePilot().chooseModes.call(g.pilot, g, e, { src });
+  const skips = g.table.games.map(x => [...x.skips.keys()]).flat();
+  check('modes chosen, no gap recorded', Array.isArray(r) && skips.length === 0, [r, skips]);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
