@@ -2128,5 +2128,14 @@ row('Shields of Velis Vel', () => {
   }
 });
 
+console.log('"Choose a land of each basic land type, then destroy those lands": no target, an opponent\'s land of each type first, ours only where no other has it (a992: Sundering Titan, "destroy not read")');
+row('Sundering Titan', () => {
+  const H = table(['Sundering Titan', 'Mountain x3', 'Plains x8'], ['Island x3', 'Forest x2', 'Plains x8'], ['Swamp x2', 'Plains x8']); const g = H.G('me');
+  H.put('me:Mountain'); H.put('op:Island'); H.put('op:Forest'); H.put('op2:Swamp'); H.put('op:Plains'); H.put('me:Plains');
+  const t = H.put('me:Sundering Titan', 'hand'); const n0 = H.log(/./, 99999).length; g.move(t, 'battlefield'); H.settle();
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('their Island, Forest, Swamp and Plains and our only Mountain destroyed, our Plains kept, no gap', !H.bf('op').length && !H.bf('op2').length && H.bf('me').includes('Plains') && !H.bf('me').includes('Mountain') && !H.skips().length, [log, H.bf('me'), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
