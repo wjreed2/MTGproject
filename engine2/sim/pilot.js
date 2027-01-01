@@ -10224,7 +10224,10 @@ function makePilot(options) {
     // the last time counter is off a suspended card: cast it (it was suspended to be cast)
     // (house77, Ancestral Vision off suspend at Jhoira's 3 life: "draw three cards" under an opponent's Razorkin Needlehead and Ghyrson
     // Starn): the may of a suspended (or ticked-off) card meets the cast gates
-    castSuspended(g, obj) { return !castGate(g, obj); },
+    // (mix1013 g013, Regenerations Restored off suspend at 5 life into an opponent's Tokka & Rahzar, "if the amount of mana spent to cast
+    // it was less than its mana value, … 3 damage to that player", beside Torbran: out) a cast without paying its mana cost (suspend,
+    // a free tick) is judged as the free cast it is (freeCastGate); a tick that pays a reduced cost, as paid
+    castSuspended(g, obj) { const free = !(obj && obj.tick && !obj.tick.free); return !(free && this.freeCastGate ? this.freeCastGate(g, obj) : castGate(g, obj)); },
     /** a306 seed-66306 g13: what one creature of ours dying costs us now (Game#sourcesFor: no sacrifice of a creature for mana while it costs life) */
     deathTollNow(g) { return deathToll(g, null) + ownDeathToll(g); },   // (a339 g14: an opponent's Massacre Wurm, "that player loses 2 life", too)
     /** a331 g38 (Sephiroth, Fabled SOLDIER's "you may sacrifice another creature. If you do, draw a card" at 2 life under an opponent's

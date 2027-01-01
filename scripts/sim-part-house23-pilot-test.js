@@ -6366,6 +6366,17 @@ row("a one-target removal ability the estimate misses kills the opponents' creat
     check(`Kiku vs ${tgt}: ${want ? "op's Craw Wurm dead, ours alive" : 'held'}`, want ? act && t.zone !== 'battlefield' && mine.zone === 'battlefield' : !act, log.filter(s => /activate|targeting|deals/.test(s)).slice(0, 3));
   }
 });
+row('a card off suspend is cast as the free cast it is: Rift Bolt (mana value 3) stays in exile at 3 life under an opponent\'s Tokka & Rahzar ("if the amount of mana spent to cast it was less than its mana value, … 3 damage"), cast at 10 (mix1013 g013: Regenerations Restored)', () => {
+  for (const life of [3, 10]) {
+    const H = mk({ me: ['Rift Bolt', 'Mountain x30'], op: ['Tokka & Rahzar, Terrible Twos', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('op:Tokka & Rahzar, Terrible Twos'); const av = H.put('me:Rift Bolt', 'exile'); av.counters = Object.assign({}, av.counters, { time: 0 }); g.you.life = life;
+    g.suspendCast(av); H.settle ? H.settle() : null;
+    const cast = av.zone !== 'exile';
+    check(`at ${life} life: ${life > 3 ? 'cast' : 'stays in exile'}, alive`, cast === life > 3 && g.you.life > 0 && !g.you.lost, [life, av.zone, g.you.life]);
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
