@@ -1846,9 +1846,13 @@ function makePilot(options) {
     // any number of target creatures you control, where X is the number of creature cards in your graveyard as you cast this spell.
     // Creatures you control gain vigilance until end of turn."): counters counted now as none; an attacker's keyword for our creatures
     // until end of turn once our last combat is over
-    if (e.op === 'put_counter' && !e.condition && e.n && e.n.kind === 'count' && e.n.of && g.you) {
+    // (a928 game 31: Necrotic Wound, "Target creature gets -X/-X until end of turn, where X is the number of creature cards in your
+    // graveyard", cast with none there, at our own Six): a pump by a count that is none now the same
+    if ((e.op === 'put_counter' || (e.op === 'pump' && e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t))) && !e.condition && e.n && e.n.kind === 'count' && e.n.of && g.you) {
       let q = null; try { q = F.quantity(g, e.n, live0(ctx), null); } catch (_) { q = null; }
       if (q === 0) return true; }
+    // (its "If that creature would die this turn, exile it instead" after a step that does nothing: nothing either)
+    if (prevDead && e.op === 'branch' && e.condition && /^if that creature would die this turn$/i.test(String(e.condition.text || '').trim())) return true;
     if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:vigilance|menace|trample)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
       && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0)) return true;
     if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;

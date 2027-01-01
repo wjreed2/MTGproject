@@ -2002,5 +2002,16 @@ row('Mana Geyser, Shiko and Narset', () => {
   check('Mana Geyser kept: its red buys nothing in hand', !log.some(l => /cast Mana Geyser/.test(l)), log);
 });
 
+console.log('"Target creature gets -X/-X, where X is the number of creature cards in your graveyard" with none there does nothing (a928 game 31: Necrotic Wound cast on turn 3 at our own Six, -0/-0)');
+row('Necrotic Wound', () => {
+  for (const n of [0, 3]) {
+    const H = table(['Necrotic Wound', 'Six', 'Craw Wurm x3', 'Swamp x8'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+    H.put('me:Six'); H.put('op:Hill Giant'); for (let i = 0; i < n; i++) H.put('me:Craw Wurm', 'graveyard'); const w = H.put('me:Necrotic Wound', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (!n) check('no creature card in our graveyard: not worth casting', p < 0, p);
+    else check('three there: worth casting at the Hill Giant', p > 0, p);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
