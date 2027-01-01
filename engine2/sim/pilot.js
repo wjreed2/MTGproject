@@ -1177,6 +1177,24 @@ function makePilot(options) {
         let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
     return null;
   }
+  /** Our attack, blocks declared: an ability of ours (mana, {T}) whose first step removes a target attacking creature of ours from combat
+   *  (read/restriction.js 'remove_combat', att, own), aimed (g._evadeWant) at the attacker worth most that dies in its fight killing
+   *  no blocker. {obj, rec, info} or null. */
+  function pullDoomed(g, fs, pairs) {
+    const T = g.table; if (!T || !T.duel) return null;
+    const doomed = [];
+    for (const { att, block } of pairs) { if (att.zone !== 'battlefield' || !att.attacking || (att.home || g) !== g) continue;
+      let r = null; try { r = T.duel(fs.ag, att, block, false); } catch (_) { r = null; } if (!r || !r.attDies || (r.killed || []).length) continue; doomed.push(att); }
+    if (!doomed.length) return null;
+    doomed.sort((a, b) => quietly([g], () => threat(g, b) - threat(g, a), 0));
+    for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+      for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), r = es[0] && es[0].rd;
+        if (!r || r.form !== 'remove_combat' || !r.att || !r.own || r.rc !== 'target' || Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) continue;
+        const x = doomed.find(d => d !== o || !c.tap); if (!x) continue;
+        g._evadeWant = { o: x, src: o, key: g.turnKey };
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
+    return null;
+  }
   /** Our attack: the best abilityOptions entry worth anything (v above 0: its gates passed) whose "activate only if" words (read/activated.js rd.t.conds) name an
    *  attacking creature, else null. */
   function attackOnlyAct(g) {
@@ -11120,6 +11138,10 @@ function makePilot(options) {
           let r0 = null; try { r0 = g.table.duel(fs.ag, att, block, false); } catch (_) { r0 = null; } if (!r0 || !r0.attDies) continue;
           const r = actRemovalFor(g, bs[0], block.dg); if (r) return r;
         }
+        // (q, est-all: Reconnaissance's "{0}: Remove target attacking creature you control from combat and untap it" never used, a Grizzly
+        // Bears blocked by a Craw Wurm and killed) an attacker of ours that dies in its fight without killing a blocker is taken out of
+        // combat by an ability of ours that removes a target attacking creature of ours from combat (pullDoomed)
+        if (mine) { const pd = pullDoomed(g, fs, pairs); if (pd) return pd; }
         return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked }) || P.regenCombat(g, fs, pairs) || P.sacCombatDoomed(g, fs, pairs);
       }
       if (g === v.active) return null;

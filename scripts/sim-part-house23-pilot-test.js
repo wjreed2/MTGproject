@@ -6500,6 +6500,19 @@ row('a sacrifice cost is judged on its whole filter: Nemata\'s "Sacrifice a Sapr
   }
 });
 
+// q-12 (est-all: Reconnaissance's "{0}: Remove target attacking creature you control from combat and untap it" never used)
+row("an attacker of ours that dies in its fight killing no blocker is taken out of combat by an ability that removes our attacking creature: Reconnaissance saves a Grizzly Bears blocked by a Craw Wurm, lets it trade with a Savannah Lions (q-12)", () => {
+  for (const [blk, want] of [['Craw Wurm', true], ['Savannah Lions', false]]) {
+    const H = mk({ me: ['Hill Giant', 'Reconnaissance', 'Grizzly Bears', 'Plains x20'], op: ['Hill Giant', blk, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(x => s.move(x, 'library')); s.you.command.slice().forEach(x => s.move(x, 'exile')); }
+    lands(H, 3, 'Plains'); H.put('me:Reconnaissance').enteredTurn = -5; const b = H.put('me:Grizzly Bears'); b.enteredTurn = -5; H.put('op:' + blk).enteredTurn = -5;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { attack: [['me:Grizzly Bears', 'op']] }, { op: { blocks: { ['op:' + blk]: 'me:Grizzly Bears' } } });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Reconnaissance/);
+    check(`Reconnaissance, Grizzly Bears blocked by ${blk}: ${want ? 'removed from combat, alive' : 'held'}`, want ? act && b.zone === 'battlefield' : !act, log.filter(s => /activate|removed|block/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
