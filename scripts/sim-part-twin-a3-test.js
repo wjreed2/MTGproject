@@ -2623,5 +2623,17 @@ row('Ignite Memories', () => {
   check('the opponent on 3 out, the other hit; at most one fizzles', H.G('op').eliminated && H.G('op2').you.life < 30 && fz <= 1, [fz, H.life(), H.log(/Ignite|damage/, 14)]);
 });
 
+console.log('"You may cast target instant or sorcery card from an opponent\'s graveyard" is not cast with no such card there (a2116 game 5: Arcane Heist cast on turn 2, nothing in any graveyard)');
+row('Arcane Heist', () => {
+  for (const bolt of ['none', 'mine', 'op']) {
+    const { log } = turn(['Arcane Heist', 'Lightning Bolt', 'Island x20'], ['Lightning Bolt', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 4); H.put('me:Arcane Heist', 'hand'); g.you.library.forEach(o => { if (!o.def.isLand) g.move(o, 'exile'); });
+      if (bolt !== 'none') H.put(bolt === 'op' ? 'op:Lightning Bolt' : 'me:Lightning Bolt', 'graveyard');
+    });
+    const c = log.some(s => /cast Arcane Heist/.test(s));
+    check(bolt === 'op' ? 'a Lightning Bolt in an opponent\'s graveyard: cast' : 'no instant or sorcery in an opponent\'s graveyard (' + bolt + '): not cast', bolt === 'op' ? c : !c, log.slice(0, 8));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

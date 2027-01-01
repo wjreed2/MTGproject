@@ -8934,7 +8934,9 @@ class Game {
             if (!T || !T.stack.some(ok)) return null; } }
         // b70 (Too Evil to Stay Dead, "Choose target creature card in your graveyard …", cast on turn three with an empty graveyard):
         // a required target card in a graveyard, the spell's first step: none there, no cast (601.2c)
-        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy') && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^(?:exile|choose) target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
+        // (twin-a3, a2116 game 5: Arcane Heist, "You may cast target instant or sorcery card from an opponent's graveyard …", cast on turn two
+        // with none there: the same)
+        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy' || (e.op === 'play_from_zone' && e.zone_from === 'graveyard' && /^you may cast target\b/i.test(String(e.text || '').trim()))) && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^(?:exile|choose) target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
           const allRe = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).flatMap(e => [e].concat((e && e.sub) || [])).filter(e => e && e.op === 'reanimate');
           // (Too Evil's teamwork: another reading of the target, "instead choose target creature card": the first one's mana value limit is not binding)
           const t0 = gyT[0] && (allRe.length === 1 ? gyT[0] : Object.assign({}, gyT[0], { target: Object.assign({}, gyT[0].target, { object: Object.assign({}, gyT[0].target.object, { mv_cmp: null }) }) }));
@@ -10089,7 +10091,7 @@ class Game {
         // (v, mix520 g15: Daily Bugle Reporters' "Return target creature card with mana value 2 or less from your graveyard" chosen over its
         // counters with our graveyard empty, an opponent's holding a 2-drop): read/reanimate.js's own reading of whose graveyard
         const rdOwn = !f.controller && !own && !ownWords && (e.op === 'return_from_gy' || e.op === 'reanimate') && (() => { try { const r = e.rd && e.rd.gy && e.rd.form ? e.rd : require('./read/reanimate').readIn(Object.assign({}, e, { rd: undefined }), null, obj && obj.def); return !!r && r.gy && r.targeted && r.obj === 'pick' && r.from === 'you'; } catch (_) { return false; } })();
-        const gys = own || ownWords || rdOwn ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
+        const gys = own || ownWords || rdOwn ? [this.you.graveyard] : (theirs && this.table ? [] : [this.you.graveyard]).concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);   // (twin-a3, Arcane Heist: "from an opponent's graveyard", theirs only)
         const mvX = e.op === 'play_from_zone' && this._runX != null && /\bcard with mana value x from a graveyard\b/i.test(String(e.text || '')) ? this._runX : null;   // (T326 day A: Halo Forager, read/play_from_zone.js mvX)
         const gyFit = gys.flat().filter(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })());
         if (gyFit.length < (o2 && o2.count ? targetsNeeded(e, o2.words) : 1)) return false;
