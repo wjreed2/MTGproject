@@ -1193,7 +1193,9 @@ class Table {
           if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; const again = this.loopCapTurn === this.turnId(); this.loopCapTurn = this.turnId(); /* (tw: pilot.mainPhase stops this turn: a15 game 165, Pitiless Plunderer's 0/0 Treasures, re-run by each Kibo activation; the loop starting again the same turn is one no player can stop: a draw, 104.4b) */ if (again) { this.drawGame('a loop of mandatory actions that never ends (104.4b)'); break; } g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
           const ctx = g._triggerCtx(q);
           if (!ctx) continue;
-          if (this.loopShortcut(g, q)) break;
+          // 704.3 / 117.5: the life a loop's shortcut takes is checked before anyone gets priority again: one more pass, its state-based
+          // actions first (mix980 g001: a player at 0 life cast Gift of Growth after Exquisite Blood and Marauding Blight-Priest's loop)
+          if (this.loopShortcut(g, q)) { any = true; break; }
           // 603.3d: a triggered ability that needs a target and has no legal one is removed from the stack (P36)
           { const ew = q.src && q.src.etbWant && q.rec.a.trigger && q.rec.a.trigger.event === 'etb' ? q.src.etbWant : null; if (ew) q.src.etbWant = null;
             const w0 = g.wantTarget; if (ew && ew.zone === 'battlefield') g.wantTarget = ew;

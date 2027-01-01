@@ -4054,5 +4054,16 @@ row("Urabrask's Forge, Kari Zev", () => {
   check('Kari Zev: one delayed trigger, Ragavan exiled', did(b.log, /create Ragavan/) && dl(b.log) === 1 && did(b.log, /exile Ragavan/) && !b.H.bf('me').includes('Ragavan'), b.log);
 });
 
+console.log('A loop shortcut that takes every opponent to 0 life: state-based actions before anyone gets priority (704.3; mix980 g001)');
+row('Sanguine Bond + Exquisite Blood off Lightning Bolt, op2 already out', () => {
+  const H = table(['Sanguine Bond', 'Exquisite Blood', 'Lightning Bolt', 'Mountain'], ['Giant Growth', 'Forest x8'], ['Plains x8']);
+  H.G('op2').you.life = 0; H.settle();
+  H.put('me:Sanguine Bond'); H.put('me:Exquisite Blood'); H.put('me:Mountain'); H.put('op:Forest'); H.put('op:Giant Growth', 'hand');
+  const h = H.G('op'), r0 = h.pilot.respond, bad = [];
+  h.pilot.respond = function (g, ...a) { if (g.you.life <= 0 && !g.eliminated) bad.push(g.you.life); return r0 ? r0.apply(this, [g, ...a]) : null; };
+  H.cast('me:Lightning Bolt', { aim: 'op' }); H.settle();
+  check('op out, never asked for a response at 0 life', h.eliminated && !bad.length, [bad, H.life(), H.log(/loop:|responds|out/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
