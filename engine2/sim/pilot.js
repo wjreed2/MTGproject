@@ -719,6 +719,9 @@ function makePilot(options) {
       if (gone && src === gone) continue;
       // (a415 game 16: Pyretic Ritual cast in a first main phase with nothing to buy, Zuko, Firebending Master's "Whenever you cast a
       // spell during combat, you get an experience counter" weighed as its payoff): a during-combat trigger only while a combat is on
+      // (a2111 game 15: Groundswell cast after combat with nothing to pump for, Gonti, Night Minister's "Whenever a player casts a spell
+      // they don't own, that player creates a Treasure token" weighed as its payoff): a don't-own trigger only for a card we don't own
+      if (/\bcasts? a spell (?:they|you) don'?t own$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim()) && !(obj.stolen || (obj.ownerCard && obj.ownerCard.h && obj.ownerCard.h !== g))) continue;
       if (/^during combat$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) { const ag = g.table ? g.table.active : g; if (!(ag && ag.phase === 'combat' && ag.combat)) continue; }
       // (a888 game 30: Seething Song cast under Birgi, God of Storytelling, "Whenever you cast a spell, add {R}. Until end of turn, you
       // don't lose this mana as steps and phases end.", with nothing it could buy): a trigger that only adds mana is no payoff of its own

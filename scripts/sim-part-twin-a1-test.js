@@ -3601,5 +3601,21 @@ row("Yuna's Decision", () => {
   }
 });
 
+console.log('A combat trick is not cast after combat for a "spell they don\'t own" trigger our own card cannot set off (a2111 game 15: Groundswell cast in main 2 beside Gonti, Night Minister)');
+row('Groundswell', () => {
+  for (const late of [true, false]) {
+    const H = table(['Groundswell', 'Grizzly Bears', 'Gonti, Night Minister', 'Forest x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 2); H.put('me:Grizzly Bears'); H.put('me:Gonti, Night Minister');
+    if (!late) H.put('me:Groundswell', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length, lands = () => g.you.battlefield.filter(o => o.def.isLand);
+    H.turn('me', { main1: () => { if (late) lands().forEach(o => { o.tapped = true; }); else real.mainPhase(g); },
+      main2: () => { if (late) { lands().forEach(o => { o.tapped = false; }); g.move(g.you.library.find(o => o.def.name === 'Groundswell'), 'hand'); } real.mainPhase(g); } });
+    const log = H.log(/./, 99999).slice(n0), i = log.findIndex(s => /cast Groundswell/.test(s)), b = log.findIndex(s => /after blockers/.test(s));
+    check(late ? 'drawn after combat: held in main 2' : 'in hand for combat: cast after blockers', late ? i < 0 : i > b && b >= 0, log.filter(s => /cast|attack|blockers/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
