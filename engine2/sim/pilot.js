@@ -7505,6 +7505,13 @@ function makePilot(options) {
       // (w) the attacker evadeWorth weighed the ability on, when its source asks
       { const ew = g._evadeWant; if (ew && ew.key === g.turnKey && info && info.src === ew.src && cands.includes(ew.o)) return [ew.o]; }
       { const sw = g._saveWant; if (sw && g.table && sw.key === g.table.turnId() && info && info.src === sw.src && cands.includes(sw.o)) return [sw.o]; }   // (w: bounceDoomed's creature)
+      // (twin-a1 a997 game 28 l1113: Ephemerate's rebound at our upkeep blinked Haliya beside our Archfiend of the Dross with one oil counter,
+      // "At the beginning of your upkeep, remove an oil counter from it. Then if it has no oil counters on it, you lose the game": out): an
+      // exile of ours takes the permanent whose own upkeep trigger, at its last counter, loses us the game
+      if (info && info.op === 'exile') { const doom = cands.find(o => o && o.zone === 'battlefield' && (o.home || g) === g && (o.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger;
+          const m = t && t.event === 'upkeep' && /\bremove an? (\w+) counter from (?:it|this creature|this permanent|this artifact|this enchantment)\. then if it has no \1 counters on it, you lose the game\b/i.exec(String(r.a.text || ''));
+          return !!m && ((o.counters || {})[m[1].toLowerCase()] || 0) <= 1; }));
+        if (doom) return [doom]; }
       /* tw a68 game 26 (Ephemerate took Entity Tracker over Hei Bai, Forest Guardian): the spell's targets are asked twice (a cast is
          announced as a try first), and the first answer marked Hei Bai blinked: a mark left by the same source is no earlier blink */
       // (mix162 g44, Chief Kyle's landfall made twice by Starfield Vocalist: both exiled Wall of Omens, the second fizzled): a creature

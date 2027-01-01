@@ -2720,6 +2720,15 @@ row('Spoils of the Vault', () => {
     check(`${lib} cards left at 30 life: ${lib === 60 ? 'held' : 'cast'}`, cast === (lib === 12) && !g.eliminated, [cast, g.you.life]);
   }
 });
+console.log('An exile of ours (a blink) takes our permanent whose own upkeep trigger at its last counter loses us the game (a997 game 28 l1113: Ephemerate\'s rebound blinked Haliya beside Archfiend of the Dross with one oil counter: out)');
+row('Archfiend of the Dross', () => {
+  for (const oil of [1, 3]) {
+    const H = table(['Archfiend of the Dross', 'Ephemerate', 'Haliya, Guided by Light', 'Plains x20']), g = H.G('me'), real = makePilot();
+    const a = H.put('me:Archfiend of the Dross'); a.counters = { oil }; const h = H.put('me:Haliya, Guided by Light'); const e = H.put('me:Ephemerate', 'hand');
+    const p = real.chooseOwnTargets(g, [h, a], 1, { op: 'exile', src: e }) || [];
+    check(`${oil} oil counter${oil === 1 ? '' : 's'}: Ephemerate takes ${oil === 1 ? 'Archfiend' : 'Haliya'}`, p[0] === (oil === 1 ? a : h), p.map(o => o.def.name));
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
