@@ -2454,5 +2454,22 @@ row('Inferno Titan', () => {
   check('two Hill Giants die, no fizzle', H.bf('op').filter(x => x === 'Hill Giant').length === 1 && !H.log(/fizzles/, 9).length, [H.bf('op'), H.log(/Titan|targeting|fizzle|damage/, 12)]);
 });
 
+console.log('"You may exile a card from a graveyard" passes over the card our own spell on the stack targets (a417 game 22: Lazav, Familiar Stranger\'s crime trigger exiled the Bonny Pall, Clearcutter our Reanimate aimed at; Reanimate fizzled)');
+row('Lazav, Familiar Stranger', () => {
+  const H = table(['Lazav, Familiar Stranger', 'Reanimate', 'Swamp x12'], ['Craw Wurm', 'Plains x8']);
+  H.put('me:Lazav, Familiar Stranger'); H.put('op:Craw Wurm', 'graveyard'); H.settle();
+  H.cast('me:Reanimate'); H.settle();
+  check('Reanimate returns the Wurm; Lazav stays Lazav', H.bf('me').includes('Craw Wurm') && H.bf('me').includes('Lazav, Familiar Stranger') && !H.log(/fizzles/, 9).length, [H.bf('me'), H.log(/./, 8)]);
+});
+
+console.log('A copy of "3 damage to any target" (Rings of Brighthearth) passes over the creature the original already kills (a417 game 31: Ugin, the Spirit Dragon\'s +2 and its copy both at one Solemn Simulacrum, the original fizzled)');
+row('Rings of Brighthearth', () => {
+  const H = table(['Ugin, the Spirit Dragon', 'Rings of Brighthearth', 'Plains x12'], ['Solemn Simulacrum', 'Plains x8']); const g = H.G('me');
+  const u = H.put('me:Ugin, the Spirit Dragon'); H.put('me:Rings of Brighthearth'); puts(H, 'me', 'Plains', 4); H.put('op:Solemn Simulacrum'); H.settle();
+  H.t.active = g; g.phase = 'main1'; u.counters = { loyalty: 7 };
+  g.activateLoyalty(u, u.def.loyaltyAbilities[0], {}); H.settle();
+  check('the Simulacrum dies, the other 3 goes elsewhere; no fizzle', !H.bf('op').includes('Solemn Simulacrum') && !H.log(/fizzles/, 9).length && (H.G('op').you.life < 40 || H.G('op2').you.life < 40), [H.bf('op'), H.life(), H.log(/./, 10)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

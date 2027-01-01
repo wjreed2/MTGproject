@@ -18842,7 +18842,13 @@ function exileBy(g, e, ctx, rd) {
       if (!hs.length && rd.whose === 'defending') return false;
       if (!hs.length && g.table && !every) {
         const from = g.livingOpps().map(p => p.game).concat(rd.whose === 'any' ? [g] : []);
-        const pool = [].concat(...from.map(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, null))));
+        let pool = [].concat(...from.map(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, null))));
+        // (a417 game 22: Lazav, Familiar Stranger's crime trigger, "you may exile a card from a graveyard", took the Bonny Pall our own
+        // Reanimate on the stack aimed at, Reanimate fizzling): the AI passes over a card our own spells and abilities on the stack
+        // target; with nothing else, a "may" takes none
+        if (!g.isHuman && !rd.whole && !rd.random) {
+          const aimed = c => g.table.stack.some(it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).includes(c)));
+          if (pool.some(aimed)) { const rest = pool.filter(c => !aimed(c)); if (rest.length || rd.may || rd.upTo) pool = rest; } }
         const take = rd.whole ? pool : rd.random ? randomPick(g, pool, Math.min(count, pool.length)) : choose(pool, count);
         for (const h of from) takeFrom(h, take.filter(c => h.you.graveyard.includes(c)));
         return did > 0;
