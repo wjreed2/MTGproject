@@ -6275,6 +6275,19 @@ row("a give-away of a target permanent of ours is worth the life its upkeep take
     check(`${src} with ${mine}: ${want ? mine + ' handed over, no land' : 'nothing handed over'}`, want ? !g.bf.includes(m) && given.length >= 1 && given.every(s => s.includes(mine)) : !given.length, log.filter(s => /activate|gain control/.test(s)).slice(0, 4));
   }
 });
+// q-3 (n's open item: Children of Korlis never sacrificed: a counted life gain was no lifeBuy and had no end-step use)
+row("an ability of ours that gains a counted amount of life is used at the end of another player's turn when it gains 4 or more: Children of Korlis gains back the 9 a Craw Wurm and a Hill Giant took, held after a Savannah Lions' 2 (q-3)", () => {
+  for (const [atk, want] of [[['Craw Wurm', 'Hill Giant'], true], [['Savannah Lions'], false]]) {
+    const H = mk({ me: ['Children of Korlis', 'Plains x20'], op: atk.concat(['Plains x8']), op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 2, 'Plains'); H.put('me:Children of Korlis').enteredTurn = -5; for (const n of atk) H.put('op:' + n).enteredTurn = -5;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length, life0 = g.you.life;
+    H.turn('op', { attack: atk.map(n => ['op:' + n, 'me']) }, {});
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Children of Korlis/);
+    check(`Children of Korlis after ${atk.join(' and ')}: ${want ? 'life gained back' : 'held'}`, want ? act && g.you.life === life0 : !act, log.filter(s => /activate|gain|damage/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

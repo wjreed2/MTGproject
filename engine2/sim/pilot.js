@@ -1147,6 +1147,21 @@ function makePilot(options) {
   }
   /** An opponent's attack at us (atk: the attackers at us): a self-sacrifice ability of ours whose one effect sweeps (massSac), worth it
    *  as a sweeper with the power it takes off the attack counted on their side once more (pw: an attacker's damage). */
+  /** An ability of ours (mana, {T}, the source itself as costs) whose one effect gains us an amount of life the game counts (not a fixed
+   *  number: "equal to the life you've lost this turn"), used when that amount is 4 or more and twice what a sacrificed source is
+   *  worth (its threat). {obj, rec, info} or null. */
+  function lifeBack(g) {
+    if (!g.table || lossMoot(g) || (g.noGain && g.noGain())) return null;
+    for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut || o.isCommander) continue;
+      for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), e = es[0];
+        if (es.length !== 1 || !e || e.op !== 'gain_life' || e.condition || !e.n || e.n.kind === 'fixed' || (e.target && e.target.who !== 'you')) continue;
+        const sac = !!c.sacrifice; if (sac && !(c.sacrifice.or_self && !c.sacrifice.other && !(+c.sacrifice.n > 1))) continue;
+        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && k !== 'sacrifice')) continue;
+        const q = quietly([g], () => F.quantity(g, e.n, { src: o, g }), 0); if (!Number.isFinite(q) || q < 4) continue;
+        if (sac && q < 2 * quietly([g], () => threat(g, o), 2)) continue;
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
+    return null;
+  }
   function massSacAtk(g, ag, atk, pw) {
     if (!g.table || !atk.length) return null;
     for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut || o.isCommander) continue;
@@ -11639,6 +11654,10 @@ function makePilot(options) {
           }
         return null;
       }
+      // (q, n's open item: Children of Korlis' "Sacrifice this creature: You gain life equal to the life you've lost this turn" never
+      // used) at the end of another player's turn, the last moment the amount counts: an ability of ours whose one effect gains us a
+      // counted amount of life (lifeBack)
+      { const lb = lifeBack(g); if (lb) return lb; }
       // End of another player's turn: the mana is about to untap anyway if ours is next.
       const need = w.next ? 5 : 9;
       let best = null;
