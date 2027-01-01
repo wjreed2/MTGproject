@@ -3795,7 +3795,11 @@ function makePilot(options) {
       const cnt = x => { if (x.n.kind !== 'count') return 0; const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src: obj, phantom: true }, 0); return Number.isFinite(v) ? v : 0; } catch (_) { return 0; } finally { g.skip = s0; } };
       // (a306 seed-66306 g97, Painful Truths at 1 life: "You draw X cards and lose X life, where X is the number of colors of mana spent to
       // cast this spell"): at least the colours its own pips ask for
-      const conv = x => x.n.kind === 'x' && /\bnumber of colou?rs of mana spent to cast this spell\b/i.test(String((d.cdf && d.cdf.formula) || x.text || '')) ? new Set([].concat((d.cost && d.cost.pips) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean)).size : 0;
+      // (a1043 g5, Painful Truths at 3 life paid from a Mountain, a Plains and a Swamp: X = 3, out): or the colours the payment we
+      // would make now spends, each unit as Game#settleSpent names it (the first colour it could be, a pip's own where it pays one)
+      const planned = () => { const s0 = g.skip; g.skip = () => {}; try { const c = costNow(g, obj), q = c && g.planPay ? g.planPay(c, obj) : null; if (!q || !q.spentUnits) return 0;
+        return new Set(q.spentUnits.map(x => { let o = x.pip && x.pip !== 'C' ? [...x.u].filter(c2 => x.pip.includes(c2)) : [...x.u]; if (!o.length) o = [...x.u]; o = o.filter(c2 => c2 === 'C' || 'WUBRG'.includes(c2)); return o[0] && o[0] !== 'C' ? o[0] : null; }).filter(Boolean)).size; } catch (_) { return 0; } finally { g.skip = s0; } };
+      const conv = x => x.n.kind === 'x' && /\bnumber of colou?rs of mana spent to cast this spell\b/i.test(String((d.cdf && d.cdf.formula) || x.text || '')) ? Math.max(new Set([].concat((d.cost && d.cost.pips) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean)).size, planned()) : 0;
       // (a629 g64, Eternal Flame at 2 life: "deals X damage to target opponent … and half X damage, rounded up, to you, where X is the
       // number of Mountains you control", read as "half the number of Mountains you control, rounded up"): that count now
       const halfX = x => { if (x.n.kind !== 'variable' || !/^half the number of\b[^.]*\brounded up$/i.test(String(x.n.formula || '').trim())) return 0;

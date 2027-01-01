@@ -2872,6 +2872,14 @@ row('Sangromancer', () => {
   }
 });
 
+console.log('A converge loss counts the colours the payment would spend, not only its pips (a1043 g5: Kaalia at 3 life cast Painful Truths from a Mountain, a Plains and a Swamp: out)');
+row('Painful Truths', () => {
+  for (const [life, cast] of [[3, false], [4, true]]) {
+    const { g, log } = turn(['Painful Truths', 'Craw Wurm x30'], null, (H, g) => { puts(H, 'me', 'Mountain', 1); puts(H, 'me', 'Plains', 1); puts(H, 'me', 'Swamp', 1); H.put('me:Painful Truths', 'hand'); g.you.life = life; });
+    check(`at ${life} life, three colours up: Painful Truths ${cast ? 'cast' : 'held'}, alive`, /\] cast Painful Truths/.test(log.join('\n')) === cast && g.you.life > 0, log.filter(x => /cast|out|life/.test(x)));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
