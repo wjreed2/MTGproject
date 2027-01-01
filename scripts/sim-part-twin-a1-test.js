@@ -3499,13 +3499,15 @@ row('Reconnaissance', () => {
 
 console.log('A target whose mana value we lose is chosen with the damage the payment deals us counted (a1081 game 25: Feed the Swarm at 3 life on a mana value 2 creature, paid with Talisman of Indulgence\'s 1 damage: out)');
 row('Feed the Swarm', () => {
-  for (const life of [3, 4]) {
+  // (the other source an Island, so the Talisman's {B} and its 1 damage are the only way; beside a Treasure the payment is painless)
+  for (const [life, other] of [[3, 'Island'], [4, 'Island'], [3, 'Treasure']]) {
     const { H, g } = turn(['Feed the Swarm', 'Talisman of Indulgence', 'Swamp x20', 'Hill Giant x10'], ['Plains x8', 'Grizzly Bears', 'Savannah Lions'], (H, g) => {
       H.put('me:Talisman of Indulgence'); g.you.life = life; H.put('op:Grizzly Bears'); H.put('op:Savannah Lions'); H.put('me:Feed the Swarm', 'hand');
-      g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' }));
+      if (other === 'Treasure') g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' })); else H.put('me:Island');
       g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
     });
-    check(`life ${life}: ${life === 3 ? 'Savannah Lions destroyed (1 damage + 1 life)' : 'Grizzly Bears destroyed'}, alive`, !g.eliminated && g.you.life > 0 && !H.bf('op').includes(life === 3 ? 'Savannah Lions' : 'Grizzly Bears'), [H.bf('op'), g.you.life]);
+    const lions = life === 3 && other === 'Island';
+    check(`life ${life} beside ${other}: ${lions ? 'Savannah Lions destroyed (1 damage + 1 life)' : 'Grizzly Bears destroyed'}, alive`, !g.eliminated && g.you.life > 0 && !H.bf('op').includes(lions ? 'Savannah Lions' : 'Grizzly Bears'), [H.bf('op'), g.you.life]);
   }
 });
 
@@ -3661,6 +3663,20 @@ row('Dramatic Reversal', () => {
     H.turn('me', { main1: () => { em.tapped = true; real.mainPhase(g); }, main2: () => {} });
     const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Dramatic Reversal/.test(s));
     check(art ? 'Ornithopter in the graveyard: cast, Emry used again' : 'no artifact card in the graveyard: held', art ? cast && log.some(s => /cast Ornithopter/.test(s)) : !cast, log.filter(s => /cast|activate/.test(s)));
+  }
+});
+
+console.log('A painless payment on the same sources is used over a painful one (brief lead: Feed the Swarm paid with Talisman of Dominance\'s {B}, 1 damage, and a Treasure for the {1})');
+row('Talisman of Dominance', () => {
+  for (const other of ['Treasure', 'Swamp', 'Island']) {
+    const H = table(['Feed the Swarm', 'Talisman of Dominance', 'Swamp x10']); const g = H.G('me');
+    H.put('me:Talisman of Dominance');
+    if (other === 'Treasure') g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' })); else H.put('me:' + other);
+    H.settle();
+    const fs = g.you.library.find(o => o.def.name === 'Feed the Swarm'), q = g.planPay(fs.def.cost, fs);
+    const life0 = g.you.life; g.pay(q); H.settle();
+    const want = other === 'Island' ? life0 - 1 : life0;
+    check(`Talisman + ${other}: paid, ${other === 'Island' ? 'the Talisman\'s {B} (1 damage, no other way)' : 'no damage'}`, !!q && g.you.life === want && (other !== 'Treasure' || !H.bf('me').includes('Treasure')), [g.you.life, want, H.bf('me')]);
   }
 });
 
