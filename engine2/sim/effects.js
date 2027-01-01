@@ -3774,6 +3774,22 @@ const OPS = {
       for (const o of xs) { g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o); }
       g.sba(); if (g.table) g.table.settle(); return xs.length > 0;
     }
+    if (rd.form === 'basic_each') {   // (a992, Sundering Titan; read/destroy.js): a land of each basic land type, chosen as it resolves, then destroyed
+      if (ctx.announcing) return false;
+      const live = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]), picked = new Set();
+      for (const t of ['plains', 'island', 'swamp', 'mountain', 'forest']) {
+        const cs = live.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isLandObj(o) && F.hasSub(h, o, t)));
+        if (!cs.length) continue;
+        // an opponent's land not yet chosen first (the untapped one: it would make mana); else one already chosen that has this type too;
+        // ours last (one land may be chosen for more than one type)
+        const theirs = cs.filter(o => (o.home || g) !== g && !picked.has(o)).sort((x, y) => (x.tapped ? 1 : 0) - (y.tapped ? 1 : 0));
+        const pick = theirs[0] || cs.find(o => picked.has(o)) || cs.slice().sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0))[0];
+        if (pick) picked.add(pick); }
+      if (!picked.size) { g.note('    no land of a basic land type to choose'); return false; }
+      g.note('    chooses ' + [...picked].map(o => o.def.name).join(', '));
+      let n = 0; for (const o of picked) { g.note(`    destroy ${o.def.name}`); if ((o.home || g).destroy(o)) n++; }
+      g.sba(); if (g.table) g.table.settle(); return n > 0 || picked.size > 0;
+    }
     if (rd.form === 'exchanged_auras') {   // e3 (Gauntlets of Chaos, read/destroy.js): the Auras attached to the pair just exchanged
       if (ctx.announcing) return false;
       const pr = ctx.exchangedPair || []; if (!pr.length) { g.note('    no exchange happened: no Aura is destroyed'); return false; }

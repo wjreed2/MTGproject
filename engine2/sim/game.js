@@ -130,6 +130,9 @@ const overloaded = effs => (effs || []).map(e => {
   if (e.target && !e.target.object && e.target.n_targets && /^target_(player|opponent)$/.test(e.target.who || '')) { const each = e.target.who === 'target_player' ? 'each_player' : 'each_opponent'; const c = Object.assign({}, e, { target: Object.assign({}, e.target, { who: each, n_targets: null }) }); if (e.rd && e.rd.who === e.target.who) c.rd = Object.assign({}, e.rd, { who: each, key: null }); else delete c.rd; return c; }
   if (!(e.target && e.target.object && e.target.n_targets)) return e; const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }); if (e.op === 'damage') delete c.rd; if ((e.op === 'set_pt' || e.op === 'change_type') && e.rd && e.rd.form === 'shape' && e.rd.scope && e.rd.scope.k === 'target') { const f = e.rd.scope.filter || {}; c.rd = Object.assign({}, e.rd, { scope: { k: 'each', filter: f, whose: f.controller === 'you' ? 'you' : f.controller === 'opp' ? 'opp' : 'any', other: !!e.rd.scope.other } }); } /* T247: a shape's target becomes each permanent its filter names (Scale Up, Rise and Shine) */ if (e.op === 'tap' && e.rd && e.rd.form === 'target' && !e.rd.ofPlayer && !e.rd.eachOpp) c.rd = Object.assign({}, e.rd, { form: 'all', n: null, upTo: false, key: null }); return c; });   // (T213: tap's 'all' form, the target's own group and whose: Blustersquall)   // T3: damage re-reads its "each" form (its cached rd is the one-target reading)
 const MAX_PERMANENTS = 300, MAX_TRIGGERS_PER_FLUSH = 20000;
+/** Effects that only make tokens for their controller (a branch of them included): nothing at the permanent cap. */
+const tokensOnly = es => Array.isArray(es) && es.length > 0 && es.every(e => e && ((e.op === 'create_token' && (!e.target || e.target.who === 'you') && !e.then && !(e.sub || []).length)
+  || (e.op === 'branch' && (e.sub || []).length && tokensOnly(e.sub) && (!(e.else || []).length || tokensOnly(e.else)))));
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
 const STATIC_MOOT = new Set(['restriction', 'cost_increase', 'reveal', 'look_at']);
@@ -5085,6 +5088,9 @@ class Game {
         if (rec.ex ? src.zone !== 'exile' : (src.zone === 'exile' && src !== extra && src.def.hasExTrigger)) continue;   // T178: only its exile triggers work there (Senu); a card that just left for exile still hears its own leaving
         if (rec.evtTest && !rec.evtTest(evt)) continue;   // T326 (Zevlor): a delayed trigger's own test of the event ("that targets only a single opponent …")
         if (rec.once) { if (rec.fired) continue; rec.fired = true; }     // T16: "when you next … this turn": it triggers only once (603.7c)
+        // (a936 game 32: some 290 Scute Swarms at the permanent cap, each landfall 290 triggers that each made no token, the game never
+        // ending): a trigger that only makes tokens of ours does nothing at the cap (Game#createToken makes none), so it is not put on
+        if (this.bf.length >= this.capOf('permanents', MAX_PERMANENTS) && tokensOnly(rec.a.effects)) continue;
         this.queue.push({ src, rec, evt });
         if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });
         if (rdX && (P31F[tr.event] || P31F.state_trigger).times) for (let i = (P31F[tr.event] || P31F.state_trigger).times(rdX, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // T227: "a time counter is removed": once per counter   // P31e: 'a +1/+1 counter is put': once per counter
