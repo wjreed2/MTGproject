@@ -7225,6 +7225,7 @@ function makePilot(options) {
     }
     return best;
   }
+  const loseTrig = o => !!(o && o.def && (o.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event !== 'etb' && /\byou lose the game\b/i.test(String(r.a.text || '')); }));
   function giveWorth(g, effs, obj, cost, rec) {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return null;
     const e = effs[0]; if (!e || e.op !== 'gain_control' || e.condition || e.cond || !e.target || !/^target_(?:opponent|player)$/.test(String(e.target.who || ''))) return null;
@@ -7257,7 +7258,7 @@ function makePilot(options) {
     // (twin-a1 a420 game 48 / game 86: Zedruu the Greathearted kept its own Nine Lives, "When this enchantment leaves the battlefield,
     // you lose the game", and Transcendence, "When you have 20 or more life, you lose the game", and lost to each): a permanent whose own
     // trigger (past its entering) makes us lose the game is a liability worth giving away, 10
-    const loses = o => (o.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event !== 'etb' && /\byou lose the game\b/i.test(String(r.a.text || '')); }) ? 10 : 0;
+    const loses = o => loseTrig(o) ? 10 : 0;
     for (const o of cands) { if (o.isCommander) continue; const v = 2 * liab(o) + loses(o) + pay - worth(o) - sacLoss; if (v >= 1 && (!best || v > best.v)) best = { v, o }; }
     return best;
   }
@@ -7979,6 +7980,20 @@ function makePilot(options) {
   // in our main phase, when this turn's end-step toll takes all our life and one permanent of ours is what makes it so, a spell whose
   // one step hands a target permanent of ours to another player for good ("Target opponent gains control of target permanent you
   // control") is cast on it first
+  // (twin-a1 a420 game 48: Zedruu the Greathearted cast Mystic Barrier with the mana its own "{U}{R}{W}: Target opponent gains control of
+  // target permanent you control" needed to hand over Nine Lives, "When this enchantment leaves the battlefield, you lose the game", and
+  // lost to it): in our main phase, a give-away ability that giveWorth weighs on a permanent of ours whose own trigger makes us lose the
+  // game is activated before the turn's spells spend its mana
+  function giveAwayLose(g) {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !g.bf.some(o => (o.home || g) === g && !o.phasedOut && loseTrig(o))) return false;
+    for (const o of g.bf.slice()) { if (o.phasedOut || o.neutered || (o.home || g) !== g) continue;
+      for (const rec of o.def.activated || []) { const effs = (rec && rec.a && rec.a.effects) || [];
+        if (effs.length !== 1 || !effs[0] || effs[0].op !== 'gain_control') continue;
+        const gv = quietly([g], () => giveWorth(g, effs, o, rec.a.cost || {}, rec), null); if (!gv || !loseTrig(gv.o)) continue;
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+        g._giveWant = { o: gv.o, src: o, key: g.turnKey }; g.activate(o, rec, info); return true; } }
+    return false;
+  }
   function giveAwayEnd(g) {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || lossMoot(g) || (g.lifeFrozen && g.lifeFrozen())) return false;
     if (!g.you.hand.some(c => c.def && !c.def.isPermanent && spellEffects(c.def).some(e => e && e.op === 'gain_control'))) return false;
@@ -8078,6 +8093,7 @@ function makePilot(options) {
       }
       if (playLand(g)) continue;
       if (giveAwayEnd(g)) continue;   // (mix1063 g008: the permanent whose end-step toll kills us given away first)
+      if (giveAwayLose(g)) continue;
       if (upkeepSave(g)) continue;   // (mix1095 g010: a Food eaten first when our next upkeep's own losses take all our life)
       if (poolSpend(g)) continue;   // (mix1100 g007: the pool spent on a spell when losing it as it empties takes all our life)
       // house C66 (Jaya's Phoenix / Leori: every turn the walkers were used first, and the combat trigger that copies their next

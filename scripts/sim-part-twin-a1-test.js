@@ -3848,6 +3848,12 @@ row('Zedruu the Greathearted', () => {
     if (card === 'Nine Lives') check(card + ': given to an opponent', gave && !H.bf('me').includes(card) && (H.bf('op').includes(card) || H.bf('op2').includes(card)), [H.bf('me'), log.filter(s => /activate|gain control/.test(s))]);
     else check(card + ': given to an opponent at 40 life, who loses the game to it', gave && (H.G('op').eliminated || H.G('op2').eliminated), [H.bf('me'), log.filter(s => /activate|gain control|loses/.test(s))]);
   }
+  { // (a420 game 48: Mystic Barrier cast first with the mana the give-away needed)
+    const { H, log } = turn(['Zedruu the Greathearted', 'Nine Lives', 'Mystic Barrier', 'Volcanic Island x20', 'Plains x20'], null, (H, g) => {
+      puts(H, 'me', 'Volcanic Island', 2); puts(H, 'me', 'Plains', 4); H.put('me:Zedruu the Greathearted'); H.put('me:Nine Lives'); H.put('me:Mystic Barrier', 'hand');
+    });
+    check('Mystic Barrier in hand with six lands: Nine Lives given away first', !H.bf('me').includes('Nine Lives'), [H.bf('me'), log.filter(s => /activate|gain control|cast/.test(s))]);
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
