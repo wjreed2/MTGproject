@@ -2880,6 +2880,18 @@ row('Painful Truths', () => {
   }
 });
 
+console.log('Immortal Coil\'s own graveyard-exile activation keeps back the opposing creatures\' power too (a1049 g1: Phage drew with 3 cards there against a 3/3, whose attack emptied it: lost)');
+row('Immortal Coil', () => {
+  for (const gy of [3, 7]) {
+    const { g, log } = turn(['Immortal Coil', 'Craw Wurm x40'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      for (let i = 0; i < gy; i++) H.put('me:Craw Wurm', 'graveyard');
+      puts(H, 'me', 'Swamp', 2); H.put('me:Immortal Coil'); H.put('op:Hill Giant');
+    });
+    const act = log.some(l => /\] activate Immortal Coil/.test(l));
+    check(`graveyard of ${gy} against a Hill Giant (3 power): Coil's draw ${gy > 5 ? 'taken' : 'held'}, ${g.you.graveyard.length} left`, gy > 5 ? act : !act, log.filter(x => /activate|exile|lose/.test(x)));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

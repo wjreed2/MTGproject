@@ -5366,7 +5366,14 @@ function makePilot(options) {
   /** Graveyard cards the AI can spare: not ones it can cast or use from there (flashback, escape, graveyard abilities) or a combo wants. */
   const gySpare = (g, cands) => cands.filter(o => !(o.def.alternative.length || o.def.gyAbilities.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def))));
   /** Immortal Coil: with no cards in the graveyard you lose, so never exile the last one. */
-  const gyLossGuard = g => g.bf.some(o => /when there are no cards in your graveyard, you lose the game/i.test(o.def.text || ''));
+  // (a1049 g1, Phage: Immortal Coil's "{T}, Exile two cards from your graveyard: Draw a card" taken with 3 there against a 3/3, whose
+  // attack, its damage prevented by exiling a card per point, emptied it: lost): under a card that turns damage to us into cards exiled
+  // from the graveyard, the cards kept back are also the opposing creatures' power
+  const gyLossGuard = g => { const L = g.bf.filter(o => /when there are no cards in your graveyard, you lose the game/i.test(o.def.text || ''));
+    if (!L.length) return 0;
+    if (!L.some(o => /\bexile a card from your graveyard for each 1 damage prevented this way\b/i.test(o.def.text || '')) || !g.table || !g.foreignBf) return 1;
+    let pw = 0; try { pw = g.foreignBf().filter(o => o.home && o.home.isCreature(o)).reduce((t, o) => t + Math.max(0, o.home.chars(o).power), 0); } catch (_) { pw = 0; }
+    return 1 + pw; };
 
   function abilityOptions(g) {
     const out = [];
@@ -6249,7 +6256,7 @@ function makePilot(options) {
         // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
         if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
-        if (info.extra && info.extra.gyExile && !info.extra.gyExile.x && gySpare(g, info.extra.gyExile.cands).length < info.extra.gyExile.n + (gyLossGuard(g) ? 1 : 0)) continue;
+        if (info.extra && info.extra.gyExile && !info.extra.gyExile.x && gySpare(g, info.extra.gyExile.cands).length < info.extra.gyExile.n + gyLossGuard(g)) continue;
         // Discarding the hand: only a hand with nothing in it worth keeping.
         if (info.extra && info.extra.discardHand && g.you.hand.length && !g.pilot.wantsDiscard(g, g.you.hand.length)) continue;
         const mana = info.cost.generic + info.cost.pips.length;
@@ -7675,7 +7682,7 @@ function makePilot(options) {
      * ability is not used). Any other X ability is not used.
      */
     chooseGyX(g, obj, a, max, gy) {
-      const cap = Math.min(max, gySpare(g, gy.cands).length - (gyLossGuard(g) ? 1 : 0));
+      const cap = Math.min(max, gySpare(g, gy.cands).length - gyLossGuard(g));
       if (cap < 1) return 0;
       // c5c34c (Ludevic, Necrogenius): "Exile X creature cards …: Transform" into a copy with a counter per card exiled: all it can spare
       if ((a.effects || []).some(x => x && x.op === 'transform_flip') && obj && obj.def.backDef && /\bcounters? on [^.]* equal to the number of creature cards exiled with it\b/i.test(String(obj.def.backDef.text || ''))) return cap;
