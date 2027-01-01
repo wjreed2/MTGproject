@@ -395,6 +395,9 @@ function classify(e, rd, w0, at, a, def) {
     // instant or sorcery by its own name): the spell goes to its owner's hand as it finishes resolving, not to the graveyard
     // (Game#resolve ctx.selfHand; as read/tuck.js self_spell)
     if (m && nm && def.isPermanent === false && !(e.target && e.target.n_targets) && m[1] === nm.split(' // ')[0]) return set('self_spell'); }
+  // (a2101 game 97: Glitterfang's "At the beginning of the end step, return this creature to its owner's hand", the data keeping no
+  // object: it never went back): "this creature / permanent / …" with no object of the data's is the source itself
+  if (!f.types && !f.or_self && !f.all && !f.sub && !f.controller && !f.text && !(e.target && e.target.n_targets) && /^(?:then )?(?:you may )?return this (?:creature|permanent|artifact|enchantment|land|vehicle) to its owner'?s hand$/.test(w)) return set('permanent', { anaphor: null, self: true });
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || anaphor
       || /^(?:then )?(?:you may )?return (?:target|another target|other target|up to|all|each|any number|two target|three target|x target|this|enchanted|equipped|a |an )\b/.test(w))
     return set('permanent', { anaphor, self: !!(f.or_self && !f.types && !f.sub) });

@@ -3528,5 +3528,13 @@ row('Rings of Brighthearth', () => {
   }
 });
 
+console.log('"Return this creature to its owner\'s hand" with no object in the data returns the source (a2101 game 97: Glitterfang\'s end-step return never happened)');
+row('Glitterfang', () => {
+  const H = table(['Glitterfang', 'Mountain x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Glitterfang'); H.turn('me', {});
+  check('end step: Glitterfang back in hand', !H.bf('me').includes('Glitterfang') && H.z('me', 'hand').includes('Glitterfang') && !H.skips().length, [H.bf('me'), H.z('me', 'hand'), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
