@@ -15523,7 +15523,10 @@ const OPS = {
           if (g.isHuman) return g.pilot.chooseEnemyTargets(g, cands, 1, 'remove_combat') || [];   // the person: any legal target, any controller
           const mine = cands.filter(o => (o.home || g) === g), theirs = cands.filter(o => (o.home || g) !== g);
           // (the AI takes an opponent's creature out of a fight when it may, else its own)
-          return (theirs.length ? g.pilot.chooseEnemyTargets(g, theirs, 1, 'remove_combat') : g.pilot.chooseOwnTargets(g, mine, 1, 'remove_combat')) || [];
+          // (a416 game 5: Reconnaissance's "{0}: Remove target attacking creature you control from combat and untap it", activated for a
+          // Warrior blocked to its death, took the unblocked ones out one by one, forty times): its own creature is the one the pilot
+          // activated it for (pilot pullDoomed's g._evadeWant, which chooseOwnTargets reads off the ability's source)
+          return (theirs.length ? g.pilot.chooseEnemyTargets(g, theirs, 1, 'remove_combat') : g.pilot.chooseOwnTargets(g, mine, 1, { op: 'remove_combat', src: ctx.src })) || [];
         });
       } else if (rd.rc === 'enchanted') hit = ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : [];
       else if (rd.rc === 'event') hit = ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [];

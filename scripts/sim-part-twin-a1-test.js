@@ -3484,5 +3484,18 @@ row('Drown in the Loch', () => {
   }
 });
 
+console.log('An ability that removes a target attacking creature of ours from combat takes out the one blocked to its death, not the unblocked ones (a416 game 5: Reconnaissance activated forty times on unblocked Warriors)');
+row('Reconnaissance', () => {
+  const cs = ['Grizzly Bears', 'Savannah Lions', 'Llanowar Elves', 'Doomed Traveler', 'Fleecemane Lion'];
+  const H = table(['Reconnaissance'].concat(cs, ['Forest x20']), ['Plains x8', 'Hill Giant']); const g = H.G('me');
+  for (const s of ['me', 'op']) { const x = H.G(s); x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'library')); }
+  H.put('me:Reconnaissance'); for (const c of cs) H.put('me:' + c); H.put('op:Hill Giant');
+  g.pilot.respond = makePilot().respond;
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { attack: cs.map(c => ['me:' + c, 'op']), blocks: { 'op:Hill Giant': 'me:Grizzly Bears' } });
+  const log = H.log(/./, 99999).slice(n0), acts = log.filter(s => /activate Reconnaissance/.test(s)).length;
+  check('one activation, on Grizzly Bears: it lives, the other four deal 7', acts === 1 && H.bf('me').includes('Grizzly Bears') && H.G('op').you.life === 33, [acts, log.filter(s => /removed from combat/.test(s)), H.life()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
