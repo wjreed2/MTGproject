@@ -1724,7 +1724,7 @@ function chosenPlayer(g, e, ctx, ai) {
     // way" aimed at the opponent it fights, whose graveyard held no creature card): the opponent whose graveyard holds most of that kind
     // (n: Tormod's Crypt's "Exile target player's graveyard" aimed at the opponent with the smaller hand): a whole graveyard, the one
     // worth most to its owner (pilot.js gyWorthOf), else the most cards
-    else if (!g.isHuman && !g.turnCtl && e.op === 'exile' && e.target && ((e.target.object && e.target.object.all && e.target.object.zone === 'graveyard' && (e.target.object.types || []).length) || (!e.target.object && e.zone_from === 'graveyard' && !e.n && (who === 'target_player' || who === 'target_opponent')))) {
+    else if (!g.isHuman && !g.turnCtl && e.op === 'exile' && e.target && ((e.target.object && e.target.object.all && e.target.object.zone === 'graveyard' && (e.target.object.types || []).length) || (!e.target.object && e.zone_from === 'graveyard' && (!e.n || (e.rd && e.rd.chooser === 'owner')) && (who === 'target_player' || who === 'target_opponent')))) {   /* (q: "target player exiles a card from their graveyard", that player's choice: Scrabbling Claws) */
       const f = e.target.object ? Object.assign({}, e.target.object, { zone: null, controller: null }) : null;
       const n = h => { try { return f ? h.you.graveyard.filter(o => F.matches(g, f, o, ctx && ctx.src)).length : g.pilot.gyWorthOf ? +g.pilot.gyWorthOf(g, h) || 0 : h.you.graveyard.length; } catch (_) { return 0; } };
       const os = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b.game) - n(a.game));
@@ -7241,7 +7241,9 @@ const OPS = {
           const others = h => g.livingOpps().filter(q => q.game && q.game !== h && !q.game.playerHexproof(g));
           const pk = chosen(g, e, ctx, () => { const theirs = rd.any ? mine.filter(o => (o.home || g) !== g && others(o.home).length).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0) || (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0)) : [];
             if (theirs.length) return theirs.slice(0, 1);
-            const c = mine.filter(o => !rd.any || (o.home || g) === g).sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)); return c.slice(0, 1); });
+            const c = mine.filter(o => !rd.any || (o.home || g) === g).sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0));
+            { const w = !g.isHuman && g.pilot.chooseGiveAway ? g.pilot.chooseGiveAway(g, c, ctx.src) : null; if (w) return [w]; }   // (q: the permanent the pilot weighed the give-away on, Pilot#giveWorth)
+            return c.slice(0, 1); });
           if (ctx.announcing) return false;
           const o = pk[0]; let p = g.thatOpp || g.targetOpp();
           if (rd.any && !g.isHuman && o && p && p.game === (o.home || g)) { const q = others(o.home || g).sort((a, b) => a.game.you.life - b.game.you.life)[0]; if (q) p = q; }
@@ -24230,6 +24232,10 @@ function dmgSources(g, e, rd, ctx) {
         }
         // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
         if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
+        // (q, est-all: Kiku, Night's Flower's "Target creature deals damage to itself equal to its power" aimed at our own strongest
+        // creature, the biggest on the table): a creature that deals damage to itself is an opponent's, the one the pilot's aim names
+        // (chooseEnemyTargets), when there is one
+        if (rd.to === 'self' && rd.from === 'aim' && g.pilot.chooseEnemyTargets) { const th = cs.filter(o => (o.home || g) !== g); if (th.length) { const p = (g.pilot.chooseEnemyTargets(g, th, n, 'damage', null, false, false, ctx.src) || []).filter(o => th.includes(o)); return (p.length ? p : th).slice(0, n); } }
         // T326: it deals the damage to its own controller (Enchanter's Bane, rd.player aim_ctl): an opponent's, the costliest first
         if (rd.to === 'player' && rd.player === 'aim_ctl' && rd.from === 'aim') { const th = cs.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return (th.length ? th : cs).slice(0, n); }
         // T326 (read/damage.js aim.srcCtl, Mutiny): the other target is that player's: a source whose controller has another creature
@@ -27079,7 +27085,7 @@ function runList0(g, list, ctx) {
         const seen = []; let hit = null;
         while (D.you.library.length) { const c = D.you.library[0]; D.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
         if (hit) {
-          const info = (D.pilot.mayCast ? D.pilot.mayCast(D, hit, 'free') : D.pilot.priority(D, hit) > 0) ? D.castable(hit, 'free') : null;
+          const info = (D.pilot.mayCast ? D.pilot.mayCast(D, hit, 'free') : D.pilot.priority(D, hit) > 0 && !(D.pilot.freeCastGate && D.pilot.freeCastGate(D, hit))) ? D.castable(hit, 'free') : null;   // (mix1013 g013 class: the free cast's gates, pilot.js freeCastGate)
           D.note(`    discover ${n}: ${hit.def.name}`);
           if (info) { hit.castFree = true; D.cast(hit, info); } else D.move(hit, 'hand');
           ctx.discovered = hit; ctx.last = [hit];   // T175: "the discovered card" (Hit the Mother Lode: its mana value, the difference)
