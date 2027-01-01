@@ -15035,6 +15035,12 @@ const OPS = {
     let rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // (c5c34c, Alchemist's Gambit cast for its cleave cost: the cleaved spell's words, read again as it resolves with no ability text)
     if (rd.unread && !ctx.abilityText && ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cleaved) rd = RS.of(e, { text: ctx.src.def.text }, 'spell');
+    // (a2102 game 52: Isolated Watchtower's "… Activate only if an opponent controls at least two more lands than you.", a gap each
+    // activation: announce's look at the effect, with no card, had kept a read of it that knew neither the ability nor the card):
+    // an unread one is read again with the source's own ability and card
+    if (rd.unread && !rd.form && ctx.activated && ctx.src && ctx.src.def) {
+      const d = ctx.src.def, ab = [].concat((d.activated || []).map(r => r && r.a), d.abilities || []).find(a => a && Array.isArray(a.effects) && a.effects.includes(e));
+      if (ab) { let r2 = null; try { r2 = RS.read(Object.assign({}, e, { rd: null }), ab, d, 'activated'); } catch (_) { r2 = null; } if (r2 && r2.form) rd = r2; } }
     if (rd.form === 'unsuspect_may') { if (ctx.announcing) return false;   // c5 (Deadly Complication, read/restriction.js): the creature the counter went on stops being suspected, if its controller wants
       const o = (ctx.last || []).find(x => x && x.def && x.zone === 'battlefield') || (ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'battlefield' && x.suspected) : null);
       if (!o || !o.suspected) return false;

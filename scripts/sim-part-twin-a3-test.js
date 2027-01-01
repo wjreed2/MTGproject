@@ -2471,5 +2471,17 @@ row('Rings of Brighthearth', () => {
   check('the Simulacrum dies, the other 3 goes elsewhere; no fizzle', !H.bf('op').includes('Solemn Simulacrum') && !H.log(/fizzles/, 9).length && (H.G('op').you.life < 40 || H.G('op2').you.life < 40), [H.bf('op'), H.life(), H.log(/./, 10)]);
 });
 
+console.log('An activated ability\'s own "Activate only if …" is no gap as it resolves, even after a read of it that knew neither the ability nor the card (a2102 game 52: Isolated Watchtower, a gap each activation)');
+row('Isolated Watchtower', () => {
+  const RS = require('../engine2/sim/read/restriction');
+  const H = table(['Isolated Watchtower', 'Island x12'], ['Plains x8']); const g = H.G('me');
+  const w = H.put('me:Isolated Watchtower'); H.put('me:Island'); H.put('me:Island'); puts(H, 'op', 'Plains', 6); H.settle();
+  H.t.active = g; g.phase = 'main1';
+  const rec = w.def.activated[0], e = rec.a.effects.find(x => x && x.op === 'restriction');
+  e.rd = null; RS.of(e, { text: rec.a.text }, 'triggered');   // (as effects.js announce looks at it: no ability, no card)
+  const info = g.activatable(w, rec); if (info) g.activate(w, rec, info); H.settle();
+  check('activated, no gap', !!info && H.skips().length === 0 && H.log(/scry 1/, 5).length > 0, [!!info, H.skips(), H.log(/./, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
