@@ -1273,6 +1273,23 @@ function makePilot(options) {
     for (const o of cs) { const v = stat(o); for (const p of opps) if (v >= p.game.you.life && (!best || quietly([g], () => threat(g, o), 0) < best.t)) best = { o, p, t: quietly([g], () => threat(g, o), 0) }; }
     return best ? { o: best.o, p: best.p } : null;
   }
+  /** (q, est-all: Ramunap Ruins' "{2}{R}{R}, {T}, Sacrifice a Desert: Ramunap Ruins deals 2 damage to each opponent" held with an
+   *  opponent on 2, its sacrifice cost never paid) an ability whose one effect deals each opponent (or a target opponent or player)
+   *  damage or a life loss of a counted amount that takes some opponent's last life goes, whatever it sacrifices: that opponent (a
+   *  target's aim, chooseDamageTargets through g._flingWant). The opponent, or null. */
+  function burnKill(g, obj, effs) {
+    if (!g.table || !effs || effs.length !== 1 || lossMoot(g)) return null;
+    const e = effs[0]; if (!e || e.condition || e.cond || !e.n || !(e.op === 'damage' || e.op === 'lose_life')) return null;
+    const rd = e.rd || {}, who = String((e.target && e.target.who) || '');
+    if (rd.form !== (e.op === 'damage' ? 'deal' : 'lose')) return null;   // (an exchange of life totals, Tree of Perdition: no loss of that amount)
+    const each = e.op === 'damage' ? rd.to === 'each' && rd.each && rd.each.players === 'opps' && !rd.each.perms : who === 'each_opponent';
+    const aim = e.op === 'damage' ? rd.to === 'aim' && rd.aim && rd.aim.player && !rd.aim.creature : /^target_(?:opponent|player)$/.test(who);
+    if (!each && !aim) return null;
+    if (e.n.kind !== 'fixed' && /\bsacrificed\b/i.test(String(e.n.formula || ''))) return null;   // (flingKill's)
+    const n = quietly([g], () => F.quantity(g, e.n, { src: obj, g }), 0); if (!Number.isFinite(n) || n < 1) return null;
+    const ps = g.livingOpps().filter(p => p.game && !p.game.eliminated && p.game.you.life <= n && !(aim && quietly([g], () => p.game.playerHexproof && p.game.playerHexproof(g), false)));
+    return ps.sort((a, b) => a.game.you.life - b.game.you.life)[0] || null;
+  }
   function removalFor(g, target) {
     let best = null;
     for (const o of g.you.hand) {
@@ -6083,7 +6100,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && (gyWipeWorth(g, effs, obj, c) > 0 || wheelWorth(g, effs, obj, c) > 0 || !!gyExileWorth(g, effs, obj, c))) && !giveWorth(g, effs, obj, c, rec) && !flingKill(g, obj, effs, c)) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && (gyWipeWorth(g, effs, obj, c) > 0 || wheelWorth(g, effs, obj, c) > 0 || !!gyExileWorth(g, effs, obj, c))) && !giveWorth(g, effs, obj, c, rec) && !flingKill(g, obj, effs, c) && !burnKill(g, obj, effs)) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -6354,6 +6371,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) v = Math.max(v, gyTapWorth(g, effs, obj, c));
         if (!isAttach && v <= 0 && c.tap) v = Math.max(v, actKillMain(g, obj, rec));
         { const fk = isAttach ? null : flingKill(g, obj, effs, c); if (fk) { v = Math.max(v, 50); g._flingWant = { o: fk.o, p: fk.p, src: obj, key: g.turnKey }; } }
+        { const bk = isAttach ? null : burnKill(g, obj, effs); if (bk) { v = Math.max(v, 50); g._flingWant = { o: null, p: bk, src: obj, key: g.turnKey }; } }
         { const ww = isAttach ? 0 : wheelWorth(g, effs, obj, c); if (ww > v) v = ww; }
         if (!isAttach && v <= 0) { const gw = gyExileWorth(g, effs, obj, c); if (gw) { v = gw.v; g._killWant = { o: gw.o, src: obj, key: g.turnKey, rec, gy: true }; } }
         if (!isAttach && v <= 0) { const bw = becomeWorth(g, effs, obj, c); if (bw) { v = bw.v; g._killWant = { o: bw.o, src: obj, key: g.turnKey, rec, x: bw.x, gy: bw.o.zone === 'graveyard' }; } }
