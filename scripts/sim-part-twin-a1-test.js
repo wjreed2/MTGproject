@@ -2638,6 +2638,15 @@ row('Taigam, Master Opportunist', () => {
   const info = g.castable(n, 'exile'); if (info) { g.cast(n, info); H.settle(); }
   check('the borrowed Divination: in its owner\'s exile with four time counters and suspend, no gap', !!info && dv.zone === 'exile' && (dv.counters || {}).time === 4 && !!dv.gainedSuspend && !H.skips().some(x => /Taigam/.test(x)), [dv.zone, dv.counters, !!dv.gainedSuspend, H.skips()]);
 });
+console.log('A permanent is not cast in our turn when its own end-step trigger, the "otherwise" of an "if" the board fails, takes our life (a977 game 34 l1079: Unholy Annex cast at 1 life with no Demon, "Otherwise, you lose 2 life": out at that end step)');
+row('Unholy Annex // Ritual Chamber', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Unholy Annex // Ritual Chamber', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Unholy Annex // Ritual Chamber', 'hand'); g.you.life = life; });
+    const cast = log.some(l => /cast Unholy Annex/.test(l));
+    check(`life ${life}: Unholy Annex ${life === 2 ? 'held, alive' : 'cast'}`, life === 2 ? !cast && !g.eliminated : cast && g.you.life === 1, [cast, g.you.life]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

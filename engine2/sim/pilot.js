@@ -4278,11 +4278,19 @@ function makePilot(options) {
     const act = g.table.active || g, ours = act === g;
     let n = 0, k = 0;
     for (const h of g.table.games) { if (h.eliminated) continue;
-      for (const s of h.bf) { if (s.phasedOut || s.neutered) continue;
+      for (const s of o.extra && h === g ? h.bf.concat([o.extra]) : h.bf) { if (s.phasedOut || s.neutered) continue;
         for (const r of s.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'end_step') continue;
           const sc = t.controller_scope; if (!(sc === 'any' || (sc === 'you' ? act === h : sc === 'opponent' && act !== h))) continue;
           if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: s }) === true; } catch (_) { ok = false; } if (!ok) continue; }
-          const es = r.a.effects || []; let drew = 0;
+          // (twin-a1 a977 game 34 l1079: Unholy Annex cast at 1 life with no Demon, "If you control a Demon, each opponent loses 2 life
+          // and you gain 2 life. Otherwise, you lose 2 life": out at that end step): an "if …" branch and its "otherwise" count the
+          // steps of the one the board takes now (neither while the condition can't be judged)
+          const es = []; { let prev = null;
+            for (const e of r.a.effects || []) { if (!e || e.op !== 'branch' || !e.condition) { es.push(e); prev = null; continue; }
+              const ow = /^otherwise$/i.test(String(e.condition.text || '').trim());
+              let c = null; if (ow) c = prev === false ? true : null; else { try { c = F.condition(h, e.condition, { src: s }); } catch (_) { c = null; } }
+              if (c === true) es.push(...(e.sub || [])); prev = ow ? null : (c === true || c === false ? c : null); } }
+          let drew = 0;
           for (let i = 0; i < es.length; i++) { const e = es[i]; if (!e || e.condition || !e.n) continue;
             if (e.op === 'draw' && h === g && (!e.target || e.target.who === 'you') && e.n.kind === 'fixed') { drew += +e.n.value || 0; continue; }
             if (e.op !== 'damage' && e.op !== 'lose_life') continue;
@@ -4612,7 +4620,10 @@ function makePilot(options) {
   // (a306 seed-99306 g8, Kratos, God of War): a creature cast on our turn after combat stays home for a "creatures that player controls
   // that didn't attack this turn" end-step toll (its own trigger too: those creatures and itself)
   const endCast = (g, obj) => { const d = obj && obj.def; if (!d || d.isLand || !g.table || g.table.active !== g || lossMoot(g)) return false;
-    if (d.isPermanent) { if (!d.isCreature || g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw') return false;
+    if (d.isPermanent) {
+      // (a977 game 34: Unholy Annex): a permanent whose own end-step trigger takes this turn's toll to our life
+      if ((d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'end_step')) { const L = g.you.life, e0 = endToll(g, { idle: 0 }); if (e0 < L && endToll(g, { extra: obj, idle: 0 }) >= L) return true; }   // (idle 0: the creatures that may still attack, as below after combat)
+      if (!d.isCreature || g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw') return false;
       const L = g.you.life, e0 = endToll(g); if (e0 >= L) return false;
       const self = (d.triggers || []).some(r => { const t = r.a && r.a.trigger; return t && t.event === 'end_step' && t.controller_scope === 'any' && !t.condition && (r.a.effects || []).some(e => e && e.op === 'damage' && e.n && e.n.kind === 'count' && /^that player controls that didn'?t attack this turn$/i.test(String((e.n.of && e.n.of.text) || '').trim())); });
       return endToll(g, { more: 1 }) + (self ? g.bf.filter(c => g.isCreature(c) && !c.phasedOut && c.attackedKey !== g.turnKey).length + 1 : 0) >= L; }
