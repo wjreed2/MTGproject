@@ -3397,6 +3397,10 @@ function makePilot(options) {
           const burns = es.some(e => { if (!e || e.op !== 'damage' || !e.target || !e.target.object || !e.target.object.all || !(e.target.object.types || []).includes('creature')) return false;
             try { if (F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null, text: null }), keep, obj) === false) return false; const q = F.quantity(g, e.n, { src: obj, announcing: true }, 0); return Number.isFinite(q) && q >= left; } catch (_) { return false; } });
           if (burns && !h.hasKw(keep, 'indestructible')) return true; } } }
+    // (tw a412 game 17: Princess Irulan Corrino cast Peer into the Abyss, "Target player draws cards equal to half the number of cards in
+    // their library and loses half their life. Round up each time.", at 1 life at itself: out) at 1 life half of it rounded up is all of it
+    if (!d.isPermanent && g.you.life <= 1 && !lossMoot(g) && /\bround(?:ed)? up\b/i.test(String(d.text || ''))
+      && (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).some(x => x && x.op === 'lose_life' && !x.condition && x.target && x.target.who === 'target_player' && x.n && /^half their life$/i.test(String(x.n.formula || '').trim()))) return true;
     // (tw a909 game 27: Electroduplicate copied Themberchaud, "When Themberchaud enters, he deals X damage to each other creature without
     // flying and each player, where X is the number of Mountains you control", at 8 life with 8 Mountains; cast itself the same): the
     // damage to each player of its own enters trigger as large as our life, unless every opponent dies of it too — for a spell that
