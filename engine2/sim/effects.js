@@ -24311,7 +24311,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
     const cands0 = legal().filter(lethal), cands = cands0.some(o => !doomed(o)) ? cands0.filter(o => !doomed(o)) : cands0.filter(o => !doomed(o) || !legal().some(x => !doomed(x)));
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
     // (e3 Twinstrike: "each of two target creatures" needs two (min): the AI fills the rest from the other legal ones, the strongest first)
-    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => (doomed(x) ? 1 : 0) - (doomed(y) ? 1 : 0)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }
+    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => (doomed(x) ? 1 : 0) - (doomed(y) ? 1 : 0)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0)).sort((x, y) => (g.pilot.aimBarred && g.pilot.aimBarred(g, x) ? 1 : 0) - (g.pilot.aimBarred && g.pilot.aimBarred(g, y) ? 1 : 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }   // (t: a ward we can't pay last, pilot aimBarred)
   } else if (g.pilot.chooseDamageTargets) {
     // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
     // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target

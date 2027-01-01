@@ -5484,6 +5484,75 @@ row('an ability whose only target is a permanent whose ward we can\'t pay is not
   const log = H.log(/./, 99999).slice(n0);
   check('not activated, no ward countered', !did(log, /activate Kelsien/) && !did(log, /is countered/), log.filter(s => /Kelsien|ward/.test(s)));
 });
+row('a creature of ours an opponent\'s spell will kill is sacrificed first to our outlet: Viscera Seer eats the Hill Giant a Murder aims at (Murder fizzles) and both itself and the Giant under Blasphemous Act; a Shock at a Craw Wurm is let resolve (s, mix800-882: High Market 47 games, Goblin Bombardment 20, Viscera Seer 18 on the battlefield, never activated)', () => {
+  for (const [sp, aim, want] of [['Murder', 'Hill Giant', ['Hill Giant']], ['Blasphemous Act', null, ['Hill Giant', 'Viscera Seer']], ['Shock', 'Craw Wurm', []]]) {
+    const H = mk({ me: ['Viscera Seer', 'Hill Giant', 'Craw Wurm', 'Swamp x8'], op: [sp, 'Swamp x8', 'Mountain x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 2, 'Swamp'); for (const n of ['Viscera Seer', aim === 'Craw Wurm' ? 'Craw Wurm' : 'Hill Giant']) { const o = H.put('me:' + n); o.enteredTurn = -5; }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.cast('op:' + sp, aim ? { aim: 'me:' + aim } : {});
+    const log = H.log(/./, 99999).slice(n0), sacd = log.filter(x => /^\[1\] sacrifice /.test(x)).map(x => x.replace(/^\[1\] sacrifice /, '').trim());
+    check(sp + ': ' + (want.length ? 'sacrificed ' + want.join(', ') : 'no sacrifice'), JSON.stringify(sacd) === JSON.stringify(want), log.filter(x => /activate|sacrifice|fizzles|responds/.test(x)).slice(0, 6));
+  }
+});
+row('a required target filled by the engine takes a ward we can\'t pay last: Kelsien, the Plague, no mana open, with Ghyrson Starn (ward {2}) and an Ornithopter of theirs (neither dies to 1), pings the Ornithopter, not Ghyrson (t, r\'s open ward item)', () => {
+  const H = mk({ me: ['Kelsien, the Plague', 'Swamp x10', 'Ornithopter x20'], op: ['Ghyrson Starn, Kelermorph', 'Ornithopter', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile')); op.you.command.slice().forEach(o => op.move(o, 'exile'));
+  const k = H.put('me:Kelsien, the Plague'); k.sick = false; k.enteredTurn = -5; H.put('op:Ghyrson Starn, Kelermorph'); H.put('op:Ornithopter');
+  const real = makePilot(); for (const kk of Object.keys(real)) if (typeof real[kk] === 'function' && kk !== 'mainPhase') g.pilot[kk] = real[kk];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0);
+  check('no ward trigger, nothing countered', !did(log, /triggers \(ward\)/) && !did(log, /is countered/), log.filter(s => /Kelsien|ward|damage/.test(s)));
+});
+row('a copy is not aimed at an opponent\'s creature whose ward we can\'t pay: Rite of Replication and See Double on four Islands copy their Runeclaw Bear, not Ghyrson Starn (ward {2}); on six they copy Ghyrson and pay the ward (r, mix840-887: See Double, Rite of Replication countered by an unpaid ward)', () => {
+  for (const spell of ['Rite of Replication', 'See Double']) for (const [nl, want] of [[4, 'Runeclaw Bear'], [6, 'Ghyrson Starn, Kelermorph']]) {
+    const H = mk({ me: [spell, 'Island x10', 'Ornithopter x20'], op: ['Ghyrson Starn, Kelermorph', 'Runeclaw Bear', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile')); op.you.command.slice().forEach(o => op.move(o, 'exile'));
+    for (let i = 0; i < nl; i++) H.put('me:Island'); g.move(g.you.library.find(o => nm(o) === spell), 'hand');
+    H.put('op:Ghyrson Starn, Kelermorph'); H.put('op:Runeclaw Bear');
+    const real = makePilot(); for (const kk of Object.keys(real)) if (typeof real[kk] === 'function' && kk !== 'mainPhase') g.pilot[kk] = real[kk];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0);
+    check(spell + ' on ' + nl + ' Islands copies ' + want, did(log, new RegExp('create a token copy of ' + want)) && !did(log, /is countered/), log.filter(s => /copy|ward|countered/.test(s)));
+  }
+});
+row('a chump blocker of ours is sacrificed to our outlet once blocks are declared: Viscera Seer blocks a Gigantosaurus at 8 life and sacrifices itself (scry 1), the block stands (s, the combat side of sacDoomed)', () => {
+  const H = mk({ me: ['Viscera Seer', 'Hill Giant', 'Swamp x8'], op: ['Gigantosaurus', 'Forest x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  for (const x of [g, op]) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+  lands(H, 2, 'Swamp'); for (const n of ['Viscera Seer', 'Hill Giant']) { const o = H.put('me:' + n); o.enteredTurn = -5; } const gz = H.put('op:Gigantosaurus'); gz.enteredTurn = -5;
+  g.you.life = 8; H.G('op2').eliminated = true;
+  for (const x of [g, op]) { const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') x.pilot[k] = real[k]; }
+  const n0 = H.log(/./, 99999).length; H.turn('op', {});
+  const log = H.log(/./, 99999).slice(n0);
+  check('blocked with the Seer, sacrificed after blocks, 8 life', did(log, /block Gigantosaurus with Viscera Seer/) && did(log, /^\[1\] sacrifice Viscera Seer/) && g.you.life === 8, [g.you.life, log.filter(x => /block|sacrifice|attack/.test(x)).slice(0, 5)]);
+});
+row('a land that sacrifices itself for a card back from our graveyard is cashed in once lands no longer matter: Buried Ruin returns Solemn Simulacrum with eleven lands out in main 2, is kept with five (s, mix800-882: Buried Ruin 53 games on the battlefield, Inventors\' Fair 35, Haven of the Spirit Dragon 13, never activated)', () => {
+  for (const [n, want] of [[10, true], [4, false]]) {
+    const { log } = turn(['Buried Ruin', 'Solemn Simulacrum', 'Plains x12'], ['Plains x8'], (H, g) => { for (let i = 0; i < n; i++) H.put('me:Plains'); H.put('me:Buried Ruin'); H.put('me:Solemn Simulacrum', 'graveyard'); });
+    const act = did(log, /activate Buried Ruin/);
+    check(n + 1 + ' lands: ' + (want ? 'Solemn returned' : 'kept'), want ? act && did(log, /return Solemn Simulacrum/) : !act, log.filter(x => /Buried|Solemn/.test(x)).slice(0, 4));
+  }
+});
+row('Command Beacon ("{T}, Sacrifice this land: Put your commander into your hand from the command zone") is cashed in when the tax is 2 or more and the mana left casts the commander from hand: Grizzly Bears cast for 2 after one or three casts; kept at no tax, or with too little mana (s, main\'s probe of s-5: recast from the command zone for 6 beside the Beacon)', () => {
+  for (const [casts, n, want] of [[1, 5, true], [3, 5, true], [0, 5, false], [3, 0, false]]) {
+    const H = mk({ me: ['Command Beacon', 'Forest x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    for (const s of ['op', 'op2']) { const x = H.G(s); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, n, 'Forest'); H.put('me:Command Beacon'); g.you.commanderCasts = casts;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0), act = did(log, /activate Command Beacon/);
+    check(`tax ${2 * casts}, ${n} Forests: ` + (want ? 'Beacon, Bears cast from hand for 2' : 'Beacon kept'), want ? act && did(log, /cast Grizzly Bears for 2$/) : !act, log.filter(x => /Beacon|Grizzly/.test(x)).slice(0, 4));
+  }
+});
+row('a cost of our own resource tokens is paid after the main play: Peregrin Took ("Sacrifice three Foods: Draw a card") draws once with four Foods, not with two; Professional Face-Breaker ("Sacrifice a Treasure: Exile the top card …") cashes Treasures but keeps one (s, mix800-882: Face-Breaker 39 games on the battlefield, Peregrin Took 13, never activated)', () => {
+  const C = require('../engine2/sim/cards');
+  for (const [src, kind, n, min, max] of [['Peregrin Took', 'Food', 4, 1, 1], ['Peregrin Took', 'Food', 2, 0, 0], ['Professional Face-Breaker', 'Treasure', 2, 1, 9]]) {
+    const { log, g } = turn([src, 'Forest x8'], ['Plains x8'], (H, g) => { lands(H, 2, 'Forest'); const o = H.put('me:' + src); o.enteredTurn = -5; for (let i = 0; i < n; i++) g.createToken(C.tokenDef({ name: kind, types: 'Artifact — ' + kind, predefined: true }), {}); });
+    const k = log.filter(x => new RegExp('^\\[1\\] activate ' + src).test(x)).length, left = g.bf.filter(o => o.def.name === kind).length;
+    check(`${src} with ${n} ${kind}s: ${min}-${max} activations` + (kind === 'Treasure' ? ', a Treasure left' : ''), k >= min && k <= max && (kind !== 'Treasure' || left >= 1), [k, left, log.filter(x => /activate|sacrifice/.test(x)).slice(0, 4)]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
