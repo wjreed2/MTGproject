@@ -3837,5 +3837,18 @@ row('Doomsday', () => {
   }
 });
 
+console.log('A permanent of ours whose own trigger makes us lose the game is given away by a give-away ability (a420 games 48 and 86: Zedruu the Greathearted kept its Nine Lives and its Transcendence and lost to each)');
+row('Zedruu the Greathearted', () => {
+  for (const card of ['Nine Lives', 'Transcendence']) {
+    const { H, log } = turn(['Zedruu the Greathearted', card, 'Volcanic Island x20', 'Plains x20'], null, (H, g) => {
+      if (card === 'Transcendence') g.you.life = 15;
+      puts(H, 'me', 'Volcanic Island', 2); puts(H, 'me', 'Plains', 2); H.put('me:Zedruu the Greathearted'); H.put('me:' + card);
+    });
+    const gave = log.some(s => new RegExp('gain control of me\'s ' + card).test(s));
+    if (card === 'Nine Lives') check(card + ': given to an opponent', gave && !H.bf('me').includes(card) && (H.bf('op').includes(card) || H.bf('op2').includes(card)), [H.bf('me'), log.filter(s => /activate|gain control/.test(s))]);
+    else check(card + ': given to an opponent at 40 life, who loses the game to it', gave && (H.G('op').eliminated || H.G('op2').eliminated), [H.bf('me'), log.filter(s => /activate|gain control|loses/.test(s))]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

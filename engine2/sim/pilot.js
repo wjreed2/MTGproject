@@ -7254,7 +7254,11 @@ function makePilot(options) {
     const f = e.target.object || {};
     const cands = selfGive ? (obj.zone === 'battlefield' && !obj.phasedOut && !obj.isCommander && (obj.home || g) === g ? [obj] : []) : g.bf.filter(o => (o.home || g) === g && o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.isCommander && quietly([g], () => F.matches(g, Object.assign({}, f, { controller: null }), o, obj), false));
     let best = null;
-    for (const o of cands) { if (o.isCommander) continue; const v = 2 * liab(o) + pay - worth(o) - sacLoss; if (v >= 1 && (!best || v > best.v)) best = { v, o }; }
+    // (twin-a1 a420 game 48 / game 86: Zedruu the Greathearted kept its own Nine Lives, "When this enchantment leaves the battlefield,
+    // you lose the game", and Transcendence, "When you have 20 or more life, you lose the game", and lost to each): a permanent whose own
+    // trigger (past its entering) makes us lose the game is a liability worth giving away, 10
+    const loses = o => (o.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event !== 'etb' && /\byou lose the game\b/i.test(String(r.a.text || '')); }) ? 10 : 0;
+    for (const o of cands) { if (o.isCommander) continue; const v = 2 * liab(o) + loses(o) + pay - worth(o) - sacLoss; if (v >= 1 && (!best || v > best.v)) best = { v, o }; }
     return best;
   }
   const homeWorth = (g, effs, cost) => {
