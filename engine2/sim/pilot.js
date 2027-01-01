@@ -1760,7 +1760,16 @@ function makePilot(options) {
     // Elves into Meren of Clan Nel Toth, a 3/4): a bite whose strongest biter kills no opponent's creature it may aim at does nothing
     // worth a card, and the excess after it is none
     // (a spell's own bite only, with no pump or counter before it that the power would count)
-    if (g.table && biteOf(e) && !(e.rd.fromAim && e.rd.fromAim.n > 1) && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && !spellEffects(ctx.src.def).some(x => x && (x.op === 'pump' || x.op === 'put_counter' || x.op === 'modal' || x.op === 'branch' && x !== e))) {
+    // (a920 game 15: Compel Brutality's "Target creature you control deals damage equal to its power to target creature or planeswalker
+    // an opponent controls" cast with no creature of ours, "the creature that would deal the damage is gone: no damage"): a step whose
+    // damage comes from a target permanent of ours does nothing with none of that kind we could target
+    if (g.table && e.op === 'damage' && e.rd && e.rd.from === 'aim_own' && e.rd.fromAim && e.rd.fromAim.mine && !e.rd.fromAim.kind && /^(?:creature|planeswalker)$/.test(String(e.rd.fromAim.sub || 'creature'))) {
+      const pwk = e.rd.fromAim.sub === 'planeswalker'; let any = true;
+      try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (pwk ? (o.def.isPlaneswalker || (g.chars(o).types || o.def.types).has('planeswalker')) : g.isCreature(o)) && effects.legalTarget(g, o, { src: ctx && ctx.src })); } catch (_) { any = true; }
+      if (!any) return true; }
+    // (a920 game 15, Compel Brutality: a bite that is one mode of a modal spell, the steps of that mode)
+    const biteSibs = () => { const top = spellEffects(ctx.src.def); if (top.includes(e)) return top; for (const m of top) if (m && m.op === 'modal' && m.modes) for (const o of m.modes.options || []) if ([].concat(o).includes(e)) return [].concat(o); return null; };
+    if (g.table && biteOf(e) && !(e.rd.fromAim && e.rd.fromAim.n > 1) && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && (sibs => !!sibs && !sibs.some(x => x && (x.op === 'pump' || x.op === 'put_counter' || x.op === 'modal' || x.op === 'branch') && x !== e))(biteSibs())) {
       const pw = Math.max(0, ...g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && g.isCreature(o) && !o.phasedOut).map(o => Math.max(0, g.chars(o).power || 0))) * (biteTwice(e) ? 2 : 1);
       const f = Object.assign({}, e.target && e.target.object, { controller: null }); let kills = true;
       try { kills = g.foreignBf().some(o => { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || !h.isCreature(o) || h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud') || h.hasKw(o, 'indestructible')) return false;

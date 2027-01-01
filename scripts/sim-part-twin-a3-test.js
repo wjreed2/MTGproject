@@ -1983,5 +1983,15 @@ row('Energy Tap', () => {
   }
 });
 
+console.log('A bite mode with no creature of ours to deal the damage does nothing (a920 game 15: Compel Brutality cast on turn 3 with no creature, "the creature that would deal the damage is gone: no damage")');
+row('Compel Brutality', () => {
+  const H = table(['Compel Brutality', 'Forest x8'], ['Indebted Spirit', 'Plains x8']); const g = H.G('me');
+  H.put('op:Indebted Spirit'); const c = H.put('me:Compel Brutality', 'hand');
+  check('no creature or planeswalker of ours: not worth casting', g.pilot.priority(g, c) < 0, g.pilot.priority(g, c));
+  const H2 = table(['Compel Brutality', 'Craw Wurm', 'Forest x8'], ['Indebted Spirit', 'Plains x8']); const g2 = H2.G('me');
+  H2.put('me:Craw Wurm'); H2.put('op:Indebted Spirit'); const c2 = H2.put('me:Compel Brutality', 'hand');
+  check('Craw Wurm to bite with: worth casting', g2.pilot.priority(g2, c2) > 0, g2.pilot.priority(g2, c2));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
