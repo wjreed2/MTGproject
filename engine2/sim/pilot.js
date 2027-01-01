@@ -5609,7 +5609,7 @@ function makePilot(options) {
           if (!need || (c.life && g.you.life - (+c.life || 0) < 15)) return false;
           const f = Object.assign({}, c.sacrifice, { controller: null, other: null });
           const small = o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && o !== obj && (o.home || g) === g && !(o.def.manaAbilities || []).length && !o.isCommander
-            && (!g.isCreature(o) || g.chars(o).power <= 1) && (() => { try { return F.matches(g, f, o, obj); } catch (_) { return false; } })();
+            && (!g.isCreature(o) || g.chars(o).power <= 1) && (() => { const q0 = g.quietSkips; g.quietSkips = true; try { return F.matches(g, f, o, obj); } catch (_) { return false; } finally { g.quietSkips = q0; } })();   // (a look ahead: a cost filter it can't read, Bolas's Citadel's "ten nonland permanents", is no gap to record here: the push card lock 31 Dec)
           const toks = g.bf.filter(small); if (toks.length < need + 1) return false;
           // (main's guard on w-7) the crack-back: every opponent's creatures' power (double strike twice) in the round before our next
           // turn, the biggest of them chumped one each by our untapped creatures; the tokens given up must not bring the life that
