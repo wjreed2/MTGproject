@@ -2683,5 +2683,18 @@ row('Demonic Consultation', () => {
   }
 });
 
+console.log('The creature we meant to tap this turn is not aimed at again by a tap of ours once one on the stack takes it (a2130 game 22: thirteen Derevi, Empyrial Tactician triggers all at Zimone, Infinite Analyst)');
+row('Derevi, Empyrial Tactician', () => {
+  const H = table(['Derevi, Empyrial Tactician', 'Forest x20'], ['Hill Giant x2', 'Plains x8']); const g = H.G('me');
+  const D = H.put('me:Derevi, Empyrial Tactician'), A = H.put('op:Hill Giant'), B = H.put('op:Hill Giant');
+  const tapE = D.def.triggers[0].a.effects[0].modes.options[0][0];
+  g.tapWant = { o: A, key: H.t.turnId(), any: true };
+  const P = makePilot(), first = P.chooseEnemyTargets.call(g.pilot, g, [A, B], 1, 'tap', () => [A, B], false, false, D);
+  H.t.stack.push({ g, kind: 'ability', src: D, effs: [tapE], ctx: { src: D, picked: new Map([[tapE, [A]]]) } });
+  const second = P.chooseEnemyTargets.call(g.pilot, g, [A, B], 1, 'tap', () => [A, B], false, false, D);
+  H.t.stack.pop();
+  check('the first at the one we meant, the second at the other', first[0] === A && second[0] === B, [first.map(o => o.id), second.map(o => o.id), A.id, B.id]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

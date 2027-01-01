@@ -11236,7 +11236,7 @@ function makePilot(options) {
       // (a1075 g9, Swords to Plowshares cast at Angel of Indemnity, copied by Swarm Intelligence: the copy took the same Angel, the
       // original fizzled, Vanguard Seraph left): a copy's pick passes over the one thing the spell it copies was cast for (g.spreadTargets)
       const want = (g.wantTarget && !(g.spreadTargets && g.spreadTargets.has(g.wantTarget) && cands.some(o => !g.spreadTargets.has(o))) ? g.wantTarget : null)   // cast at instant speed with one thing in mind
-        || ((op === 'tap' || (g.tapWant && g.tapWant.any)) && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker; mazeAttacker: any op)
+        || ((op === 'tap' || (g.tapWant && g.tapWant.any)) && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) && !stackTaken(g, op === 'tap' ? TAP_OPS : REMOVAL_OPS).has(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker; mazeAttacker: any op) (twin-a3, a2130 game 22: not once a tap or removal of ours on the stack takes it: thirteen Derevi triggers at one Zimone)
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
       }
