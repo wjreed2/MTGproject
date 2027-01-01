@@ -2242,5 +2242,18 @@ row('Dark Ritual for Cabal Ritual', () => {
   check('Swamp played, no ritual cast', log.some(s => /play Swamp/.test(s)) && !log.some(s => /cast (?:Dark|Cabal) Ritual/.test(s)), log);
 });
 
+console.log('"Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand": costing a card asks the pilot of the hand once, not of every ordering of it (a1040 game 30: Darksteel Monolith beside a hand of artifacts, the game never finished)');
+row('Darksteel Monolith', () => {
+  const H = table(['Darksteel Monolith', "Kozilek's Command", 'It That Heralds the End', 'Heroic Intervention', 'Wastes x12'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Wastes', 5); H.put('me:Darksteel Monolith'); H.put('me:It That Heralds the End'); H.put('op:Grizzly Bears');
+  const kc = H.put("me:Kozilek's Command", 'hand'); H.put('me:Heroic Intervention', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  let calls = 0, depth = 0, deep = 0; const mp = g.monolithPick; g.monolithPick = function (...a) { calls++; depth++; deep = Math.max(deep, depth); try { return mp.apply(this, a); } finally { depth--; } };
+  g.table.active = g; g.phase = 'main1';
+  const t0 = Date.now(); g.spellCost(kc); const ms = Date.now() - t0;
+  check("Kozilek's Command costed with no nested re-ask of the pilot, quickly", deep <= 2 && ms < 5000, [calls, deep, ms]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

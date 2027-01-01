@@ -5617,13 +5617,16 @@ class Game {
    */
   monolithPick() {
     let best = null;
-    for (const o of this.you.hand) {
+    // (a1040 game 30: each wouldCast costs the card through spellCost, which asks monolithPick again, which asks wouldCast of every
+    // colourless card in hand: exponential in the hand, the game never finished. A nested ask judges the cards without wouldCast)
+    const nested = this._monoIn > 0; this._monoIn = (this._monoIn || 0) + 1;
+    try { for (const o of this.you.hand) {
       const d = o.def;
       if (d.isLand || !isColourless(d) || d.noCost) continue;
       if (d.isPermanent && d.isLegendary && this.bf.some(x => x.def.name === d.name)) continue;
-      if (this.pilot.wouldCast && !this.pilot.wouldCast(this, o)) continue;
+      if (!nested && this.pilot.wouldCast && !this.pilot.wouldCast(this, o)) continue;
       if (!best || d.mv > best.def.mv) best = o;
-    }
+    } } finally { this._monoIn--; }
     return best;
   }
   /**
