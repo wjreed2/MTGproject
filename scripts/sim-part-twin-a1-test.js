@@ -3804,5 +3804,17 @@ row('Grusilda, Monster Masher', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('A look and a permission to cast a graveyard instant or sorcery this turn is held when no such card fits the mana left (a2121 game 14: Mission Briefing cast with Spectacular Showdown there and no mana for it)');
+row('Mission Briefing', () => {
+  for (const lands of [3, 4]) {
+    const H = table(['Mission Briefing', 'Spectacular Showdown', 'Hill Giant', 'Volcanic Island x20'], ['Craw Wurm', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Volcanic Island', lands); H.put('me:Hill Giant'); H.put('op:Craw Wurm');
+    const mb = H.put('me:Mission Briefing', 'hand'); H.put('me:Spectacular Showdown', 'graveyard'); g.phase = 'main1';
+    const pr = makePilot().priority(g, mb);
+    check(lands === 3 ? 'three lands, one left after it: Mission Briefing held' : 'four lands, two left for Spectacular Showdown: Mission Briefing worth casting', lands === 3 ? !(pr > 0) : pr > 0, pr);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

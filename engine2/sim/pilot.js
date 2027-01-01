@@ -2801,6 +2801,18 @@ function makePilot(options) {
       && ctx && ctx.src && ctx.src.zone === 'hand' && ctx.src.def && !ctx.src.def.isPermanent && g.you && g.table && g.table.active === g) {
       let left = 1; try { left = g.available() - (ctx.src.def.mv || 0); } catch (_) { left = 1; }
       if (left <= 0 && g.you.landsPlayed >= g.landPlays()) return true; }
+    // (twin-a1 a2121 game 14: Mission Briefing, "Surveil 2, then choose an instant or sorcery card in your graveyard. You may cast it
+    // this turn.", cast from the hand with the mana spent and Spectacular Showdown the one such card there): a spell of a look and a
+    // permission to cast a graveyard card this turn (read/play_from_zone.js gy_target), with no such card the mana left after the
+    // spell pays for, does nothing worth the card
+    { const pi = xs.findIndex(e => e.op === 'play_from_zone' && e.zone_from === 'graveyard' && e.duration === 'eot' && e.target && e.target.who === 'you' && e.target.object);
+      if (pi >= 0 && ctx && ctx.src && ctx.src.zone === 'hand' && ctx.src.def && !ctx.src.def.isPermanent && g.you && xs.every((e, i) => i === pi || /^(?:surveil|scry|branch)$/.test(e.op))) {
+        let rdG = null; try { rdG = xs[pi].rd && xs[pi].rd.form ? xs[pi].rd : require('./read/play_from_zone').read(xs[pi], { text: ctx.src.def.text }, ctx.src.def); } catch (_) { rdG = null; }
+        if (rdG && rdG.form === 'gy_target' && rdG.verb === 'cast' && !rdG.free && !rdG.anyMana && !rdG.anyGy) {
+          let left = 1; try { left = g.available() - (ctx.src.def.mv || 0); } catch (_) { left = 1; }
+          const fo = Object.assign({}, xs[pi].target.object, { zone: null, controller: null });
+          let fits = true; try { fits = g.you.graveyard.some(c => c !== ctx.src && c.def && !c.def.isLand && F.matches(g, fo, c, ctx.src) && (c.def.mv || 0) <= left); } catch (_) { fits = true; }
+          if (!fits) return true; } } }
     // (cards.js empties the "If you control a commander as you cast this spell, you may choose both instead" branch, the modes read once:
     // a branch with no steps is nothing to judge)
     for (const e of xs) { if (e.op === 'branch' && !(e.sub || []).length && !(e.else || []).length && xs.length > 1) continue; prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
