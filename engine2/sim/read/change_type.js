@@ -894,7 +894,11 @@ function loseShape(e, a, def) {
   const sib = []; walk(a.effects, x => { if (x !== e && OPS.has(x.op) && x.rd && x.rd.form === 'shape' && x.rd.sp.loseAbilities) sib.push(x); });
   if (sib.length) return { part: true };
   let r = null;
-  try { r = readClause(s, quotes, Object.assign({}, e, { becomes: null }), a, def, sents.length === 1 ? a.text : (/^until /i.test(s) ? s : '')); } catch (_) { r = null; }
+  // tw a915 game 37 (Flourishing Grapple: "Target creature or planeswalker an opponent controls that's red or white loses all abilities until
+  // end of turn"): the subject's "that's red or white" is the target's colour filter (the data's), never a colour it becomes
+  const CW = '(?:white|blue|black|red|green)', ts = new RegExp('^(target [a-z ]+?) that\'?s ' + CW + '(?: or ' + CW + ')?( loses all abilities\\b)', 'i');
+  const s1 = e.target && e.target.object && (e.target.object.colors || []).length && ts.test(s) ? s.replace(ts, '$1$2') : s;
+  try { r = readClause(s1, quotes, Object.assign({}, e, { becomes: null }), a, def, sents.length === 1 ? a.text : (/^until /i.test(s1) ? s1 : '')); } catch (_) { r = null; }
   // T248: "… lose all abilities and have base power and toughness 1/1 until end of turn" (Vedalken Humiliator): the set_pt beside
   // it reads the same scope, duration and base P/T without the loss; this shape is the loss alone
   if (r && r.sp.loseAbilities && r.sp.pt && !r.sp.types && !r.sp.subs && !r.sp.colors) {

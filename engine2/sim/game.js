@@ -4354,6 +4354,10 @@ class Game {
       // can't be paid is no gap; the card stays in exile
       if (!info) { let sc = null; o.def = front.backDef; try { sc = this.spellCost ? this.spellCost(o, 'free') : null; } catch (_) { sc = null; } finally { o.def = front; }
         if (sc && ((sc.generic || 0) > 0 || (sc.pips || []).length)) { this.note(`    ${front.backDef.name} would cost ${sc.generic ? '{' + sc.generic + '}' : ''}${(sc.pips || []).map(p => '{' + p + '}').join('')} to cast, which can't be paid: it stays in exile`); return; }
+        // (a897 game 79: Invasion of Zendikar defeated in combat beside an opponent's Marisi, Breaker of the Coil, "Your opponents can't cast
+        // spells during combat"): a cast a lock forbids is no gap either; the card stays in exile
+        { let why = null; o.def = front.backDef; try { why = this.table && this.table.cantCastWhy ? this.table.cantCastWhy(this, o) : null; } catch (_) { why = null; } finally { o.def = front; }
+          if (why) { this.note(`    ${front.backDef.name} can't be cast (${why}): it stays in exile`); return; } }
         this.skip(front.name, 'a defeated Siege: its back face could not be cast'); return; }
       if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `cast ${front.backDef.name} (${front.name} transformed) without paying its mana cost`)) return;
       info.transformed = true; this.cast(o, info);
@@ -8879,6 +8883,10 @@ class Game {
         { const tx = String(obj.def.text || ''), RDM = require('./read/damage');
           const sc = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'damage' && !e.condition && (rd => !!(rd && rd.from === 'aim' && rd.aim && rd.aim.srcCtl))(e.rd && e.rd.form ? e.rd : RDM.read(e, { text: tx }, obj.def, 'static', null, tx.toLowerCase(), null, '')));
           if (sc.length && !this.targetsAvailable(sc, obj)) return null; }
+        // tw a903 game 8 (Trial of Agony, "Choose two target creatures controlled by the same opponent", cast at a table where no opponent
+        // had two creatures: "no target is still legal"): two creatures of one opponent it may target (601.2c)
+        if (/^choose two target creatures controlled by the same opponent\b/i.test(String(obj.def.text || '').trim()) && this.table
+          && !this.opps.some(p => !p.dead && p.game && !p.game.eliminated && p.game.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && p.game.isCreature(x) && effects.legalTarget(this, x, { src: obj })).length >= 2)) return null;
         // tw a76 game 9 (Mages' Contest): "You and target spell's controller bid life" needs a spell on the stack to target (601.2c)
         { const bid = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())); if (bid.length && !this.targetsAvailable(bid, obj)) return null; }
         // r12 game 17 (Bolt Bend, "Change the target of target spell or ability with a single target", cast at Bogardan Hellkite's

@@ -2952,6 +2952,15 @@ function keywordTriggers(def) {
     // sentence (as Contest of Claws holds it), read by read/damage.js
     if (e && e.op === 'damage' && !e.text && e.target && e.target.object && /^another target creature; source is target creature you control$/i.test(String(e.target.object.text || '').trim()) && r.a && /^(?:[+\u2212\u2013-]?\d+: )?target creature you control deals damage equal to its power to another target creature\.?$/i.test(String(r.a.text || '').trim())) {
       e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object) }); delete e.target.object.text; e.text = String(r.a.text).trim().replace(/^[+\u2212\u2013-]?\d+: /, ''); } }
+  // tw a915 game 37 (Flourishing Grapple: "Target creature or planeswalker an opponent controls that's red or white loses all abilities until
+  // end of turn. Target creature you control deals damage equal to its power to that permanent.", the bite's target filed as a second
+  // target with the note "that permanent; the damage source is target creature you control"): the permanent the step before targets
+  for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) { const es = (r.a && r.a.effects) || [];
+    for (let i = 1; i < es.length; i++) { const e = es[i], p = es[i - 1];
+      if (e && e.op === 'damage' && e.target && e.target.object && /^that permanent; the damage source is target creature you control$/i.test(String(e.target.object.text || '').trim())
+        && p && p.target && p.target.n_targets === 1 && /^target creature you control deals damage equal to its power to that permanent\.?$/i.test(String(e.text || '').trim())) {
+        { const ne = Object.assign({}, e, { text: 'Target creature you control deals damage equal to its power to that permanent.' }); delete ne.target; es[i] = ne; }
+        if (!p.text) { const m = /^(target [^.]+? loses all abilities until end of turn\.)/i.exec(String(r.a.text || '').trim()); if (m) es[i - 1] = Object.assign({}, p, { text: m[1] }); } } } }
   for (const z of ['statics', 'triggers', 'activated', 'gyAbilities', 'loyaltyAbilities', 'handAbilities']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
   // mix18 (Naga Fleshcrafter: "Put a +1/+1 counter on target nonlegendary creature you control"): the data's target dropped the
   // word, and a legendary creature was picked (every other creature became a copy of Princess Yue): the target's filter keeps it

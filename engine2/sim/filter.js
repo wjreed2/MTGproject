@@ -2501,6 +2501,12 @@ function carried(ctx, g0) {
     const at = ((g.combat.declared || g.combat.attackers) || []).filter(o => o.zone === 'battlefield' && o.attacking && (o.home || g) === g && matches(g, f, o, ctx.src));
     return Math.max(at.length, 1);
   }
+  // tw a903 game 16 (Sawblade Skinripper: "At the beginning of your end step, if you sacrificed one or more permanents this turn, this
+  // creature deals that much damage to any target"): the permanents its controller sacrificed this turn (Game#turnLog 'sac')
+  if (tr && tr.condition && /^if you sacrificed one or more permanents this turn$/i.test(String(tr.condition.text || '').trim()) && /\bthat much\b/i.test(String(rec.a.text || ''))) {
+    const g = (ctx.src && ctx.src.home) || g0; if (!g || !g.turnLog) return null;
+    return g.turnLog('sac').length;
+  }
   // online 24 Dec (Voracious Bibliophile: "Whenever you cast a spell with one or more targets, draw that many cards"): the cast
   // spell's targets, as it was announced (each object or player once)
   if (g0 && ev && ev.obj && tr && tr.event === 'cast_spell' && /\bwith one or more targets\b/i.test(String(rec.a.text || ''))) {
