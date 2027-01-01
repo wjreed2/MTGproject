@@ -2658,5 +2658,16 @@ row('Dispatch', () => {
   }
 });
 
+console.log('"For each color, return up to one target creature card of that color from your graveyard" is worth nothing with only colorless creature cards there (a2122 game 27: Rogues\' Gallery cast with Bloodline Pretender alone in the graveyard)');
+row('Rogues\' Gallery', () => {
+  for (const gy of ['Ornithopter', 'Hill Giant']) {
+    const H = table(['Rogues\' Gallery', 'Grizzly Bears', 'Ornithopter', 'Hill Giant', 'Swamp x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Swamp', 3); H.put('me:' + gy, 'graveyard');
+    const pr = makePilot().priority(g, H.put('me:Rogues\' Gallery', 'hand'));
+    check(gy + ' in the graveyard: ' + (gy === 'Ornithopter' ? 'not worth casting' : 'worth casting'), gy === 'Ornithopter' ? pr <= 0 : pr > 0, pr);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

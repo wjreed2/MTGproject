@@ -27801,7 +27801,10 @@ function estimate(g, list, ctx) {
           // (twin-a1 a1023 game 24: Behold the Sinister Six!'s "up to six target creature cards with different names", weighed for casualty:
           // the words are a rule of the pick across the targets, not of any one card, logged as a gap): left out here, as reanimate's pick does
           const fText = f.text ? String(f.text).replace(/,?\s*(?:with )?different names\b/i, '').trim() || null : f.text;
-          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && F.matches(g, Object.assign({}, f, { zone: null, controller: null, text: fText }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          // (twin-a3, a2122 game 27: Rogues' Gallery, "For each color, return up to one target creature card of that color …", cast with a colorless
+          // Bloodline Pretender alone in the graveyard): a card "of that color" has a color (reanimate's perColor pick)
+          const colorOnly = /\bcards? of that colou?r\b/i.test(String(e.text || ''));
+          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && (!colorOnly || (o.def.colors || []).length > 0) && F.matches(g, Object.assign({}, f, { zone: null, controller: null, text: fText }), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
         v += 3; break; }
