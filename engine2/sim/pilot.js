@@ -10152,7 +10152,7 @@ function makePilot(options) {
       for (const e of effs) { const f = e.target && e.target.object; if (!f || !f.all || f.controller === 'you' || f.zone || (f.types && f.types.length && !f.types.some(t => t === 'creature' || t === 'permanent'))) continue;
         if (!['exile', 'destroy', 'damage', 'put_counter', 'pump'].includes(e.op)) continue;
         const n = e.n ? qty(e) : 1;
-        for (const o of g.bf) { if (!mine(o) || doomed.has(o)) continue; let fits = false; try { fits = F.matches(tg, Object.assign({}, f, { controller: null, all: false }), o, src); } catch (_) { fits = false; }
+        for (const o of g.bf) { if (!mine(o) || doomed.has(o)) continue; let fits = false; const q0 = tg.quietSkips; tg.quietSkips = true; try { fits = F.matches(tg, Object.assign({}, f, { controller: null, all: false }), o, src); } catch (_) { fits = false; } finally { tg.quietSkips = q0; }
           if (fits && dies(o, e, n)) doomed.add(o); } }
       if (!doomed.size) return null;
       const outObjs = new Set(outs.map(o => o.obj));
