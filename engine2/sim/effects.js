@@ -7241,7 +7241,9 @@ const OPS = {
           const others = h => g.livingOpps().filter(q => q.game && q.game !== h && !q.game.playerHexproof(g));
           const pk = chosen(g, e, ctx, () => { const theirs = rd.any ? mine.filter(o => (o.home || g) !== g && others(o.home).length).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0) || (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0)) : [];
             if (theirs.length) return theirs.slice(0, 1);
-            const c = mine.filter(o => !rd.any || (o.home || g) === g).sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)); return c.slice(0, 1); });
+            const c = mine.filter(o => !rd.any || (o.home || g) === g).sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0));
+            { const w = !g.isHuman && g.pilot.chooseGiveAway ? g.pilot.chooseGiveAway(g, c, ctx.src) : null; if (w) return [w]; }   // (q: the permanent the pilot weighed the give-away on, Pilot#giveWorth)
+            return c.slice(0, 1); });
           if (ctx.announcing) return false;
           const o = pk[0]; let p = g.thatOpp || g.targetOpp();
           if (rd.any && !g.isHuman && o && p && p.game === (o.home || g)) { const q = others(o.home || g).sort((a, b) => a.game.you.life - b.game.you.life)[0]; if (q) p = q; }

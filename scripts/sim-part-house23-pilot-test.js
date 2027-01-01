@@ -6262,6 +6262,19 @@ row("an own enters trigger's damage to each player counted per player (\"the num
   check('at 3 life not cast and alive; at 10 cast', !did(a.log, /cast Sunspine Lynx/) && a.g.you.life > 0 && !a.g.eliminated && did(b.log, /cast Sunspine Lynx/), [a.log.filter(s => /Lynx|damage|out/.test(s)).slice(0, 5), b.log.filter(s => /Lynx/.test(s)).slice(0, 2)]);
 });
 
+// q-2 (n's open item: Zedruu the Greathearted, Bazaar Trader never handed anything over: the estimate scored a give-away as nothing)
+row("a give-away of a target permanent of ours is worth the life its upkeep takes from us plus what our triggers pay per permanent we own they control: Zedruu and Bazaar Trader hand over a Jinxed Idol, not a land; neither gives away a Grizzly Bears (q-2)", () => {
+  for (const [src, mine, want] of [['Zedruu the Greathearted', 'Jinxed Idol', true], ['Bazaar Trader', 'Jinxed Idol', true], ['Bazaar Trader', 'Grizzly Bears', false], ['Zedruu the Greathearted', 'Grizzly Bears', false]]) {
+    const H = mk({ me: [src, mine, 'Island x10', 'Mountain x10', 'Plains x10'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    for (const l of ['Island', 'Mountain', 'Plains', 'Island', 'Mountain', 'Plains']) H.put('me:' + l); H.put('me:' + src).enteredTurn = -5; const m = H.put('me:' + mine); m.enteredTurn = -5;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), given = log.filter(s => /gain control of me's/.test(s));
+    check(`${src} with ${mine}: ${want ? mine + ' handed over, no land' : 'nothing handed over'}`, want ? !g.bf.includes(m) && given.length >= 1 && given.every(s => s.includes(mine)) : !given.length, log.filter(s => /activate|gain control/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

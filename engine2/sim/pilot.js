@@ -5978,7 +5978,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && (gyWipeWorth(g, effs, obj, c) > 0 || wheelWorth(g, effs, obj, c) > 0 || !!gyExileWorth(g, effs, obj, c)))) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac && !(selfSac && (gyWipeWorth(g, effs, obj, c) > 0 || wheelWorth(g, effs, obj, c) > 0 || !!gyExileWorth(g, effs, obj, c))) && !giveWorth(g, effs, obj, c, rec)) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -6241,6 +6241,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) { const dw = dmgTrigWorth(g, effs, obj, c); if (dw) { v = dw.v; g._evadeWant = { o: dw.a, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) { const sw = stealWorth(g, effs, obj, c); if (sw) { v = sw.v; g._killWant = { o: sw.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, homeWorth(g, effs, c));
+        if (!isAttach && v <= 0) { const gv = giveWorth(g, effs, obj, c, rec); if (gv) { v = gv.v; g._giveWant = { o: gv.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, gyWipeWorth(g, effs, obj, c));
         { const ww = isAttach ? 0 : wheelWorth(g, effs, obj, c); if (ww > v) v = ww; }
         if (!isAttach && v <= 0) { const gw = gyExileWorth(g, effs, obj, c); if (gw) { v = gw.v; g._killWant = { o: gw.o, src: obj, key: g.turnKey, rec, gy: true }; } }
@@ -6688,6 +6689,39 @@ function makePilot(options) {
    * owners (read/gain_control.js form 'home'), mana and {T} costs only, in a main phase of our turn, is worth the threat of ours it gets
    * back less the threat of those we hold of others' that it gives back, when that is 2 or more. 0 otherwise.
    */
+  /** (q, n's open item: Zedruu the Greathearted's "{U}{R}{W}: Target opponent gains control of target permanent you control", Bazaar
+   *  Trader's "{T}: Target player gains control of target artifact, creature, or land you control", never activated: estimated as
+   *  nothing) a one-step ability that hands a target permanent of ours to an opponent for good is worth twice the life its "your
+   *  upkeep" triggers made only of damage or life loss to us take (it stops for us and starts for them), plus what our permanents'
+   *  triggers pay per permanent we own that an opponent controls (a count of "permanents ... that you own" they control), less what
+   *  the permanent is worth to us (a creature its threat, a land 3, a noncreature token 0.5, another its mana value, at most 6) and
+   *  a creature a sacrifice cost takes; in a main phase of our turn, 1 or more. The permanent handed over: {v, o}, else null. */
+  function giveWorth(g, effs, obj, cost, rec) {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return null;
+    const e = effs[0]; if (!e || e.op !== 'gain_control' || e.condition || e.cond || !e.target || !/^target_(?:opponent|player)$/.test(String(e.target.who || ''))) return null;
+    let rd = null; try { rd = RGC.of(e, { rec, src: obj }); } catch (_) { rd = null; } if (!rd || rd.form !== 'give' || rd.dur !== 'perm' || rd.any || rd.of !== 'target') return null;
+    if (Object.keys(cost || {}).some(k => cost[k] && k !== 'mana' && k !== 'tap' && k !== 'sacrifice')) return null;
+    const sc = cost && cost.sacrifice; if (sc && (sc.or_self || +sc.n > 1)) return null;
+    const mc = require('./mana').parseCost(String((cost && cost.mana) || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < responseReserve(g)) return null;
+    const est = (h, xs, src) => quietly([h], () => effects.estimate(h, xs, { src }), 0) || 0;
+    // (the estimate scores "deals 2 damage to you" above zero: the life each such trigger takes is read off its steps, every one of
+    // which is damage or life loss to us)
+    const hurt = x => x && (x.op === 'damage' || x.op === 'lose_life') && x.target && x.target.who === 'you' && !x.condition && x.n;
+    const liab = o => (o.def.triggers || []).reduce((n, r) => { const t = r && r.a && r.a.trigger, xs = (r && r.a && r.a.effects) || []; if (!t || t.event !== 'upkeep' || t.controller_scope !== 'you' || t.condition || !xs.length || !xs.every(hurt)) return n;
+      return n + xs.reduce((m, x) => { const q = quietly([g], () => F.quantity(g, x.n, { src: o, g }), 0); return m + (Number.isFinite(q) && q > 0 ? q : 0); }, 0); }, 0);
+    const owned = q => q && q.kind === 'count' && q.of && q.of.controller === 'opp' && /\byou own\b/i.test(String(q.of.text || ''));
+    let pay = 0; for (const o of g.bf) { if ((o.home || g) !== g || o.phasedOut) continue;
+      for (const r of o.def.triggers || []) { const xs = ((r && r.a && r.a.effects) || []).filter(x => x && owned(x.n)); if (xs.length) pay += est(g, xs.map(x => Object.assign({}, x, { n: { kind: 'fixed', value: 1 } })), o); } }
+    const worth = o => g.isCreature(o) ? quietly([g], () => threat(g, o), 3) : g.isLandObj(o) ? 3 : o.isToken ? 0.5 : Math.max(0.5, Math.min(6, o.def.mv || 0));
+    let sacLoss = 0;
+    if (sc) { const cs = g.bf.filter(o => (o.home || g) === g && o !== obj && !o.phasedOut && !o.isCommander && quietly([g], () => F.matches(g, Object.assign({}, sc, { n: null }), o, obj), false));
+      if (!cs.length) return null; sacLoss = Math.min(...cs.map(o => g.isCreature(o) ? quietly([g], () => threat(g, o), 3) : worth(o))); }
+    const f = e.target.object || {};
+    const cands = g.bf.filter(o => (o.home || g) === g && o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.isCommander && quietly([g], () => F.matches(g, Object.assign({}, f, { controller: null }), o, obj), false));
+    let best = null;
+    for (const o of cands) { if (o.isCommander) continue; const v = 2 * liab(o) + pay - worth(o) - sacLoss; if (v >= 1 && (!best || v > best.v)) best = { v, o }; }
+    return best;
+  }
   const homeWorth = (g, effs, cost) => {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return 0;
     const e = effs[0], rd = e && e.rd; if (!e || e.op !== 'gain_control' || e.condition || e.cond || !rd || rd.form !== 'home') return 0;
@@ -10332,6 +10366,8 @@ function makePilot(options) {
      * `legal` [{ self } | { opp }], min..max picks. The AI takes itself first, then (for a forced second) the opponent with the
      * smallest hand; "any number" or "up to": only itself. */
     /** (n) what player h's graveyard is worth to h (effects.js: the graveyard a "exile target player's graveyard" takes). */
+    /** (q) the permanent of ours giveWorth weighed a give-away on, when its source asks this turn, else null (effects.js give 'target'). */
+    chooseGiveAway(g, cands, src) { const w = g._giveWant; return w && w.key === g.turnKey && w.src === src && cands.includes(w.o) ? w.o : null; },
     gyWorthOf(g, h) { return h && h.you ? h.you.graveyard.reduce((n, o) => n + gyCardWorth(h, o), 0) + h.you.graveyard.length * 0.01 : 0; },
     chooseTargetPlayers(g, legal, min, max, ctx, e) {
       const self = legal.filter(p => p.self), opps = legal.filter(p => p.opp).sort((a, b) => (a.opp.game ? a.opp.game.you.hand.length : a.opp.hand || 0) - (b.opp.game ? b.opp.game.you.hand.length : b.opp.hand || 0));
