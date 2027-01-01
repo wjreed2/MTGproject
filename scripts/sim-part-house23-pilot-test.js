@@ -6288,6 +6288,47 @@ row("an ability of ours that gains a counted amount of life is used at the end o
     check(`Children of Korlis after ${atk.join(' and ')}: ${want ? 'life gained back' : 'held'}`, want ? act && g.you.life === life0 : !act, log.filter(s => /activate|gain|damage/.test(s)).slice(0, 4));
   }
 });
+// q-4 (n's open item: Scrabbling Claws' "{T}: Target player exiles a card from their graveyard" never activated, estimated as nothing)
+row("a {T}-only \"target player exiles a card from their graveyard\" is used at the opponent whose graveyard is worth most to them: Scrabbling Claws takes op2's lone Craw Wurm past op's two Plains, held against Plains alone (q-4)", () => {
+  for (const [a, b, want] of [[['Plains', 'Plains'], ['Craw Wurm'], true], [['Plains'], [], false]]) {
+    const H = mk({ me: ['Scrabbling Claws', 'Plains x20'], op: a.concat(['Plains x8']), op2: b.concat(['Plains x8']) }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 2, 'Plains'); H.put('me:Scrabbling Claws').enteredTurn = -5; for (const n of a) H.put('op:' + n, 'graveyard'); for (const n of b) H.put('op2:' + n, 'graveyard');
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Scrabbling Claws: \{T\}/);
+    check(`Scrabbling Claws vs ${a.join('+')} / ${b.join('+') || 'nothing'}: ${want ? "op2's Craw Wurm exiled" : 'held'}`, want ? act && !H.G('op2').you.graveyard.length && H.G('op').you.graveyard.length === a.length : !act, log.filter(s => /activate|exile/.test(s)).slice(0, 3));
+  }
+});
+row('a land searched onto the battlefield pays the landfall tolls: Knight of the White Orchid\'s may search declined and Rampant Growth held at 2 life beside our own Ankh of Mishra, both at 5 (mix1000 g002: out to its own Ankh)', () => {
+  for (const [card, life] of [['Knight of the White Orchid', 2], ['Knight of the White Orchid', 5], ['Rampant Growth', 2], ['Rampant Growth', 5]]) {
+    const r = turn(['Ankh of Mishra', card, 'Plains x20', 'Forest x10'], ['Plains x12'], (H, g) => { lands(H, 2, 'Plains'); lands(H, 2, 'Forest'); H.put('me:Ankh of Mishra'); for (let i = 0; i < 6; i++) H.put('op:Plains'); H.put('me:' + card, 'hand'); g.you.life = life; });
+    const searched = did(r.log, /searches library/);
+    check(`${card} at ${life} life: ${life > 2 ? 'searched' : 'no search'}, alive`, searched === life > 2 && !r.g.you.lost && r.g.you.life > 0, [r.g.you.life, r.log.filter(s => /cast|search|Ankh|play|damage/i.test(s)).slice(0, 10)]);
+  }
+});
+
+row('a sacrifice keeps a blocker whose leaving lets a trampler\'s lethal damage through: Savannah Lions blocking Colossal Dreadmaw kept at 6 life, Hill Giant given up; at 20 the Lions go (mix1001 g009: Umbral Collar Zealot and Rotting Regisaur given up as they blocked tramplers; mix1002 g009, mix1004 g005)', () => {
+  for (const life of [6, 20]) {
+    const H = mk({ me: ['Savannah Lions', 'Hill Giant', 'Plains x10'], op: ['Colossal Dreadmaw', 'Forest x10'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    const lions = H.put('me:Savannah Lions'), giant = H.put('me:Hill Giant'), maw = H.put('op:Colossal Dreadmaw');
+    lions.isToken = true; g.you.life = life;
+    const T = g.table; T.active = og; og.turnKey = og.turnKey || 'y9'; og.combat = { attackers: [maw], blockPairs: [{ att: maw, b: lions }], blocked: new Set([maw]) };
+    maw.attacking = true; lions.blocking = og.turnKey; lions.blockingAtts = [maw]; og.attackPlan = new Map([[maw, { game: g }]]);
+    const pick = makePilot().chooseSacrifice(g, [lions, giant], 1, null)[0];
+    check(`at ${life} life: ${life === 6 ? 'Hill Giant' : 'Savannah Lions'} given up`, pick === (life === 6 ? giant : lions), [life, pick && pick.def.name]);
+  }
+});
+
+row('Skullclamp is not put on a creature it kills when its draws and the death take all our life: held at 2 life under an opponent\'s Orcish Bowmasters, used at 10 (mix1005 g014: out to the Bowmasters pings)', () => {
+  for (const life of [2, 10]) {
+    const r = turn(['Skullclamp', 'Savannah Lions', 'Plains x30'], ['Orcish Bowmasters', 'Swamp x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Skullclamp'); H.put('me:Savannah Lions').isToken = true; H.put('op:Orcish Bowmasters'); g.you.life = life; });
+    const used = did(r.log, /activate Skullclamp/);
+    check(`at ${life} life: Skullclamp ${life > 2 ? 'used' : 'not used'}, alive`, used === life > 2 && !r.g.you.lost && r.g.you.life > 0, [r.g.you.life, r.log.filter(s => /Skullclamp|draw|Bowmasters|damage/i.test(s)).slice(0, 8)]);
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

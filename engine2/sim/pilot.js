@@ -4937,6 +4937,37 @@ function makePilot(options) {
     let e1 = e0; try { T.discardKey = T.turnId(); T.discarders = new Set(k0 === T.discardKey && s0 ? s0 : []); T.discarders.add(opp.seat); e1 = endToll(g, { idle: 0, extra: obj.def.isPermanent ? obj : undefined }); } catch (_) { e1 = e0; } finally { T.discardKey = k0; T.discarders = s0; }
     return Math.max(0, e1 - e0);
   };
+  // (mix1001 g009, Shadowheart, Dark Justiciar's "Sacrifice another creature: Draw X cards" at 6 life after blockers, paid with Umbral
+  // Collar Zealot as it blocked Rampaging Yao Guai, a 10/10 trampler, after the Zealot's own cost gave up Rotting Regisaur as it blocked
+  // Steelbane Hydra, an 8/8 trampler: out) the combat damage coming at us once a blocker of ours holding back a trampler leaves
+  // (702.19c: a trampler whose blockers are gone assigns all its damage to the player; 509.1h, a blocked creature stays blocked),
+  // when that leaving adds to it; 0 otherwise
+  const trampleLeak = (g, o) => {
+    if (!o || !g.blockingNow || !g.blockingNow(o) || !(o.blockingAtts || []).length) return 0;
+    const ag = o.blockingAtts[0].home || (g.table && g.table.active); if (!ag || !ag.combat) return 0;
+    const pairs = ag.combat.blockPairs || [], soak = b => { let t = 0; try { t = g.chars(b).toughness - (b.damage || 0); } catch (_) { t = 0; } return Math.max(0, t); };
+    const atUs = a => { const p = ag.attackPlan && ag.attackPlan.get(a); return !!(p && p.game === g && !(ag.walkerPlan && ag.walkerPlan.get(a))); };
+    const atts = (ag.combat.attackers || []).filter(a => a && a.attacking && a.zone === 'battlefield' && atUs(a));
+    // an unblocked attacker's power, a blocked one's none, a blocked trampler's power past its blockers' remaining toughness
+    const thru = (a, gone) => { let P = 0, tr = false; try { P = Math.max(0, ag.combatPower(a)); tr = ag.hasKw(a, 'trample'); } catch (_) { return 0; }
+      if (!pairs.some(p => p.att === a)) return P; if (!tr) return 0;
+      let bs = []; try { bs = ag.blockersOf(a); } catch (_) { bs = []; }
+      return Math.max(0, P - bs.filter(b => b !== gone).reduce((k, b) => k + soak(b), 0)); };
+    const before = atts.reduce((k, a) => k + thru(a, null), 0), after = atts.reduce((k, a) => k + thru(a, o), 0);
+    return after > before && before < g.you.life ? after : 0;
+  };
+  // (mix1000 g002, a land searched onto the battlefield at 2 life beside Ankh of Mishra): the lands a spell's own search puts onto the
+  // battlefield, one each (a fixed count when the search names the battlefield), pay the landfall tolls (landToll); a "you may" search
+  // is left to declineSearch
+  const landSearchToll = (g, obj) => {
+    if (!obj.def || obj.def.isPermanent) return 0;
+    let k = 0;
+    for (const e of spellEffects(obj.def)) { if (!e || e.op !== 'search_library' || e.condition || !searchFindsLand(e) || (e.target && e.target.who && e.target.who !== 'you')) continue;
+      let rd = e.rd; if (!rd) try { rd = require('./read/search_library').read(e, null, null); } catch (_) { rd = null; }
+      if (!rd || rd.may || !(e.zone_to === 'battlefield' || rd.to === 'battlefield' || (rd.to === 'split' && rd.split && rd.split.to === 'battlefield'))) continue;   // (Cultivate: one of two onto the battlefield)
+      k += e.zone_to === 'battlefield' && e.n && e.n.kind === 'fixed' && !(e.target && e.target.up_to) ? Math.max(1, +e.n.value || 1) : 1; }
+    return k ? k * landToll(g) : 0;
+  };
   const tollBlocks0 = (g, obj) => {
     if (!g.table || !obj || !obj.def || lossMoot(g)) return false;
     const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
@@ -4950,7 +4981,7 @@ function makePilot(options) {
       const live = g.bf.filter(o => !o.phasedOut && o.zone === 'battlefield' && g.isCreature(o)).length;
       return (a && live ? Math.max(1, +a.n || 1) : 0) + (fbN && live >= fbN ? fbN : 0); })();
     const tap = per * taps, toll = (sacK ? sacK * (deathToll(g, null) + ownDeathToll(g)) : 0) + castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : etbKills(g, obj.def) ? deathToll(g, null) : 0) + (etbSacOurs(g, obj.def) ? ownDiesLoss(g) + ownDeathToll(g) : 0) + (() => { const w = enterShrink(g, obj); return w ? deathToll(g, w) : 0; })() + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0) + spellToks(g, obj)   // (an instant or sorcery goes to our graveyard: gyToll)
-      + spellDiscToll(g, obj) + discardEndToll(g, obj);
+      + spellDiscToll(g, obj) + discardEndToll(g, obj) + landSearchToll(g, obj);
     // (a305 seed-77405 g86, Night's Whisper at 3 life into an opponent's The Frightful Four: "You draw two cards and you lose 2 life"
     // beside the 2 its cast takes): a toll adds to the spell's own fixed loss of ours
     // (a315 game 34, Sign in Blood at 4 life into an opponent's Bloodchief Ascension: "Target player draws two cards and loses 2 life",
@@ -6016,6 +6047,9 @@ function makePilot(options) {
           const cands = g.bf.filter(o => o !== obj && !o.phasedOut && (o.home || g) === g && g.isCreature(o));
           const least = cands.length ? Math.min(...cands.map(o2 => dieDraws(g, o2))) : 0;
           if (least > 0 && least > g.you.library.length) continue;
+          // (mix1001 g009: trampleLeak) every permanent the cost can take lets a trampler's damage through that takes all our life
+          if (!lossMoot(g) && !c.sacrifice.or_self) { const ok = g.bf.filter(o => o !== obj && !o.phasedOut && (o.home || g) === g && (c.sacrifice.types || []).some(t => o.def.types && o.def.types.has(t)));
+            if (ok.length && ok.every(o => trampleLeak(g, o) >= g.you.life)) continue; }
         }
         // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.
         // …and on a combo plan, a discard that puts a wanted piece in the graveyard, or pays for a tutor.
@@ -6258,6 +6292,7 @@ function makePilot(options) {
         if (!isAttach && v <= 0) v = Math.max(v, homeWorth(g, effs, c));
         if (!isAttach && v <= 0) { const gv = giveWorth(g, effs, obj, c, rec); if (gv) { v = gv.v; g._giveWant = { o: gv.o, src: obj, key: g.turnKey }; } }
         if (!isAttach && v <= 0) v = Math.max(v, gyWipeWorth(g, effs, obj, c));
+        if (!isAttach && v <= 0) v = Math.max(v, gyTapWorth(g, effs, obj, c));
         { const ww = isAttach ? 0 : wheelWorth(g, effs, obj, c); if (ww > v) v = ww; }
         if (!isAttach && v <= 0) { const gw = gyExileWorth(g, effs, obj, c); if (gw) { v = gw.v; g._killWant = { o: gw.o, src: obj, key: g.turnKey, rec, gy: true }; } }
         if (!isAttach && v <= 0) { const bw = becomeWorth(g, effs, obj, c); if (bw) { v = bw.v; g._killWant = { o: bw.o, src: obj, key: g.turnKey, rec, x: bw.x, gy: bw.o.zone === 'graveyard' }; } }
@@ -6530,9 +6565,17 @@ function makePilot(options) {
    */
   const clampPays = (g, eq) => g.you.library.length > 20 && /equipped creature gets [+-]\d+\/-(\d+)/i.test(eq.def.text || '')
     && eq.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'dies' && /equipped creature/i.test(((r.a.trigger.subject || {}).text || '') + ' ' + (r.a.text || '')) && (r.a.effects || []).some(e => e.op === 'draw'));
+  // (mix1005 g014, Skullclamp equipped to a 1/1 token at 2 life under an opponent's Orcish Bowmasters, "Whenever an opponent draws a
+  // card except the first one they draw in each of their draw steps, … 1 damage to any target": out on the two draws) the draws its
+  // dies trigger makes pay the draw tolls, and the creature's death pays the death tolls; all our life, no host is worth it (it waits)
+  const clampHurts = (g, eq) => { if (!g.table || lossMoot(g) || g.lifeFrozen()) return false;
+    let k = 0; for (const r of eq.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies') continue;
+      for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you')) k += +e.n.value || 0; }
+    let t = 0; try { t = k * drawToll(g) + deathToll(g, null) + ownDeathToll(g); } catch (_) { t = 0; }
+    return t > 0 && t >= g.you.life; };
   function clampHosts(g, eq) {
     const m = /equipped creature gets [+-]\d+\/-(\d+)/i.exec(eq.def.text || '');
-    if (!m || !clampPays(g, eq)) return [];
+    if (!m || !clampPays(g, eq) || clampHurts(g, eq)) return [];   // (mix1005 g014: clampHurts, it waits)
     return g.bf.filter(o => g.isCreature(o) && o.isToken && !o.isCommander && o !== eq.attachedTo && g.chars(o).toughness - (o.damage || 0) <= +m[1] && !hasTapAbility(g, o));
   }
   /**
@@ -6782,6 +6825,16 @@ function makePilot(options) {
         if (!quietly([g, h], () => F.matches(g, Object.assign({}, f, { controller: null, zone: null }), o, src), false)) continue;
         const v = gyCardWorth(h, o); if (v >= floor && (!best || v > best.v)) best = { o, v }; } }
     return best;
+  };
+  /** (q, n's open item: Scrabbling Claws' "{T}: Target player exiles a card from their graveyard" never activated, estimated as nothing)
+   *  an ability whose one effect has a target player exile N cards of their own choice from their graveyard, with {T} alone as its
+   *  cost (nothing given up), wears an opponent's graveyard down: worth 0.5 while some opponent's graveyard holds a card worth 1 or
+   *  more to them there (gyCardWorth), in a main phase of our turn (effects.js aims it at the graveyard worth most: gyWorthOf). */
+  const gyTapWorth = (g, effs, src, cost) => {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return 0;
+    const e = effs[0], t = e && e.target; if (!e || e.op !== 'exile' || e.condition || !t || t.object || e.zone_from !== 'graveyard' || !/^target_(?:player|opponent)$/.test(String(t.who || '')) || !e.n || e.n.kind !== 'fixed') return 0;
+    if (!cost || !cost.tap || Object.keys(cost).some(k => cost[k] && k !== 'tap')) return 0;
+    return g.livingOpps().some(p => p.game && !p.game.eliminated && p.game.you.graveyard.some(o => gyCardWorth(p.game, o) >= 1)) ? 0.5 : 0;
   };
   /** (n) what a card in h's graveyard is worth to h there: a creature card half its mana value (at most 3), one playable from the
    *  graveyard (a graveyard ability, flashback, escape) 2 more; a land nothing. */
@@ -7862,7 +7915,8 @@ function makePilot(options) {
             let fit = false; try { fit = x === o ? !!sub.or_self : F.matches(g, Object.assign({}, sub, { or_self: false }), o, x, o) !== false; } catch (_) { fit = false; }
             if (fit) k += loss; } }
         return k; };
-      const lethal = o => { if (lossMoot(g)) return 0; const k = ownLoss(o); return k > 0 && k >= g.you.life ? 3000 : 0; };
+      // (mix1001 g009: trampleLeak) a blocker whose leaving lets a trampler's damage through that takes all our life is given up last
+      const lethal = o => { if (lossMoot(g)) return 0; const k = ownLoss(o); return (k > 0 && k >= g.you.life) || trampleLeak(g, o) >= g.you.life ? 3000 : 0; };
       const worth = o => lethal(o) + (o === src && !ownEtb ? 1000 : 0) + (comboPlan(g) && comboWanted(g, o.def) ? -1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o) + landWorth(o);
       // (house C23, Korvold: a land costs nothing to cast and was the first thing given up, turn after turn, until none were left: a
       // land is worth a cheap creature while lands are few, and still something once there are plenty)
@@ -9411,6 +9465,10 @@ function makePilot(options) {
     chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
     chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
     chooseOptional(g, ctx, may, e) {
+      // (mix1000 g002: Knight of the White Orchid's "you may search your library for a Plains card, put it onto the battlefield", asked
+      // as the list runs) an optional search of ours that declineSearch turns down
+      if (e && e.op === 'search_library' && (!e.target || !e.target.who || e.target.who === 'you')) { let rd = e.rd; if (!rd) try { rd = require('./read/search_library').read(e, null, null); } catch (_) { rd = null; }
+        if (rd && this.declineSearch(g, e, rd, ctx)) return false; }
       // (twin-a1 a1039 game 2: Sangromancer's "you may gain 3 life" taken at 2 life under an opponent's Plague Drone, "If an opponent would
       // gain life, that player loses that much life instead": out): an optional gain of ours, and nothing else, is declined while a
       // replacement turns our gains into losses
@@ -9571,7 +9629,10 @@ function makePilot(options) {
      *  gyToll) is declined. True: decline. */
     declineSearch(g, e, rd, ctx) {
       if (!g.table || lossMoot(g) || !rd || (rd.whose && rd.whose !== 'you')) return false;
-      let t = 0; try { t = searchToll(g) + (rd.to === 'graveyard' ? gyToll(g) : 0); } catch (_) { t = 0; }
+      // (mix1000 g002, Knight of the White Orchid's "you may search your library for a Plains card, put it onto the battlefield" at 2
+      // life beside our own Ankh of Mishra, "Whenever a land enters, Ankh of Mishra deals 2 damage to that land's controller": out)
+      // a land the search puts onto the battlefield pays the landfall tolls (landToll), as a land played does
+      let t = 0; try { t = searchToll(g) + (rd.to === 'graveyard' ? gyToll(g) : 0) + ((rd.to === 'battlefield' || (rd.to === 'split' && rd.split && rd.split.to === 'battlefield')) && searchFindsLand(e) ? landToll(g) : 0); } catch (_) { t = 0; }
       return t > 0 && t >= g.you.life;
     },
     chooseMaySacrifice(g, cands, src, info) {

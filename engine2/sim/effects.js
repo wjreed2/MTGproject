@@ -1724,7 +1724,7 @@ function chosenPlayer(g, e, ctx, ai) {
     // way" aimed at the opponent it fights, whose graveyard held no creature card): the opponent whose graveyard holds most of that kind
     // (n: Tormod's Crypt's "Exile target player's graveyard" aimed at the opponent with the smaller hand): a whole graveyard, the one
     // worth most to its owner (pilot.js gyWorthOf), else the most cards
-    else if (!g.isHuman && !g.turnCtl && e.op === 'exile' && e.target && ((e.target.object && e.target.object.all && e.target.object.zone === 'graveyard' && (e.target.object.types || []).length) || (!e.target.object && e.zone_from === 'graveyard' && !e.n && (who === 'target_player' || who === 'target_opponent')))) {
+    else if (!g.isHuman && !g.turnCtl && e.op === 'exile' && e.target && ((e.target.object && e.target.object.all && e.target.object.zone === 'graveyard' && (e.target.object.types || []).length) || (!e.target.object && e.zone_from === 'graveyard' && (!e.n || (e.rd && e.rd.chooser === 'owner')) && (who === 'target_player' || who === 'target_opponent')))) {   /* (q: "target player exiles a card from their graveyard", that player's choice: Scrabbling Claws) */
       const f = e.target.object ? Object.assign({}, e.target.object, { zone: null, controller: null }) : null;
       const n = h => { try { return f ? h.you.graveyard.filter(o => F.matches(g, f, o, ctx && ctx.src)).length : g.pilot.gyWorthOf ? +g.pilot.gyWorthOf(g, h) || 0 : h.you.graveyard.length; } catch (_) { return 0; } };
       const os = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b.game) - n(a.game));
