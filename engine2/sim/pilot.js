@@ -10375,6 +10375,11 @@ function makePilot(options) {
     },
     /** Removal: the most dangerous thing an opponent controls. */
     chooseEnemyTargets(g, cands, n, op, legal, _exact, _opt, src) {
+      // (a1075 g58, Lord of the Nazgûl at 0 or less life, kept in the game by an opponent's Abyssal Persecutor, copying Chain of Vapor
+      // onto the Persecutor: out, with two others): a removal of ours never takes the permanent that keeps us in the game
+      if (g.table && g.you && g.you.life <= 0 && /^(?:destroy|exile|bounce|tuck|sacrifice_forced|damage|shuffle_into_library|put_on_library)$/.test(String(op || '')) && cands.length) {
+        let keep = null; try { keep = g.table.cantLose(g, 'life total reached 0'); } catch (_) { keep = null; }
+        if (keep && cands.includes(keep)) cands = cands.filter(o => o !== keep); }
       // (y: actRemovalFor's attacker, for the ability it was weighed for)
       { const kw = g._killWant, sp = src || g.announcingSrc; if (kw && kw.key === g.turnKey && n === 1 && sp === kw.src) { let pool = cands; if (!pool.length && typeof legal === 'function') { try { pool = legal() || []; } catch (_) { pool = []; } } if (pool.includes(kw.o)) return [kw.o]; } }
       // (w: fightWorth's opponent creature, for the fight it was weighed for)

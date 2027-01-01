@@ -2988,6 +2988,15 @@ row('Defacing Duskmage // Vandal\'s Edit', () => {
   }
 });
 
+console.log('Below 1 life, our removal never takes the permanent that keeps us in the game (a1075 g58: Lord of the Nazgûl copied Chain of Vapor onto an opponent\'s Abyssal Persecutor at 0 or less life: out)');
+row('Chain of Vapor', () => {
+  const { g, log } = turn(['Chain of Vapor', 'Craw Wurm x30'], ['Abyssal Persecutor', 'Craw Wurm', 'Plains x8'], (H, g) => {
+    H.put('op:Abyssal Persecutor'); H.put('op:Craw Wurm'); puts(H, 'me', 'Island', 1); H.put('me:Chain of Vapor', 'hand'); g.you.life = -3;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at -3 life beside an opponent\'s Abyssal Persecutor: Chain of Vapor not aimed at the Persecutor, still in the game', !log.some(l => /bounce .*Abyssal Persecutor|targeting .*Abyssal Persecutor/.test(l)) && !g.eliminated, log.filter(x => /cast|bounce|target|out/.test(x)));
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
