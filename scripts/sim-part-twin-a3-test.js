@@ -2036,5 +2036,16 @@ row('Scute Swarm', () => {
   }
 });
 
+console.log('A karoo land whose bounce has no words of its own returns no target: doubled, the second returns another land (a936 game 32: Azorius Chancery / Selesnya Sanctuary under Ancient Greenwarden, the second trigger fizzled)');
+row('Selesnya Sanctuary', () => {
+  for (const L of ['Selesnya Sanctuary', 'Azorius Chancery']) {
+    const H = table([L, 'Ancient Greenwarden', 'Forest x3', 'Plains x3']); const g = H.G('me');
+    H.put('me:Ancient Greenwarden'); H.put('me:Forest'); H.put('me:Plains'); const f = H.put('me:' + L, 'hand'); const n0 = H.log(/./, 99999).length;
+    g.playLand(f); H.settle();
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(L + ': both triggers return a land, Forest and Plains', !log.some(s => /fizzles/.test(s)) && !H.bf('me').some(x => /^(?:Forest|Plains)/.test(x)), [log, H.bf('me')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

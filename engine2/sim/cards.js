@@ -813,6 +813,12 @@ function buildDef(entry) {
     // (exile): the additional cost's copy, dropped (added as the additional cost, Game#castable ard.pay 'behold', if the data has none)
     { const BR = /^as an additional cost to cast this spell, behold an? [a-z]+(?: and exile it)?\.?$/i, bs = def.abilities.filter(a => a && a.kind === 'static' && BR.test(String(a.text || '').trim()));
       if (bs.length) { if (!def.additional.some(ac => ac && /\bbehold\b/i.test(String(ac.text || '')))) def.additional = def.additional.concat(bs.map(a => ({ kind: 'other', n: null, text: a.text }))); def.abilities = def.abilities.filter(a => !bs.includes(a)); } }
+    // (a936 game 32: Selesnya Sanctuary's and Azorius Chancery's "When this land enters, return a land you control to its owner's hand.",
+    // doubled, the second fizzling once the first had returned the land both picked): a karoo line whose bounce the data gives no words
+    // of its own is that bounce's words (effects.js ownBounce: no target, chosen as it resolves)
+    for (const a of def.abilities) { const m = a && a.kind === 'triggered' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'bounce' && !String(a.effects[0].text || '').trim()
+      && /^when (?:this (?:land|creature|permanent)|~) enters(?: the battlefield)?, (return (?:a|an|another) [a-z ]+? you control to its owner'?s hand)\.?$/i.exec(String(a.text || '').trim());
+      if (m) a.effects[0] = Object.assign({}, a.effects[0], { text: m[1] }); }
     // e3 (Torrent of Lava): "As long as ~ is on the stack, each creature has "{T}: Prevent the next 1 damage that would be dealt to this
     // creature by ~ this turn."": each creature's controller may tap it while the spell waits (def.stackShield; effects.js damage asks
     // them as it resolves, the shields made before its damage, which is the same as activating in response)
