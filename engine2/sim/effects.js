@@ -852,8 +852,11 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
     const pick = pool.length && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, pool, cctx.src) : null;
     fresh.aim = pick && cands.includes(pick) ? pick : ic.aim;
   }
-  const sp0 = g.spreadTargets; g.spreadTargets = spread; g.wantTarget = fresh.want;
-  try { announce(g, effs, fresh); } finally { g.wantTarget = null; g.spreadTargets = sp0; }
+  // (twin-a1 a1009 game 50: the AI's pick of a copy's targets knows which spell it is announcing for, as a cast's does: Reanimate's
+  // "you lose life equal to that card's mana value", pilot.chooseCards)
+  const sp0 = g.spreadTargets, an0 = g.announcingSrc; g.spreadTargets = spread; g.wantTarget = fresh.want;
+  if (!an0 && cctx.src && cctx.src.def) g.announcingSrc = cctx.src;
+  try { announce(g, effs, fresh); } finally { g.wantTarget = null; g.spreadTargets = sp0; g.announcingSrc = an0; }
   for (const [k, xs] of fresh.picked) if (xs && xs.length) { cctx.picked.set(k, xs); cctx.announced.add(k); for (const x of xs) notePick(x, cctx); }
   for (const k of fresh.announced) cctx.announced.add(k);
   for (const [k, p] of fresh.tpPick || []) if (p) (cctx.tpPick = cctx.tpPick || new Map()).set(k, p);

@@ -7330,7 +7330,13 @@ function makePilot(options) {
       // whose counted stat would take our life to 0 (the spell being cast or resolving; house37: or announced, its target picked as it
       // goes on the stack, before g.casting is set: Reanimate on Hordewing Skaab at 4 beside a Gravecrawler)
       { const T = g.table, sp = (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj) || (T && T.resolving && T.resolving.g === g && T.resolving.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
-        if (lossStat && cands.some(o => o && o.def && o.zone === 'graveyard')) cands = cands.filter(o => !(o && o.def) || statOf(o, lossStat) < g.you.life); }
+        // (twin-a1 a1009 game 50: Codie, Ravenous Codex and Veyran copied Reanimate at 9 life, the copies aimed at cards of mana value 4 and
+        // 3 beside the original's 4: out): the losses our other such spells and copies on the stack already aim at count too; a card one of
+        // them already aims at costs nothing more (the later one finds it gone)
+        let pend = 0; const aimed = new Set();
+        if (lossStat && T && Array.isArray(T.stack)) for (const it of T.stack) { if (!it || it.g !== g || !it.obj || !it.obj.def || it.obj === sp || !it.ctx || !it.ctx.picked || selfLossStat(it.obj.def) !== lossStat) continue;
+          for (const v of it.ctx.picked.values()) for (const x of [].concat(v || [])) if (x && x.def && x.zone === 'graveyard' && !aimed.has(x)) { aimed.add(x); pend += Math.max(0, +statOf(x, lossStat) || 0); } }
+        if (lossStat && cands.some(o => o && o.def && o.zone === 'graveyard')) cands = cands.filter(o => !(o && o.def) || (aimed.has(o) ? pend : pend + statOf(o, lossStat)) < g.you.life); }
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) + (fix ? 20 * fix(o) : 0) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));

@@ -2771,6 +2771,14 @@ row('Immortal Coil', () => {
   check('graveyard of 7 against 6 power: Coil cast', log.some(l => /\] cast Immortal Coil/.test(l)), log.filter(x => /cast|lose/.test(x)));
 });
 
+console.log('A copy of our spell whose loss is the target card\'s stat counts the losses our other copies on the stack already aim at (a1009 game 50: Codie and Veyran copied Reanimate at 9 life onto cards of mana value 4, 3 and 4: out)');
+row('Reanimate', () => {
+  const { g, log } = turn(['Reanimate', 'Swarm Intelligence', 'Craw Wurm', 'Hill Giant', 'Swamp x40'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 2); H.put('me:Swarm Intelligence'); H.put('me:Reanimate', 'hand'); H.put('me:Craw Wurm', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); g.you.life = 8;
+  });
+  check('at 8 life: Reanimate and its copy bring back no more than 7 mana value in all, we live', !g.you.lost && !g.eliminated && g.you.life > 0 && log.some(x => /return Craw Wurm|return Hill Giant/.test(x)), [g.you.life, log.filter(x => /cast|return|targeting|copy|life/.test(x))]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
