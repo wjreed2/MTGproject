@@ -98,6 +98,10 @@ function read(e, a, def, where) {
   // e2 (Temporal Extortion): "any player may pay half their life, rounded up. If a player does, …": each player in turn order may
   // pay (119.4, 107.1a: rounded up); one who does ends it and the "if a player does" after it is true (effects.js lifeOp)
   const wf = G.fullClause(at, w);
+  // (a1109 g30: Nashi, Moon Sage's Scion's "Until end of turn, you may play one of those cards. If you cast a spell this way, pay life equal
+  // to its mana value rather than paying its mana cost." paid 2 life as the trigger resolved, at 2 life: out): that payment is the cast's
+  // own cost, the permission's (read/play_from_zone.js permit_one rd.lifeCost), not a step of the ability
+  if (/^(?:if you cast a spell this way, )?pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/.test(wf.trim()) && /\bif you cast a spell this way, pay life equal to its mana value rather than pay(?:ing)? its mana cost\b/.test(lc(at))) { rd.form = 'part'; rd.by = 'play_from_zone'; return rd; }
   if ((m = /^(?:(.+?) )?(may )?pays? (?:(\w+|x|that much) life|life equal to)\b/.exec(wf)) && !/\bloses?\b/.test(wf.slice(0, m.index + m[0].length))) {
     rd.form = 'pay'; rd.may = !!m[2];
     if (/\bpays? (?:\w+|x) life or\b/.test(wf)) { rd.unread = 'pay life or: ' + wf.slice(0, 60); return rd; }

@@ -3083,6 +3083,16 @@ row('Rhox Faithmender', () => {
   }
 });
 
+console.log('"If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost" is the cast\'s cost, not a payment as the trigger resolves (a1109 g30: Nashi, Moon Sage\'s Scion hit at 2 life and paid 2: out)');
+row("Nashi, Moon Sage's Scion", () => {
+  const H = table(["Nashi, Moon Sage's Scion", 'Hill Giant x20'], ['Forest x20'], ['Hill Giant x20']); const g = H.G('me');
+  const n = H.put("me:Nashi, Moon Sage's Scion"); n.sick = false; g.you.life = 5;
+  for (const s of ['me', 'op2']) { const L = H.G(s).you.library; for (const o of L.filter(x => x.def.isLand)) H.G(s).move(o, 'exile'); }
+  { const L = H.G('op').you.library; for (const o of L.filter(x => !x.def.isLand)) H.G('op').move(o, 'exile'); }   // (a land of theirs to play, as a1109 g30's Overgrown Tomb)
+  H.turn('me', { attack: [["me:Nashi, Moon Sage's Scion", 'op']] });
+  check('Nashi hits at 5 life: the top cards exiled, no life paid for them', g.you.life === 5 && !g.eliminated && H.log(/Nashi/, 20).some(l => /triggers/.test(l)), [g.you.life, H.log(/Nashi|pay|exile/, 8)]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
