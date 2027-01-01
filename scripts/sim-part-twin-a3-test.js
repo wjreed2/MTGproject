@@ -2496,5 +2496,15 @@ row("Rishkar's Expertise", () => {
   }
 });
 
+console.log('"1 damage to any target" passes over the opponent our own "each opponent loses 1 life" triggers beside it already take to 0 (a1508 game 18: Niv-Mizzet, Parun\'s triggers at the opponent on 2 life Psychosis Crawler\'s triggers killed, two fizzled)');
+row('Niv-Mizzet, Parun', () => {
+  const H = table(['Psychosis Crawler', 'Niv-Mizzet, Parun', 'Island x12']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Island', 'hand');
+  H.put('me:Psychosis Crawler'); H.put('me:Niv-Mizzet, Parun'); H.settle();
+  H.G('op').you.life = 2; H.G('op2').you.life = 10;
+  g.draw(2); H.settle();
+  check('op out to the Crawler, Niv-Mizzet\'s 2 at op2 (10 - 2 - 2 = 6), no fizzle', H.G('op').eliminated && H.G('op2').you.life === 6 && !H.log(/fizzles/, 9).length, [H.life(), H.log(/./, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

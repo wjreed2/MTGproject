@@ -10016,7 +10016,13 @@ function makePilot(options) {
          as announced (effects.js ctx.anyDmg); a player that much kills is passed over for the one closest to dying */
       if (first && first.opp && g.table && !spec.divided) {
         const gameOf = p => (p.opp && (p.opp.game || p.opp)) || null;
-        const pend = p => g.table.stack.reduce((n, it) => { if (!it || it.g !== g || it.ctx === ctx || !it.ctx || !it.ctx.anyPick || !it.ctx.anyDmg) return n;
+        // (a1508 game 18: Niv-Mizzet, Parun's "1 damage to any target" at the opponent on 2 life that Psychosis Crawler's "each opponent
+        // loses 1 life" triggers beside it took to 0 first, two fizzling): our own untargeted fixed loss or damage to each opponent, on
+        // the stack or in our triggers still to be put above this one (g.queue), counts for every opponent
+        let each = 0;
+        for (const effs of g.table.stack.filter(it => it && it.g === g && it.ctx !== ctx).map(it => it.effs).concat((g.queue || []).map(q => q && q.rec && q.rec.a && q.rec.a.effects))) { if (!Array.isArray(effs)) continue;
+          for (const e of effs) if (e && !e.condition && (e.op === 'lose_life' || e.op === 'damage') && e.target && e.target.who === 'each_opponent' && !e.target.object && e.n && e.n.kind === 'fixed') each += +e.n.value || 0; }
+        const pend = p => each + g.table.stack.reduce((n, it) => { if (!it || it.g !== g || it.ctx === ctx || !it.ctx || !it.ctx.anyPick || !it.ctx.anyDmg) return n;
           for (const [k, q] of it.ctx.anyPick) if (q && q.opp && gameOf(q) === gameOf(p)) n += it.ctx.anyDmg.get(k) || 0; return n; }, 0);
         const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - pend(p) : 1; };
         if ((gameOf(first).you || {}).life > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
