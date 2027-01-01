@@ -1958,5 +1958,19 @@ row("Chandra's Ignition, Lightning Greaves", () => {
   check('Thanos has shroud: Hill Giant deals the damage, nothing fizzles', g.hasKw(th, 'shroud') && H.log(/Hill Giant deals 3 damage/, 9).length > 0 && !H.log(/fizzles/, 9).length, H.log(/./, 9));
 });
 
+console.log('"Untap target creature. Until end of turn, it gains reach, hexproof, …" is protection, kept for an answer (a912 game 35: Legolas\'s Quick Reflexes cast on Noble Hierarch in a first main phase, nothing after it)');
+row("Legolas's Quick Reflexes", () => {
+  const H = table(["Legolas's Quick Reflexes", 'Noble Hierarch', 'Rafiq of the Many', 'Bear Umbra', 'Stoic Angel', 'Forest x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('me:Forest'); const nh = H.put('me:Noble Hierarch'), rf = H.put('me:Rafiq of the Many');
+  for (const n of ["Legolas's Quick Reflexes", 'Bear Umbra', 'Stoic Angel']) H.put('me:' + n, 'hand');
+  g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => { nh.tapped = true; rf.sick = true; g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0);
+  check('Noble Hierarch tapped, nothing aimed at ours: not cast in our own turn', !log.some(l => /cast Legolas's Quick Reflexes/.test(l)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

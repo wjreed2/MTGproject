@@ -787,7 +787,11 @@ function makePilot(options) {
       // twin a4 (Restoration Magic: tiered, every mode "target permanent gains hexproof and indestructible" or "permanents you
       // control gain …", cast on its own turn on a Plains): a modal spell each of whose modes protects is protection; and an aimed
       // grant of a protective keyword to "target permanent" (no controller in the words) is one the AI gives its own
-      const ours = e => e.target && e.target.object && (e.target.object.controller === 'you' || (e.target.who === 'any' && e.target.n_targets && !e.target.object.controller));
+      // (a912 game 35: Legolas's Quick Reflexes, "Untap target creature. Until end of turn, it gains reach, hexproof, and …", cast in a
+      // first main phase on Noble Hierarch): the grant to "it", the creature the spell's first step targets, is aimed the same
+      const es0 = spellEffects(d), aim0 = es0[0] && es0[0].target && es0[0].target.n_targets === 1 && es0[0].target.object && !es0[0].target.object.all && es0[0].target.object.controller !== 'opp' && (es0[0].target.object.types || []).includes('creature');
+      const ours = e => e.target && e.target.object && (e.target.object.controller === 'you' || (e.target.who === 'any' && e.target.n_targets && !e.target.object.controller)
+        || (aim0 && e !== es0[0] && e.target.who === 'any' && !e.target.n_targets && !e.target.object.controller && /^it$/i.test(String(e.target.object.text || '').trim())));
       const prot = e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && ours(e);
       const flatModes = xs => xs.flatMap(e => e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).map(asKw).some(prot)) ? e.modes.options.flatMap(o => [].concat(o)) : [e]);
       const es = flatModes(spellEffects(d)).map(asKw).filter(prot);
