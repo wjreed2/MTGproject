@@ -3497,5 +3497,17 @@ row('Reconnaissance', () => {
   check('one activation, on Grizzly Bears: it lives, the other four deal 7', acts === 1 && H.bf('me').includes('Grizzly Bears') && H.G('op').you.life === 33, [acts, log.filter(s => /removed from combat/.test(s)), H.life()]);
 });
 
+console.log('A target whose mana value we lose is chosen with the damage the payment deals us counted (a1081 game 25: Feed the Swarm at 3 life on a mana value 2 creature, paid with Talisman of Indulgence\'s 1 damage: out)');
+row('Feed the Swarm', () => {
+  for (const life of [3, 4]) {
+    const { H, g } = turn(['Feed the Swarm', 'Talisman of Indulgence', 'Swamp x20', 'Hill Giant x10'], ['Plains x8', 'Grizzly Bears', 'Savannah Lions'], (H, g) => {
+      H.put('me:Talisman of Indulgence'); g.you.life = life; H.put('op:Grizzly Bears'); H.put('op:Savannah Lions'); H.put('me:Feed the Swarm', 'hand');
+      g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' }));
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    check(`life ${life}: ${life === 3 ? 'Savannah Lions destroyed (1 damage + 1 life)' : 'Grizzly Bears destroyed'}, alive`, !g.eliminated && g.you.life > 0 && !H.bf('op').includes(life === 3 ? 'Savannah Lions' : 'Grizzly Bears'), [H.bf('op'), g.you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

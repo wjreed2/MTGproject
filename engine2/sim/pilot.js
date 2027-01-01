@@ -4170,7 +4170,10 @@ function makePilot(options) {
   let chooseCastXBusy = false;
   // (mvAs: the mana value the spell will have on the stack, an X spell's X counted: chooseCastX)
   // The life a spell's cast triggers will take that its target is picked before: it is being announced, not yet cast (mix974 g024)
-  const announceToll = (g, sp) => (sp && g.table && g.announcingSrc === sp && !g.casting && sp.zone !== 'battlefield' && !(g.lifeFrozen && g.lifeFrozen()) ? castToll(g, sp) : 0);
+  // (a1081 g25, Feed the Swarm at 3 life aimed at a mana value 2 creature, paid with Talisman of Indulgence's 1 damage: out): the damage
+  // the payment about to be made deals us (Game#cast _annPlan, Game#planHurt) counts too
+  const annPain = (g, sp) => { const ap = g._annPlan; if (!ap || ap.obj !== sp || ap.key !== g.turnKey || !ap.plan || !g.planHurt) return 0; try { return +g.planHurt(ap.plan, g.sourcesFor(sp)) || 0; } catch (_) { return 0; } };
+  const announceToll = (g, sp) => (sp && g.table && g.announcingSrc === sp && !g.casting && sp.zone !== 'battlefield' && !(g.lifeFrozen && g.lifeFrozen()) ? castToll(g, sp) + annPain(g, sp) : 0);
   const castToll = (g, obj, mvAs) => {
     if (!g.table || !obj || !obj.def) return 0;
     const mvOf = () => (mvAs != null ? +mvAs : +obj.def.mv || 0);

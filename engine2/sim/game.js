@@ -10268,6 +10268,9 @@ class Game {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
     if (info.plan && this.rhysticFirst(info.plan)) { const ni = this.castable(obj, info.mode); if (!ni) { this.note(`    ${obj.def.name}: its cost can't be paid now`); return null; } info.plan = ni.plan; info.cost = ni.cost; }   // e3e415 (Rhystic Cave)
     if (!this.isHuman && info.plan && info.cost && this.table) { const q = this._planKeepColours(info.plan, info.cost, obj); if (q !== info.plan) info = Object.assign({}, info, { plan: q }); }
+    // (a1081 g25: Feed the Swarm at 3 life aimed at a mana value 2 creature, then paid with Talisman of Indulgence's 1 damage: out): the
+    // payment this cast will make, for the pilot's targets chosen as it is announced, before it is paid (pilot announceToll)
+    this._annPlan = info.plan ? { obj, plan: info.plan, key: this.turnKey } : null;
     if (this.anyTypeOne != null) this.anyTypeOne = null;   // e3e415 (North Star): "for one spell this turn": this one
     if (obj && obj.zone === 'exile' && obj.xwTopSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwTopSrc) this.shareTop(obj);   // trip3 (Share the Spoils)
     // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn
