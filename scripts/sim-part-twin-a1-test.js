@@ -2809,6 +2809,16 @@ row('The Fire Crystal', () => {
   }
 });
 
+console.log('The AI\'s look-ahead at a splice card\'s effects is quiet on every seat (a1021 game 5: Fell Beast\'s Shriek weighed for a splice onto Over the Top logged "filter: the chosen creatures" as a gap on each opponent)');
+row("Fell Beast's Shriek", () => {
+  const H = table(["Fell Beast's Shriek", 'Over the Top', 'Mountain x20'], ['Hill Giant', 'Plains x8'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  for (let i = 0; i < 6; i++) H.put('me:Mountain'); for (let i = 0; i < 6; i++) H.put('me:Island');
+  const a = H.put('op:Hill Giant'), b = H.put('op2:Grizzly Bears'); H.put("me:Fell Beast's Shriek", 'hand'); H.put('me:Over the Top', 'hand');
+  H.cast('me:Over the Top');
+  const spliced = H.log(/splices it onto Over the Top/, 40).length > 0;
+  check('spliced onto Over the Top: both chosen creatures tapped, no gap on any seat', spliced && a.tapped && b.tapped && !H.skips().length, [spliced, a.tapped, b.tapped, H.skips()]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

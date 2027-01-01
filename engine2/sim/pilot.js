@@ -7917,7 +7917,9 @@ function makePilot(options) {
       if (kind === 'opt_kw') return spec.act === 'blight' ? (g.bf.some(o => o.zone === 'battlefield' && g.isCreature(o) && !o.isCommander && g.chars(o).toughness - (o.damage || 0) > spec.n) ? 1 : 0) : 1;
       if (kind === 'splice') {
         if (!card) return 0;
-        const v = effects.estimate(g, card.def.statics.flatMap(r => r.a.effects || []), { src: obj, spell: true });
+        // (twin-a1 a1021 game 5: Fell Beast's Shriek's "Tap and goad the chosen creatures", weighed for a splice onto Over the Top, logged
+        // "filter: the chosen creatures" on each opponent's seat, the words read without the choice before them): the look-ahead is quiet
+        const v = quietly(g.table ? g.table.games : [g], () => effects.estimate(g, card.def.statics.flatMap(r => r.a.effects || []), { src: obj, spell: true }), 0);
         if (!(v > 0)) return 0;
         return spec.parts.every(p => p.kind === 'return' ? false : p.kind === 'exile_gy' ? g.you.graveyard.filter(o => o !== obj).length >= p.n + 2
           : p.kind === 'opp_life' ? v > 1 : p.kind === 'life' ? g.you.life - p.n >= 15 : p.kind === 'discard' ? g.you.hand.filter(o => o !== obj && o !== card).length >= p.n + 2
