@@ -6,6 +6,7 @@ const quietly = (gs, fn, dflt) => { const q0 = gs.map(h => h && h.quietSkips); f
 const searchFindsLand = e => { if (!e || e.op !== 'search_library') return false; const rd = e.rd || require('./read/search_library').read(e, null, null); return !!(rd && rd.find && rd.find.alts && rd.find.alts.some(a => a.types.includes('land') || a.subs.some(x => require('./read/search_library').BASIC_TYPES.includes(x)))); };
 const RKWp = require('./read/keyword');   // P38c: what an Aura enchants (rdKw.enchant)
 const RS = require('./read/restriction');
+const RPD = require('./read/prevent_damage');   // (y: actTricks' damage shields)
 // (a211 g2: Child of Alara at -56 life, kept in the game by Darksteel Angel's "You can't lose the game", played no land and cast
 // nothing for fourteen turns: every life gate read a toll of 0 as lethal) life that can't change, or a total already at 0 or less at a
 // table that still has us in the game: no loss of life costs us anything more, so the life gates are moot
@@ -10994,7 +10995,14 @@ function makePilot(options) {
           }
         }
       }
+      // (y) the creature an activated trick is for, when its target is asked (chooseCreatures, chooseOwnTargets, chooseShieldTarget)
+      if (best && best.rec && best.target) g._evadeWant = { o: best.target, src: best.obj, key: g.turnKey };
       return best;
+    },
+    /** (y) A damage shield's "any target" (effects.js prevent_damage): the creature of ours a trick of ours weighed it on, else null (us). */
+    chooseShieldTarget(g, ctx) {
+      const ew = g._evadeWant;
+      return ew && ew.key === g.turnKey && ctx && ctx.src === ew.src && ew.o && ew.o.zone === 'battlefield' && !g.isForeign(ew.o) ? ew.o : null;
     },
     // (w, mix800-896: Heliod, Sun-Crowned's "{1}{W}: Another target creature gains lifelink until end of turn" 11 games on the
     // battlefield, Witch's Clinic's "{2}, {T}: Target commander gains lifelink" 22, Leonardo's "{1}{W}: Leonardo gains first strike", never
@@ -11011,13 +11019,19 @@ function makePilot(options) {
         for (const rec of o.def.activated || []) {
           const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean);
           if (!es.length || Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) continue;
-          const f0 = es[0].target && es[0].target.object; if (!f0) continue;
+          // (y: Orim, Samite Healer's "Prevent the next 3 damage that would be dealt to any target this turn", Eiganjo Castle's 2 to a
+          // legendary creature: a shield on one target, read/prevent_damage.js, counted as that much toughness; "any target": any creature)
+          const shield = e => { if (!e || e.op !== 'prevent_damage') return 0; let rd = null; try { rd = RPD.read(e, a, o.def); } catch (_) { rd = null; }
+            if (!rd || rd.unread || rd.form !== 'shield' || !rd.to || rd.to.k !== 'target' || !/^(?:any|creature|permanent)$/.test(String(rd.to.what || '')) || rd.from || rd.redirect || rd.then || rd.combat === false || rd.both || rd.atMost) return 0;
+            return rd.amount === 'all' ? 99 : Number.isFinite(+rd.amount) && +rd.amount > 0 ? +rd.amount : 0; };
+          const f0 = es[0].target && (es[0].target.object || (shield(es[0]) && es[0].target.who === 'any' ? {} : null)); if (!f0) continue;
           const self = !!f0.or_self && !es[0].target.n_targets && !f0.types && !f0.sub && !f0.text;
           if (!self && (es[0].target.n_targets !== 1 || f0.all || es[0].target.up_to || f0.controller === 'opp' || f0.zone)) continue;
-          const key = JSON.stringify(f0); let p = 0, t = 0; const kws = []; let ok = true;
+          const key = JSON.stringify(es[0].target.object); let p = 0, t = 0; const kws = []; let ok = true;
           for (const e of es) {
             if (e.duration !== 'eot' || e.condition || e.cond || !e.target || JSON.stringify(e.target.object) !== key) { ok = false; break; }
-            if (e.op === 'pump' && e.pump && !e.n && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)) { p += +e.pump.p; t += +e.pump.t; }
+            if (e.op === 'prevent_damage' && shield(e)) t += shield(e);
+            else if (e.op === 'pump' && e.pump && !e.n && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)) { p += +e.pump.p; t += +e.pump.t; }
             else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase()) && !e.keyword_param) kws.push(String(e.keyword).toLowerCase());
             else { ok = false; break; }
           }

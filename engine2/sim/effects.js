@@ -15753,6 +15753,9 @@ const OPS = {
         else {
           if (g.pilot.chooseAnyTarget && what !== 'player') p = g.pilot.chooseAnyTarget(g, ctx, { n: null, text: '', playersOnly: false, who: 'any', filter: null, creatureSub: t.crSub || null, aim: { player: 'all', creature: what === 'any' || !!t.crSub, planeswalker: true, battle: false } });   // (T326 crSub: "or Sliver creature", Cautery Sliver)
           else if (what === 'player') { const q = chosenPlayer(g, e, ctx, () => (t.ctl === 'opp' ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : { self: true })); p = q === undefined ? (t.ctl === 'opp' ? null : { self: true }) : q; }
+          // (y: Orim, Samite Healer's "Prevent the next 3 damage that would be dealt to any target this turn" activated after blocks to
+          // save our blocker shielded its controller): the AI's pilot names the creature of ours the shield is for (chooseShieldTarget), else us
+          else if (what === 'any' && g.pilot.chooseShieldTarget) { const o = g.pilot.chooseShieldTarget(g, ctx); p = o && o.zone === 'battlefield' ? { obj: o } : { self: true }; }
           else p = { self: true };
           if (ctx.announcing) { (ctx.pvPick = ctx.pvPick || new Map()).set(e, p || null); if (p && p.obj) notePick(p.obj, ctx); return false; }
         }

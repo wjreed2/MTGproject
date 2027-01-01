@@ -5862,6 +5862,17 @@ row('an {X} ability that turns idle mana into X lasting tokens is paid at the en
     check(`${nl + 1} lands, end of ${seat}'s turn: ${want ? '4 Treasures' : 'kept'}`, want ? tr === 4 : tr === 0 && g.bf.some(o => o.def.name === 'Treasure Vault'), log.filter(x => /^\[1\]/.test(x)).slice(0, 4));
   }
 });
+row('a damage shield on one target creature is a trick after blocks, on the creature it saves: Orim, Samite Healer ("Prevent the next 3 damage that would be dealt to any target") and Eiganjo Castle ("… 2 damage … to target legendary creature") keep Tatyova alive blocking a Hill Giant; no shield for a Craw Wurm that lives anyway (y: prevention never used; an AI\'s "any target" shield went on its own player)', () => {
+  for (const [src, blk, want] of [['Orim, Samite Healer', 'Tatyova, Benthic Druid', true], ['Eiganjo Castle', 'Tatyova, Benthic Druid', true], ['Orim, Samite Healer', 'Craw Wurm', false]]) {
+    const H = mk({ me: [src, blk, 'Plains x12'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 4, 'Plains'); H.put('me:' + src).enteredTurn = -5; const b = H.put('me:' + blk); b.enteredTurn = -5; const a = H.put('op:Hill Giant'); a.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { ['me:' + blk]: 'op:Hill Giant' } } });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, new RegExp('^\\[1\\] activate ' + src));
+    check(`${src}, ${blk} blocking: ${want ? 'shielded, lives, Hill Giant dies' : 'no shield'}`, want ? act && b.zone === 'battlefield' && a.zone === 'graveyard' : !act && b.zone === 'battlefield', log.filter(x => /activate|prevent|block/.test(x)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
