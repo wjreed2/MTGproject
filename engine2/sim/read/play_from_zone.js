@@ -161,6 +161,12 @@ function exiledWithRead(e, w, at, def, a, from, rd) {
 }
 function classify(e, rd, w, at, def, a) {
   const from = e.zone_from || null, to = e.zone_to || null;
+  // (a880 game 9, Anzrag's Rampage: "… exile the top X cards of your library, …. You may put a creature card exiled this way onto the
+  // battlefield. It gains haste. Return it to your hand at the beginning of the next end step." filed as a play_from_zone with no words
+  // of its own under that "You may put" branch, read as a permission to cast them this turn): one card of that kind the exile beside it
+  // moved, put now (effects.js put 'exiled_way'; the haste and the return after it name it)
+  { const pm = !lc(e.text || '').trim() && from === 'exile' && to === 'battlefield' && /\bexile the top [a-z0-9]+ cards of your library\b[^.]*\. you may put an? (land|creature|artifact|enchantment|permanent) card exiled this way onto the battlefield\./.exec(lc(at || ''));
+    if (pm) { rd.form = 'put'; rd.pool = 'exiled_way'; rd.one = pm[1]; rd.may = false; rd.tapped = false; return; } }
   // e3 (Distant Memories): "Any opponent may have you put that card into your hand." filed as a play_from_zone exile>hand: the card the
   // search exiled, into your hand (effects.js play_from_zone 'exiled_to_hand'; the branch asks the opponents)
   if (from === 'exile' && to === 'hand' && /\bsearch your library for a card, exile it, then shuffle\. any opponent may have you put that card into your hand\./.test(lc(at || ''))) { rd.form = 'exiled_to_hand'; rd.from = from; rd.to = to; return; }

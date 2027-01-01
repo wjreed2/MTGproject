@@ -3844,5 +3844,147 @@ row('storm copies of a "target player loses N life" spell count the copies alrea
   check('the 4-life opponent at 0, the other at 6, no fizzle', H.G('op').you.life <= 0 && H.G('op2').you.life === 6 && !H.log(/fizzles/, 40).length, [H.G('op').you.life, H.G('op2').you.life, H.log(/fizzles|targeting|copy/, 20)]);
 });
 
+// r (mix875 g20: Mausoleum Wanderer, "Sacrifice this creature: Counter target instant or sorcery spell unless its controller pays {X},
+// where X is this creature's power", sacrificed as a 1/1 at a Blasphemous Act, whose controller paid {0}): the power of a source the
+// cost sacrificed is its power as it last existed (608.2h)
+row('a sacrificed source\'s "unless its controller pays {X}, where X is this creature\'s power" counts its last power: Mausoleum Wanderer (1/1) counters a Divination whose controller has no mana open; with one Island open, they pay {1}', () => {
+  for (const open of [0, 1]) {
+    const H = table(['Mausoleum Wanderer', 'Plains x8'], ['Divination', 'Island x10']);
+    const w = H.put('me:Mausoleum Wanderer'); w.sick = false; w.enteredTurn = -5; puts(H, 'op', 'Island', open);
+    const g = H.G('me'), op = H.G('op'), d = op.you.library.concat(op.you.hand).find(x => x.def.name === 'Divination'); op.move(d, 'hand');
+    const n0 = H.log(/./, 9999).length; H.t.active = op; H.t.running = true; op.you.pool.push('U', 'U', 'C'); op.cast(d, op.castable(d, 'hand'), {}); op.you.pool.length = 0;
+    const rec = w.def.activated[0]; g.activate(w, rec, g.activatable(w, rec)); H.t.running = false; H.t.run(); H.settle();
+    const log = H.log(/./, 9999).slice(n0);
+    check(open ? 'one Island open: pays {1}, Divination resolves' : 'none open: Divination countered', open ? log.some(s => /pays \{1\}/.test(s)) && H.G('op').you.graveyard.includes(d) && log.some(s => /draws 2|draws a card/.test(s)) : log.some(s => /Divination is countered/.test(s)), log.filter(s => /pays|counter|draws|Divination/.test(s)));
+  }
+});
+row('Crush Underfoot ("Choose a Giant creature you control. It deals damage equal to its power to target creature."): the Giant deals it; with no Giant, nothing (p, mix809 g13: the spell read as the source, no damage)', () => {
+  for (const giant of [true, false]) {
+    const H = table(['Crush Underfoot', giant ? 'Hill Giant' : 'Craw Wurm', 'Mountain x10'], ['Grizzly Bears']); const g = H.G('me');
+    H.put('me:' + (giant ? 'Hill Giant' : 'Craw Wurm')); const b = H.put('op:Grizzly Bears');
+    H.cast('me:Crush Underfoot', { aim: b });
+    check(giant ? 'Hill Giant deals 3: the Bears die' : 'no Giant: the Bears live', giant ? b.zone !== 'battlefield' && did(H.log(/./, 30), /Hill Giant deals 3 damage/) : b.zone === 'battlefield' && b.damage === 0, [b.zone, b.damage, H.log(/Crush|deals|damage/, 4)]);
+  }
+});
+
+// s (mix800-882: Sheoldred // The True Scriptures' "{4}{B}: Exile Sheoldred, then return it to the battlefield transformed …
+// Activate only as a sorcery and only if an opponent has eight or more cards in their graveyard" on the battlefield 10 games, never
+// activated; Elesh Norn and Jin-Gitaxias the same): a restriction's "only if <condition>" (the data's branch condition) reads as "if"
+row('an activation restriction\'s "only if an opponent has eight or more cards in their graveyard" is read: Sheoldred turns into The True Scriptures with nine there, is left with seven', () => {
+  for (const n of [9, 7]) {
+    const { log, g } = turn(['Sheoldred', 'Swamp x10'], ['Hill Giant', 'Plains x12'], (H, g) => { puts(H, 'me', 'Swamp', 6); const s = H.put('me:Sheoldred'); s.enteredTurn = -5; H.put('op:Hill Giant'); puts(H, 'op', 'Plains', 0); const op = H.G('op'); for (let i = 0; i < n; i++) op.move(op.you.library.find(x => x.def.name === 'Plains'), 'graveyard'); });
+    const act = did(log, /^\[1\] activate Sheoldred/);
+    check(n + ' cards in their graveyard: ' + (n >= 8 ? 'transformed' : 'left'), n >= 8 ? act && g.bf.some(o => o.def.name === 'The True Scriptures') : !act, log.filter(s => /Sheoldred|Scriptures|attack/.test(s)).slice(0, 4));
+  }
+  const H = table(['Sheoldred', 'Swamp x10'], ['Plains x12']); const op = H.G('op'); for (let i = 0; i < 8; i++) op.move(op.you.library.find(x => x.def.name === 'Plains'), 'graveyard');
+  check('F.condition "only if an opponent has eight or more cards in their graveyard" with eight: true', F.condition(H.G('me'), { text: 'only if an opponent has eight or more cards in their graveyard' }, {}) === true);
+});
+
+// s (mix800-882: Maze of Ith on the battlefield 17 games, never activated; once activated it prevented nothing): the prevention's
+// "that creature" (the data gives it no words of its own) is the creature the untap targeted, untapped or not
+row('Maze of Ith ("Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn") aimed at an attacking Craw Wurm: its combat damage to us is prevented', () => {
+  const H = table(['Maze of Ith', 'Plains x8'], ['Craw Wurm', 'Plains x8']); const g = H.G('me'), op = H.G('op');
+  H.put('me:Maze of Ith'); const w = H.put('op:Craw Wurm'); w.enteredTurn = -5; H.G('op2').eliminated = true;
+  H.resp.me = (gg, v) => { if (gg !== g || v.step !== 'blockers' || H._mz) return null; H._mz = true; const m = g.bf.find(o => o.def.name === 'Maze of Ith'); H.aim(g, w); g.pilot.chooseEnemyTargets = () => [w]; g.pilot.chooseCreatures = () => [w]; const rec = m.def.activated[0]; return { obj: m, rec, info: g.activatable(m, rec) }; };
+  const L0 = g.you.life; H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('Craw Wurm deals no combat damage (life ' + L0 + ')', g.you.life === L0 && did(H.log(/./, 40), /activate Maze of Ith/), [g.you.life, H.log(/Maze|prevent|Wurm/, 8)]);
+});
+
+// s (mix800-894: Icon of Ancestry on the battlefield 10 games, never activated: the data gives its "You may reveal a creature card of
+// the chosen type from among them and put it into your hand" no zones, so the pick was estimated as nothing): a pick read/reveal.js
+// reads from among the cards a look at our library showed, into our hand, is worth a card
+row('a look at the top of our library with a pick from among them into our hand is worth a card: Icon of Ancestry (chosen type Cat) finds a Savannah Lions', () => {
+  const { log, g } = turn(['Icon of Ancestry', 'Savannah Lions x30', 'Plains x8'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Plains', 6); const ic = H.put('me:Icon of Ancestry'); ic.enteredTurn = -5; ic.chosenType = 'cat'; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+  const lions = g.you.library.filter(o => o.def.name === 'Savannah Lions').length;
+  check('Icon of Ancestry activated; a Lions taken (28 left of 30 after the draw)', did(log, /^\[1\] activate Icon of Ancestry/) && lions === 28, [lions, log.filter(s => /Icon|Lions/.test(s)).slice(0, 5)]);
+});
+
+// x (push card lock 31 Dec: the deck games shifted when a sparring deck's Arbor Elf began untapping a Forest for one more mana, and
+// three cards' lines no longer came up there): each played by name here
+row('Combustible Gearhulk ("target opponent may have you draw three cards. If the player doesn\'t, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards"): let draw, three cards drawn; refused, three milled and their total mana value dealt', () => {
+  for (const lets of [true, false]) {
+    const H = table(['Combustible Gearhulk', 'Craw Wurm x6', 'Mountain x10'], ['Plains x12']); const g = H.G('me'), op = H.G('op');
+    H.G('op2').eliminated = true; puts(H, 'me', 'Mountain', 6); op.pilot.letOppDraw = () => lets;
+    const L = g.you.library; for (const w of L.filter(o => o.def.name === 'Craw Wurm')) { L.splice(L.indexOf(w), 1); L.unshift(w); }
+    const hand0 = g.you.hand.length, gy0 = g.you.graveyard.length, life0 = op.you.life;
+    H.cast('me:Combustible Gearhulk', { aim: op });
+    const drawn = g.you.hand.length - hand0, milled = g.you.graveyard.length - gy0, dealt = life0 - op.you.life;
+    check(lets ? 'let: three drawn, no damage' : 'refused: three Craw Wurms milled, 18 damage', lets ? drawn === 3 && dealt === 0 : milled === 3 && dealt === 18 && drawn === 0, [drawn, milled, dealt, H.log(/Gearhulk|draw|mill|damage|lets/, 6)]);
+  }
+});
+row('Rift Elemental ("{1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn"): with a suspended Sol Talisman (3 time counters) it gets +2/+0 and the Talisman has 2 left; with no time counter anywhere it cannot be activated', () => {
+  for (const susp of [true, false]) {
+    const H = table(['Rift Elemental', 'Sol Talisman', 'Mountain x10'], ['Plains x8']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', 2); const r = H.put('me:Rift Elemental'); r.enteredTurn = -5;
+    let st = null; if (susp) { st = H.put('me:Sol Talisman', 'exile'); st.counters = Object.assign({}, st.counters, { time: 3 }); }
+    const p0 = g.combatPower(r); g.phase = 'main1';
+    const ok = H.activate('me:Rift Elemental', 0, { pool: ['R', 'C'] });
+    const p1 = g.combatPower(r);
+    check(susp ? 'activated: power ' + p0 + ' -> ' + (p0 + 2) + ', 2 time counters left' : 'no time counter: not activatable', susp ? ok === true && p1 === p0 + 2 && st.counters.time === 2 && g.suspendedNow(st) : ok == null && p1 === p0, [ok, p0, p1, st && st.counters, H.log(/Rift|time counter/, 4)]);
+  }
+});
+row('Summon: Fenrir chapter III ("Draw a card if you control the creature with the greatest power or tied for the greatest power"): our Craw Wurm against their Hill Giant, a card; their Craw Wurm against our Grizzly Bears, none', () => {
+  for (const mine of [true, false]) {
+    const H = table(['Summon: Fenrir', 'Craw Wurm', 'Grizzly Bears', 'Forest x20'], ['Hill Giant', 'Craw Wurm', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 4); H.put(mine ? 'me:Craw Wurm' : 'me:Grizzly Bears'); H.put(mine ? 'op:Hill Giant' : 'op:Craw Wurm');
+    const f = H.put('me:Summon: Fenrir'); f.counters = Object.assign({}, f.counters, { lore: 2 });
+    const lib0 = g.you.library.length;
+    H.turn('me', {});
+    const drawn = lib0 - g.you.library.length;   // (the draw step's card, and chapter III's)
+    check((mine ? 'greatest power ours: ' : 'greatest power theirs: ') + (mine ? 2 : 1) + ' cards drawn this turn, the Saga gone', drawn === (mine ? 2 : 1) && f.zone !== 'battlefield' && did(H.log(/./, 200), /Summon: Fenrir — chapter III/), [drawn, f.zone, H.log(/Fenrir|draw/, 6)]);
+  }
+});
+
+// t (reading exile returns for the commander-blink lead: Otherworldly Journey and Long Road Home exiled a creature for good): "Exile
+// target creature. At the beginning of the next end step, return that card to the battlefield under its owner's control with a +1/+1
+// counter on it": the return's timing filed as its condition too was delayed again at the end step (Journey); the return with a
+// rider after it was taken for a spell's trailing sentence and run then without its card (Long Road Home)
+row('an exiled card returned at the next end step with a rider comes back with it: Otherworldly Journey and Long Road Home on our Wall of Omens', () => {
+  for (const sp of ['Otherworldly Journey', 'Long Road Home']) {
+    const H = table([sp, 'Wall of Omens', 'Plains x8', 'Island x20']); const g = H.G('me');
+    g.you.command.slice().forEach(o => { g.move(o, 'exile'); o.isCommander = false; });
+    const o = H.put('me:Wall of Omens');
+    H.turn('me', { main1: () => H.cast('me:' + sp, { aim: o, keepTurn: true, pool: ['W', 'W', 'C', 'C'] }) });
+    const w = g.bf.find(x => x.def.name === 'Wall of Omens');
+    check(sp + ': back with a +1/+1 counter', !!w && !!w.counters && w.counters['+1/+1'] === 1, [o.zone, w && w.counters, H.log(/Wall|Journey|Road|return/, 8)]);
+  }
+});
+
+// t (mix871-911: Charming Prince's "Exile another target creature you own. Return it to the battlefield under your control at the
+// beginning of the next end step" sent its own commander to the command zone 9 times): read/exile.js backLater reads a return at the
+// next end step under our control, or with its timing first ("At the beginning of the next end step, return that card …"), so the
+// AI owner leaves the commander in exile to come back (903.9a)
+row('a commander we blink until the next end step stays in exile and comes back: Charming Prince and Otherworldly Journey on our commander Wall of Omens', () => {
+  for (const sp of ['Charming Prince', 'Otherworldly Journey']) {
+    const H = table([sp, 'Wall of Omens', 'Plains x8', 'Island x20']); const g = H.G('me');
+    g.you.command.slice().forEach(o => { g.move(o, 'exile'); o.isCommander = false; });
+    const o = H.put('me:Wall of Omens'); o.isCommander = true; g.commander = o;
+    const cm = g.pilot.chooseModes; g.pilot.chooseModes = function (gg, m) { if (gg === g && m && m.modes && m.modes.options && m.modes.options.length === 3) return [2]; return cm.apply(this, arguments); };
+    H.turn('me', { main1: () => H.cast('me:' + sp, sp === 'Charming Prince' ? { keepTurn: true, pool: ['W', 'W'] } : { aim: o, keepTurn: true, pool: ['W', 'W'] }) });
+    check(sp + ': the commander back on the battlefield, not in the command zone', o.zone === 'battlefield' && !g.you.command.includes(o), [o.zone, H.log(/Wall|Prince|Journey/, 8)]);
+  }
+});
+// t (mix898 g15: Collective Resistance's "Target creature gains hexproof and indestructible until end of turn" at an opponent's
+// Clackbridge Troll gave it hexproof only: the second step checked the target again and found it hexproof): the targets are checked
+// once as the spell starts to resolve (608.2b); one legal then stays legal for the rest of that resolution
+row('a target legal as the spell resolves stays legal for its later steps: Collective Resistance gives an opponent\'s Clackbridge Troll hexproof and indestructible', () => {
+  const H = table(['Collective Resistance', 'Forest x8'], ['Clackbridge Troll', 'Swamp x8']); const g = H.G('me'), op = H.G('op');
+  const tr = H.put('op:Clackbridge Troll');
+  H.cast('me:Collective Resistance', { modes: [2], aim: tr, pool: ['G', 'C', 'C', 'C'] });
+  check('hexproof and indestructible', op.hasKw(tr, 'hexproof') && op.hasKw(tr, 'indestructible'), [op.hasKw(tr, 'hexproof'), op.hasKw(tr, 'indestructible'), H.log(/Collective|gains|Troll/, 6)]);
+});
+
+// t (mix922 g21: Gonti, Night Minister's "Whenever a creature deals combat damage to one of your opponents, its controller looks at the
+// top card of that opponent's library and exiles it face down": each hit exiled the top of Gonti's own library): read/exile.js reads
+// "exiles it" after a look at another player's library as that card, from that player's library
+row('"looks at the top card of that opponent\'s library and exiles it" exiles from that opponent\'s library: Gonti, Night Minister and a Grizzly Bears hit op', () => {
+  const { H, g, log } = turn(['Gonti, Night Minister', 'Grizzly Bears', 'Island x20'], ['Plains x30'], (H, g) => {
+    for (const x of g.table.games) x.you.hand.slice().forEach(o => x.move(o, 'library'));
+    H.put('me:Gonti, Night Minister').enteredTurn = -5; const b = H.put('me:Grizzly Bears'); b.sick = false; b.enteredTurn = -5; });
+  const hits = log.filter(s => /Gonti, Night Minister triggers \(deal_combat_damage\)/.test(s)).length, op = H.G('op');
+  check('op\'s library down by the hits, ours by the draw only', hits > 0 && op.you.library.length === 60 - hits && g.you.library.length === 59, [hits, op.you.library.length, g.you.library.length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -172,6 +172,10 @@ function oppTax(g, e, ctx) {
  * rd.unless): the mana its controller may pay, or null when the counter has no such words. X is the X this spell was cast
  * with; "for each" counts on the counter's controller's side as it resolves.
  */
+// (r, mix875 g20: Mausoleum Wanderer, "Sacrifice this creature: Counter target instant or sorcery spell unless its controller pays
+// {X}, where X is this creature's power", sacrificed as a 1/1, and the Blasphemous Act's controller paid {0}): a source gone from the
+// battlefield as the ability resolves counts its power as it last existed there (608.2h)
+const powerLki = o => Math.max(0, !o ? 0 : o.lastPower != null ? o.lastPower : (o.lki && o.lki.power) || 0);
 function counterTax(g, e, ctx) {
   const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def), u = rd && rd.unless;
   if (!u) return null;
@@ -185,7 +189,7 @@ function counterTax(g, e, ctx) {
     const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
     return { n: it && it.kind === 'spell' && it.obj ? (it.obj.def.mv || 0) + (it.obj.castX || 0) : 0 };
   }
-  let n = u.mana === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : u.mana === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : 0) : u.mana;
+  let n = u.mana === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : u.mana === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : powerLki(ctx.src)) : u.mana;
   if (u.per) {
     const k = u.per === 'revealed' ? (ctx.revealedWay || []).length : u.per === 'gy_you' ? g.you.graveyard.length : u.per === 'artifacts_you' ? g.bf.filter(o => o.def.types.has('artifact')).length
       : u.per === 'creatures_you' ? g.bf.filter(o => g.isCreature(o)).length
@@ -543,6 +547,7 @@ function legalTarget(g, x, ctx) {
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
   if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x) && !(x.zone === 'graveyard' && (gyTargetBan(g) || landTgtBan(g, x)));   // a card in a graveyard: still there (t326: and no Ground Seal)
   if (!x || x.zone !== 'battlefield') return false;
+  if (ctx && ctx.resLegal && ctx.resLegal.get(x) === (x.moves || 0)) return true;   // legal as this resolution began (fizzles, 608.2b)
   if (ctx && ctx.flashYours && g.isForeign(x)) return false;   // e2 (Flash Photography): cast at instant speed only by targeting a permanent you control
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
   if (ctx && cardTgtBlocks(g, x, ctx.src)) return false;                           // P44d: "can't be the target of …" printed on it
@@ -1481,6 +1486,15 @@ function noTargetWords(ctx) {
   return !!words && !/\btarget/i.test(words) && ![...(ctx.picked || [])].some(([e]) => isTargeted(e));
 }
 function fizzles(g, ctx) {
+  // (608.2b) the targets are checked once, as the spell or ability starts to resolve: one legal then stays legal for the later steps
+  // of the same resolution (ctx.resLegal, legalTarget), though an earlier step gives it hexproof, shroud or protection (t, mix898
+  // g15: Collective Resistance's "target creature gains hexproof and indestructible" on an opponent's creature gave it hexproof only)
+  if (ctx) ctx.resLegal = null;
+  const r = fizzles0(g, ctx);
+  if (!r && ctx && ctx.picked) { const m = new Map(); for (const xs of ctx.picked.values()) for (const x of xs || []) if (x && !x.kind && x.zone === 'battlefield' && legalTarget(g, x, ctx)) m.set(x, x.moves || 0); ctx.resLegal = m.size ? m : null; }
+  return r;
+}
+function fizzles0(g, ctx) {
   const objs = ctx.picked ? [...ctx.picked.values()] : [], players = (ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : []).concat(ctx.anyPick ? [...ctx.anyPick.values()].filter(p => p && (p.opp || p.self)) : []);
   if (!objs.some(xs => xs.length) && !players.length) return false;
   // house playtest A61 (Season of Gathering: "Put a +1/+1 counter on a creature you control", chosen with a shrouded creature): a
@@ -3769,6 +3783,22 @@ const OPS = {
       const xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o.def.subtypes && [...o.def.subtypes].some(x => lc(x) === one) && !kept.has(o));
       for (const o of xs) { g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o); }
       g.sba(); if (g.table) g.table.settle(); return xs.length > 0;
+    }
+    if (rd.form === 'basic_each') {   // (a992, Sundering Titan; read/destroy.js): a land of each basic land type, chosen as it resolves, then destroyed
+      if (ctx.announcing) return false;
+      const live = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]), picked = new Set();
+      for (const t of ['plains', 'island', 'swamp', 'mountain', 'forest']) {
+        const cs = live.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isLandObj(o) && F.hasSub(h, o, t)));
+        if (!cs.length) continue;
+        // an opponent's land not yet chosen first (the untapped one: it would make mana); else one already chosen that has this type too;
+        // ours last (one land may be chosen for more than one type)
+        const theirs = cs.filter(o => (o.home || g) !== g && !picked.has(o)).sort((x, y) => (x.tapped ? 1 : 0) - (y.tapped ? 1 : 0));
+        const pick = theirs[0] || cs.find(o => picked.has(o)) || cs.slice().sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0))[0];
+        if (pick) picked.add(pick); }
+      if (!picked.size) { g.note('    no land of a basic land type to choose'); return false; }
+      g.note('    chooses ' + [...picked].map(o => o.def.name).join(', '));
+      let n = 0; for (const o of picked) { g.note(`    destroy ${o.def.name}`); if ((o.home || g).destroy(o)) n++; }
+      g.sba(); if (g.table) g.table.settle(); return n > 0 || picked.size > 0;
     }
     if (rd.form === 'exchanged_auras') {   // e3 (Gauntlets of Chaos, read/destroy.js): the Auras attached to the pair just exchanged
       if (ctx.announcing) return false;
@@ -15707,7 +15737,11 @@ const OPS = {
     }
     const sh = { rd, h: g, obj: ctx.src || null };
     const t = rd.to, f = rd.from || {};
-    const that = () => (ctx.last && ctx.last.find(o => o && o.zone === 'battlefield')) || (ctx.aimed && ctx.aimed.find(o => o && o.zone === 'battlefield')) || (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null);
+    // (s, mix800-882: Maze of Ith's "Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that
+    // creature this turn" prevented nothing: the untap leaves no ctx.last when the creature was untapped already, and the data gives the
+    // prevention no words of its own): "that creature" is, failing those, the permanent the ability's earlier step targeted (ctx.picked)
+    const that = () => (ctx.last && ctx.last.find(o => o && o.zone === 'battlefield')) || (ctx.aimed && ctx.aimed.find(o => o && o.zone === 'battlefield')) || (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null)
+      || (ctx.picked ? [...ctx.picked.entries()].filter(([k]) => k !== e).flatMap(([, v]) => [].concat(v || [])).find(o => o && o.def && !o.kind && o.zone === 'battlefield') || null : null);
     let keyed = false;                          // the effect's own key holds its first target; a second has a key of its own
     const keyOf = () => { if (!keyed) { keyed = true; return e; } if (!e.pvKey2) Object.defineProperty(e, 'pvKey2', { value: { op: 'prevent_damage', second: true }, enumerable: false }); if (ctx.announcing && ctx.announced) ctx.announced.add(e.pvKey2); return e.pvKey2; };
     // ── who is protected ──
@@ -23204,6 +23238,7 @@ function putOf(g, e, ctx, rd, f) {
       const p = g.isHuman ? (g.pilot.chooseCards(g, c, 1, 'battlefield', `${cardName(ctx)}: put a ${rd.one} card onto the battlefield (or none)`, { min: 0 }) || []).filter(o => c.includes(o))[0] : c.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
       if (!p) return false;
       g.move(p, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${p.def.name}`);
+      if (p.zone === 'battlefield') ctx.revived = [p];   // (a880 g9, Anzrag's Rampage: "Return it to your hand at the beginning of the next end step", read/bounce.js of 'revived')
       return p.zone === 'battlefield';
     }
     const picks = (ctx.last || []).filter(o => o.zone === 'exile' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
@@ -24124,7 +24159,9 @@ function dmgSources(g, e, rd, ctx) {
       const key = dmgSrcKey(e), fa = rd.fromAim || {};
       const pw = o => Math.max(0, (o.home || g).chars(o).power);
       const fits = o => (fa.kind ? (fa.kind === 'permanent' || o.def.types.has(fa.kind)) : (o.home || g).isCreature(o)) && (!fa.sub || fa.sub === 'creature' || F.hasSub(o.home || g, o, fa.sub));
-      const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && ((o.home || g) === g || legalTarget(g, o, ctx))).sort((a, b) => pw(b) - pw(a));
+      // (a413 game 52: Chandra's Ignition aimed at our own Thanos, the Mad Titan in Lightning Greaves, and fizzled): ours too must be a
+      // legal target (shroud; legalTarget lets our own hexproof through)
+      const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && legalTarget(g, o, ctx)).sort((a, b) => pw(b) - pw(a));
       const n = fa.n || 1;
       const picks = chosen(g, key, ctx, () => {
         let cs = cands();
@@ -24335,7 +24372,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
     const cands0 = legal().filter(lethal), cands = cands0.some(o => !doomed(o)) ? cands0.filter(o => !doomed(o)) : cands0.filter(o => !doomed(o) || !legal().some(x => !doomed(x)));
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
     // (e3 Twinstrike: "each of two target creatures" needs two (min): the AI fills the rest from the other legal ones, the strongest first)
-    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => (doomed(x) ? 1 : 0) - (doomed(y) ? 1 : 0)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }
+    if (!g.isHuman && min > picks.length) { const have = new Set(picks.map(p => p.obj)); for (const o of legal().filter(x => !have.has(x)).sort((x, y) => (doomed(x) ? 1 : 0) - (doomed(y) ? 1 : 0)).sort((x, y) => ((y.home || g).chars(y).power || 0) - ((x.home || g).chars(x).power || 0)).sort((x, y) => (g.pilot.aimBarred && g.pilot.aimBarred(g, x) ? 1 : 0) - (g.pilot.aimBarred && g.pilot.aimBarred(g, y) ? 1 : 0))) { if (picks.length >= Math.min(N, min)) break; picks.push({ obj: o }); } }   // (t: a ward we can't pay last, pilot aimBarred)
   } else if (g.pilot.chooseDamageTargets) {
     // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
     // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target
@@ -25741,14 +25778,18 @@ function runList0(g, list, ctx) {
     // "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered
     // under your control, …" (Phelia): the return and everything after it is one delayed trigger, run then with this ctx.
     if (!ctx.announcing && e.op === 'reanimate' && rdGy(e, ctx).leadDelay && list.indexOf(e) < list.length - 1) {
-      const rest = list.slice(list.indexOf(e) + 1), now = Object.assign({}, e, { rd: Object.assign({}, e.rd, { delay: null, leadDelay: false }) });
+      // (t: the timing filed as its condition too, Otherworldly Journey's "At the beginning of the next end step", read/reanimate.js
+      // condTiming: met then, not delayed again to the end step after, where the card never came back)
+      const rest = list.slice(list.indexOf(e) + 1), now = Object.assign({}, e, { rd: Object.assign({}, e.rd, { delay: null, leadDelay: false }) }, e.condition && rdGy(e, ctx).condTiming ? { condition: null } : {});
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; run(g, [now].concat(rest), ctx); });
       ctx.prevDid = true; any = true; break;
     }
     // T326 (Synthetic Destiny): "<effects>. At the beginning of the next end step, <the rest>" on a spell: the rest (this effect on)
     // is one delayed trigger (603.7) run then with this ctx (the count the effects before it took: ctx.amount). (One effect alone:
     // the delayed effect below.)
-    if (!ctx.announcing && !ctx.laterNext && list.indexOf(e) > 0 && list.indexOf(e) < list.length - 1 && /^at the beginning of the next end step, /i.test(String(e.text || '')) && /\. at the beginning of the next end step, [^.]*\.?$/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || ''))) {   // (the rest of the ability is that one sentence)
+    // (t: not a return of the card exiled before it, whose riders go with it in the delayed return below: Otherworldly Journey's and
+    // Long Road Home's "At the beginning of the next end step, return that card … with a +1/+1 counter on it" returned nothing)
+    if (!ctx.announcing && !ctx.laterNext && list.indexOf(e) > 0 && list.indexOf(e) < list.length - 1 && !((e.op === 'reanimate' || e.op === 'return_from_gy') && rdGy(e, ctx).gy) && /^at the beginning of the next end step, /i.test(String(e.text || '')) && /\. at the beginning of the next end step, [^.]*\.?$/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || ''))) {   // (the rest of the ability is that one sentence)
       const now = e, rest = list.slice(list.indexOf(e) + 1);   // (its reading keeps the timing words: read/reveal.js)
       g.note('    at the beginning of the next end step: ' + String(e.text).replace(/^at the beginning of the next end step, /i, '').slice(0, 80));
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; ctx.laterNext = true; run(g, [now].concat(rest), ctx); });
@@ -27630,7 +27671,11 @@ function estimate(g, list, ctx) {
         // b68 (Rise of the Dark Realms, nine mana, cast with no creature card in any graveyard): "all <cards> from all graveyards / your
         // graveyard" is worth the cards there, nothing with none
         if (e.op === 'reanimate' && e.rd && e.rd.gy && e.rd.all && g.you && g.you.graveyard) {
-          const of = e.n && e.n.of && typeof e.n.of === 'object' ? Object.assign({}, e.n.of, { zone: null, controller: null, all: null }) : null;
+          // (w, mix800-896: Aftermath Analyst's "Return all land cards from your graveyard to the battlefield tapped" 18 games on the
+          // battlefield, never activated, worth 0 with three lands there: only creature cards were counted): with no count, the cards
+          // of the kind its own object names
+          const tf = e.target && e.target.object, tk = tf && ((tf.types || []).length || (tf.sub || []).length) ? Object.assign({}, tf, { zone: null, controller: null, all: null, text: null }) : null;   // (its words, "of a type chosen this way": not known before it resolves)
+          const of = e.n && e.n.of && typeof e.n.of === 'object' ? Object.assign({}, e.n.of, { zone: null, controller: null, all: null }) : tk;
           const pool = e.rd.from === 'you' || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
           let k = 0; for (const o of pool) { let hit = true; try { hit = of ? F.matches(g, of, o, ctx && ctx.src) : !!(o.def.types && o.def.types.has('creature')); } catch (_) { hit = true; } if (hit) k++; }
           if (!k) break;
@@ -27700,6 +27745,11 @@ function estimate(g, list, ctx) {
         const k = e.n && e.n.kind === 'fixed' ? Math.max(0, +e.n.value || 0) : 1, hs = g.livingOpps().filter(p => p.game && p.game.you).map(p => Math.min(k, p.game.you.hand.length));
         v += s === 'opps' ? hs.reduce((a, b) => a + b, 0) : Math.max(0, ...hs); } break;
       case 'grant_keyword': {
+        // (w, mix800-896: Ba Sing Se's "{2}{G}, {T}: Earthbend 2. Activate only as a sorcery." 18 games on the battlefield, never activated,
+        // worth 0): earthbend N (read/earthbend.js e.rdEb, 701.66a) makes a land of ours a 0/0 haste creature with N +1/+1 counters:
+        // worth the counters, nothing with no land of ours to take them
+        if (e.rdEb && g.bf) { const n = e.rdEb.x || e.rdEb.n == null ? (ctx && Number.isFinite(+ctx.x) ? +ctx.x : 0) : +e.rdEb.n || 0;
+          if (n > 0 && g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && o.def.isLand)) v += 1 + n * 0.5; break; }
         // f301 game 53 (Jawbone Skulkin's "{2}: Target red creature gains haste until end of turn" activated twice at Reaper King): haste for
         // one target creature of ours is worth something only to one that is summoning sick without it
         const f = e.target && e.target.object;
@@ -27885,7 +27935,12 @@ function estimate(g, list, ctx) {
       // (mix462 g15, There's Coffee in that Nebula held at 8-9 mana: "Look at the top five … You may reveal a Plains card or nonland
       // permanent card … and put it into your hand"; Commune with Nature the same): a pick from our library into our hand is a card,
       // a little under a draw (it may find nothing)
-      case 'reveal': if ((e.zone_from === 'library' || (e.target && e.target.object && e.target.object.zone === 'library')) && e.zone_to === 'hand' && (!e.target || !e.target.who || e.target.who === 'you') && g.you && g.you.library && g.you.library.length > 0) v += 1.5; break;
+      // (s, mix800-894: Icon of Ancestry's "{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the
+      // chosen type from among them and put it into your hand" 10 games on the battlefield, never activated: the data gives that pick no
+      // zones): the pick read/reveal.js reads from among the cards a look at our library just showed, into our hand, is the same card
+      case 'reveal': if ((((e.zone_from === 'library' || (e.target && e.target.object && e.target.object.zone === 'library')) && e.zone_to === 'hand')
+          || ((list || []).slice(0, (list || []).indexOf(e)).some(x => x && x.op === 'look_at' && (!x.target || !x.target.who || x.target.who === 'you')) && (r => !!r && r.form === 'pick' && r.pick === 'among' && r.to === 'hand')((() => { try { return e.rd && e.rd.form ? e.rd : RRV.read(e, ctx && ctx.rec && ctx.rec.a, ctx && ctx.src && ctx.src.def); } catch (_) { return null; } })())))
+        && (!e.target || !e.target.who || e.target.who === 'you') && g.you && g.you.library && g.you.library.length > 0) v += 1.5; break;
       case 'scry': case 'surveil': case 'mill': case 'attach': {
         // (u mix306 g22: Gnostro, Voice of the Crags' "{T}: Choose one. X is the number of spells you've cast this turn. • Scry X."
         // taken with no spell cast, Gnostro tapped for nothing): a look at the library counted off something that counts 0 now (an X the

@@ -184,9 +184,7 @@
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
     ],
     "Shivan Sand-Mage": [
-     "the deck check never saw this work: When this creature enters, choose one —",
-     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card."
     ],
     "Sphinx of the Second Sun": [
      "the engine can't yet do: At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase."
@@ -465,16 +463,8 @@
     "Danse Macabre": [
      "the deck check never saw this work: Roll a d20 and add the toughness of the creature you sacrificed this way."
     ],
-    "Hoarding Ogre": [
-     "the deck check never saw this work: 20 | Create three Treasure tokens.",
-     "the deck check never saw this work: Whenever this creature attacks, roll a d20."
-    ],
     "Iron Mastiff": [
      "the deck check never saw this work: 20 | This creature deals damage equal to its power to each opponent."
-    ],
-    "Lightfoot Rogue": [
-     "the deck check never saw this work: 20 | It gets +3/+0 and gains first strike and deathtouch until end of turn.",
-     "the deck check never saw this work: Sneak Attack — Whenever this creature attacks, roll a d20."
     ],
     "Luck Bobblehead": [
      "the deck check never saw this work: If you rolled 6 exactly seven times, you win the game.",
@@ -500,6 +490,8 @@
      "the deck check never saw this work: 20 | Thunderwave deals 6 damage to each creature your opponents control."
     ],
     "Treasure Chest": [
+     "the deck check never saw this work: 20 | Search your library for a card.",
+     "the deck check never saw this work: If it's an artifact card, you may put it onto the battlefield.",
      "the deck check never saw this work: {4}, Sacrifice this artifact: Roll a d20.",
      "the deck check never saw this work: — You lose 3 life."
     ],
@@ -588,9 +580,6 @@
     ],
     "Satsuki, the Living Lore": [
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
-    ],
-    "Scholar of New Horizons": [
-     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped."
     ],
     "Season of Renewal": [
      "the deck check never saw this work: • Return target enchantment card from your graveyard to your hand."
@@ -697,8 +686,7 @@
      "the deck check never saw this work: The Ring tempts you."
     ],
     "Sigurd, Jarl of Ravensthorpe": [
-     "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it.",
-     "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature."
+     "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it."
     ],
     "Summon: Bahamut": [
      "the deck check never saw this work: III — Draw two cards.",
@@ -774,7 +762,8 @@
     ],
     "Huntmaster of the Fells": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
-     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature."
+     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+     "the deck check never saw this work: Whenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls."
     ],
     "Ill-Tempered Loner": [
      "the deck check never saw this work: Whenever a permanent you control is dealt damage, this creature deals that much damage to any target.",
@@ -782,8 +771,7 @@
     ],
     "Instigator Gang": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
-     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
-     "the deck check never saw this work: Attacking creatures you control get +3/+0."
+     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature."
     ],
     "Kessig Naturalist": [
      "the deck check never saw this work: Whenever this creature attacks, add {R} or {G}."
@@ -865,18 +853,11 @@
   },
   "edhrec-ygra-food": {
    "hash": "c67757ba9d0baa5fbffca288ba4cbb2ecb72f566",
-   "problems": {
-    "Peregrin Took": [
-     "the deck check never saw this work: Sacrifice three Foods: Draw a card."
-    ]
-   }
+   "problems": {}
   },
   "edhrec-yshtola-drain": {
    "hash": "3cd6ec017330c8c771b8b5c41720528ec3547d84",
    "problems": {
-    "Archaeomancer's Map": [
-     "the deck check never saw this work: Whenever a land an opponent controls enters, if that player controls more lands than you, you may put a land card from your hand onto the battlefield."
-    ],
     "Helm of the Ghastlord": [
      "the deck check never saw this work: As long as enchanted creature is black, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, that player discards a card.\""
     ],
@@ -1290,6 +1271,7 @@
      "the deck check never saw this work: Whenever this enchantment or another permanent you control is turned face up, scry 1, then draw a card."
     ],
     "Ugin's Mastery": [
+     "the deck check never saw this work: Whenever you attack with creatures with total power 6 or greater, you may turn a face-down creature you control face up.",
      "the deck check never saw this work: Whenever you cast a colorless creature spell, manifest the top card of your library."
     ],
     "Unexplained Absence": [
@@ -1606,7 +1588,6 @@
      "the deck check never saw this work: Then if you control three or more Deserts, create two 2/2 black Zombie creature tokens."
     ],
     "Sand Scout": [
-     "the deck check never saw this work: When this creature enters, if an opponent controls more lands than you, search your library for a Desert card, put it onto the battlefield tapped, then shuffle.",
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere, create a 1/1 red, green, and white Sand Warrior creature token."
     ],
     "Scaretiller": [
