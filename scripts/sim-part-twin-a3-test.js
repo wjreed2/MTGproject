@@ -2371,5 +2371,14 @@ row('Seasoned Dungeoneer', () => {
   check('both attack, both triggers resolve, two explores', !log.some(s => /fizzles/.test(s)) && log.filter(s => /explores/.test(s)).length === 2, log.filter(s => /Dungeoneer|fizzle|explore|attack/.test(s)));
 });
 
+console.log('"Target opponent loses that much life" passes over an opponent at 0 or less life who can\'t lose the game for it (a1280 game 31: Sanguine Bond + Exquisite Blood drained Cecil\'s player, kept alive by Phyrexian Unlife, to -179985; a draw by 104.4b)');
+row('Sanguine Bond', () => {
+  const H = table(['Sanguine Bond', 'Island x12'], ['Platinum Angel', 'Island x12']); const g = H.G('me');
+  H.put('me:Sanguine Bond'); H.put('op:Platinum Angel'); H.settle();
+  H.G('op').you.life = -5; const l2 = H.G('op2').you.life;
+  g.gainLife(3, { src: g.bf.find(o => o.def.name === 'Sanguine Bond') }); H.settle();
+  check('op2 lost 3, op stayed at -5', H.G('op2').you.life === l2 - 3 && H.G('op').you.life === -5, [H.G('op').you.life, l2, H.G('op2').you.life, H.log(/Sanguine|life/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
