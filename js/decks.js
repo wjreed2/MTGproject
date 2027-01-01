@@ -525,6 +525,31 @@ const BASIC_LANDS = new Set([
   'Snow-Covered Mountain','Snow-Covered Forest','Wastes',
 ]);
 
+// Cards whose own rules text sets how many a deck may hold ("A deck can have any number of cards named …",
+// "A deck can have up to nine cards named Nazgûl."). Their text wins over the format's limit (one in Commander, four
+// elsewhere). The names are listed for deck cards stored without rules text; a card's own text is read first, so a
+// new card of this kind needs no entry here.
+const COPY_LIMIT_BY_NAME = {
+  'relentless rats': Infinity, 'rat colony': Infinity, 'shadowborn apostle': Infinity, 'persistent petitioners': Infinity,
+  "dragon's approach": Infinity, 'slime against humanity': Infinity, 'hare apparent': Infinity, 'templar knight': Infinity,
+  'tempest hawk': Infinity, 'cid, timeless artificer': Infinity,
+  'seven dwarves': 7, 'nazgûl': 9, 'nazgul': 9,
+};
+const _COPY_LIMIT_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
+/** The most copies a card's own text allows in a deck: a number, Infinity for "any number", or null when it has no such text. */
+function deckCopyLimit(card) {
+  const texts = [card && card.oracleText, ...((card && Array.isArray(card.faces) ? card.faces : []).map(f => f && (f.oracle_text || f.oracleText)))];
+  for (const t of texts) {
+    const m = /\bA deck can have (any number of|up to ([a-z]+|\d+)) cards named\b/i.exec(String(t || ''));
+    if (!m) continue;
+    if (!m[2]) return Infinity;
+    const n = /^\d+$/.test(m[2]) ? Number(m[2]) : _COPY_LIMIT_WORDS[m[2].toLowerCase()];
+    if (n) return n;
+  }
+  const byName = COPY_LIMIT_BY_NAME[String((card && card.name) || '').trim().toLowerCase()];
+  return byName === undefined ? null : byName;
+}
+
 function validateDeck(deck) {
   const issues = []; // { severity: 'error'|'warning', msg, cardName? }
   const fmt = deck.format || '';
@@ -544,9 +569,23 @@ function validateDeck(deck) {
   // ── Duplicate checks ──────────────────────────────────────────────────────
   const isSingleton = rules?.singleton || false;
   const nameCounts = {};
+  const ownLimit = {};    // card name → the limit its own text sets (deckCopyLimit)
   deck.cards.forEach(c => {
     if (BASIC_LANDS.has(c.name)) return; // basics always ok
     nameCounts[c.name] = (nameCounts[c.name] || 0) + c.qty;
+    const own = deckCopyLimit(c);
+    if (own !== null) ownLimit[c.name] = own;
+  });
+  // A card that says how many a deck can have: only that number counts, in every format.
+  Object.keys(ownLimit).forEach(name => {
+    const qty = nameCounts[name], max = ownLimit[name];
+    delete nameCounts[name];
+    if (qty > max) {
+      issues.push({
+        severity: 'error', cardName: name, fix: 'duplicate', targetQty: max,
+        msg: `${name}: up to ${max} copies allowed (found ${qty})`,
+      });
+    }
   });
 
   if (isSingleton) {

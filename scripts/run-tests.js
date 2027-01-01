@@ -305,6 +305,7 @@ const TESTS = [
   "live-play-test.js",
   "playtest-vs-ai-test.js",
   "playtable-test.js",
+  "deck-copy-limit-test.js",
   "playtest-partner-test.js",
   "playtest-deck-check-test.js",
   "playtest-coverage-test.js",
