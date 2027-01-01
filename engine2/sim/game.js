@@ -12270,6 +12270,8 @@ class Game {
       x = Math.floor((this.available({ abilityOf: obj, rec }) + (rd.waterbend && !cost.pips.length ? this.waterHelpers(obj).length : 0) - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);   // (e2: Waterbend {X}, Katara: each helper pays {1})
       if (gyX) x = Math.min(x, gyX.cands.length);
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
+      // (z) the AI's X for an ability whose X the pilot weighed (pilot.js chooseActX: the X that kills its target), no more
+      if (!this.isHuman && !gyX && !rd.xColour && this.pilot.chooseActX && x >= 1) { const k = +this.pilot.chooseActX(this, obj, rec, x); if (Number.isFinite(k) && k >= 1 && k < x) x = Math.floor(k); }
       if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
       if (extra && extra.gyMvX) { const fit = extra.gyMvX.mvs.filter(k => k <= x); if (!fit.length) return null; x = fit[0]; extra.gyMvX.st.x = x; }   // T324: {X} and an exiled card of mana value X (Osgir)
       // (u mix498 g18, Geth, Lord of the Vault: read/activated.js rd.tgtMvX): the AI's X is the most it pays that a legal target's mana
@@ -12772,6 +12774,9 @@ class Game {
    * it would go to a graveyard, hand or library it goes to its owner's.
    */
   borrow(h, card, zone) {
+    // t-18 (mix948 g11, Ian Malcolm, Chaotician: 16,000 casts of one Dark Ritual): a stand-in is never borrowed itself; the card it
+    // stands for is, from its owner (a stand-in of a stand-in sent the card back to exile each time it resolved, never to a graveyard)
+    if (card && card.stolen && card.stolen.card && card.zone === 'exile') { h = card.stolen.from; card = card.stolen.card; if (!h || card.zone !== 'exile') return null; if (h === this) return card; const had = this.you.exile.find(x => x.stolen && x.stolen.card === card); if (had) return had; }
     if (h === this) { if (card.zone !== 'exile') this.move(card, 'exile'); return card; }
     if (h.eliminated) return null;
     if (card.zone !== 'exile') { if (zone === 'quiet') { h._remove(card); card.zone = 'exile'; h.you.exile.push(card); } else h.move(card, 'exile'); }
@@ -12804,7 +12809,7 @@ class Game {
     }
     if (!ks.length) return;
     for (const h of this.table.games) if (h !== this) for (const c of h.you.exile.slice()) {
-      if (!c.exiledWith || !ks.some(k => k.src === c.exiledWith)) continue;
+      if (c.stolen || !c.exiledWith || !ks.some(k => k.src === c.exiledWith)) continue;   // (t-18: another player's stand-in is not a card of theirs)
       if (this.you.exile.some(x => x.stolen && x.stolen.card === c)) continue;
       const n = this.borrow(h, c, 'quiet'); if (n) n.viaExiledWith = c.exiledWith;   // not exiledWith: "cards exiled with it" effects find the real card
     }
