@@ -2517,5 +2517,16 @@ row('Expansion // Explosion', () => {
   check('the copy aims at Reiterate: one copy of Expansion, no chain', !!it && n === 1 && !H.log(/targeting me's Expansion/, 99).length && !H.skips().some(s => /copy chain/.test(s)), [n, H.skips(), H.log(/./, 8)]);
 });
 
+console.log('"Create a number of 1/1 red Warrior creature tokens equal to the number of creatures target player controls" is worth nothing with no creature anywhere (a417 game 41: Will of the Mardu cast on turn 2, nothing made)');
+row('Will of the Mardu', () => {
+  for (const who of [null, 'op']) {
+    const H = table(['Will of the Mardu', 'Mountain x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 3); if (who) H.put(who + ':Grizzly Bears');
+    const w = H.put('me:Will of the Mardu', 'hand'), pr = makePilot().priority(g, w);
+    check(who ? 'an opposing creature: worth casting' : 'no creature anywhere: not worth casting', who ? pr > 0 : pr <= 0, pr);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

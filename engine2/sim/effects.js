@@ -27660,6 +27660,10 @@ function estimate(g, list, ctx) {
       case 'create_token': if (dmgNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'dealtWay'; } catch (_) { return false; } })()) break;   // (mix22 Shellshock: no creature dealt damage this way)
         // house29 (Curious Herd): tokens counted on a target opponent's things: none for any opponent, nothing made
         if (e.target && e.target.who === 'target_opponent' && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'opp' && g.opps && !g.opps.some(q => { if (q.dead) return false; try { return (F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpNow: { opp: q } }), 0) || 0) > 0; } catch (_) { return true; } })) break;
+        // (a417 game 41: Will of the Mardu's "Create a number of 1/1 red Warrior creature tokens equal to the number of creatures target
+        // player controls" cast on turn 2 with no creature anywhere): the same for "target player": none for any player, us too
+        if (e.target && e.target.who === 'target_player' && e.n && e.n.kind === 'count' && e.n.of && /^target player controls$/i.test(String(e.n.of.text || '').trim()) && !e.n.of.controller && g.opps
+          && ![{ self: true }].concat(g.opps.filter(q => !q.dead).map(q => ({ opp: q }))).some(p => { try { return (F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpPick: new Map([[e.n, p]]) }), 0) || 0) > 0; } catch (_) { return true; } })) break;   // (filter.js tpPerms: the pick keyed by the amount)
         // (mix80 g21, mix108 g18: You've Been Caught Stealing's "You create a Treasure token for each opponent who was dealt damage this
         // turn" cast before combat, no opponent dealt damage: none made): tokens counted off a tally of this turn (read/amount count 'turn',
         // '…Turn') that reads 0 now make none
