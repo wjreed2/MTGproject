@@ -2195,5 +2195,14 @@ row('Trostani Discordant', () => {
   check('its end step trigger resolves with no gap, our creatures kept', log.some(s => /Trostani Discordant triggers \(end_step\)/.test(s)) && !H.skips().length && H.bf('me').includes('Grizzly Bears'), [log, H.skips()]);
 });
 
+console.log('"Regenerate target artifact creature": the artifact word checked on the card\'s types, no crash (a1018 game 32: Jhoira\'s Toolbox blocked, its regeneration crashed the game)');
+row("Jhoira's Toolbox", () => {
+  const H = table(["Jhoira's Toolbox", 'Ornithopter', 'Grizzly Bears', 'Swamp x10']); const g = H.G('me');
+  H.put('me:Swamp'); H.put('me:Swamp'); H.put("me:Jhoira's Toolbox"); H.put('me:Ornithopter'); H.put('me:Grizzly Bears');
+  let err = null; try { H.activate("me:Jhoira's Toolbox", 0); } catch (e) { err = e.message; }
+  const log = H.log(/Toolbox|regenerat/i, 6);
+  check('activated with no crash: a regeneration shield on an artifact creature, not the Bears', !err && log.some(s => /regeneration shield on (?:Jhoira's Toolbox|Ornithopter)/.test(s)) && !log.some(s => /Grizzly Bears/.test(s)) && !H.skips().length, [err, log, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

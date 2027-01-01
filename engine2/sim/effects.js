@@ -17840,7 +17840,7 @@ const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('.
   : a.startsWith('pow>=') ? h.chars(o).power >= +a.slice(5) : a.startsWith('kw:') ? h.chars(o).keywords.has(a.slice(3))
   : a === 'attacking' ? !!o.attacking : a === 'blocking' ? h.blockingNow(o) : a === 'in_combat' ? !!o.attacking || h.blockingNow(o) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
   : a === 'legendary' ? !!o.def.isLegendary : a === 'multicolored' ? require('./table').colourNow(o).length > 1
-  : a === 'unblocked' ? !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'blocked' ? !!(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : h.chars(o).types.has(a)));
+  : a === 'unblocked' ? !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'blocked' ? !!(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'creature' ? h.isCreature(o) : (h.chars(o).types || (o.def && o.def.types) || new Set()).has(a)));   // (a1018 g32, Jhoira's Toolbox: "Regenerate target artifact creature": chars() carries no type set)
 // A fog filed under another op ("Prevent all combat damage that would be dealt this turn [by non-Spider creatures]"): the
 // same reader, the same shield.
 function fogLine(e) {
