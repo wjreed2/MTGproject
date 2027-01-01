@@ -2361,5 +2361,15 @@ row('Irma, Part-Time Mutant', () => {
   check('nobody lost life', H.G('op').you.life === l0[0] && H.G('op2').you.life === l0[1] && g.you.life === l0[2], [l0, H.G('op').you.life, H.G('op2').you.life, g.you.life]);
 });
 
+console.log('Two "target attacking … gains protection from creatures" triggers aim at two creatures, not one (a1212 game 6: two Seasoned Dungeoneer attack triggers at Terra, Herald of Hope, the second fizzled)');
+row('Seasoned Dungeoneer', () => {
+  const H = table(['Seasoned Dungeoneer x2', 'Plains x12']); const g = H.G('me');
+  const a = H.put('me:Seasoned Dungeoneer'), b = H.put('me:Seasoned Dungeoneer'); a.sick = b.sick = false; H.settle();
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { attack: [['me:Seasoned Dungeoneer', 'op'], ['me:Seasoned Dungeoneer#2', 'op']] });
+  const log = H.log(/./, 99999).slice(n0);
+  check('both attack, both triggers resolve, two explores', !log.some(s => /fizzles/.test(s)) && log.filter(s => /explores/.test(s)).length === 2, log.filter(s => /Dungeoneer|fizzle|explore|attack/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
