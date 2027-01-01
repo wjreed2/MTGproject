@@ -1776,10 +1776,12 @@ function chosenPlayer(g, e, ctx, ai) {
     // by the cards in it
     // (a398 game 46, Talara's Bane: "Target opponent reveals their hand. You choose a green or white creature card from it …", aimed at
     // the one opponent with an empty hand: a hand revealed for a pick is the same as a discard)
+    // (a1049 g27, Duress: "Target opponent reveals their hand. You choose a noncreature, nonland card from it", its reveal read with no
+    // zone, aimed at Homer with none in hand while another opponent held seven): the same for a reveal that says "reveals their hand"
     // (tw a3678 game 26, Divest: "Target player reveals their hand. You choose an artifact or creature card from it", aimed at Ultron
     // with an empty hand): the same for a target player's hand revealed, unless the pilot aims it itself (chooseTargetPlayer: the
     // harness's aim, t139 Gix's Caress)
-    else if ((who === 'target_opponent' || (who === 'target_player' && !g.pilot.chooseTargetPlayer && e.op === 'reveal')) && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || (e.op === 'reveal' && e.target && e.target.object && e.target.object.zone === 'hand') || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
+    else if ((who === 'target_opponent' || (who === 'target_player' && !g.pilot.chooseTargetPlayer && e.op === 'reveal')) && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || (e.op === 'reveal' && ((e.target && e.target.object && e.target.object.zone === 'hand') || /^target (?:opponent|player) reveals their hand\b/i.test(String(e.text || '').trim()))) || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
       const zone = e.op === 'discard' || e.op === 'reveal' ? 'hand' : 'library';
       const n = o => (o && o.game && o.game.you ? o.game.you[zone].length : 0), o0 = g.targetOpp();
       const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));

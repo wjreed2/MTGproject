@@ -2942,6 +2942,21 @@ row('Boomer Scrapper', () => {
   check('at 1 life, Boomer Scrapper and a Craw Wurm out: the copy is not of the Scrapper, alive', g.you.life > 0 && !log.some(l => /targeting Boomer Scrapper/.test(l)), [g.you.life, log.filter(x => /cast|copy|target|out/.test(x))]);
 });
 
+console.log('A "target opponent reveals their hand" then discard goes to an opponent with cards in hand (a1049 g27: Duress aimed at Homer with an empty hand while another opponent held seven)');
+row('Duress', () => {
+  for (const emptyOp of ['op', 'op2']) {
+    const fullOp = emptyOp === 'op' ? 'op2' : 'op';
+    const { H, log } = turn(['Duress', 'Craw Wurm x30'], ['Painful Truths x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 1); H.put('me:Duress', 'hand');
+      for (const s of ['op', 'op2']) H.G(s).you.hand.slice().forEach(o => H.G(s).move(o, 'library'));
+      for (let i = 0; i < 3; i++) H.put(fullOp + ':Painful Truths', 'hand');
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    }, ['Painful Truths x3', 'Plains x8']);
+    const full = H.G(fullOp), hit = log.some(l => new RegExp(full.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'s hand revealed: [1-9]").test(l));
+    check(`${emptyOp}'s hand empty, ${fullOp} holds 3: Duress reveals ${fullOp}'s`, hit, log.filter(x => /cast|reveal|discard/.test(x)));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
