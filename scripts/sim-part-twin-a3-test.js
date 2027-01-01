@@ -2060,5 +2060,18 @@ row('Blazing Firesinger // Seething Song', () => {
   }
 });
 
+console.log('A spell that only makes a Treasure is not paid for by sacrificing a Treasure (a956 game 23: Strike It Rich flashed back on turn 2 paid with our one Treasure, a Treasure again)');
+row('Strike It Rich', () => {
+  for (const n of [2, 3]) {
+    const { H, log } = turn(['Strike It Rich', 'Shivan Dragon x4', 'Mountain x12'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', n); H.put('me:Strike It Rich', 'graveyard');
+      g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    if (n === 2) check('two Mountains and a Treasure: no flashback (it would spend the Treasure for one)', !log.some(s => /cast Strike It Rich/.test(s)), log);
+    else check('three Mountains: flashed back off the lands, two Treasures', log.some(s => /cast Strike It Rich from flashback/.test(s)) && H.bf('me').filter(x => /^Treasure/.test(x)).length === 2, [log, H.bf('me')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

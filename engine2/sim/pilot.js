@@ -261,6 +261,18 @@ function upkeepToll(g, obj) {
 }
 // mix207 g10 (Earthquake X=5 cast from Outpost Siege's exile at 2 life): a cast of the AI's own from any zone caps X as handCast's does
 function ownCast(g, o, mode) { const was = g._xCapAsk; g._xCapAsk = true; try { return g.castable(o, mode); } finally { g._xCapAsk = was; } }
+/** (a956 game 23: Strike It Rich, "Create a Treasure token.", flashed back on turn 2 for {2}{R} paid with our one Treasure): a spell that
+ *  only makes Treasures, paid by sacrificing as many Treasures, leaves us as we were and the card spent. */
+function treasureSwap(g, o, info, es) {
+  if (!es.length || !info || !info.plan || !Array.isArray(info.plan.tap) || !g.sources) return false;
+  let made = 0;
+  for (const e of es) { if (!e || e.op !== 'create_token' || !e.token || e.token.name !== 'Treasure' || (e.target && e.target.who !== 'you') || e.condition) return false;
+    made += e.n ? (e.n.kind === 'fixed' ? +e.n.value || 0 : NaN) : 1; }
+  if (!Number.isFinite(made) || made <= 0) return false;
+  let byId; try { byId = new Map(g.sources().map(sr => [sr.id, sr])); } catch (_) { return false; }
+  const spent = new Set(info.plan.tap.map(id => (byId.get(id) || {}).obj).filter(x => x && x.isToken && x.def && x.def.name === 'Treasure'));
+  return spent.size >= made;
+}
 function handCast(g, o) {
   if (o && o.def && !o.def.isPermanent && pactUnpayable(g, o.def)) return null;
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
@@ -4701,6 +4713,7 @@ function makePilot(options) {
         } }
       const info = mode === 'hand' ? handCast(g, obj) : ownCast(g, obj, mode); if (!info) return;
       if (freeCountered(g, info)) return;
+      if (treasureSwap(g, obj, info, spellEffects(obj.def))) return;
       // (a517 g33, Primeval Spawn cast for nothing: "If this creature would enter and it wasn't cast or no mana was spent to cast it, exile
       // it instead"): a cast paying no mana for a card that is exiled for it
       if (freeExiles(obj.def) && info.cost && !info.cost.x && (info.cost.generic || 0) + ((info.cost.pips || []).length) === 0) return;
