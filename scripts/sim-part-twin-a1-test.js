@@ -2576,6 +2576,20 @@ row('Scriv, the Obligator', () => {
     check(`${alone ? 'Scriv\'s player the last opponent: Hill Giant stays home' : 'another opponent: the attack costs nothing'}, alive at 2`, g.you.life === 2 && !g.eliminated && (alone ? !hit : true), [alone, hit, g.you.life, H.log(/attack|Contract|life/i, 8)]);
   }
 });
+console.log('A converted cast (more than meets the eye) passes the cast gates: at 1 life, no second spell beside our own Lotho, Corrupt Shirriff (a945 game 29 l586: Slicer cast converted as the second spell: out)');
+row('Lotho, Corrupt Shirriff', () => {
+  for (const life of [1, 10]) {
+    const H = table(['Slicer, Hired Muscle // Slicer, High-Speed Antagonist', 'Lotho, Corrupt Shirriff', 'Lightning Bolt', 'Mountain x20']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 4); H.put('me:Lotho, Corrupt Shirriff'); H.put('me:Lightning Bolt', 'hand');
+    H.put('me:Slicer, Hired Muscle // Slicer, High-Speed Antagonist', 'hand'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { H.cast('me:Lightning Bolt', { aim: 'player:op' }); H.settle(); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Slicer/.test(s));
+    check(`life ${life}: Slicer ${life === 1 ? 'not cast, alive' : 'cast converted'}`, life === 1 ? !cast && !g.eliminated : cast, [cast, g.you.life, log.filter(s => /cast|Lotho|life/i.test(s)).slice(0, 8)]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

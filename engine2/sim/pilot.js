@@ -4794,7 +4794,7 @@ function makePilot(options) {
       }
       if (o.def.awakenDef) {
         const pr = priority(g, o); if (pr <= 0) continue;
-        const info = g.castable(o, 'awaken'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+        const info = g.castable(o, 'awaken'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) || castGate(g, o)) continue;
         for (let i = out.length - 1; i >= 0; i--) if (out[i].obj === o) out.splice(i, 1);
         out.push({ obj: o, info, pr: pr + 2 });
       }
@@ -4809,6 +4809,10 @@ function makePilot(options) {
       const pb0 = priority(g, { def: o.def.backDef, isCommander: o.isCommander }), pf = priority(g, o), i = out.findIndex(x => x.obj === o), pb = pb0 > 0 ? pb0 : pf;
       if (pb <= 0 || (i >= 0 && !(pb0 > pf))) continue;
       const info = g.castable(o, 'mtmte'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+      // (twin-a1 a945 game 29 l586: Slicer, High-Speed Antagonist cast converted at 1 life as the turn's second spell beside our own
+      // Lotho, Corrupt Shirriff, "Whenever a player casts their second spell each turn, you lose 1 life": out): the converted cast
+      // passes the gates any cast does, judged as the back face
+      if (castGate(g, Object.assign(Object.create(o), { def: o.def.backDef, isCommander: o.isCommander }))) continue;
       if (i >= 0) out.splice(i, 1);
       out.push({ obj: o, info, pr: pb });
     }
