@@ -1095,7 +1095,11 @@ function makePilot(options) {
       for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), e = es[0];
         if (es.length !== 1 || !e || e.condition || e.cond || !/^(?:destroy|exile|damage)$/.test(e.op) || !e.target || e.target.n_targets !== 1 || e.target.up_to) continue;
         const f = e.target.object; if (!f || f.all || f.zone || f.controller === 'you' || !(f.types || []).includes('creature')) continue;
-        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) continue;
+        // (z: Soul Snare's "{W}, Sacrifice this enchantment: Exile target creature that's attacking you", the Seals) the source itself as
+        // the cost, when it is no land or commander and the creature it takes is worth 4 more than it (threat)
+        const selfSac = !!(c.sacrifice && c.sacrifice.or_self && !c.sacrifice.other && !(+c.sacrifice.n > 1));
+        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && !(k === 'sacrifice' && selfSac))) continue;
+        if (selfSac && (o.def.isLand || o.isCommander || quietly([g, h], () => threat(h, target) - threat(g, o), 0) < 4)) continue;
         if (e.op !== 'exile' && ind) continue;
         const mc = parseCost(String(c.mana || '')); let xNeed = 0;
         if (e.op === 'damage') { if (h.hasKw(target, 'protection')) continue;
@@ -1110,7 +1114,8 @@ function makePilot(options) {
           if (!(n >= 1 && n >= need)) continue; }
         else if (e.n) continue;
         if ((mc.x && !xNeed) || g.available() - mc.generic - mc.pips.length - xNeed < rsv) continue;
-        if (!quietly([g, h], () => F.matches(h, Object.assign({}, f, { controller: null }), target, o) && effects.legalTarget(g, target, { src: o }), false)) continue;
+        // (z) the filter read as ours, its source's controller's ("attacking you": Soul Snare, filter.js), not the target's controller's
+        if (!quietly([g, h], () => F.matches(g, Object.assign({}, f, { controller: null }), target, o) && effects.legalTarget(g, target, { src: o }), false)) continue;
         const kw0 = g._killWant; g._killWant = { o: target, src: o, key: g.turnKey, rec, x: xNeed || undefined };
         let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info || (xNeed && +info.x !== xNeed)) { g._killWant = kw0; continue; }
         return { obj: o, rec, info }; } }

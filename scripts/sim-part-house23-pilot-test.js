@@ -5970,6 +5970,17 @@ row("an ability that stops one attacker's combat damage this turn is aimed at th
     check(`${src} takes the Craw Wurm's damage: only the Ogre's 2 dealt`, did(log, new RegExp('^\\[1\\] activate ' + src)) && did(log, /targeting op's Craw Wurm/) && g.you.life === L0 - 2 && w.zone === 'battlefield', log.filter(x => /activate|targeting|prevent|exile/.test(x)).slice(0, 4).concat(['life ' + g.you.life]));
   }
 });
+row('an activated removal ability paid by sacrificing its own source answers an attacker worth the card: Soul Snare ("Sacrifice this enchantment: Exile target creature that\'s attacking you") exiles an attacking Hill Giant, keeps itself against a Savannah Lions (z: actRemovalFor took no sacrifice cost, and read "attacking you" as the attacker\'s controller)', () => {
+  for (const [atk, want] of [['Hill Giant', true], ['Savannah Lions', false]]) {
+    const H = mk({ me: ['Soul Snare', 'Plains x12'], op: [atk, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 3, 'Plains'); H.put('me:Soul Snare').enteredTurn = -5; const a = H.put('op:' + atk); a.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:' + atk, 'me']] }, {});
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, /^\[1\] activate Soul Snare/);
+    check(`Soul Snare vs an attacking ${atk}: ${want ? 'exiled' : 'held'}`, want ? act && a.zone === 'exile' : !act, log.filter(x => /activate|exile|attack/.test(x)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
