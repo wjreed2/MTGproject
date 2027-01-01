@@ -3196,8 +3196,8 @@ function subsOf(g, obj) {
   const e = T._subsC.m.get(mk);
   const as = obj.addedSubs ? obj.addedSubs.length : 0;
   // (a new def, text change, added type or layer result without an epoch bump: read again)
-  if (e && e.def === obj.def && e.swap === obj.subSwap && e.neu === obj.neutered && e.as === as && e.mods === obj.mods && e.entry === obj.bfEntries) return e.r;
-  const r = subsOfNow(g, obj); if (T._subsC.k === k) T._subsC.m.set(mk, { r, def: obj.def, swap: obj.subSwap, neu: obj.neutered, as, mods: obj.mods, entry: obj.bfEntries });
+  if (e && e.def === obj.def && e.swap === obj.subSwap && e.neu === obj.neutered && e.as === as && e.mods === obj.mods && e.entry === obj.bfEntries && e.ss === obj.setSubs) return e.r;
+  const r = subsOfNow(g, obj); if (T._subsC.k === k) T._subsC.m.set(mk, { r, def: obj.def, swap: obj.subSwap, neu: obj.neutered, as, mods: obj.mods, entry: obj.bfEntries, ss: obj.setSubs });
   return r;
 }
 function subsOfNow(g, obj) {
@@ -3205,6 +3205,9 @@ function subsOfNow(g, obj) {
   if (lt && obj.def.isLand) return [lt.landType];                 // 305.7: it is the chosen basic land type and no other land type
   const d = obj.def, sw = obj.subSwap, ex = extraSubs(g, obj);
   let base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc;
+  // "It's a Spirit Detective. (It's no longer a Human.)" (Otherworldly Escort, effects.js obj.setSubs): the creature types of this entry, still
+  // so as it last existed once it has left (603.10a: its own "if it's not a Spirit" dies trigger)
+  if (obj.setSubs && obj.setSubs.entry === (obj.bfEntries || 0) && (obj.zone === 'battlefield' || obj.zone === 'graveyard' || obj.zone === 'exile')) { const KD = require('./read/change_type').subKind; base = base.filter(s => KD(s) !== 'creature').concat(obj.setSubs.subs); }
   // T195 (Duplicant, read/set_pt.js rdImprint): the creature types of the last creature card exiled with it, and "still a <type>"
   if (d.rdImprint && obj.zone === 'battlefield' && g.lastImprinted) { const im = g.lastImprinted(obj); if (im) base = im.def.subLc.concat(d.rdImprint.still && !im.def.subLc.includes(d.rdImprint.still) ? [d.rdImprint.still] : []); }
   // Maskwood Nexus: "The same is true for … creature cards you own that aren't on the battlefield" (read/change_type.js rdOffCreatures)

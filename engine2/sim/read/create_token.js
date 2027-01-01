@@ -393,7 +393,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // (a4 Soul Separator: "Create a token that's a copy of that card, except …. Create a black Zombie creature token with power equal to …":
   // a create_token with no words of its own, a token of its own and a copy_permanent beside it, is the other sentence; it was read as a
   // second copy)
-  const copyBeside = !t && tok && tok.pt && tok.types && ((a && a.effects) || effs || []).some(x => x && x !== e && x.op === 'copy_permanent');
+  // (tw a1482 game 7, Chief Magistrate of Mercadia: "create a 2/1 red Goblin creature token with haste. Then if you're the monarch, for
+  // each creature token you control, create a token that's a copy of it": the copy a repeat's own step beside it)
+  const copyBeside = !t && tok && tok.pt && tok.types && ((a && a.effects) || effs || []).some(x => x && x !== e && (x.op === 'copy_permanent' || (x.op === 'repeat_for_each' && (x.sub || []).some(y => y && y.op === 'copy_permanent'))));
   const cw = COPY.exec(t) || (copyBeside ? null : !t || /^(copy|token copy|legendary copy|half-sized copy)$/.test(name) || /^copy of\b/.test(name) || /\bcopy of\b/.test(ab) || /^copy of\b/.test(lc(tok && tok.types)) || (selfName && tok && lc(tok.name).startsWith(selfName)) ? COPY.exec(own) || COPY.exec(aw) : null);
   // "create a token copy that attacks that opponent" / a token named as the card with "Copy of this card …" (encore, embalm)
   const bare = !cw && (/\btoken copy\b(?! of)/.test(t || own) || (ownCard && tok && selfName && lc(tok.name).startsWith(selfName)) || /^(?:a )?(?:token )?copy of (?:this card|this creature|it)\b/.test(ab));

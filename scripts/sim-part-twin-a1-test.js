@@ -2966,6 +2966,146 @@ row('Reanimate', () => {
   check('at -5 life beside an opponent\'s Abyssal Persecutor: Reanimate returns the Craw Wurm', g.bf.some(o => o.def.name === 'Craw Wurm'), log.filter(x => /cast|Reanimate|battlefield/.test(x)));
 });
 
+console.log('A land an opponent\'s Aura makes us lose life on tapping pays last, never for our last life (a1071 g35: Eriette at 2 life tapped the Plains under Corrupted Roots, "its controller loses 2 life": out)');
+row('Corrupted Roots', () => {
+  const { g, log } = turn(['Savannah Lions', 'Craw Wurm x30'], ['Corrupted Roots', 'Plains x8'], (H, g) => {
+    const p1 = H.put('me:Plains'); H.put('me:Plains'); const cr = H.put('op:Corrupted Roots'); cr.attachedTo = p1;
+    H.put('me:Savannah Lions', 'hand'); g.you.life = 2;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at 2 life, two Plains, one under Corrupted Roots: Savannah Lions cast from the other, alive', g.bf.some(o => o.def.name === 'Savannah Lions') && g.you.life === 2, [g.you.life, log.filter(x => /cast|life|Roots|out/.test(x))]);
+});
+
+console.log('A fixed loss of ours, "each player" ones too, counts each copy our own "copy it" cast triggers make (a1075 g43: Codie, Ravenous Codex at 3 life cast Vandal\'s Edit prepared, "Each player loses 2 life", copied: out)');
+row('Defacing Duskmage // Vandal\'s Edit', () => {
+  for (const [life, cast] of [[3, false], [5, true]]) {
+    const { g, log } = turn(['Codie, Ravenous Codex', 'Defacing Duskmage // Vandal\'s Edit', 'Craw Wurm x30'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 2); puts(H, 'me', 'Plains', 2); H.put('me:Codie, Ravenous Codex'); const b = H.put('me:Defacing Duskmage // Vandal\'s Edit'); b.prepared = true; g.you.life = life;
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const did = log.some(l => /\] cast Vandal's Edit/.test(l));
+    check(`at ${life} life, Codie out, the Duskmage prepared: Vandal's Edit ${cast ? 'cast' : 'held'}, alive`, did === cast && g.you.life > 0, [g.you.life, log.filter(x => /cast|copy|out/.test(x))]);
+  }
+});
+
+console.log('Below 1 life, our removal never takes the permanent that keeps us in the game (a1075 g58: Lord of the Nazgûl copied Chain of Vapor onto an opponent\'s Abyssal Persecutor at 0 or less life: out)');
+row('Chain of Vapor', () => {
+  const { g, log } = turn(['Chain of Vapor', 'Craw Wurm x30'], ['Abyssal Persecutor', 'Craw Wurm', 'Plains x8'], (H, g) => {
+    H.put('op:Abyssal Persecutor'); H.put('op:Craw Wurm'); puts(H, 'me', 'Island', 1); H.put('me:Chain of Vapor', 'hand'); g.you.life = -3;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at -3 life beside an opponent\'s Abyssal Persecutor: Chain of Vapor not aimed at the Persecutor, still in the game', !log.some(l => /bounce .*Abyssal Persecutor|targeting .*Abyssal Persecutor/.test(l)) && !g.eliminated, log.filter(x => /cast|bounce|target|out/.test(x)));
+});
+
+console.log('A copy of a spell cast at one thing spreads to another (a1075 g9: Swarm Intelligence copied Swords to Plowshares onto the same Angel of Indemnity the original took)');
+row('Swarm Intelligence', () => {
+  const H = table(['Swarm Intelligence', 'Swords to Plowshares', 'Island x20'], ['Craw Wurm', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  H.put('me:Swarm Intelligence'); const w = H.put('op:Craw Wurm'), h = H.put('op:Hill Giant');
+  const sp = H.put('me:Swords to Plowshares', 'hand'); H.turn('me', { main1: () => {
+    for (const m of ['W', 'W']) g.you.pool.push(m);
+    const info = g.castable(sp, 'hand'); if (info) g.cast(sp, info, { target: w }); H.settle();
+  } });
+  const ex = o => o.zone === 'exile' || (H.G('op').you.exile || []).includes(o);
+  check('Swords cast at Craw Wurm, copied: the copy takes Hill Giant, both exiled', ex(w) && ex(h), [H.log(/Swords|exile|copy/, 10)]);
+});
+
+console.log('"It\'s a Spirit Detective. (It\'s no longer a Human.)" after a return sets its creature types (a1093 g50: Otherworldly Escort came back a Human, so its "if it\'s not a Spirit" returned it a second time)');
+row('Otherworldly Escort', () => { const F = require('../engine2/sim/filter');
+  const H = table(['Otherworldly Escort', 'Plains x8']); const g = H.G('me');
+  const e = H.put('me:Otherworldly Escort'); g.destroy(e); H.settle();
+  const e2 = g.you.battlefield.find(o => o.def.name === 'Otherworldly Escort');
+  check('dies once: back with four charge counters, a Spirit Detective, no Human', !!e2 && (e2.counters || {}).charge === 4 && F.hasSub(g, e2, 'spirit') && F.hasSub(g, e2, 'detective') && !F.hasSub(g, e2, 'human'), e2 && F.subsOf(g, e2));
+  if (e2) { g.destroy(e2); H.settle(); }
+  check('dies again as a Spirit: stays in the graveyard', !g.you.battlefield.some(o => o.def.name === 'Otherworldly Escort'), H.log(/Escort/, 6));
+});
+
+console.log('A permanent that hurts us each upkeep is given away at a token\'s cost when its damage is lethal by our next upkeep (a1095 g46: Darien, King of Kjeldor at 1 life beside 14 Soldiers kept Jinxed Idol, died to its upkeep 2)');
+row('Jinxed Idol', () => {
+  for (const life of [3, 30]) {
+    const { g, H, log } = turn(['Jinxed Idol', 'Grizzly Bears', 'Craw Wurm x30'], ['Plains x8'], (H, g) => {
+      H.put('me:Jinxed Idol'); H.put('me:Grizzly Bears'); puts(H, 'me', 'Plains', 2); g.you.life = life;
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    H.settle(); const gave = !g.eliminated && ['op', 'op2'].some(s => H.G(s).bf.some(o => o.def.name === 'Jinxed Idol'));
+    if (life === 3) check('at 3 life, 1 after its upkeep 2: Grizzly Bears sacrificed, the Idol given to an opponent', gave, [log.slice(-6), H.log(/Idol|control/, 6), H.skips(), ['me','op','op2'].map(s => H.G(s).bf.filter(o => /Idol/.test(o.def.name)).map(o => s + ':' + o.zone)), g.eliminated]);
+    else check('at 30 life: the Idol and Grizzly Bears kept', g.you.battlefield.some(o => o.def.name === 'Jinxed Idol') && g.you.battlefield.some(o => o.def.name === 'Grizzly Bears'), log.slice(-6));
+  }
+});
+
+console.log('A prevention fog is not cast when every attacker\'s damage can\'t be prevented (a1099 g40: Fog cast beside an opponent\'s Sunspine Lynx, "Damage can\'t be prevented.": all of it through)');
+row('Sunspine Lynx', () => {
+  for (const lynx of [true, false]) {
+    const H = table(['Fog', 'Forest x20'], ['Craw Wurm x2', 'Sunspine Lynx', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Forest', 1); H.put('me:Fog', 'hand'); g.you.life = 10;
+    const w1 = H.put('op:Craw Wurm'), w2 = H.put('op:Craw Wurm'); w1.sick = w2.sick = false; if (lynx) H.put('op:Sunspine Lynx');
+    const n0 = H.log(/./, 99999).length;
+    H.turn('op', { attack: [['op:Craw Wurm', 'me'], ['op:Craw Wurm', 'me']] });
+    const cast = H.log(/./, 99999).slice(n0).some(l => /cast Fog/.test(l));
+    if (lynx) check('Sunspine Lynx on their side: Fog kept', !cast, H.log(/Fog|attack|life/, 8));
+    else check('no Lynx: Fog cast at 12 coming at 10 life', cast, H.log(/Fog|attack|life/, 8));
+  }
+});
+
+console.log('A Room door is not unlocked when the lands it taps under a tapped-for-mana toll take our life (a1101 g63: Ob Nixilis, Captive Kingpin at 4 life unlocked Warped Space, {4}{R}{R}, under its own Manabarbs: out)');
+row('Charred Foyer // Warped Space', () => {
+  for (const life of [5, 20]) {
+    const { g, log } = turn(['Charred Foyer // Warped Space', 'Manabarbs', 'Craw Wurm x30'], ['Plains x8'], (H, g) => {
+      H.put('me:Charred Foyer // Warped Space'); H.put('me:Manabarbs'); puts(H, 'me', 'Mountain', 6); g.you.life = life;
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const un = log.some(l => /unlock Warped Space/.test(l));
+    if (life === 5) check('at 5 life under Manabarbs: Warped Space kept locked, still in the game', !un && !g.eliminated, log.filter(x => /unlock|damage|out/.test(x)).slice(-8));
+    else check('at 20 life: Warped Space unlocked', un, log.slice(-6));
+  }
+});
+
+console.log('A creature card put onto the battlefield is not one whose own enters loss takes our life (a1103 g6: Olivia, Crimson Bride at 4 life returned Champion of Dusk, "you draw X cards and you lose X life, where X is the number of Vampires you control", beside 13 Vampires: out)');
+row('Olivia, Crimson Bride', () => {
+  const H = table(['Olivia, Crimson Bride', 'Champion of Dusk', 'Hill Giant', 'Vampire Nighthawk x5', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const ol = H.put('me:Olivia, Crimson Bride'); ol.sick = false; for (let i = 0; i < 5; i++) H.put('me:Vampire Nighthawk');
+  H.put('me:Champion of Dusk', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); g.you.life = 6;
+  H.turn('me', { attack: [['me:Olivia, Crimson Bride', 'op']] });
+  check('at 6 life with six Vampires: Hill Giant returned, not Champion of Dusk', !g.eliminated && g.you.graveyard.some(o => o.def.name === 'Champion of Dusk'), [H.log(/Olivia|return|Champion|draws|Hill Giant/, 8), g.you.life]);
+});
+
+console.log('A cast drain\'s gain that comes back at us is counted as the drainer\'s gain replacements make it (a1107 g33: Notion Rain cast at 8 life into Kambal, Consul of Allocation beside Rhox Faithmender and Vito, Thorn of the Dusk Rose: 2 gained became 4, 4 lost, out)');
+row('Rhox Faithmender', () => {
+  for (const [life, cast] of [[8, false], [9, true]]) {
+    const { g, log } = turn(['Notion Rain', 'Craw Wurm x30'], ['Kambal, Consul of Allocation', 'Vito, Thorn of the Dusk Rose', 'Rhox Faithmender', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 2); puts(H, 'me', 'Swamp', 1); H.put('me:Notion Rain', 'hand'); g.you.life = life;
+      H.put('op:Kambal, Consul of Allocation'); H.put('op:Vito, Thorn of the Dusk Rose'); H.put('op:Rhox Faithmender');
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const did = log.some(l => /cast Notion Rain/.test(l));
+    check(`Notion Rain at ${life} life (toll 2 + 4, its own 2): ${cast ? 'cast' : 'held'}, alive`, did === cast && !g.eliminated, [log.filter(x => /cast|life|out/.test(x)).slice(-6), g.you.life]);
+  }
+});
+
+console.log('"If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost" is the cast\'s cost, not a payment as the trigger resolves (a1109 g30: Nashi, Moon Sage\'s Scion hit at 2 life and paid 2: out)');
+row("Nashi, Moon Sage's Scion", () => {
+  const H = table(["Nashi, Moon Sage's Scion", 'Hill Giant x20'], ['Forest x20'], ['Hill Giant x20']); const g = H.G('me');
+  const n = H.put("me:Nashi, Moon Sage's Scion"); n.sick = false; g.you.life = 5;
+  for (const s of ['me', 'op2']) { const L = H.G(s).you.library; for (const o of L.filter(x => x.def.isLand)) H.G(s).move(o, 'exile'); }
+  { const L = H.G('op').you.library; for (const o of L.filter(x => !x.def.isLand)) H.G('op').move(o, 'exile'); }   // (a land of theirs to play, as a1109 g30's Overgrown Tomb)
+  H.turn('me', { attack: [["me:Nashi, Moon Sage's Scion", 'op']] });
+  check('Nashi hits at 5 life: the top cards exiled, no life paid for them', g.you.life === 5 && !g.eliminated && H.log(/Nashi/, 20).some(l => /triggers/.test(l)), [g.you.life, H.log(/Nashi|pay|exile/, 8)]);
+});
+
+console.log('A blink does not take a creature whose enters damage to our other creatures comes back at us under our Repercussion (a1123 g46: Conjurer\'s Closet blinked Themberchaud at 7 life with 5 Mountains beside Repercussion and Stuffy Doll: out)');
+row('Repercussion', () => {
+  for (const rep of [true, false]) {
+    const { g, log } = turn(['Themberchaud', "Conjurer's Closet", 'Repercussion', 'Grizzly Bears', 'Craw Wurm x30'], ['Plains x8'], (H, g) => {
+      H.put('me:Themberchaud'); H.put("me:Conjurer's Closet"); if (rep) H.put('me:Repercussion'); H.put('me:Grizzly Bears'); puts(H, 'me', 'Mountain', 5); g.you.life = rep ? 7 : 20;
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const blinked = log.some(l => /exile Themberchaud/.test(l));
+    if (rep) check('Repercussion out, 7 life: Themberchaud not blinked, still in the game', !blinked && !g.eliminated, log.filter(x => /Themberchaud|damage|out/.test(x)).slice(-6));
+    else check('no Repercussion, 20 life: Themberchaud blinked', blinked && !g.eliminated, log.filter(x => /Themberchaud|Closet|damage|out/.test(x)).slice(-8));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
@@ -3318,6 +3458,18 @@ row('Dance of the Dead', () => {
     if (giant) check('Hill Giant in the graveyard too: Dance of the Dead raises Hill Giant, no loop', H.bf('me').some(n => /^Hill Giant/.test(n)) && !loop, [log.slice(0, 6), H.bf('me')]);
     else check('only Worldgorger Dragon: Dance of the Dead held, no loop', !log.some(l => /cast Dance of the Dead/.test(l)) && !loop, [log.slice(0, 6), H.skips().slice(0, 2)]);
   }
+});
+
+console.log('Nashi\'s "If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost": the AI casts a spell exiled by its hit for life, no mana (card lock: weak-rev-theft, yuriko-ninjas never reached it)');
+row("Nashi, Moon Sage's Scion", () => {
+  const H = table(["Nashi, Moon Sage's Scion", 'Hill Giant x20'], ['Hill Giant x20'], ['Hill Giant x20']); const g = H.G('me');
+  const n = H.put("me:Nashi, Moon Sage's Scion"); n.sick = false;
+  for (const s of ['me', 'op', 'op2']) { const L = H.G(s).you.library; for (const o of L.filter(x => x.def.isLand)) H.G(s).move(o, 'exile'); }
+  const life0 = g.you.life, n0 = H.log(/./, 99999).length;
+  H.turn('me', { attack: [["me:Nashi, Moon Sage's Scion", 'op']] });
+  const log = H.log(/./, 99999).slice(n0), giants = H.bf('me').filter(x => x === 'Hill Giant').length;
+  check('no land anywhere: an exiled Hill Giant is cast for 4 life and resolves', giants >= 1 && (life0 - g.you.life) === 4 * giants && log.some(l => /pay 4 life/.test(l)), [giants, life0, g.you.life, log.filter(l => /Nashi|Hill Giant|life/.test(l)).slice(0, 8)]);
+  check('no gap', !H.skips().length, H.skips());
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

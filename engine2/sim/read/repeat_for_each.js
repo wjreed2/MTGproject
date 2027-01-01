@@ -382,6 +382,9 @@ function readWords(s, e, a, kind, def) {
     return { form: 'as_is' }; }
   if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^(?:equal to )?its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum', plain: /^its power$/i.test(sub0.n.formula || '') };
   if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && (m = /^for each (creature |artifact )?token you control, create a token that'?s a copy of that (?:permanent|creature|artifact)$/.exec(s))) return { form: 'copy_tokens', type: m[1] ? m[1].trim() : null };
+  // tw a1482 game 7 (Chief Magistrate of Mercadia: "Then if you're the monarch, for each creature token you control, create a token that's
+  // a copy of it"): the same, the condition the data's own (e.condition, asked before this runs)
+  if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && e.condition && e.condition.text && (m = /^(?:then )?if ([^,]+), for each (creature |artifact )?token you control, create a token that'?s a copy of it$/.exec(s)) && lc(e.condition.text).replace(/^if /, '') === m[1]) return { form: 'copy_tokens', type: m[2] ? m[2].trim() : null };
   // e2 (Mob Verdict, after "each player secretly votes for another player": read/vote.js): "For each vote an opponent received, ~
   // deals N damage to that player and each creature that player controls" (effects.js 'votes_opp_damage': N each time, per vote);
   // "For each vote you received, draw a card" ('votes_you': the step once per vote)
