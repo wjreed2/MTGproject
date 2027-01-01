@@ -2270,5 +2270,16 @@ row('Bösium Strip', () => {
   }
 });
 
+console.log('Exchanged text boxes: a legend\'s short name "Sharae" (of "Sharae of Numbing Depths") in the moved text names the creature that now has it (a1072 game 7: Exchange of Words on Yennett, Cryptic Sovereign and Sharae, gap "enters trigger not read: when sharae enters" at each land)');
+row('Exchange of Words', () => {
+  const H = table(['Exchange of Words', 'Yennett, Cryptic Sovereign', 'Island x12'], ['Sharae of Numbing Depths', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Island', 3); const y = H.put('me:Yennett, Cryptic Sovereign'); const sh = H.put('op:Sharae of Numbing Depths');
+  H.put('me:Exchange of Words', 'hand'); H.cast('me:Exchange of Words', { pool: ['U', 'U', 'U'] }); H.settle();
+  check('Yennett has the "When Yennett enters" text', /When Yennett enters/.test(y.def.text || '') && /When Sharae enters/.test(sh.def.text || '') === false, [y.def.text, sh.def.text, H.log(/Exchange|text box/, 5)]);
+  H.put('me:Island'); H.settle();
+  check('a land enters: no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
