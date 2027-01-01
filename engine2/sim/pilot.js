@@ -2212,8 +2212,13 @@ function makePilot(options) {
       if (q === 0) return true; }
     // (its "If that creature would die this turn, exile it instead" after a step that does nothing: nothing either)
     if (prevDead && e.op === 'branch' && e.condition && /^if that creature would die this turn$/i.test(String(e.condition.text || '').trim())) return true;
-    if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:vigilance|menace|trample)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
+    if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:vigilance|menace|trample|flying|double strike|first strike)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
       && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0)) return true;
+    // (a2111 game 2: Akroma's Will cast in main 2 after the last combat, "Creatures you control gain lifelink, indestructible, and
+    // protection from each color until end of turn"): from an instant that could wait, a guard for our creatures till our turn ends is
+    // spent on nothing cast then (held, it answers a sweeper or a removal spell when one comes)
+    if (e.op === 'grant_keyword' && !e.condition && e.duration === 'eot' && /^(?:lifelink|indestructible|protection|hexproof|shroud)$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you'
+      && ctx && ctx.src && ctx.src.zone === 'hand' && !ctx.src.def.isPermanent && isInstant(ctx.src.def) && g.table && g.table.active === g && g.phase === 'main2' && !(g.extraCombats > 0) && !(g.table.stack || []).length) return true;
     if (prevDead && e.op === 'repeat_for_each' && e.n && e.n.of && /\bthis way$/i.test(String(e.n.of.text || '').trim())) return true;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }

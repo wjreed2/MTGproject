@@ -3617,5 +3617,21 @@ row('Groundswell', () => {
   }
 });
 
+console.log('An instant that only guards or arms our creatures till end of turn is not cast in main 2 after the last combat (a2111 game 2: Akroma\'s Will cast after combat for both modes)');
+row("Akroma's Will", () => {
+  for (const late of [true, false]) {
+    const H = table(["Akroma's Will", 'Grizzly Bears', 'Plains x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Plains', 4); H.put('me:Grizzly Bears');
+    if (!late) H.put("me:Akroma's Will", 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length, lands = () => g.you.battlefield.filter(o => o.def.isLand);
+    H.turn('me', { main1: () => { if (late) lands().forEach(o => { o.tapped = true; }); else real.mainPhase(g); },
+      main2: () => { if (late) { lands().forEach(o => { o.tapped = false; }); g.move(g.you.library.find(o => o.def.name === "Akroma's Will"), 'hand'); } real.mainPhase(g); } });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Akroma's Will/.test(s));
+    check(late ? 'drawn after combat: held in main 2' : 'in hand before combat: cast, the Bears hit for double strike', late ? !cast : cast && H.G('op').you.life <= 36, log.filter(s => /cast|attack/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
