@@ -7574,8 +7574,10 @@ function makePilot(options) {
       // deals X damage to … each player, where X is the number of Mountains you control", at 11 life with 6 Mountains beside Panharmonicon:
       // 12 to us, out): a copy of ours whose own enters trigger's damage to each player, as many times as it triggers, takes all our life
       // is not made, unless every opponent dies of it too
+      // (a1061 g62, Echocasting Symposium's paradigm copy at 1 life took Boomer Scrapper, "Whenever this creature enters or attacks, you
+      // lose 1 life": out): its own enters loss of ours (etbLoss) the same
       if (purpose === 'copy' && g.you && !lossMoot(g)) { const kills = o => { if (!o || !o.def || (o.home || g) !== g || g.isForeign(o)) return false; let k = 0;
-          const q0 = g.quietSkips; g.quietSkips = true; try { k = eachEtbDmg(g, o.def, o) * etbTimes(g, g, o); } catch (_) { k = 0; } finally { g.quietSkips = q0; }
+          const q0 = g.quietSkips; g.quietSkips = true; try { k = (eachEtbDmg(g, o.def, o) + etbLoss(g, o)) * etbTimes(g, g, o); } catch (_) { k = 0; } finally { g.quietSkips = q0; }
           return k > 0 && k >= g.you.life && !(g.table && g.livingOpps().every(p => p.game && p.game.you.life <= k)); };
         if (cands.some(kills)) cands = cands.filter(o => !kills(o)); }
       // (r: Mother of Runes answering a Murder) a protective grant to one creature of ours goes to the one an opponent's spell or

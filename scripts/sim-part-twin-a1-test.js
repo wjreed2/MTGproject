@@ -2933,6 +2933,15 @@ row('Abstract Performance', () => {
   check('six Islands, Abstract Performance in hand: the turn plays through', log.some(l => /Turn/.test(l)), log.filter(x => /cast|exile/.test(x)));
 });
 
+console.log('A token copy of ours is not made of a creature whose own enters loss takes all our life (a1061 g62: Echocasting Symposium\'s copy at 1 life took Boomer Scrapper, "Whenever this creature enters or attacks, you lose 1 life": out)');
+row('Boomer Scrapper', () => {
+  const { g, log } = turn(['Echocasting Symposium', 'Boomer Scrapper', 'Craw Wurm x30'], null, (H, g) => {
+    puts(H, 'me', 'Island', 7); H.put('me:Boomer Scrapper'); H.put('me:Craw Wurm'); H.put('me:Echocasting Symposium', 'hand'); g.you.life = 1;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at 1 life, Boomer Scrapper and a Craw Wurm out: the copy is not of the Scrapper, alive', g.you.life > 0 && !log.some(l => /targeting Boomer Scrapper/.test(l)), [g.you.life, log.filter(x => /cast|copy|target|out/.test(x))]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
