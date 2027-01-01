@@ -3633,5 +3633,19 @@ row("Akroma's Will", () => {
   }
 });
 
+console.log('A player target passes over the opponent our own "each opponent loses N life" on the stack already kills (a2113 game 18: 60 Orcish Bowmasters triggers at the opponent at 1 life, Psychosis Crawler triggers below them; all fizzled, their amass too)');
+row('Orcish Bowmasters', () => {
+  const H = table(['Psychosis Crawler', 'Orcish Bowmasters', 'Island x10'], ['Plains x10'], ['Plains x10']); const g = H.G('me');
+  const cr = H.put('me:Psychosis Crawler'), bm = H.put('me:Orcish Bowmasters');
+  H.G('op').you.life = 1; H.G('op2').you.life = 20;
+  const opps = g.livingOpps();
+  const dmg = () => { const r = g.pilot.chooseDamageTargets(g, { src: bm, trigger: true }, { aim: { player: 'all', creature: true, planeswalker: true }, n: 1, min: 1, amount: null, one: 1, cands: opps.map(o => ({ opp: o })) }); return r && r[0] && r[0].opp ? r[0].opp.game.name : null; };
+  const tp = () => { g.tpTargeting = true; try { const r = g.targetOpp(); return r ? r.game.name : null; } finally { g.tpTargeting = false; } };
+  check('nothing on the stack: the opponent at 1', dmg() === 'op' && tp() === 'op', [dmg(), tp()]);
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: cr, label: 'Psychosis Crawler', effs: cr.def.triggers[0].a.effects, ctx: { src: cr, trigger: true }, resolve() {} });
+  check('a Psychosis Crawler trigger below: the other opponent (damage and target player)', dmg() === 'op2' && tp() === 'op2', [dmg(), tp()]);
+  g.table.stack.pop();
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
