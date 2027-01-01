@@ -1937,5 +1937,17 @@ row('Dark Ritual, Overgrown Tomb', () => {
     check('three Swamps and Gray Merchant: the ritual and the Merchant cast', log.some(l => /cast Dark Ritual/.test(l)) && log.some(l => /cast Gray Merchant/.test(l)), log); }
 });
 
+console.log('"Put each card exiled with this artifact into its owner\'s graveyard" counts the cards its own exile holds, with no gap (a413 game 37: Pinnacle Starcage logged "filter: each card exiled with this artifact" 84 times)');
+row('Pinnacle Starcage', () => {
+  const H = table(['Pinnacle Starcage', 'Plains x8'], ['Memnite x2', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  H.put('op:Memnite'); H.put('op:Memnite'); H.put('op:Hill Giant'); const sc = H.put('me:Pinnacle Starcage'); H.settle();
+  const op = H.G('op'), ex = op.you.exile.filter(o => o.def.name === 'Memnite').length;
+  const ab = sc.def.activated[0];
+  const e = (ab && ab.a ? ab.a.effects : [])[0]; const F = require('../engine2/sim/filter');
+  const n = e ? F.quantity(g, e.n, { src: sc }, null) : null;
+  check('both Memnites exiled, the Giant stays; the count reads 2', ex === 2 && n === 2, [ex, n, H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
