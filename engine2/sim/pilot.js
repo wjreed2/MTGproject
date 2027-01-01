@@ -578,6 +578,25 @@ function makePilot(options) {
     }
     return n;
   }
+  /** (a419 games 18 and 52: Vivi Ornitier, "Whenever you cast a noncreature spell, … it deals 1 damage to each opponent", beside
+   *  Niv-Mizzet, Visionary, "Whenever a source you control deals noncombat damage to an opponent, you draw that many cards": Mox Opal cast
+   *  with an empty library, out) the cards our damage-to-draw triggers make us draw off the fixed damage to each opponent our own cast
+   *  triggers deal as `obj` is cast */
+  function castPingDraws(g, obj) {
+    const d = obj.def; if (d.isLand || !g.table) return 0;
+    const opps = g.livingOpps().length; let hits = 0, dmg = 0;
+    for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent' || t.condition) continue;
+      const es = (rec.a.effects || []).filter(e => e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'each_opponent');
+      if (!es.length || !castDrawFits(g, rec, src, obj)) continue;
+      for (const e of es) { hits += opps; dmg += opps * (+e.n.value || 0); } }
+    if (!hits) return 0;
+    let n = 0;
+    for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a.trigger; if (!t || t.event !== 'deals_damage' || t.controller_scope === 'opponent') continue;
+      if (!t.subject || t.subject.controller !== 'you' || !/\bnoncombat damage to an opponent\b|\bdamage to an opponent\b/i.test(String((t.condition && t.condition.text) || ''))) continue;
+      for (const e of rec.a.effects || []) { if (!e || e.op !== 'draw' || drawOptional(rec, e) || (e.target && e.target.who && e.target.who !== 'you')) continue;
+        if (e.n && e.n.kind === 'variable' && /^that many(?: cards)?$/i.test(String(e.n.formula || '').trim())) n += dmg; else if (e.n && e.n.kind === 'fixed') n += hits * (+e.n.value || 0); } }
+    return n;
+  }
   // ── not decking yourself ────────────────────────────────────────────────────
   // Draws a card's recurring triggers force on you, by when they happen. "May" draws are
   // declined by the kernel when the library is short, so only mandatory ones count here.
@@ -3423,6 +3442,7 @@ function makePilot(options) {
     // (mix218 g3, Cormela holding Rakdos Signet and Mizzix's Mastery four turns beside Archmage Emeritus and Rhystic Study, library 7):
     // only the draw triggers this card sets off count (drawTriggersFor), not every one on the board
     if (g.you.library.length <= 14 && g.you.library.length <= 4 + 2 * drawTriggers(g) && drawTriggersFor(g, obj) > 0) return -1;
+    { const pd = g.you.library.length <= 30 ? castPingDraws(g, obj) : 0; if (pd > 0 && pd >= g.you.library.length) return -1; }
     {   // stop the engine before it empties the library
       const f = forcedDraws(g);
       const made = f.etb > 0 ? tokensMade(g, d) : 0;

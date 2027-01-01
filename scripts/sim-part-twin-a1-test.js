@@ -3739,5 +3739,18 @@ row('Lightning Bolt', () => {
   check('not at the 4/4: Axebane Guardian dies, or the Bolt is held', cast ? !H.bf('op').includes('Axebane Guardian') : true, log.filter(s => /Bolt|targeting|damage/.test(s)));
 });
 
+console.log('A noncreature spell whose cast sets off our damage to each opponent and "draw that many" is held when those draws empty the library (a419 games 18 and 52: Vivi Ornitier beside Niv-Mizzet, Visionary, Mox Opal cast with no library)');
+row('Vivi Ornitier', () => {
+  for (const lib of [3, 10]) {
+    const { g, log } = turn(['Vivi Ornitier', 'Niv-Mizzet, Visionary', 'Sol Ring', 'Island x20', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Vivi Ornitier'); H.put('me:Niv-Mizzet, Visionary'); H.put('me:Sol Ring', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const cast = log.some(s => /cast Sol Ring/.test(s));
+    check(lib === 3 ? 'two cards left after the draw, two draws a cast: Sol Ring held, not decked' : 'nine left: Sol Ring cast', lib === 3 ? !cast && !g.eliminated : cast, [log.filter(s => /cast|empty/.test(s)), g.you.library.length]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
