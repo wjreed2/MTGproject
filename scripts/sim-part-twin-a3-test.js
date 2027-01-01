@@ -2305,5 +2305,16 @@ row('Sephiroth, Fabled SOLDIER', () => {
   check('in my graveyard as Sephiroth, Fabled SOLDIER', s.zone === 'graveyard' && s.def.name === 'Sephiroth, Fabled SOLDIER' && g.you.graveyard.includes(s), [s.zone, s.def.name]);
 });
 
+console.log('"Exile up to one target card from an opponent\'s graveyard" triggers together aim at a card no other trigger of ours takes, else at none (a1106 game 19: thirteen Lord Skitter, Sewer King triggers at a graveyard of four cards, nine fizzled)');
+row('Lord Skitter, Sewer King', () => {
+  const H = table(['Lord Skitter, Sewer King', 'Swamp x12'], ['Shock', 'Lava Axe', 'Plains x8']); const g = H.G('me'), op = H.G('op');
+  H.put('me:Lord Skitter, Sewer King'); H.put('op:Shock', 'graveyard'); H.put('op:Lava Axe', 'graveyard'); H.settle();
+  const n0 = H.log(/./, 99999).length;
+  for (let i = 0; i < 4; i++) g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Rat', types: 'Creature — Rat', pt: '1/1' }));
+  H.settle(); const log = H.log(/./, 99999).slice(n0);
+  check("both of op's graveyard cards exiled", !op.you.graveyard.some(o => /Shock|Lava Axe/.test(o.def.name)), [op.you.graveyard.map(o => o.def.name), log]);
+  check('no trigger fizzles', !log.some(s => /fizzles/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
