@@ -2903,6 +2903,15 @@ row('Volrath, the Shapestealer', () => {
   check(`six Swamps, two creatures with counters: Volrath's copy ability taken at most once (${n})`, n <= 1, log.filter(x => /activate|copy/.test(x)));
 });
 
+console.log('A copy\'s "target player" with a self-loss counts the loss the spell it copies already aims at us (a1053 g9: Codie, Ravenous Codex at 6 life copied Ancestral Craving, "Target player draws three cards and loses 3 life", both at us: out)');
+row('Codie, Ravenous Codex', () => {
+  const { g, log } = turn(['Codie, Ravenous Codex', 'Bloodline Recollector // Ancestral Craving', 'Craw Wurm x30'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 4); H.put('me:Codie, Ravenous Codex'); const b = H.put('me:Bloodline Recollector // Ancestral Craving'); b.prepared = true; g.you.life = 6;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at 6 life, Codie out, the Recollector prepared: alive after Ancestral Craving and its copy', g.you.life > 0 && !log.some(l => /me is out/.test(l)), [g.you.life, log.filter(x => /cast|copy|out|target/.test(x))]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

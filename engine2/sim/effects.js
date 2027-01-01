@@ -1877,7 +1877,12 @@ function selfLethal(g, e, ctx) {
   // draw a card, then you lose life equal to the number of cards in your hand": 39 cards drawn, dead at that end step): the cards the
   // chain draws us cost what opponents' draw punishers take (drawPunish) and this turn's end-step toll with them in our hand (pilot)
   if (k > 0) { n += drawPunish(g, k); if (g.pilot && g.pilot.endTollAt && g.you.hand) n += +g.pilot.endTollAt(g, g.you.hand.length + k) || 0; }
-  return n > 0 && n >= g.you.life;
+  // (a1053 g9, Codie, Ravenous Codex at 6 life copying Ancestral Craving, "Target player draws three cards and loses 3 life", the copy
+  // aimed at us as the spell was: 3 lost twice, out): the loss our own spells and abilities on the stack already aim at us (ownTpLoss,
+  // recorded as they took us) counts too
+  const T = g.table, pend = n > 0 && T && T.stack ? T.stack.reduce((m, it) => m + (it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.ownTpLoss > 0 ? it.ctx.ownTpLoss : 0), 0) : 0;
+  if (n > 0 && n + pend < g.you.life && ctx) ctx.ownTpLoss = Math.max(+ctx.ownTpLoss || 0, n);
+  return n > 0 && n + pend >= g.you.life;
 }
 // a45 game 11 (Ignite Memories: "Target player reveals a card at random from their hand. Ignite Memories deals damage to that player
 // equal to that card's mana value."): a look or reveal whose player is then dealt damage is aimed at an opponent
