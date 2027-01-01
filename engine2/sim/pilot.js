@@ -2177,7 +2177,7 @@ function makePilot(options) {
     // the main phase, Jazal Goldmane's and Castle Embereth-like team pumps the same): a pump or keyword for each attacking creature of
     // ours, with none attacking (the data's object: the words "attacking", no "all")
     { const fa = e.target && e.target.object;
-      if ((e.op === 'pump' || e.op === 'grant_keyword') && fa && !e.target.n_targets && fa.controller === 'you' && !fa.zone && String(fa.text || '').trim().toLowerCase() === 'attacking' && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true; }
+      if ((e.op === 'pump' || e.op === 'grant_keyword' || (e.op === 'grant_ability' && fa && fa.all)) && fa && !e.target.n_targets && fa.controller === 'you' && !fa.zone && String(fa.text || '').trim().toLowerCase() === 'attacking' && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true; }
     // (Oviya's "If you put an artifact onto the battlefield this way, …" after a put that does nothing: nothing either)
     if (prevDead && e.op === 'branch' && e.condition && /^if you put\b[^.]*\bthis way$/i.test(String(e.condition.text || '').trim())) return true;
     // (a842 game 40, The Elderspell cast with no planeswalker on any battlefield: "Destroy any number of target planeswalkers. Choose a
@@ -2307,7 +2307,9 @@ function makePilot(options) {
     if (prevDead && e.op === 'put_counter' && e.target && e.target.object && /^each of them$/i.test(String(e.target.object.text || '').trim())) return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
-    if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token'].includes(e.op)
+    // (a2101 game 37: Dragonrage, "Add {R} for each attacking creature you control. Until end of turn, attacking creatures you control gain
+    // '{R}: This creature gets +1/+0 until end of turn.'", cast in a main phase: no mana, no creature to gain it): the mana and the grant too
+    if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token', 'add_mana'].includes(e.op)
       && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true;
     // tw a32 game 17 (Crypt Incursion: "Exile all creature cards from target player's graveyard" with none in any): every card of a kind
     // from graveyards, with no such card in one

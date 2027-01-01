@@ -3509,5 +3509,12 @@ row('Feed the Swarm', () => {
   }
 });
 
+console.log('Mana counted on our attacking creatures and a grant to them are nothing in a main phase (a2101 game 37: Dragonrage cast on turn 5 before combat)');
+row('Dragonrage', () => {
+  const { log } = turn(['Dragonrage', 'Grizzly Bears', 'Mountain x20', 'Hill Giant x10'], null, (H, g) => {
+    for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.put('me:Grizzly Bears'); H.put('me:Dragonrage', 'hand'); });
+  check('not cast in the main phase', !log.some(s => /cast Dragonrage/.test(s)), log.slice(0, 6));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
