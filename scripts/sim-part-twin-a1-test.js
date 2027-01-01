@@ -2686,6 +2686,15 @@ row("Yusri, Fortune's Flame", () => {
     check(`life ${life}: Yusri ${life === 2 ? 'stays home' : 'attacks'}`, life === 2 ? !atk : atk, log.filter(l => /attack|life|flip/.test(l)).slice(0, 4));
   }
 });
+console.log('A manifest dread of our attack trigger takes two cards from our library (a993 game 2 l1147: Hauntwoods Shrieker attacked with two cards left: both gone, the next draw from an empty library)');
+row('Hauntwoods Shrieker', () => {
+  for (const lib of [2, 8]) {
+    const { log } = turn(['Hauntwoods Shrieker', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      const s = H.put('me:Hauntwoods Shrieker'); s.sick = false; while (g.you.library.length > lib) g.move(g.you.library[0], 'exile'); });
+    const atk = log.some(l => /attack with Hauntwoods Shrieker/.test(l));
+    check(`${lib} cards left: Hauntwoods Shrieker ${lib === 2 ? 'stays home' : 'attacks'}`, lib === 2 ? !atk : atk, log.filter(l => /attack|manifest/.test(l)).slice(0, 4));
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

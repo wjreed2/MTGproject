@@ -10286,6 +10286,9 @@ function makePilot(options) {
               // say "may" or not: the ability's later "You may play those cards" is not this step's)
               if (cards && e && !e.condition && e.n && (e.op === 'mill' || (e.op === 'exile' && e.zone_from === 'library')) && (!e.target || e.target.who === 'you') && !(e.target && e.target.object)
                 && !(e.rd && e.rd.may) && !/\bmay\b/i.test(String(e.text || ''))) { k += amt(e); continue; }
+              // (twin-a1 a993 game 2 l1147: Hauntwoods Shrieker attacking with two cards left, "manifest dread": both taken, then Kadena's draw
+              // for the face-down creature from the empty library): a manifest of ours takes one card from the top, manifest dread two
+              if (cards && e && !e.condition && e.op === 'play_from_zone' && e.rd && e.rd.form === 'manifest' && e.zone_from === 'library' && (!e.target || e.target.who === 'you') && !(e.rd.may)) { k += e.rd.dread ? 2 : 1; continue; }
               // (mix211 g18, The Ur-Sphinx attacking with five cards left beside its own Raffine, Scheming Seer, "Whenever you attack, target
               // attacking creature connives X, where X is the number of attacking creatures"): a draw counted on the attackers is one each
               // (a309 game 77, The Ur-Dragon: "Whenever one or more Dragons you control attack, draw that many cards", nineteen Dragons sent
