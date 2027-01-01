@@ -7265,8 +7265,13 @@ function makePilot(options) {
         const cols = new Set(xs.map(x => String(x.mana || '')).join('').replace(/[^WUBRGC]/g, '').split('').filter(Boolean)), avail = g.available();
         const off = c => ((c.def.cost && c.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
         const mvOf = c => (c.def.mv || 0) + (c.isCommander ? 2 * (g.you.commanderCasts || 0) : 0);
+        // (a906 game 13: Jeska's Will's six red chosen for Mauhúr, Uruk-hai Captain, {B}{R}, with only Desolate Lighthouse's {C} left
+        // to pay its {B}): with one colour made, what it reaches is what the engine could cast with that mana in the pool
+        const one = cols.size === 1 && xs.every(x => /^(?:\{?[WUBRGC]\}?)+$/.test(String(x.mana || '')) && new Set(String(x.mana).replace(/[^WUBRGC]/g, '')).size === 1) ? [...cols][0] : null;
+        const payable = (c, mode) => { if (!one || made > 40 || !g.you || !Array.isArray(g.you.pool)) return true; const keep = g.you.pool; g.you.pool = keep.concat(Array(made).fill(one));
+          try { return !!g.castable(c, mode); } catch (_) { return true; } finally { g.you.pool = keep; } };
         const reach = c => c && c.def && !c.def.isLand && c !== (ctx && ctx.src) && mvOf(c) <= avail + made && (!cols.size || off(c) <= avail);
-        return !(g.you.hand.some(c => reach(c) && priority(g, c) > 0) || (g.commander && g.commander.zone === 'command' && reach(g.commander))); };
+        return !(g.you.hand.some(c => reach(c) && priority(g, c) > 0 && payable(c, 'hand')) || (g.commander && g.commander.zone === 'command' && reach(g.commander) && payable(g.commander, 'command'))); };
       // tw a210 game 17 (Pharika's Libation: "Target opponent sacrifices a creature of their choice" chosen over "… an enchantment", with no
       // opponent controlling a creature): a mode that only makes an opponent sacrifice a kind of permanent none of them controls
       // (a3614 game 56: Angrath's Rampage's "Target player sacrifices an artifact of their choice" chosen on turn 2 with no artifact

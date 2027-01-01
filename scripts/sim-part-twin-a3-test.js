@@ -1896,5 +1896,17 @@ row('Decompose', () => {
   check('weighed with an opponent\'s permanent out: no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('"Add {R} for each card in target opponent\'s hand" is chosen only for a card the red can pay with what is left (a906 game 13: Jeska\'s Will made six red for Mauhúr, Uruk-hai Captain, {B}{R}, with only Desolate Lighthouse left)');
+row("Jeska's Will, Mauhúr", () => {
+  for (const land of ['Desolate Lighthouse', 'Swamp']) {
+    const H = table(["Jeska's Will", 'Mauhúr, Uruk-hai Captain', 'Mountain x20', land], ['Plains x20']); const g = H.G('me');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    const og = H.G('op'); for (let i = 0; i < 7; i++) og.move(og.you.library.find(x => x.zone === 'library'), 'hand');
+    H.put('me:' + land); H.put('me:Mauhúr, Uruk-hai Captain', 'hand'); H.put("me:Jeska's Will", 'hand'); H.cast("me:Jeska's Will", { pool: ['R', 'C', 'C'] });
+    if (land === 'Swamp') check('a Swamp left for its {B}: the red mana chosen', H.log(/choosing mode 1 of 2/, 9).length > 0, H.log(/./, 9));
+    else check('only {C} left: the exile mode chosen', H.log(/choosing mode 2 of 2/, 9).length > 0, H.log(/./, 9));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
