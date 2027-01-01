@@ -2024,5 +2024,17 @@ row('Rain of Filth', () => {
   }
 });
 
+console.log('At the permanent cap a trigger that only makes our tokens is not put on the stack (a936 game 32: some 290 Scute Swarms, each landfall 290 triggers making nothing, the game never ending)');
+row('Scute Swarm', () => {
+  for (const n of [10, 299]) {
+    const H = table(['Scute Swarm', 'Memnite x300', 'Forest x8']); const g = H.G('me');
+    H.put('me:Scute Swarm'); puts(H, 'me', 'Memnite', n); const f = H.put('me:Forest', 'hand'); const n0 = H.log(/./, 99999).length;
+    g.playLand(f); H.settle();
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    if (n === 10) check('below the cap: it triggers and makes an Insect', log.some(s => /Scute Swarm triggers/.test(s)) && log.some(s => /create Insect/.test(s)), log);
+    else check('at the cap: no trigger', !log.some(s => /Scute Swarm triggers|token not made/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
