@@ -3856,5 +3856,22 @@ row('Zedruu the Greathearted', () => {
   }
 });
 
+console.log('A counterspell or spell-exile an effect offers to cast is not cast with no opponent\'s spell on the stack (a421 game 3: Oskar, Rubbish Reclaimer cast a discarded Mindbreak Trap at nothing, then Flusterstorm at it)');
+row('Oskar, Rubbish Reclaimer', () => {
+  for (const nm of ['Flusterstorm', 'Mindbreak Trap']) {
+    for (const on of ['none', 'ours', 'theirs']) {
+      const H = table(['Oskar, Rubbish Reclaimer', nm, 'Lightning Bolt', 'Volcanic Island x20'], ['Lightning Bolt', 'Mountain x8']); const g = H.G('me');
+      g.you.hand.slice().forEach(o => g.move(o, 'library'));
+      puts(H, 'me', 'Volcanic Island', 4); H.put('me:Oskar, Rubbish Reclaimer'); H.put('op:Mountain');
+      const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+      const sp = H.put('me:' + nm, 'hand');
+      H.t.running = true; if (on !== 'none') H.cast((on === 'ours' ? 'me' : 'op') + ':Lightning Bolt', { pool: ['R'], hold: true, keepTurn: true });
+      g.discard(sp); H.t.running = false; H.settle();
+      const cast = H.log(new RegExp('^\\[1\\] cast ' + nm), 20).length > 0;
+      check(`${nm}, ${on === 'theirs' ? "an opponent's Lightning Bolt on the stack: cast" : on === 'ours' ? 'only our own Lightning Bolt on the stack: not cast' : 'nothing on the stack: not cast'}`, on === 'theirs' ? cast : !cast, [sp.zone, H.log(/cast|targeting/, 8)]);
+    }
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

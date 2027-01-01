@@ -11639,6 +11639,10 @@ function makePilot(options) {
     deadSpell(g, obj) { const d = obj && obj.def; if (!d || d.isPermanent || !g.you) return false;
       const es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction');
       try { if (deadNow(g, es, { src: obj })) return true; } catch (_) { return false; }
+      // (twin-a1 a421 game 3: Oskar, Rubbish Reclaimer's "Whenever you discard a card, you may cast it from your graveyard", Mindbreak
+      // Trap cast at an empty stack, then Flusterstorm at our own Mindbreak Trap): a counterspell or spell-exile (counterEffect) the
+      // engine offers is cast only with an opponent's spell on the stack, as madnessOk holds one
+      if (counterEffect(d) && !(g.table && g.table.stack.some(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack'))) return true;
       // (a1004 game 30: Emet-Selch of the Third Seat's "you may cast target instant or sorcery card from your graveyard", Dark Ritual
       // cast in another player's draw step, its mana lost and the card exiled): a ritual the engine offers is cast only when a cast of
       // it from the hand would be (priority: something to spend the mana on)
