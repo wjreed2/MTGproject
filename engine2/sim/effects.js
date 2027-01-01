@@ -27814,6 +27814,10 @@ function estimate(g, list, ctx) {
         else if ((w === 'each_opponent' || w === 'target_opponent') && !f && g.livingOpps && (() => { const ps = g.livingOpps(); const s = ctx && ctx.src;
           const kw = k => { try { return !!(s && s.def && s.zone === 'battlefield' && g.hasKw(s, k)); } catch (_) { return false; } };
           return ps.length > 0 && !['infect', 'lifelink', 'toxic'].some(kw) && ps.every(p => p.game && p.game.noLoss && p.game.noLoss()); })()) dmgNone = true;
+        // (a2117 game 13: Lightning Bolt cast at a 4/4 it could not kill, both opponents behind Leyline of Sanctity) a targeted one with
+        // every opponent out of reach (player hexproof) is worth nothing for the player it can't hit
+        else if (w !== 'each_opponent' && (w === 'target_opponent' || w === 'target_player' || w === 'any' || /\bany target\b/i.test((f && f.text) || '')) && g.table && g.livingOpps && (() => { const ps = g.livingOpps();
+          return ps.length > 0 && ps.every(p => p.game && p.game.playerHexproof && p.game.playerHexproof(g)); })()) { /* no player to hit */ }
         else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
       case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
         // (b79 Calming Verse: "then … destroy all enchantments you control" with none of ours: it costs us nothing, and is no sweeper)

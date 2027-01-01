@@ -3730,13 +3730,15 @@ row('Myriad Construct', () => {
 
 console.log('A one-target burn spell with every player out of reach takes a creature it kills (a2117 game 13: Lightning Bolt, the opponents behind Leyline of Sanctity, at a 4/4 Valeria Richards, Precocious beside an Axebane Guardian 0/3)');
 row('Lightning Bolt', () => {
-  const { H, log } = turn(['Lightning Bolt', 'Mountain x20', 'Hill Giant x10'], ['Valeria Richards, Precocious', 'Axebane Guardian', 'Leyline of Sanctity', 'Plains x8'], (H, g) => {
-    puts(H, 'me', 'Mountain', 3); H.put('me:Lightning Bolt', 'hand');
-    const v = H.put('op:Valeria Richards, Precocious'); v.counters = Object.assign({}, v.counters, { '+1/+1': 1 }); H.put('op:Axebane Guardian'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity'); H.G('op').you.life = 3;
-    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
-  }, ['Leyline of Sanctity', 'Plains x8']);
-  const cast = log.some(s => /cast Lightning Bolt/.test(s));
-  check('not at the 4/4: Axebane Guardian dies, or the Bolt is held', cast ? !H.bf('op').includes('Axebane Guardian') : true, log.filter(s => /Bolt|targeting|damage/.test(s)));
+  for (const axe of [true, false]) {
+    const { H, log } = turn(['Lightning Bolt', 'Mountain x20', 'Hill Giant x10'], ['Valeria Richards, Precocious', 'Axebane Guardian', 'Leyline of Sanctity', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Lightning Bolt', 'hand');
+      const v = H.put('op:Valeria Richards, Precocious'); v.counters = Object.assign({}, v.counters, { '+1/+1': 1 }); if (axe) H.put('op:Axebane Guardian'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity'); H.G('op').you.life = 3;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Leyline of Sanctity', 'Plains x8']);
+    const cast = log.some(s => /cast Lightning Bolt/.test(s));
+    check(axe ? 'Axebane Guardian there: the Bolt kills it, not 3 to the 4/4' : 'only the 4/4: the Bolt is held', axe ? cast && !H.bf('op').includes('Axebane Guardian') : !cast, log.filter(s => /Bolt|targeting|damage/.test(s)));
+  }
 });
 
 console.log('A noncreature spell whose cast sets off our damage to each opponent and "draw that many" is held when those draws empty the library (a419 games 18 and 52: Vivi Ornitier beside Niv-Mizzet, Visionary, Mox Opal cast with no library)');
