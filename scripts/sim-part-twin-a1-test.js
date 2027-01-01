@@ -2616,6 +2616,18 @@ row('Horn of Greed', () => {
     check(`life ${life}: ${life === 3 ? 'no land played, alive at 1' : 'a land played'}`, life === 3 ? !played && g.you.life === 1 && !g.eliminated : played, [played, g.you.life, H.log(/play|draws|damage/i, 8)]);
   }
 });
+console.log('A copy in our own turn is not of a creature whose end-step hit on "that player", with the ones at the table, takes our life (a967 game 8 l416: Cursed Mirror copied Titan Hunter at 6 life beside an opponent\'s Titan Hunter: 8 at our end step, out)');
+row('Cursed Mirror', () => {
+  for (const life of [6, 20]) {
+    const H = table(['Cursed Mirror', 'Mountain x20'], ['Titan Hunter', 'Hill Giant', 'Plains x8']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('op:Titan Hunter'); H.put('op:Hill Giant'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    let copied = null;
+    H.turn('me', { main1: () => { H.put('me:Cursed Mirror', 'hand'); H.cast('me:Cursed Mirror', { pool: 'RRR' }); H.settle(); const m = g.bf.find(o => o.frontDef && o.frontDef.name === 'Cursed Mirror'); copied = m ? m.def.name : null; } });
+    check(`life ${life}: Cursed Mirror ${life === 6 ? 'copies Hill Giant, alive' : 'copies Titan Hunter'}`, life === 6 ? copied === 'Hill Giant' && !g.eliminated : copied === 'Titan Hunter', [copied, g.you.life, H.log(/copy|Titan Hunter/i, 6)]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

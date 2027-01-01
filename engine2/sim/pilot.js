@@ -6860,6 +6860,17 @@ function makePilot(options) {
         // (r11 game 41: Romana II copied an opponent's Belladonna Took token beside our own Belladonna Took: the copies died to the legend
         // rule) an opponent's legend whose name we already control is the same
         if (purpose === 'copy' && o.def.isLegendary && (!g.isForeign(o) || g.bf.some(x => x !== o && !g.isForeign(x) && x.zone === 'battlefield' && x.def.name === o.def.name)) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -900 + profile(g, o.def).value;
+        // (twin-a1 a967 game 8 l416: Cursed Mirror made a copy of Titan Hunter, "At the beginning of each player's end step, if no
+        // creatures died this turn, this creature deals 4 damage to that player", at 6 life in our own turn beside an opponent's Titan
+        // Hunter: 8 at our end step, out): a copy whose own end-step hit on "that player", with the ones at the table, takes our life
+        // this turn is the last choice
+        if ((purpose === 'copy' || purpose === 'populate') && g.table && g.table.active === g) {
+          const hit = d => ((d && d.triggers) || []).reduce((k, r) => { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'end_step' || t.controller_scope !== 'any' || t.once_each_turn) return k;
+            if (t.condition) { let ok = false; try { ok = F.condition(g, t.condition, { src: o }) === true; } catch (_) { ok = false; } if (!ok) return k; }
+            return k + (r.a.effects || []).reduce((z, e) => z + (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller' && !e.target.object ? +e.n.value || 0 : 0), 0); }, 0);
+          const own = hit(o.def);
+          if (own > 0) { const others = g.table.games.filter(h => !h.eliminated).reduce((k, h) => k + h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered).reduce((z, x) => z + hit(x.def), 0), 0);
+            if (own + others >= g.you.life && !g.lifeFrozen()) return -900; } }
         if (purpose === 'copy' || purpose === 'populate') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
