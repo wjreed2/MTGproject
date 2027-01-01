@@ -1162,6 +1162,23 @@ function makePilot(options) {
         let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
     return null;
   }
+  /** Our attack, blocks declared (unblocked: [{att, opp}]): an ability of ours (mana, {T}, the source itself as costs; no commander)
+   *  whose one effect bars each opponent from casting spells (restriction cant_cast) this turn, when the damage unblocked at some
+   *  opponent holding a card is their life or more without the source's own. {obj, rec, info} or null. */
+  function silenceAtk(g, unblocked) {
+    if (!g.table || !unblocked.length) return null;
+    const pw = a => { const c = g.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
+    for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut || o.isCommander) continue;
+      for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), e = es[0];
+        if (es.length !== 1 || !e || e.op !== 'restriction' || e.restriction_kind !== 'cant_cast' || e.condition || e.duration !== 'eot' || !e.target || e.target.who !== 'each_opponent') continue;
+        const sac = !!c.sacrifice; if (sac && !(c.sacrifice.or_self && !c.sacrifice.other && !(+c.sacrifice.n > 1))) continue;
+        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && k !== 'sacrifice')) continue;
+        const kills = g.livingOpps().some(p => { const h = p.game; if (!h || h.eliminated || !h.you.hand.length) return false;
+          const dmg = unblocked.filter(u => u.opp === p && u.att !== o && u.att.zone === 'battlefield').reduce((n, u) => n + pw(u.att), 0); return dmg >= h.you.life; });
+        if (!kills) continue;
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
+    return null;
+  }
   function massSacAtk(g, ag, atk, pw) {
     if (!g.table || !atk.length) return null;
     for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut || o.isCommander) continue;
@@ -10999,6 +11016,10 @@ function makePilot(options) {
         if (!mine) { const bo = P.bandingBlock(g, fs); if (bo) return bo; }   // trip3 (banding)
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
+        // (q, n's open item: Ranger-Captain of Eos' "Sacrifice this creature: Your opponents can't cast noncreature spells this turn" never
+        // used) once blocks are declared on our attack, an ability of ours that keeps our opponents from casting spells this turn goes
+        // when the damage unblocked at an opponent with a card in hand is lethal (silenceAtk)
+        if (mine) { const si = silenceAtk(g, unblocked); if (si) return si; }
         if (mine) { const sp = P.selfPumpAfterBlocks(g, pairs, unblocked) || P.teamPumpAfterBlocks(g, pairs, unblocked); if (sp) return sp; }
         // (y: Tor Wauki's "… target attacking or blocking creature", Tetsuo Umezawa's "Destroy target tapped or blocking creature") an
         // activated removal ability of ours (actRemovalFor) kills the one blocker that would kill our attacker, the one worth most first

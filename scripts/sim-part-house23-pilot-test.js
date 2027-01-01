@@ -6329,6 +6329,20 @@ row('Skullclamp is not put on a creature it kills when its draws and the death t
   }
 });
 
+// q-5 (n's open item: Ranger-Captain of Eos' "Sacrifice this creature: Your opponents can't cast noncreature spells this turn" never used)
+row("an ability that bars our opponents' spells this turn goes once blocks leave lethal damage unblocked at an opponent holding a card: Ranger-Captain of Eos keeps a Fog off two Craw Wurms at 10 life, held at 20 (q-5)", () => {
+  for (const [life, want] of [[10, true], [20, false]]) {
+    const H = mk({ me: ['Ranger-Captain of Eos', 'Plains x20', 'Craw Wurm', 'Craw Wurm'], op: ['Fog', 'Forest x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 3, 'Plains'); H.put('me:Ranger-Captain of Eos').enteredTurn = -5; H.put('me:Craw Wurm').enteredTurn = -5; H.put('me:Craw Wurm').enteredTurn = -5;
+    H.put('op:Forest'); H.put('op:Forest'); H.put('op:Fog', 'hand'); op.you.life = life;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { attack: [['me:Craw Wurm', 'op'], ['me:Craw Wurm#2', 'op']] }, {});
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Ranger-Captain of Eos/);
+    check(`Ranger-Captain, two Craw Wurms at ${life} life: ${want ? 'sacrificed, the opponent out' : 'held'}`, want ? act && op.you.life <= 0 : !act, log.filter(s => /activate|cast|out/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
