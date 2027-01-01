@@ -2645,5 +2645,18 @@ row('Silverback Elder', () => {
   check('the Anthem destroyed once; the other trigger takes another mode, nothing fizzles', fz === 0 && !H.bf('op').some(x => /Glorious Anthem/.test(x)) && H.log(/choosing mode [23]/, 9).length === 1, [fz, H.bf('op'), H.log(/Silverback|Anthem|mode|target|life|look/, 12)]);
 });
 
+console.log('"Tap target creature. Metalcraft — If you control three or more artifacts, exile that creature" is not cast only to tap, with nothing of ours to attack (a2116 game 7: Dispatch cast on turn 2 at Vnwxt, no artifact, no creature of ours)');
+row('Dispatch', () => {
+  for (const arts of [0, 3]) {
+    const { log, H } = turn(['Dispatch', 'Ornithopter x3', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 2); H.put('me:Dispatch', 'hand'); g.you.library.forEach(o => { if (!o.def.isLand) g.move(o, 'exile'); });
+      for (let i = 0; i < arts; i++) H.put('me:Ornithopter');
+      H.put('op:Hill Giant');
+    });
+    const c = log.some(s => /cast Dispatch/.test(s));
+    check(arts ? 'metalcraft: cast, the Giant exiled' : 'no metalcraft, nothing to attack with: not cast', arts ? c && !H.bf('op').some(x => /Hill Giant/.test(x)) : !c, log.slice(0, 8));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

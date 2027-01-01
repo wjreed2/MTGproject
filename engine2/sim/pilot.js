@@ -1715,7 +1715,11 @@ function makePilot(options) {
     let best = 0;
     // (Welcome to the Fold: "If this spell's madness cost was paid, instead …" weighed a cast from hand at any creature): a row only a
     // madness cast takes is not this cast's
-    const unpaid = l => (l || []).filter(e => !(e && e.op === 'branch' && e.condition && /\bmadness cost was paid\b/i.test(String(e.condition.text || ''))));
+    // (twin-a3, a2116 game 7: Dispatch, "Tap target creature. Metalcraft — If you control three or more artifacts, exile that creature", cast
+    // on turn 2 with no artifact, only to tap): a row on what we control now ("if you control three or more artifacts") that is false now
+    // is not this cast's either
+    const offNow = e => { const m = String((e.condition && e.condition.metric) || ''); if (!/_you_control\b/.test(m)) return false; try { return F.condition(g, e.condition, {}) === false; } catch (_) { return false; } };
+    const unpaid = l => (l || []).filter(e => !(e && e.op === 'branch' && e.condition && (/\bmadness cost was paid\b/i.test(String(e.condition.text || '')) || offNow(e))));
     for (const rec of def.statics) for (const e of (ex('edict') ? flat(unpaid(rec.a.effects)) : rec.a.effects || [])) {
       // An edict: each opponent gives up the creature they value least, so it is worth the sum of those.
       const who = e.target && e.target.who;
