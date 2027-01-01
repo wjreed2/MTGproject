@@ -10248,7 +10248,8 @@ function makePilot(options) {
           for (const e of effs) if (e && !e.condition && (e.op === 'lose_life' || e.op === 'damage') && e.target && e.target.who === 'each_opponent' && !e.target.object && e.n && e.n.kind === 'fixed') each += +e.n.value || 0; }
         const pend = p => each + g.table.stack.reduce((n, it) => { if (!it || it.g !== g || it.ctx === ctx || !it.ctx || !it.ctx.anyPick || !it.ctx.anyDmg) return n;
           for (const [k, q] of it.ctx.anyPick) if (q && q.opp && gameOf(q) === gameOf(p)) n += it.ctx.anyDmg.get(k) || 0; return n; }, 0);
-        const each = g.eachOppLossDue ? g.eachOppLossDue() : 0, left = p => { const h = gameOf(p); return h && h.you ? h.you.life - pend(p) - each : 1; };
+        // (a2113 game 18, Orcish Bowmasters beside Psychosis Crawler: the same case; `each` above counts it, Game#eachOppLossDue is not added again)
+        const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - pend(p) : 1; };
         if ((gameOf(first).you || {}).life > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
       }
       /* v302 game 65 (Boros Charm's "4 damage to target player or planeswalker" at Teval, whose Glacial Chasm prevents all damage that
