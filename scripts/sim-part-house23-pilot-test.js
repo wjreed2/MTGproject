@@ -6398,6 +6398,19 @@ row('a discovered card is cast free only past the free cast\'s gates: Geological
   }
 });
 
+// q-8 (est-all: Glint-Horn Buccaneer's "… Activate only if this creature is attacking" never used: only main phases weighed abilities)
+row("an ability whose activation needs an attacking creature is weighed on our attack as in a main phase: Glint-Horn Buccaneer rummages a spare Plains while attacking, keeps a Craw Wurm (q-8)", () => {
+  for (const [hand, want] of [[['Plains', 'Plains', 'Plains', 'Plains', 'Plains'], true], [['Craw Wurm'], false]]) {
+    const H = mk({ me: ['Glint-Horn Buccaneer', 'Mountain x20', 'Craw Wurm'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 3, 'Mountain'); H.put('me:Glint-Horn Buccaneer').enteredTurn = -5; for (const n of hand) H.put('me:' + n, 'hand');
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { attack: [['me:Glint-Horn Buccaneer', 'op']] }, {});
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Glint-Horn Buccaneer/);
+    check(`Glint-Horn attacking, hand ${hand.join('+')}: ${want ? 'a Plains rummaged' : 'held'}`, want ? act && did(log, /discard Plains/) : !act, log.filter(s => /activate|discard/.test(s)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

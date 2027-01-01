@@ -1177,6 +1177,16 @@ function makePilot(options) {
         let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
     return null;
   }
+  /** Our attack: the best abilityOptions entry worth anything (v above 0: its gates passed) whose "activate only if" words (read/activated.js rd.t.conds) name an
+   *  attacking creature, else null. */
+  function attackOnlyAct(g) {
+    if (!g.table) return null;
+    const only = (o, rec) => { let rd = null; try { rd = RA.read(rec.a, o.def); } catch (_) { rd = null; } return !!(rd && rd.t && (rd.t.conds || []).some(x => /\battacking\b/i.test(String(x || '')))); };
+    if (!g.bf.some(o => o.attacking && (o.def.activated || []).some(r => only(o, r)))) return null;
+    let opts = []; try { opts = abilityOptions(g); } catch (_) { opts = []; }
+    const best = opts.filter(x => x && x.obj && x.rec && x.info && x.v > 0 && only(x.obj, x.rec)).sort((a, b) => b.v - a.v)[0];
+    return best ? { obj: best.obj, rec: best.rec, info: best.info } : null;
+  }
   /** An opponent's attack at us (atk: the attackers at us): a self-sacrifice ability of ours whose one effect sweeps (massSac), worth it
    *  as a sweeper with the power it takes off the attack counted on their side once more (pw: an attacker's damage). */
   function massSacAtk(g, ag, atk, pw) {
@@ -11059,6 +11069,10 @@ function makePilot(options) {
         // used) once blocks are declared on our attack, an ability of ours that keeps our opponents from casting spells this turn goes
         // when the damage unblocked at an opponent with a card in hand is lethal (silenceAtk)
         if (mine) { const si = silenceAtk(g, unblocked); if (si) return si; }
+        // (q, est-all: Glint-Horn Buccaneer's "{1}{R}, Discard a card: Draw a card. Activate only if this creature is attacking" never
+        // used: only our main phases weighed abilities) on our attack, an ability whose "activate only if" words name an attacking creature
+        // is weighed as the main phase weighs one (abilityOptions), its best option worth anything
+        if (mine) { const aa = attackOnlyAct(g); if (aa) return aa; }
         if (mine) { const sp = P.selfPumpAfterBlocks(g, pairs, unblocked) || P.teamPumpAfterBlocks(g, pairs, unblocked); if (sp) return sp; }
         // (y: Tor Wauki's "… target attacking or blocking creature", Tetsuo Umezawa's "Destroy target tapped or blocking creature") an
         // activated removal ability of ours (actRemovalFor) kills the one blocker that would kill our attacker, the one worth most first
