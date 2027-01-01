@@ -2638,6 +2638,122 @@ row('Taigam, Master Opportunist', () => {
   const info = g.castable(n, 'exile'); if (info) { g.cast(n, info); H.settle(); }
   check('the borrowed Divination: in its owner\'s exile with four time counters and suspend, no gap', !!info && dv.zone === 'exile' && (dv.counters || {}).time === 4 && !!dv.gainedSuspend && !H.skips().some(x => /Taigam/.test(x)), [dv.zone, dv.counters, !!dv.gainedSuspend, H.skips()]);
 });
+console.log('A permanent is not cast in our turn when its own end-step trigger, the "otherwise" of an "if" the board fails, takes our life (a977 game 34 l1079: Unholy Annex cast at 1 life with no Demon, "Otherwise, you lose 2 life": out at that end step)');
+row('Unholy Annex // Ritual Chamber', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Unholy Annex // Ritual Chamber', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Unholy Annex // Ritual Chamber', 'hand'); g.you.life = life; });
+    const cast = log.some(l => /cast Unholy Annex/.test(l));
+    check(`life ${life}: Unholy Annex ${life === 2 ? 'held, alive' : 'cast'}`, life === 2 ? !cast && !g.eliminated : cast && g.you.life === 1, [cast, g.you.life]);
+  }
+});
+console.log('A "you may discard a card. If you do, draw a card" is declined when the draw would empty the library (a977 game 26 l830: Artist\'s Talent looted in our upkeep with one card left: the draw step drew from the empty library)');
+row("Artist's Talent", () => {
+  for (const lib of [1, 5]) {
+    const H = table(["Artist's Talent", 'Lightning Bolt', 'Mountain x20']), g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.put("me:Artist's Talent"); H.put('me:Mountain', 'hand'); H.put('me:Mountain', 'hand'); puts(H, 'me', 'Mountain', 8); H.put('me:Lightning Bolt', 'hand');
+    while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    H.cast('me:Lightning Bolt', { aim: 'op' });
+    check(`${lib} card${lib === 1 ? '' : 's'} left: ${lib === 1 ? 'no loot, the card stays' : 'loots'}`, g.you.library.length === lib - (lib === 1 ? 0 : 1), [g.you.library.length, H.log(/Artist|discard/, 4)]);
+  }
+});
+console.log('Our attack trigger\'s "lose life equal to that permanent\'s mana value" is one at least (a981 game 13 l433: Jhoira, Weatherlight Corsair attacked at 1 life, took Sol Ring: out)');
+row('Jhoira, Weatherlight Corsair', () => {
+  for (const life of [1, 10]) {
+    const { log } = turn(['Jhoira, Weatherlight Corsair', 'Swamp x20'], ['Sol Ring', 'Plains x8'], (H, g) => {
+      const j = H.put('me:Jhoira, Weatherlight Corsair'); j.sick = false; g.you.life = life; });
+    const atk = log.some(l => /attack with Jhoira/.test(l));
+    check(`life ${life}: Jhoira ${life === 1 ? 'stays home' : 'attacks'}`, life === 1 ? !atk : atk, log.filter(l => /attack|life/.test(l)).slice(0, 4));
+  }
+});
+console.log('A permanent whose own enters trigger exiles our library until a nonland card is not cast with only lands left in it (a987 game 34 l217: Q, Stacking the Deck recast with 78 Mountains left: all exiled, out at the next draw)');
+row('Q, Stacking the Deck', () => {
+  for (const spell of [false, true]) {
+    const { g, log } = turn(['Q, Stacking the Deck', 'Hill Giant', 'Mountain x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Q, Stacking the Deck', 'hand');
+      if (!spell) g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const cast = log.some(l => /cast Q, Stacking the Deck/.test(l));
+    check(`${spell ? 'a Hill Giant' : 'only Mountains'} in the library: ${spell ? 'cast' : 'held'}`, cast === spell && g.you.library.length > 0, [cast, g.you.library.length]);
+  }
+});
+console.log('Our attack trigger\'s "for each flip you lose, it deals 2 damage to you" risks 2 at least (a989 game 10 l1313: Yusri, Fortune\'s Flame attacked at 1 life, one flip lost: out)');
+row("Yusri, Fortune's Flame", () => {
+  for (const life of [2, 10]) {
+    const { log } = turn(["Yusri, Fortune's Flame", 'Island x20'], ['Plains x8'], (H, g) => {
+      const y = H.put("me:Yusri, Fortune's Flame"); y.sick = false; g.you.life = life; });
+    const atk = log.some(l => /attack with Yusri/.test(l));
+    check(`life ${life}: Yusri ${life === 2 ? 'stays home' : 'attacks'}`, life === 2 ? !atk : atk, log.filter(l => /attack|life|flip/.test(l)).slice(0, 4));
+  }
+});
+console.log('A manifest dread of our attack trigger takes two cards from our library (a993 game 2 l1147: Hauntwoods Shrieker attacked with two cards left: both gone, the next draw from an empty library)');
+row('Hauntwoods Shrieker', () => {
+  for (const lib of [2, 8]) {
+    const { log } = turn(['Hauntwoods Shrieker', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      const s = H.put('me:Hauntwoods Shrieker'); s.sick = false; while (g.you.library.length > lib) g.move(g.you.library[0], 'exile'); });
+    const atk = log.some(l => /attack with Hauntwoods Shrieker/.test(l));
+    check(`${lib} cards left: Hauntwoods Shrieker ${lib === 2 ? 'stays home' : 'attacks'}`, lib === 2 ? !atk : atk, log.filter(l => /attack|manifest/.test(l)).slice(0, 4));
+  }
+});
+console.log('Lethal combat damage coming at us: an ability of ours that only gains life is used (a995 game 36 l800: Hearthhull at 1 life, Zuran Orb in play, never used: out)');
+row('Zuran Orb', () => {
+  const H = table(['Zuran Orb', 'Forest x20'], ['Hill Giant x3', 'Plains x8']), g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('me:Zuran Orb'); puts(H, 'me', 'Forest', 6); const a = H.put('op:Hill Giant'); a.sick = false; g.you.life = 2; H.settle();
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Hill Giant at 2 life: a land sacrificed for 2, alive at 1, the rest kept', !g.eliminated && g.you.life === 1 && g.bf.filter(o => o.def.isLand).length === 5, [g.you.life, g.eliminated, H.log(/Zuran|sacrifice/, 6)]);
+});
+console.log('"Target player reveals … If that library contains …, it deals 8 damage to that player": an opponent, the branch\'s damage read with the target (a414 game 12 l549: Gonti aimed Mindblaze at itself on 6 life: out)');
+row('Mindblaze', () => {
+  const H = table(['Mindblaze', 'Hill Giant', 'Swamp x20'], ['Hill Giant', 'Plains x8']), g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('me:Mindblaze', 'hand'); g.you.life = 6;
+  H.cast('me:Mindblaze');
+  check('an opponent reveals and takes 8; we keep our 6', g.you.life === 6 && !H.log(/me reveals/, 8).length && (H.G('op').you.life === 32 || H.G('op2').you.life === 32), [g.you.life, H.log(/Mindblaze|reveals|damage/, 6)]);
+});
+console.log('A "reveal until you reveal a card with that name … lose 1 life for each of the exiled cards" is not cast while the library is our life or more (a997 game 7 l105: Spoils of the Vault at 38 life, 88 cards left: 62 exiled, out)');
+row('Spoils of the Vault', () => {
+  for (const lib of [60, 12]) {
+    const { g, log } = turn(['Spoils of the Vault', 'Hill Giant', 'Swamp x70'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); H.put('me:Spoils of the Vault', 'hand'); g.you.life = 30; while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile'); });
+    const cast = log.some(l => /cast Spoils of the Vault/.test(l));
+    check(`${lib} cards left at 30 life: ${lib === 60 ? 'held' : 'cast'}`, cast === (lib === 12) && !g.eliminated, [cast, g.you.life]);
+  }
+});
+console.log('An exile of ours (a blink) takes our permanent whose own upkeep trigger at its last counter loses us the game (a997 game 28 l1113: Ephemerate\'s rebound blinked Haliya beside Archfiend of the Dross with one oil counter: out)');
+row('Archfiend of the Dross', () => {
+  for (const oil of [1, 3]) {
+    const H = table(['Archfiend of the Dross', 'Ephemerate', 'Haliya, Guided by Light', 'Plains x20']), g = H.G('me'), real = makePilot();
+    const a = H.put('me:Archfiend of the Dross'); a.counters = { oil }; const h = H.put('me:Haliya, Guided by Light'); const e = H.put('me:Ephemerate', 'hand');
+    const p = real.chooseOwnTargets(g, [h, a], 1, { op: 'exile', src: e }) || [];
+    check(`${oil} oil counter${oil === 1 ? '' : 's'}: Ephemerate takes ${oil === 1 ? 'Archfiend' : 'Haliya'}`, p[0] === (oil === 1 ? a : h), p.map(o => o.def.name));
+  }
+});
+console.log('An extra turn that ends in our loss is taken only when our attackers get through the blockers the opponents still have untapped (a999 game 54: Vivi Ornitier cast Last Chance into four untapped Rat Colonies and lost)');
+row('Last Chance', () => {
+  for (const tapped of [false, true]) {
+    const { H, log } = turn(['Last Chance', 'Craw Wurm', 'Mountain x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Craw Wurm'); const hg = H.put('op:Hill Giant'); hg.tapped = tapped; H.put('me:Last Chance', 'hand');
+      for (const s of ['op', 'op2']) H.G(s).you.life = 3;
+    });
+    const cast = log.some(l => /cast Last Chance/.test(l));
+    if (tapped) check('their only creature tapped: Last Chance cast (Craw Wurm 6 power against 6 life)', cast, log.slice(0, 8));
+    else check('an untapped Hill Giant to chump Craw Wurm: Last Chance held', !cast, log.slice(0, 8));
+  }
+});
+
+console.log('A blink of ours passes over a permanent whose return\'s own enters trigger takes all our life (a1001 game 1: Conjurer\'s Closet blinked Themberchaud at 7 life with 7 Mountains, its damage to each player killed us)');
+row("Conjurer's Closet", () => {
+  for (const life of [7, 40]) {
+    const { log } = turn(["Conjurer's Closet", 'Themberchaud', 'Craw Wurm x20'], ['Grizzly Bears', 'Hill Giant x20'], (H, g) => {
+      puts(H, 'me', 'Mountain', 7); H.put('me:Themberchaud'); H.put("me:Conjurer's Closet"); H.put('op:Grizzly Bears'); g.you.life = life;
+    });
+    const blink = log.some(l => /exile Themberchaud/.test(l));
+    if (life === 7) check('at 7 life: Themberchaud not blinked, we live', !blink && !log.some(l => /me is out/.test(l)), log.filter(l => /Closet|Themberchaud|out/.test(l)));
+    else check('at 40 life: Themberchaud blinked (7 to each player, the Bears die again)', blink, log.filter(l => /Closet|Themberchaud|out/.test(l)));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

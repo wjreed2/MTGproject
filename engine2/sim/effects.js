@@ -1276,7 +1276,9 @@ function announce(g, list, ctx) {
         if (same && !(ctx.tpPick.has(e))) (ctx.tpFollow = ctx.tpFollow || new Map()).set(e, ctx.tpPick.get(same));
         else if ((playerTargeted(e, ctx) || restrictAllTp(e, ctx)) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.tpMulti && ctx.tpMulti.has(e))) {
           // the effects after it about the same player ("…reveals their hand … That player discards that card")
-          const rest = es.slice(es.indexOf(e) + 1), stop = rest.findIndex(x => TP_TEXT.test(x.text || '') && x.text !== e.text);
+          // (twin-a1 a414 game 12 l549: Mindblaze, "Target player reveals their library. If that library contains …, Mindblaze deals 8
+          // damage to that player", aimed at Gonti itself on 6 life: out): the steps inside an "if" branch after it are about that player too
+          const rest = es.slice(es.indexOf(e) + 1).flatMap(x => (x && x.op === 'branch' && Array.isArray(x.sub) && !x.text ? x.sub.filter(Boolean) : [x])), stop = rest.findIndex(x => TP_TEXT.test(x.text || '') && x.text !== e.text);
           // (e3 Lost Hours: "You choose a nonland card from it. That player puts that card into their library …": a tuck of the
           // player's own card that you pick, harm to them: 'tuck_hand')
           ctx.tpChain = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => playerWho(x)).map(x => (x.op === 'tuck' && /^you choose [^.]* from it\./i.test(String(x.text || '').trim()) ? 'tuck_hand' : x.op));
@@ -3390,7 +3392,7 @@ function discardNow(g, e, ctx, rd) {
     // A53 (Thrilling Discovery: "you may discard two cards. If you do, draw three cards"): with fewer cards than that in hand the
     // discard cannot be done in full, so "if you do" would not hold (608.2c): it is not done
     if (rd.may && rd.form === 'n' && !(rd.upTo || rd.any) && k > 0 && hand.length < k) { by.set(h, []); continue; }
-    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !(rd.who === 'about' && !h.isHuman && g.table ? (() => { const it = g.table.stack.find(x => x && x.obj === ctx.src) || (ctx.src ? { kind: 'spell', g, obj: ctx.src, ctx, self: true } : null); return !!(it && thatCopyWorth(h, it)); })() : h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true, e, ctx } : (h === g && ctx.spell && rd.may.ifDo) ? { ifDo: true } : { src: h === g ? ctx.src : null }))) { by.set(h, []); continue; }   /* c5c34c (Chain of Plasma, who 'about'): an AI discards only to buy a copy worth having, as Chain Lightning's payment */
+    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !(rd.who === 'about' && !h.isHuman && g.table ? (() => { const it = g.table.stack.find(x => x && x.obj === ctx.src) || (ctx.src ? { kind: 'spell', g, obj: ctx.src, ctx, self: true } : null); return !!(it && thatCopyWorth(h, it)); })() : h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true, e, ctx } : (h === g && ctx.spell && rd.may.ifDo) ? { ifDo: true, e, ctx } : { src: h === g ? ctx.src : null, e: h === g ? e : null, ctx }))) { by.set(h, []); continue; }   /* c5c34c (Chain of Plasma, who 'about'): an AI discards only to buy a copy worth having, as Chain Lightning's payment */
     if (rd.mayCaster && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have ' + h.name + ' discard') : true)) { by.set(h, []); continue; }
     // e3e415 (Tainted Specter): "unless they put a card from their hand on top of their library": the discarding player's choice (a
     // person is asked; the AI keeps the card on top, its least valued one, rather than lose it), nothing discarded then
@@ -19431,7 +19433,10 @@ function removal(g, e, ctx, act) {
     // running and fizzled each time): a target must be one it can target (702.18a), its controller's own included
     // (online a134: Eerie Interlude, "exile any number of target creatures you control", no n_targets, took Lightning-Greaved Pantlaza and fizzled)
     const cands = e.target && (e.target.n_targets || isTargeted(e)) ? cands0.filter(o => legalTarget(g, o, ctx)) : cands0;
-    const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
+    // (twin-a1 a1001 game 1: Conjurer's Closet, "you may exile target creature you control, then return that card …", the "you may" on the
+    // data's branch around this step, blinked Themberchaud into its own lethal damage): a step the ability's words open with "you may" is optional
+    const mayWrapped = !!(e.text && e.text.length > 8 && String(ctx.abilityText || (ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.text) || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || '').toLowerCase().includes('you may ' + String(e.text).toLowerCase()));
+    const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || '')) || mayWrapped;
     const xTo = e.n && e.n.kind === 'x' && xr && xr.xTargets ? Math.min(Math.max(1, ctx.x || 0), cands.length) : 0;   // e2 (Waterbender's Restoration): "exile X target creatures you control": X of them
     const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
