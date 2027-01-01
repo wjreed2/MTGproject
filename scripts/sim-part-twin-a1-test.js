@@ -2533,6 +2533,14 @@ row('Change of Fortune', () => {
   puts(H, 'me', 'Mountain', 4); const c = H.put('me:Change of Fortune', 'hand'); g.discard(H.put('me:Hill Giant', 'hand'));
   check('a card discarded this turn already: worth casting with an empty hand', makePilot().priority(g, c) > 0, [H.z('me', 'graveyard'), makePilot().priority(g, c)]);
 });
+console.log('An opponent\'s "whenever a noncreature artifact is sacrificed or destroyed" damage counts against a payment that sacrifices one (a939 game 3: Jaws, Relentless Predator a gap, "filter: noncreature artifact sacrificed or destroyed")');
+row('Jaws, Relentless Predator', () => {
+  const H = table(['Mind Stone', 'Ornithopter', 'Island x20'], ['Jaws, Relentless Predator', 'Plains x8']), g = H.G('me');
+  H.put('op:Jaws, Relentless Predator'); const ms = H.put('me:Mind Stone'), orn = H.put('me:Ornithopter');
+  check('Mind Stone sacrificed: Jaws deals us 1', g.sacPing(ms) === 1, g.sacPing(ms));
+  check('Ornithopter (an artifact creature): nothing', g.sacPing(orn) === 0, g.sacPing(orn));
+  check('no gap', H.skips().length === 0, H.skips());
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

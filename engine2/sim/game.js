@@ -8183,7 +8183,11 @@ class Game {
         for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'sacrifice' || t.condition || t.once_each_turn) continue;
           if (t.controller_scope !== 'any' && t.controller_scope !== 'opponent') continue;
           const sub = t.subject || {}; if (sub.or_self || sub.controller === 'you') continue;
-          let fit = true; try { fit = F.matches(this, Object.assign({}, sub, { controller: null, zone: null }), obj, o) !== false; } catch (_) { fit = false; } if (!fit) continue;
+          // (twin-a1 a939 game 3: Jaws, Relentless Predator's "Whenever a noncreature artifact is sacrificed or destroyed", its subject's
+          // words keeping the verb, a gap at each cast the pilot judged): the kind alone
+          const stx = sub.text && String(sub.text).replace(/\s+(?:(?:is|are) )?sacrificed(?: or destroyed)?$/i, '').trim();
+          const sub2 = stx !== sub.text ? Object.assign({}, sub, { text: stx || undefined }) : sub;
+          let fit = true; try { fit = F.matches(this, Object.assign({}, sub2, { controller: null, zone: null }), obj, o) !== false; } catch (_) { fit = false; } if (!fit) continue;
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && /^(?:each_opponent|target_player|target_opponent|each_player|any|that)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; } } }
     return n;
   }
