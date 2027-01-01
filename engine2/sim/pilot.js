@@ -2787,7 +2787,7 @@ function makePilot(options) {
     { const es = spellEffects(d);
       if (!d.isPermanent && es.length === 2 && es[0] && es[0].op === 'discard' && es[0].n && es[0].n.kind === 'count' && es[0].n.of && es[0].n.of.zone === 'hand' && es[1] && es[1].op === 'draw'
         && es[1].n && /^for each card you'?ve discarded this turn$/i.test(String(es[1].n.formula || '').trim())) {
-        let v = 0; try { v = F.quantity(g, es[1].n, { src: obj, g }); } catch (_) { v = 0; }
+        let v = 0; { const q0 = g.quietSkips; g.quietSkips = true; try { v = F.quantity(g, es[1].n, { src: obj, g }); } catch (_) { v = 0; } finally { g.quietSkips = q0; } }
         if ((Number.isFinite(v) ? v : 0) + g.you.hand.filter(x => x !== obj).length <= 0) return -1; } }
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
@@ -3683,7 +3683,7 @@ function makePilot(options) {
       const kills = n => n > 0 && n >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= n));
       if (d.isPermanent && kills(eachEtb(d, obj))) return true;
       if (!d.isPermanent) { const cl = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.op === 'clone' && x.target && x.target.n_targets && x.target.object && x.target.object.controller === 'you');
-        if (cl) { let cands = []; try { cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, cl.target.object, o, obj)); } catch (_) { cands = []; }
+        if (cl) { let cands = []; const q0 = g.quietSkips; g.quietSkips = true; try { cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, cl.target.object, o, obj)); } catch (_) { cands = []; } finally { g.quietSkips = q0; }
           if (cands.length && cands.every(o => kills(eachEtb(o.def, o)))) return true; } } }
     // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
     // with an unconditional fixed loss of ours as large as our life
@@ -4540,7 +4540,7 @@ function makePilot(options) {
           const es = []; { let prev = null;
             for (const e of r.a.effects || []) { if (!e || e.op !== 'branch' || !e.condition) { es.push(e); prev = null; continue; }
               const ow = /^otherwise$/i.test(String(e.condition.text || '').trim());
-              let c = null; if (ow) c = prev === false ? true : null; else { try { c = F.condition(h, e.condition, { src: s }); } catch (_) { c = null; } }
+              let c = null; if (ow) c = prev === false ? true : null; else { const q0 = h.quietSkips; h.quietSkips = true; try { c = F.condition(h, e.condition, { src: s }); } catch (_) { c = null; } finally { h.quietSkips = q0; } }   // (a look ahead: no gap of its own)
               if (c === true) es.push(...(e.sub || [])); prev = ow ? null : (c === true || c === false ? c : null); } }
           let drew = 0;
           for (let i = 0; i < es.length; i++) { const e = es[i]; if (!e || e.condition || !e.n) continue;
@@ -7382,7 +7382,7 @@ function makePilot(options) {
         // this turn is the last choice
         if ((purpose === 'copy' || purpose === 'populate') && g.table && g.table.active === g) {
           const hit = d => ((d && d.triggers) || []).reduce((k, r) => { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'end_step' || t.controller_scope !== 'any' || t.once_each_turn) return k;
-            if (t.condition) { let ok = false; try { ok = F.condition(g, t.condition, { src: o }) === true; } catch (_) { ok = false; } if (!ok) return k; }
+            if (t.condition) { let ok = false; const q0 = g.quietSkips; g.quietSkips = true; try { ok = F.condition(g, t.condition, { src: o }) === true; } catch (_) { ok = false; } finally { g.quietSkips = q0; } if (!ok) return k; }
             return k + (r.a.effects || []).reduce((z, e) => z + (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller' && !e.target.object ? +e.n.value || 0 : 0), 0); }, 0);
           const own = hit(o.def);
           if (own > 0) { const others = g.table.games.filter(h => !h.eliminated).reduce((k, h) => k + h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered).reduce((z, x) => z + hit(x.def), 0), 0);
@@ -7905,7 +7905,7 @@ function makePilot(options) {
       if (legal.length > 1 && g.you) {
         const zeroIn = d => d && d.isCreature && parseInt(d.baseToughness, 10) === 0 && (d.replacements || []).some(r => ((r.a && r.a.effects) || []).some(x => x && x.op === 'put_counter' && x.n && x.n.kind === 'x'));
         const deadBack = i => { const os = [].concat((M.options || [])[i]).filter(Boolean); if (os.length !== 1 || os[0].op !== 'reanimate' || os[0].zone_to !== 'battlefield' || !os[0].target || !os[0].target.object || os[0].target.object.zone !== 'graveyard') return false;
-          let fit = []; try { fit = g.you.graveyard.filter(c => F.matches(g, Object.assign({}, os[0].target.object, { zone: null }), c, ctx && ctx.src)); } catch (_) { return false; }
+          let fit = []; { const q0 = g.quietSkips; g.quietSkips = true; try { fit = g.you.graveyard.filter(c => F.matches(g, Object.assign({}, os[0].target.object, { zone: null }), c, ctx && ctx.src)); } catch (_) { return false; } finally { g.quietSkips = q0; } }
           return fit.length > 0 && fit.every(c => zeroIn(c.def)); };
         const kept = legal.filter(i => !deadBack(i)); if (kept.length && kept.length < legal.length) legal = kept; }
       // (u mix490 g15: Endling's "+1/-1 or -1/+1" taken +1/-1 at toughness 1): a mode that only pumps the source itself into toughness
