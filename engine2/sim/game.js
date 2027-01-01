@@ -5597,13 +5597,16 @@ class Game {
       const x = (o.counters || {})[rk.counter] || 0;
       if (d.mv > x) continue;
       let best = null;
-      for (const c of this.you.hand.concat(this.you.command)) {
+      // (a994 g3, As Foretold: each wouldCast below costs the card through spellCost, which asks freeOnceSrc again, which asks
+      // wouldCast of every other card in hand: exponential in the hand. A nested ask judges the other cards without wouldCast)
+      const nested = this._foIn > 0; this._foIn = (this._foIn || 0) + 1;
+      try { for (const c of this.you.hand.concat(this.you.command)) {
         const cd = c.def;
         if (!cd || cd.isLand || cd.noCost || !(cd.mv > 0) || cd.mv > x) continue;
         if (cd.isPermanent && cd.isLegendary && this.bf.some(b => b.def.name === cd.name)) continue;
-        if (c !== obj && this.pilot.wouldCast && !this.pilot.wouldCast(this, c)) continue;
+        if (c !== obj && !nested && this.pilot.wouldCast && !this.pilot.wouldCast(this, c)) continue;
         if (!best || cd.mv > best.def.mv) best = c;
-      }
+      } } finally { this._foIn--; }
       if (best === obj || (best && best.def.mv === d.mv)) return o;
     }
     return null;

@@ -2137,5 +2137,19 @@ row('Sundering Titan', () => {
   check('their Island, Forest, Swamp and Plains and our only Mountain destroyed, our Plains kept, no gap', !H.bf('op').length && !H.bf('op2').length && H.bf('me').includes('Plains') && !H.bf('me').includes('Mountain') && !H.skips().length, [log, H.bf('me'), H.skips()]);
 });
 
+console.log('"Once each turn, you may pay {0} rather than pay the mana cost for a spell … with mana value X or less": costing a card asks the pilot of the rest of the hand once, not of every ordering of it (a994 game 3: As Foretold beside a full hand, the game never finished)');
+row('As Foretold', () => {
+  const H = table(['As Foretold', 'Divination', 'Think Twice', 'Preordain', 'Opt', 'Impulse', 'Brainstorm', 'Dissolve', 'Island x12'], ['Plains x8'], ['Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Island', 4); const af = H.put('me:As Foretold'); af.counters = Object.assign(af.counters || {}, { time: 3 });
+  const hand = ['Divination', 'Think Twice', 'Preordain', 'Opt', 'Impulse', 'Brainstorm', 'Dissolve'].map(n => H.put('me:' + n, 'hand'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  let asks = 0; const wc = g.pilot.wouldCast; g.pilot.wouldCast = function (...a) { asks++; return wc.apply(this, a); };
+  g.table.active = g; g.phase = 'main1';
+  const t0 = Date.now(); const c = g.spellCost(hand[0]); const ms = Date.now() - t0;
+  check('Divination costed with a bounded number of asks, quickly', asks < 200 && ms < 5000, [asks, ms]);
+  check('the largest castable spell still costs {0} under As Foretold', c && c.generic === 0 && !(c.pips || []).length, c);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
