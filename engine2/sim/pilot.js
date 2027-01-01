@@ -7,6 +7,11 @@ const searchFindsLand = e => { if (!e || e.op !== 'search_library') return false
 const RKWp = require('./read/keyword');   // P38c: what an Aura enchants (rdKw.enchant)
 const RS = require('./read/restriction');
 const RPD = require('./read/prevent_damage');   // (y: actTricks' damage shields)
+/** (y) A damage shield on one target, from any source, this turn (read/prevent_damage.js form 'shield', to a target creature, permanent or
+ *  any target; no redirect, no rider): the damage it prevents (99: all), else 0. */
+const shieldAmt = (e, a, def) => { if (!e || e.op !== 'prevent_damage') return 0; let rd = null; try { rd = RPD.read(e, a, def); } catch (_) { rd = null; }
+  if (!rd || rd.unread || rd.form !== 'shield' || !rd.to || rd.to.k !== 'target' || !/^(?:any|creature|permanent)$/.test(String(rd.to.what || '')) || rd.from || rd.redirect || rd.then || rd.both || rd.atMost) return 0;
+  return rd.amount === 'all' ? 99 : Number.isFinite(+rd.amount) && +rd.amount > 0 ? +rd.amount : 0; };
 // (a211 g2: Child of Alara at -56 life, kept in the game by Darksteel Angel's "You can't lose the game", played no land and cast
 // nothing for fourteen turns: every life gate read a toll of 0 as lethal) life that can't change, or a total already at 0 or less at a
 // table that still has us in the game: no loss of life costs us anything more, so the life gates are moot
@@ -8632,7 +8637,31 @@ function makePilot(options) {
       return theirs.slice().sort((a, b) => spellThreat(g, b.obj) - spellThreat(g, a.obj))[0] || null;
     },
     /** "Copy target activated or triggered ability you control" (Weaver of Harmony): the newest one (the one just put there). */
-    chooseCopyAbility(g, items) { return items[0] || null; },
+    chooseCopyAbility(g, items) { const cw = g._copyWant; if (cw && g.table && cw.key === g.table.turnId() && items.includes(cw.it)) return cw.it; return items[0] || null; },
+    /**
+     * (y, w's open item: Strionic Resonator's "{2}, {T}: Copy target triggered ability you control" and Echo, Perceptive Prodigy, Adric,
+     * never activated) With an ability of ours on top of the stack (not a copy, no copier itself) worth 2 or more (effects.estimate), an
+     * ability of ours that copies an ability of ours on the stack (read/copy_spell.js form copy, a target), mana and {T} costs only, its
+     * mana leaving a held answer's (responseReserve), copies it (chooseCopyAbility takes that one).
+     */
+    copyOwnAbility(g, top) {
+      if (!g.table || !top || top.g !== g || top.kind !== 'ability' || top.copy || !(top.effs || []).length || top.manaAbility) return null;
+      if (top.effs.some(e => e && e.op === 'copy_spell')) return null;
+      let est = null; const worth = () => { if (est == null) est = quietly([g], () => effects.estimate(g, top.effs, top.ctx || { src: top.src }), 0); return est >= 2; };   // (asked only once a copier is there)
+      const { parseCost } = require('./mana'), rsv = responseReserve(g);
+      for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut || o === top.src) continue;
+        for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), e = es[0];
+          if (es.length !== 1 || !e || e.op !== 'copy_spell' || e.condition) continue;
+          let rd = null; try { rd = require('./read/copy_spell').read(e, a, o.def); } catch (_) { rd = null; }
+          if (!rd || rd.unread || rd.form !== 'copy' || rd.src !== 'target' || !/ability/.test(String(rd.what || '')) || rd.nTargets === 'any') continue;
+          if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) continue;
+          const mc = parseCost(String(c.mana || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < rsv) continue;
+          if (!worth()) return null;
+          let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+          g._copyWant = { it: top, key: g.table.turnId() };
+          return { obj: o, rec, info }; } }
+      return null;
+    },
     /**
      * "Copy target [creature / instant or sorcery] spell [you control]" (Double Major, Reverberate): our own newest spell that
      * is not itself a copier or a copy, else another player's (a copy of their spell is ours, with targets of our choosing).
@@ -10136,6 +10165,7 @@ function makePilot(options) {
             const info = g.activatable(o, rec);
             if (info) return { obj: o, rec, info };
           }
+          { const ca = P.copyOwnAbility(g, top); if (ca) return ca; }
           // Holding priority: with your own spell on the stack, cast a spell that copies it.
           if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent) return null;
           const st = spellThreat(g, top.obj);
@@ -10226,6 +10256,7 @@ function makePilot(options) {
         { const ga = P.gyAnswer(g, top); if (ga) return ga; }
         { const rg = P.regenDoomed(g, top); if (rg) return rg; }
         { const bs = P.bounceDoomed(g, top); if (bs) return bs; }
+        { const sh = P.shieldDoomed(g, top); if (sh) return sh; }
         { const sd = P.sacDoomed(g, top); if (sd) return sd; }
         return null;
       }
@@ -10550,6 +10581,31 @@ function makePilot(options) {
           if (!fits) continue;
           let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
           g._saveWant = { o: x, src: o, key: g.table.turnId() };
+          return { obj: o, rec, info }; } }
+      return null;
+    },
+    // (y: Orim, Samite Healer's "{T}: Prevent the next 3 damage that would be dealt to any target this turn" left untapped while a Lightning
+    // Bolt killed the creature beside it): with an opponent's spell or ability on the stack whose damage kills a creature of ours it is
+    // aimed at, a damage shield of ours on one target (shieldAmt, mana and {T} costs only) that prevents enough of it saves the creature
+    shieldDoomed(g, top) {
+      if (!g.table || !top || top.g === g || !top.ctx || !top.ctx.picked) return null;
+      const tg = top.g, qty = e => { if (!e.n) return null; try { const v = F.quantity(tg, e.n, top.ctx, null); return Number.isFinite(+v) && v != null ? +v : null; } catch (_) { return null; } };
+      const hit = [];
+      for (const [e, xs] of top.ctx.picked) { if (!e || e.op !== 'damage' || e.condition || e.cond || !(top.effs || []).includes(e)) continue;
+        const n = qty(e); if (n == null || n <= 0) continue;
+        for (const x of [].concat(xs || [])) { if (!x || x.kind || x.zone !== 'battlefield' || x.phasedOut || (x.home || g) !== g || !g.isCreature(x) || g.hasKw(x, 'indestructible') || (x.isToken && g.combatPower(x) < 2)) continue;
+          const room = g.chars(x).toughness - (x.damage || 0) - 1; if (n > room && !hit.some(h => h.x === x)) hit.push({ x, need: n - room }); } }
+      if (!hit.length) return null;
+      hit.sort((a, b) => threat(g, b.x) - threat(g, a.x));
+      for (const { x, need } of hit) for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+        for (const rec of o.def.activated || []) { const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean), e = es[0];
+          if (es.length !== 1 || !e || e.condition || e.cond || !e.target || e.target.n_targets !== 1 || shieldAmt(e, a, o.def) < need) continue;
+          if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) continue;
+          const f = e.target.object;
+          if (f && (f.controller === 'opp' || f.all || (f.other && o === x) || !quietly([g], () => F.matches(g, Object.assign({}, f, { controller: null }), x, o), false))) continue;
+          if (!f && e.target.who !== 'any') continue;
+          let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+          g._evadeWant = { o: x, src: o, key: g.turnKey };
           return { obj: o, rec, info }; } }
       return null;
     },
@@ -11021,9 +11077,7 @@ function makePilot(options) {
           if (!es.length || Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap')) continue;
           // (y: Orim, Samite Healer's "Prevent the next 3 damage that would be dealt to any target this turn", Eiganjo Castle's 2 to a
           // legendary creature: a shield on one target, read/prevent_damage.js, counted as that much toughness; "any target": any creature)
-          const shield = e => { if (!e || e.op !== 'prevent_damage') return 0; let rd = null; try { rd = RPD.read(e, a, o.def); } catch (_) { rd = null; }
-            if (!rd || rd.unread || rd.form !== 'shield' || !rd.to || rd.to.k !== 'target' || !/^(?:any|creature|permanent)$/.test(String(rd.to.what || '')) || rd.from || rd.redirect || rd.then || rd.combat === false || rd.both || rd.atMost) return 0;
-            return rd.amount === 'all' ? 99 : Number.isFinite(+rd.amount) && +rd.amount > 0 ? +rd.amount : 0; };
+          const shield = e => { const rd0 = e && e.op === 'prevent_damage' ? (() => { try { return RPD.read(e, a, o.def); } catch (_) { return null; } })() : null; return rd0 && rd0.combat === false ? 0 : shieldAmt(e, a, o.def); };   // (combat damage: not a noncombat-only shield)
           const f0 = es[0].target && (es[0].target.object || (shield(es[0]) && es[0].target.who === 'any' ? {} : null)); if (!f0) continue;
           const self = !!f0.or_self && !es[0].target.n_targets && !f0.types && !f0.sub && !f0.text;
           if (!self && (es[0].target.n_targets !== 1 || f0.all || es[0].target.up_to || f0.controller === 'opp' || f0.zone)) continue;

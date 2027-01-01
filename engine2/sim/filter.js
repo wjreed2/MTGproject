@@ -1011,6 +1011,17 @@ function interpretText(text) {
   // e2 (Earthshape): "Earthbend 3. Then each creature you control with power less than or equal to that land's power gains …": the
   // land this resolution earthbent (effects.js ctx.earthLand), its power now
   eat(/\b(?:with )?power less than or equal to that land'?s power\b/g, (g, o) => { const c = (g.table || g).runCtx, L = c && c.earthLand; return !!L && L.zone === 'battlefield' && (o.home || g).chars(o).power <= (L.home || g).chars(L).power; });
+  // t-16 (mix932 g14, Minn, Wily Illusionist: "Whenever an Illusion you control dies, you may put a permanent card with mana value less
+  // than or equal to that creature's power from your hand onto the battlefield"): "that creature's" power / toughness is the trigger's
+  // object (ref), as it last existed (608.2h), not the source; with no event object, the source as before. Mana value only: the power
+  // forms ("power less than that creature's power": Spawnbroker, Mandate of Abaddon) name a target, read by gain_control.js / the pilot
+  eat(/\b(?:with )?(mana value) (less than or equal to|less than|greater than or equal to|greater than|equal to) that (?:creature|permanent)'?s (power|toughness)\b/g, (() => { const m = /\b(mana value) (less than or equal to|less than|greater than or equal to|greater than|equal to) that (?:creature|permanent)'?s (power|toughness)\b/.exec(rest) || []; return (g, o, src, ref) => {
+    const r = ref && ref.def ? ref : src; if (!r || !r.def || o === r) return false;
+    const live = r.zone === 'battlefield', h = r.home || g;
+    const k = live ? (m[3] === 'power' ? h.chars(r).power : h.chars(r).toughness) : (m[3] === 'power' ? (r.lastPower != null ? r.lastPower : r.def.basePower) : (r.lastToughness != null ? r.lastToughness : r.def.baseToughness));
+    const v = o.def.mv || 0;
+    const n = Math.max(0, k || 0), c = m[2];
+    return c === 'less than or equal to' ? v <= n : c === 'less than' ? v < n : c === 'greater than or equal to' ? v >= n : c === 'greater than' ? v > n : v === n; }; })());
   // T326: "…with power less than or equal to The Master's power" (The Master, Mesmerist): against the source's power, now. Only
   // when the words name the source (its name or "this creature"): "the tapped creature's power" (Nihiloor), "that land's power"
   // are another object's and stay unread.

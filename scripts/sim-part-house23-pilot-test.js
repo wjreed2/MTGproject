@@ -5873,6 +5873,21 @@ row('a damage shield on one target creature is a trick after blocks, on the crea
     check(`${src}, ${blk} blocking: ${want ? 'shielded, lives, Hill Giant dies' : 'no shield'}`, want ? act && b.zone === 'battlefield' && a.zone === 'graveyard' : !act && b.zone === 'battlefield', log.filter(x => /activate|prevent|block/.test(x)).slice(0, 4));
   }
 });
+row('a damage shield of ours answers burn that kills our creature: Orim, Samite Healer and Eiganjo Castle save Tatyova from a Lightning Bolt; no shield against a Shock she survives (y: Orim left untapped as Lightning Bolt killed the creature beside it)', () => {
+  for (const [src, sp, want] of [['Orim, Samite Healer', 'Lightning Bolt', true], ['Eiganjo Castle', 'Lightning Bolt', true], ['Orim, Samite Healer', 'Shock', false]]) {
+    const H = mk({ me: [src, 'Tatyova, Benthic Druid', 'Plains x12'], op: [sp, 'Mountain x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) x.you.command.slice().forEach(o => x.move(o, 'exile'));
+    lands(H, 4, 'Plains'); H.put('me:' + src).enteredTurn = -5; const b = H.put('me:Tatyova, Benthic Druid'); b.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.cast('op:' + sp, { aim: 'me:Tatyova, Benthic Druid' }); const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    const act = did(log, new RegExp('^\\[1\\] activate ' + src));
+    check(`${src} vs ${sp}: ${want ? 'shielded, Tatyova lives' : 'no shield'}`, (want ? act : !act) && b.zone === 'battlefield', log.filter(x => /activate|prevent|damage/.test(x)).slice(0, 4));
+  }
+});
+row('an ability of ours that copies a triggered ability of ours copies one worth it: Strionic Resonator copies Tatyova\'s landfall (gain 1 life, draw a card) once, 42 life (y, w open item: Strionic Resonator, Echo, Adric never activated)', () => {
+  const { log, g } = turn(['Tatyova, Benthic Druid', 'Strionic Resonator', 'Forest x12'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:Tatyova, Benthic Druid').enteredTurn = -5; H.put('me:Strionic Resonator').enteredTurn = -5; H.put('me:Forest', 'hand'); });
+  check('the landfall trigger copied once, 42 life', log.filter(x => /^\[1\] activate Strionic Resonator/.test(x)).length === 1 && g.you.life === 42, [g.you.life, log.filter(x => /activate|copy|landfall/.test(x)).slice(0, 4)]);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
