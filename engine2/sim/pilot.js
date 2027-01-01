@@ -667,6 +667,9 @@ function makePilot(options) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
       if (gone && src === gone) continue;
+      // (a888 game 30: Seething Song cast under Birgi, God of Storytelling, "Whenever you cast a spell, add {R}. Until end of turn, you
+      // don't lose this mana as steps and phases end.", with nothing it could buy): a trigger that only adds mana is no payoff of its own
+      if ((rec.a.effects || []).length && rec.a.effects.every(e => e && (e.op === 'add_mana' || (e.op === 'restriction' && e.restriction_kind === 'mana_persists')))) continue;
       let sub = rec.a.trigger.subject;
       // T289: "… spell with a single target" / "that targets …" is the cast reader's (read/trigger_cast_spell.js targets), not a
       // filter word (filter.js would log it as a gap): judged by the spell's types here, by its targets as it is cast
@@ -685,7 +688,10 @@ function makePilot(options) {
       // payoff for Mana Geyser and Battle Hymn, cast with nothing to spend their mana on): a trigger on what a spell targets is not
       // set off by a spell with no target
       if (/\bspell that targets\b/i.test(String((rec.a && rec.a.text) || '')) && !spellEffects(obj.def).some(e => e && e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))))) continue;
-      { const rc0 = require('./read/trigger_cast_spell').read(rec, src.def); if (rc0 && rc0.alias) continue; }
+      { const rc0 = require('./read/trigger_cast_spell').read(rec, src.def); if (rc0 && rc0.alias) continue;
+        // (a898 game 1: Pyretic Ritual cast from flashback in a first main phase with nothing to buy, Fire Lord Azula's "Whenever you cast
+        // a spell while Fire Lord Azula is attacking, copy that spell" weighed as its payoff): only while it is attacking
+        if (rc0 && rc0.srcAttacking && !(src.zone === 'battlefield' && src.attacking)) continue; }
       /* t326 (Namor the Sub-Mariner): "noncreature spell with one or more blue mana symbols in its mana cost" is the cast reader's
          pip colour (read/trigger_cast_spell.js adj.pipCol), not a filter word: judged by its spellFits */
       /* (t326 The Fantastic Four: "a spell with power, toughness, or mana value 4", the reader's adj.anyStatN, the same) */
@@ -787,7 +793,11 @@ function makePilot(options) {
       // twin a4 (Restoration Magic: tiered, every mode "target permanent gains hexproof and indestructible" or "permanents you
       // control gain …", cast on its own turn on a Plains): a modal spell each of whose modes protects is protection; and an aimed
       // grant of a protective keyword to "target permanent" (no controller in the words) is one the AI gives its own
-      const ours = e => e.target && e.target.object && (e.target.object.controller === 'you' || (e.target.who === 'any' && e.target.n_targets && !e.target.object.controller));
+      // (a912 game 35: Legolas's Quick Reflexes, "Untap target creature. Until end of turn, it gains reach, hexproof, and …", cast in a
+      // first main phase on Noble Hierarch): the grant to "it", the creature the spell's first step targets, is aimed the same
+      const es0 = spellEffects(d), aim0 = es0[0] && es0[0].target && es0[0].target.n_targets === 1 && es0[0].target.object && !es0[0].target.object.all && es0[0].target.object.controller !== 'opp' && (es0[0].target.object.types || []).includes('creature');
+      const ours = e => e.target && e.target.object && (e.target.object.controller === 'you' || (e.target.who === 'any' && e.target.n_targets && !e.target.object.controller)
+        || (aim0 && e !== es0[0] && e.target.who === 'any' && !e.target.n_targets && !e.target.object.controller && /^it$/i.test(String(e.target.object.text || '').trim())));
       const prot = e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && ours(e);
       const flatModes = xs => xs.flatMap(e => e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).map(asKw).some(prot)) ? e.modes.options.flatMap(o => [].concat(o)) : [e]);
       const es = flatModes(spellEffects(d)).map(asKw).filter(prot);
@@ -1751,6 +1761,18 @@ function makePilot(options) {
   const live0 = ctx => Object.assign({}, ctx || {}, { announcing: true });
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
+    // (a908 game 10: Windswift Slice, "Target creature you control deals damage equal to its power to target creature you don't control.
+    // Create a number of 1/1 green Elf Warrior creature tokens equal to the amount of excess damage dealt this way.", cast with Llanowar
+    // Elves into Meren of Clan Nel Toth, a 3/4): a bite whose strongest biter kills no opponent's creature it may aim at does nothing
+    // worth a card, and the excess after it is none
+    // (a spell's own bite only, with no pump or counter before it that the power would count)
+    if (g.table && biteOf(e) && !(e.rd.fromAim && e.rd.fromAim.n > 1) && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && !spellEffects(ctx.src.def).some(x => x && (x.op === 'pump' || x.op === 'put_counter' || x.op === 'modal' || x.op === 'branch' && x !== e))) {
+      const pw = Math.max(0, ...g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && g.isCreature(o) && !o.phasedOut).map(o => Math.max(0, g.chars(o).power || 0))) * (biteTwice(e) ? 2 : 1);
+      const f = Object.assign({}, e.target && e.target.object, { controller: null }); let kills = true;
+      try { kills = g.foreignBf().some(o => { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || !h.isCreature(o) || h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud') || h.hasKw(o, 'indestructible')) return false;
+        return F.matches(g, f, o, ctx && ctx.src) !== false && h.chars(o).toughness - (o.damage || 0) <= pw; }); } catch (_) { kills = true; }
+      if (!kills) return true; }
+    if (prevDead && e.op === 'create_token' && e.n && /\bexcess damage dealt this way\b/i.test(String(e.n.formula || ''))) return true;
     // (u mix438 g8, Steal the Show cast for its mode "Target player discards any number of cards, then draws that many cards" with nothing
     // in hand to pitch; Cathartic Pyre, Tersa Lightshatter, Greasewrench Goblin, Daretti's +2 the same words): a rummage of our own hand,
     // any number or up to N, does nothing when our own pick of what to discard as it resolves (chooseDiscardUpTo) is none; the "that
@@ -1798,7 +1820,8 @@ function makePilot(options) {
     // (a842 game 40, The Elderspell cast with no planeswalker on any battlefield: "Destroy any number of target planeswalkers. Choose a
     // planeswalker you control. Put two loyalty counters on it for each planeswalker destroyed this way."): a removal of up to N / any
     // number of targets with no opponent's permanent it can take aims at none; a step counted on what it removed "this way" counts none
-    if (REMOVES.has(e.op) && !e.condition && e.target && e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && g.table) {
+    // (a904 game 6: not Decompose's "Exile up to three target cards from a single graveyard": cards in a zone, not permanents)
+    if (REMOVES.has(e.op) && !e.condition && e.target && e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && g.table && (!e.target.object.zone || e.target.object.zone === 'battlefield') && (!e.zone_from || e.zone_from === 'battlefield')) {
       const f = Object.assign({}, e.target.object, { controller: null }); let any = true;
       try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) !== g && F.matches(o.home || g, f, o, ctx && ctx.src) !== false); } catch (_) { any = true; }
       if (!any) return true; }
@@ -2424,6 +2447,11 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // (a898 game 26: Jeska's Will's "Add {R} for each card in target opponent's hand" chosen for Soul Immolation, "As an additional cost
+    // to cast this spell, blight X.", with no creature of ours to blight): an X additional cost with nothing to pay it is no cast
+    // (Game#castable refuses it for the AI)
+    if (!obj.def.isPermanent && (obj.def.additional || []).length && g.costXCands) { try { const RCo = require('./read/cost');
+      for (const ac of obj.def.additional) { const rr = RCo.additional(ac, obj.def); if (rr && rr.pay === 'cost_x' && !ac.optional && !g.costXCands(rr, obj).length) return -1; } } catch (_) { /* read as castable */ } }
     // a834 game 30 (Toxic Deluge cast at 10 life paid with Ancient Tomb's 2 damage, then X = 0 at 8: "9 creatures get +0/+0"): "as an
     // additional cost, pay X life" is chosen once the mana is paid (Game#cast, keeping 8): the life the payment costs comes off first,
     // and with nothing the rest can kill the spell does nothing
@@ -2764,9 +2792,15 @@ function makePilot(options) {
       let manaEffs = effs.filter(e => e.op === 'add_mana');
       for (const b of effs.filter(manaBr)) { let on = false; try { on = F.condition(g, b.condition, { src: obj }) === true; } catch (_) { on = false; }
         if (on) manaEffs = b.sub.some(x => /^instead\b/i.test(String(x.text || '').trim())) ? b.sub.slice() : manaEffs.concat(b.sub); }
-      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e))) {
-        let made = 0; const cols = new Set();
-        for (const e of manaEffs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+      // (a914 game 12: Energy Tap, "Tap target untapped creature you control. If you do, add an amount of {C} equal to that creature's
+      // mana value.", tapping Nicol Bolas, the Ravager for four with nothing to spend it on): a tap of a creature of ours for mana by its
+      // mana value is a ritual too (the most our untapped creatures give)
+      const tapFirst = effs.length === 2 && effs[0].op === 'tap' && effs[0].target && effs[0].target.n_targets === 1 && effs[0].target.object && effs[0].target.object.controller === 'you'
+        && effs[1].op === 'add_mana' && /^if you do$/i.test(String((effs[1].condition && effs[1].condition.text) || '').trim()) && effs[1].n && /^that creature's mana value$/i.test(String(effs[1].n.formula || '').trim()) ? effs[0] : null;
+      const tapMv = tapFirst ? Math.max(0, ...g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o) && !o.tapped).map(o => +o.def.mv || 0)) : 0;
+      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e) || e === tapFirst)) {
+        let made = 0; const cols = new Set(), units = []; let unitsOk = true;
+        for (const e of manaEffs) { const n = tapFirst && e === effs[1] ? tapMv : e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; if (u) units.push(...u); else unitsOk = false; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
@@ -2777,7 +2811,16 @@ function makePilot(options) {
         // (w301 game 45: Culling the Weak sacrificing Esper Sentinel for Aetherflux Reservoir under an opponent's Lavinia, Azorius Renegade,
         // "can't cast noncreature spells with mana value greater than the number of lands that player controls"): what it buys has to be castable
         const castOk = o => { if (!g.table || o.isCommander) return true; try { return !g.table.cantCast(g, o) && (o.def.mv || 0) <= g.table.mvCap(g, o); } catch (_) { return true; } };
-        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o) && castOk(o); };
+        // (a910 game 7: Dark Ritual paid with Overgrown Tomb, the only green source, for Legolas Greenleaf, {2}{G}, then nothing cast):
+        // what it buys is what the engine could cast with the ritual's own payment made and its mana in the pool
+        let ritInf; const castAfter = (o, mode) => { if (!unitsOk || !units.length || !g.sources || !Array.isArray(g.you.pool)) return true;
+          if (ritInf === undefined) { try { ritInf = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { ritInf = null; } }
+          if (!ritInf || !ritInf.plan || !Array.isArray(ritInf.plan.tap)) return true;
+          let byId; try { byId = new Map(g.sources().map(sr => [sr.id, sr])); } catch (_) { return true; }
+          const objs = [...new Set(ritInf.plan.tap.map(id => (byId.get(id) || {}).obj).filter(x => x && x.zone === 'battlefield' && !x.tapped))], keepPool = g.you.pool;
+          objs.forEach(x => { x.tapped = true; }); g.you.pool = (Array.isArray(ritInf.plan.poolAfter) ? ritInf.plan.poolAfter : keepPool).concat(units); g.dirty();
+          try { return !!g.castable(o, mode); } catch (_) { return true; } finally { objs.forEach(x => { x.tapped = false; }); g.you.pool = keepPool; g.dirty(); } };
+        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o) && castOk(o) && castAfter(o, o.isCommander && o.zone === 'command' ? 'command' : 'hand'); };
         g._ritual = true;
         let wants = false;
         try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
@@ -7440,8 +7483,13 @@ function makePilot(options) {
         const cols = new Set(xs.map(x => String(x.mana || '')).join('').replace(/[^WUBRGC]/g, '').split('').filter(Boolean)), avail = g.available();
         const off = c => ((c.def.cost && c.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
         const mvOf = c => (c.def.mv || 0) + (c.isCommander ? 2 * (g.you.commanderCasts || 0) : 0);
+        // (a906 game 13: Jeska's Will's six red chosen for Mauhúr, Uruk-hai Captain, {B}{R}, with only Desolate Lighthouse's {C} left
+        // to pay its {B}): with one colour made, what it reaches is what the engine could cast with that mana in the pool
+        const one = cols.size === 1 && xs.every(x => /^(?:\{?[WUBRGC]\}?)+$/.test(String(x.mana || '')) && new Set(String(x.mana).replace(/[^WUBRGC]/g, '')).size === 1) ? [...cols][0] : null;
+        const payable = (c, mode) => { if (!one || made > 40 || !g.you || !Array.isArray(g.you.pool)) return true; const keep = g.you.pool; g.you.pool = keep.concat(Array(made).fill(one));
+          try { return !!g.castable(c, mode); } catch (_) { return true; } finally { g.you.pool = keep; } };
         const reach = c => c && c.def && !c.def.isLand && c !== (ctx && ctx.src) && mvOf(c) <= avail + made && (!cols.size || off(c) <= avail);
-        return !(g.you.hand.some(c => reach(c) && priority(g, c) > 0) || (g.commander && g.commander.zone === 'command' && reach(g.commander))); };
+        return !(g.you.hand.some(c => reach(c) && priority(g, c) > 0 && payable(c, 'hand')) || (g.commander && g.commander.zone === 'command' && reach(g.commander) && payable(g.commander, 'command'))); };
       // tw a210 game 17 (Pharika's Libation: "Target opponent sacrifices a creature of their choice" chosen over "… an enchantment", with no
       // opponent controlling a creature): a mode that only makes an opponent sacrifice a kind of permanent none of them controls
       // (a3614 game 56: Angrath's Rampage's "Target player sacrifices an artifact of their choice" chosen on turn 2 with no artifact

@@ -1833,5 +1833,155 @@ row('Cabal Ritual', () => {
   }
 });
 
+console.log('"You may put a creature card exiled this way onto the battlefield. It gains haste. Return it to your hand at the beginning of the next end step." puts one (a880 game 9: Anzrag\'s Rampage read as a permission to cast the exiled cards this turn)');
+row("Anzrag's Rampage", () => {
+  const H = table(["Anzrag's Rampage", 'Hill Giant x3', 'Mountain x20'], ['Arcane Signet x2', 'Sol Ring', 'Plains x8']); const g = H.G('me');
+  g.you.library.filter(o => o.def.name === 'Hill Giant').forEach(o => { g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); });
+  H.put('op:Sol Ring'); H.put('op:Arcane Signet'); H.put("me:Anzrag's Rampage", 'hand');
+  H.cast("me:Anzrag's Rampage", { pool: ['R', 'R', 'C', 'C', 'C'] });
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('two artifacts destroyed, two cards exiled, a Hill Giant put onto the battlefield with haste', !H.bf('op').length && !!hg && g.hasKw(hg, 'haste') && !H.log(/may cast Hill Giant/, 9).length, [H.log(/./, 9), H.bf('me')]);
+  H.turn('me', {});
+  check('back in hand at the next end step', !!hg && hg.zone === 'hand', hg && hg.zone);
+});
+
+console.log('A cast trigger that only adds mana is no payoff for a ritual (a888 game 30: Seething Song cast under Birgi, God of Storytelling with nothing it could buy)');
+row('Seething Song', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Seething Song', 'Birgi, God of Storytelling // Harnfel, Horn of Bounty', 'Shivan Dragon', 'Mountain x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Birgi, God of Storytelling // Harnfel, Horn of Bounty'); H.put('me:Seething Song', 'hand'); if (giant) H.put('me:Shivan Dragon', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const ss = log.some(l => /cast Seething Song/.test(l));
+    if (!giant) check('alone in hand under Birgi: kept', !ss, log);
+    else check('with Shivan Dragon: cast, so the Dragon is cast too', log.some(l => /cast Shivan Dragon/.test(l)), log);
+  }
+});
+
+console.log('"Add {R} for each card in target opponent\'s hand" is not chosen for a spell whose X additional cost has nothing to pay it (a898 game 26: Jeska\'s Will made seven red mana for Soul Immolation, "blight X", with no creature to blight)');
+row("Jeska's Will, Soul Immolation", () => {
+  const H = table(["Jeska's Will", 'Soul Immolation', 'Mountain x20'], ['Plains x20']); const g = H.G('me');
+  g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  const og = H.G('op'); for (let i = 0; i < 7; i++) og.move(og.you.library.find(x => x.zone === 'library'), 'hand');
+  H.put('me:Soul Immolation', 'hand');
+  check('Soul Immolation with no creature of ours: not worth casting', g.pilot.priority(g, H.find('me:Soul Immolation')) < 0, g.pilot.priority(g, H.find('me:Soul Immolation')));
+  H.put("me:Jeska's Will", 'hand'); H.cast("me:Jeska's Will", { pool: ['R', 'C', 'C'] });
+  check('the exile mode chosen, not seven red mana for nothing', H.log(/choosing mode 2 of 2/, 9).length > 0, H.log(/./, 9));
+});
+
+console.log('"Whenever you cast a spell while ~ is attacking" is no payoff for a ritual cast before combat (a898 game 1: Pyretic Ritual cast from flashback under Fire Lord Azula with nothing to buy)');
+row('Pyretic Ritual, Fire Lord Azula', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Pyretic Ritual', 'Fire Lord Azula', 'Shivan Dragon', 'Mountain x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Fire Lord Azula'); H.put('me:Pyretic Ritual', 'hand'); if (giant) H.put('me:Shivan Dragon', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const pr = log.some(l => /cast Pyretic Ritual/.test(l));
+    if (!giant) check('alone in hand, Azula home: kept', !pr, log);
+    else check('with Shivan Dragon: cast, and the Dragon too', pr && log.some(l => /cast Shivan Dragon/.test(l)), log);
+  }
+});
+
+console.log('"Whenever a noncreature artifact is sacrificed or destroyed" is weighed as a ping when we sacrifice one, with no gap (a898 game 12: Jaws, Relentless Predator logged "filter: noncreature artifact sacrificed or destroyed" as the others paid with Wayfarer\'s Bauble and Treasures)');
+row('Jaws, Relentless Predator', () => {
+  const H = table(['Mind Stone', 'Ornithopter', 'Mountain x8'], ['Jaws, Relentless Predator', 'Plains x8']); const g = H.G('me');
+  H.put('op:Jaws, Relentless Predator'); const ms = H.put('me:Mind Stone'), orn = H.put('me:Ornithopter');
+  check('a noncreature artifact of ours sacrificed: 1 from Jaws; an artifact creature: none', g.sacPing(ms) === 1 && g.sacPing(orn) === 0, [g.sacPing(ms), g.sacPing(orn)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('"Exile up to three target cards from a single graveyard" is not weighed as removal of permanents (a904 game 6: Decompose logged "filter: cards from a single graveyard" hundreds of times)');
+row('Decompose', () => {
+  const H = table(['Decompose', 'Swamp x8'], ['Hill Giant x3', 'Plains x8']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('op:Hill Giant', 'graveyard');
+  H.put('op:Plains'); H.put('me:Decompose', 'hand'); g.pilot.priority(g, H.find('me:Decompose'));
+  check('weighed with an opponent\'s permanent out: no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('"Add {R} for each card in target opponent\'s hand" is chosen only for a card the red can pay with what is left (a906 game 13: Jeska\'s Will made six red for Mauhúr, Uruk-hai Captain, {B}{R}, with only Desolate Lighthouse left)');
+row("Jeska's Will, Mauhúr", () => {
+  for (const land of ['Desolate Lighthouse', 'Swamp']) {
+    const H = table(["Jeska's Will", 'Mauhúr, Uruk-hai Captain', 'Mountain x20', land], ['Plains x20']); const g = H.G('me');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    const og = H.G('op'); for (let i = 0; i < 7; i++) og.move(og.you.library.find(x => x.zone === 'library'), 'hand');
+    H.put('me:' + land); H.put('me:Mauhúr, Uruk-hai Captain', 'hand'); H.put("me:Jeska's Will", 'hand'); H.cast("me:Jeska's Will", { pool: ['R', 'C', 'C'] });
+    if (land === 'Swamp') check('a Swamp left for its {B}: the red mana chosen', H.log(/choosing mode 1 of 2/, 9).length > 0, H.log(/./, 9));
+    else check('only {C} left: the exile mode chosen', H.log(/choosing mode 2 of 2/, 9).length > 0, H.log(/./, 9));
+  }
+});
+
+console.log('A bite that kills nothing makes no excess-damage tokens (a908 game 10: Windswift Slice cast with Llanowar Elves into Meren of Clan Nel Toth, 1 damage to a 3/4)');
+row('Windswift Slice', () => {
+  for (const big of [false, true]) {
+    const H = table(['Windswift Slice', 'Llanowar Elves', 'Hill Giant', 'Forest x8'], ['Meren of Clan Nel Toth', 'Plains x8']); const g = H.G('me');
+    H.put('me:' + (big ? 'Hill Giant' : 'Llanowar Elves')); H.put('op:Meren of Clan Nel Toth'); const w = H.put('me:Windswift Slice', 'hand');
+    const p = g.pilot.priority(g, w);
+    if (big) check('with a 3/3: still not worth it into a 3/4', p < 0, p);
+    else check('Llanowar Elves into a 3/4: not worth casting', p < 0, p);
+  }
+  const H = table(['Windswift Slice', 'Craw Wurm', 'Forest x8'], ['Meren of Clan Nel Toth', 'Plains x8']); const g = H.G('me');
+  H.put('me:Craw Wurm'); H.put('op:Meren of Clan Nel Toth'); const w = H.put('me:Windswift Slice', 'hand');
+  check('a 6/4 kills it, with two tokens: worth casting', g.pilot.priority(g, w) > 0, g.pilot.priority(g, w));
+});
+
+console.log('A ritual is cast only for what the engine could cast once the ritual is paid, with its mana (a910 game 7: Dark Ritual paid with Overgrown Tomb, the only green source, with Legolas Greenleaf, {2}{G}, in hand: nothing cast after it)');
+row('Dark Ritual, Overgrown Tomb', () => {
+  const play = (hand, bf) => { const H = table(hand.concat(bf, ['Swamp x10'])); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of bf) H.put('me:' + n); for (const n of hand) H.put('me:' + n, 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    return H.log(/./, 99999).slice(n0); };
+  { const log = play(['Dark Ritual', 'Cankerbloom', 'Legolas Greenleaf', 'Agent Frank Horrigan'], ['Overgrown Tomb', 'Sol Ring']);
+    check('Tomb and Sol Ring: Legolas cast, no Dark Ritual', log.some(l => /cast Legolas Greenleaf/.test(l)) && !log.some(l => /cast Dark Ritual/.test(l)), log); }
+  { const log = play(['Dark Ritual', 'Gray Merchant of Asphodel'], ['Swamp', 'Swamp', 'Swamp']);
+    check('three Swamps and Gray Merchant: the ritual and the Merchant cast', log.some(l => /cast Dark Ritual/.test(l)) && log.some(l => /cast Gray Merchant/.test(l)), log); }
+});
+
+console.log('"Put each card exiled with this artifact into its owner\'s graveyard" counts the cards its own exile holds, with no gap (a413 game 37: Pinnacle Starcage logged "filter: each card exiled with this artifact" 84 times)');
+row('Pinnacle Starcage', () => {
+  const H = table(['Pinnacle Starcage', 'Plains x8'], ['Memnite x2', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  H.put('op:Memnite'); H.put('op:Memnite'); H.put('op:Hill Giant'); const sc = H.put('me:Pinnacle Starcage'); H.settle();
+  const op = H.G('op'), ex = op.you.exile.filter(o => o.def.name === 'Memnite').length;
+  const ab = sc.def.activated[0];
+  const e = (ab && ab.a ? ab.a.effects : [])[0]; const F = require('../engine2/sim/filter');
+  const n = e ? F.quantity(g, e.n, { src: sc }, null) : null;
+  check('both Memnites exiled, the Giant stays; the count reads 2', ex === 2 && n === 2, [ex, n, H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('"Target creature you control deals damage …" never aims at a creature of ours with shroud (a413 game 52: Chandra\'s Ignition aimed at Thanos, the Mad Titan under Lightning Greaves, and fizzled)');
+row("Chandra's Ignition, Lightning Greaves", () => {
+  const H = table(["Chandra's Ignition", 'Thanos, the Mad Titan', 'Hill Giant', 'Lightning Greaves', 'Mountain x8'], ['Memnite', 'Plains x8']); const g = H.G('me');
+  const th = H.put('me:Thanos, the Mad Titan'); H.put('me:Hill Giant'); const lg = H.put('me:Lightning Greaves'); g.attach ? g.attach(lg, th) : (lg.attachedTo = th); H.settle();
+  H.put('op:Memnite'); H.put("me:Chandra's Ignition", 'hand');
+  H.cast("me:Chandra's Ignition", { pool: ['R', 'R', 'C', 'C', 'C'] });
+  check('Thanos has shroud: Hill Giant deals the damage, nothing fizzles', g.hasKw(th, 'shroud') && H.log(/Hill Giant deals 3 damage/, 9).length > 0 && !H.log(/fizzles/, 9).length, H.log(/./, 9));
+});
+
+console.log('"Untap target creature. Until end of turn, it gains reach, hexproof, …" is protection, kept for an answer (a912 game 35: Legolas\'s Quick Reflexes cast on Noble Hierarch in a first main phase, nothing after it)');
+row("Legolas's Quick Reflexes", () => {
+  const H = table(["Legolas's Quick Reflexes", 'Noble Hierarch', 'Rafiq of the Many', 'Bear Umbra', 'Stoic Angel', 'Forest x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('me:Forest'); const nh = H.put('me:Noble Hierarch'), rf = H.put('me:Rafiq of the Many');
+  for (const n of ["Legolas's Quick Reflexes", 'Bear Umbra', 'Stoic Angel']) H.put('me:' + n, 'hand');
+  g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => { nh.tapped = true; rf.sick = true; g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0);
+  check('Noble Hierarch tapped, nothing aimed at ours: not cast in our own turn', !log.some(l => /cast Legolas's Quick Reflexes/.test(l)), log);
+});
+
+console.log('"Tap target untapped creature you control. If you do, add {C} equal to its mana value" is a ritual (a914 game 12: Energy Tap tapped Nicol Bolas, the Ravager for four with nothing to spend it on)');
+row('Energy Tap', () => {
+  for (const dragon of [false, true]) {
+    const { log } = turn(['Energy Tap', 'Hill Giant', 'Solemn Simulacrum', 'Island x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Hill Giant'); H.put('me:Energy Tap', 'hand'); if (dragon) H.put('me:Solemn Simulacrum', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    if (!dragon) check('nothing else in hand: kept', !log.some(l => /cast Energy Tap/.test(l)), log);
+    else check('Solemn Simulacrum in hand: Energy Tap on Hill Giant pays for it', log.some(l => /cast Energy Tap/.test(l)) && log.some(l => /cast Solemn Simulacrum/.test(l)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

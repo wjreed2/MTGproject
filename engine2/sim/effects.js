@@ -23181,6 +23181,7 @@ function putOf(g, e, ctx, rd, f) {
       const p = g.isHuman ? (g.pilot.chooseCards(g, c, 1, 'battlefield', `${cardName(ctx)}: put a ${rd.one} card onto the battlefield (or none)`, { min: 0 }) || []).filter(o => c.includes(o))[0] : c.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
       if (!p) return false;
       g.move(p, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${p.def.name}`);
+      if (p.zone === 'battlefield') ctx.revived = [p];   // (a880 g9, Anzrag's Rampage: "Return it to your hand at the beginning of the next end step", read/bounce.js of 'revived')
       return p.zone === 'battlefield';
     }
     const picks = (ctx.last || []).filter(o => o.zone === 'exile' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
@@ -24101,7 +24102,9 @@ function dmgSources(g, e, rd, ctx) {
       const key = dmgSrcKey(e), fa = rd.fromAim || {};
       const pw = o => Math.max(0, (o.home || g).chars(o).power);
       const fits = o => (fa.kind ? (fa.kind === 'permanent' || o.def.types.has(fa.kind)) : (o.home || g).isCreature(o)) && (!fa.sub || fa.sub === 'creature' || F.hasSub(o.home || g, o, fa.sub));
-      const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && ((o.home || g) === g || legalTarget(g, o, ctx))).sort((a, b) => pw(b) - pw(a));
+      // (a413 game 52: Chandra's Ignition aimed at our own Thanos, the Mad Titan in Lightning Greaves, and fizzled): ours too must be a
+      // legal target (shroud; legalTarget lets our own hexproof through)
+      const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && legalTarget(g, o, ctx)).sort((a, b) => pw(b) - pw(a));
       const n = fa.n || 1;
       const picks = chosen(g, key, ctx, () => {
         let cs = cands();

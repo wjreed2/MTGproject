@@ -2700,7 +2700,8 @@ function quantity0(g, n, ctx, dflt) {
     if (of.allGy && of.zone === 'graveyard') { const sub = Object.assign({}, of, { allGy: undefined, controller: null, all: undefined }); return (g.table ? g.table.games : [g]).reduce((s, h) => s + h.you.graveyard.filter(o => matches(h, sub, o, ctx && ctx.src)).length, 0); }
     // trip3 (Lumbering Battlement: "gets +2/+2 for each card exiled with it"): the cards in any exile its own exile marked (or holds
     // until it leaves: src.exileUntil)
-    if (/^cards? exiled with (?:it|this creature|~)$/i.test(String(of.text || '').trim()) && ctx && ctx.src) { const sc = ctx.src;
+    // (a413 game 37, Pinnacle Starcage: "Put each card exiled with this artifact into its owner's graveyard": any permanent's "this <type>")
+    if (/^(?:each )?cards? exiled with (?:it|this (?:creature|artifact|enchantment|land|permanent)|~)$/i.test(String(of.text || '').trim()) && ctx && ctx.src) { const sc = ctx.src;
       return (g.table ? g.table.games : [g]).reduce((n, h) => n + h.you.exile.filter(o => o.exiledWith === sc || (sc.exileUntil || []).some(u => (u.o || u) === o)).length, 0); }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
