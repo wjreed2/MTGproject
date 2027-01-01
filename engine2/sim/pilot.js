@@ -10300,6 +10300,9 @@ function makePilot(options) {
               if (!e || e.condition || optional(r, e) || !e.n) continue;
               if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * amt(e);
               else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you') && (e.n.kind === 'fixed' || e.n.kind === 'x' || e.n.kind === 'variable')) k += amt(e); }
+            // (twin-a1 a989 game 10 l1313: Yusri, Fortune's Flame attacking at 1 life, "choose a number between 1 and 5. Flip that many coins.
+            // … For each flip you lose, Yusri deals 2 damage to you": one flip, lost, out): the damage of one lost flip, the least it risks
+            { const cf = !cards && t.event === 'attack' && /\bflip that many coins\b[^]*?\bfor each flip you lose, [^.]*?\bdeals? (\d+) damage to you\b/i.exec(String(r.a.text || '')); if (cf) k += +cf[1] || 0; }
             if (!k) continue;
             if (t.event === 'attack') { const rr = g.rules(); k *= 1 + (rr.attackTrigExtra || 0) + (rr.attackTrigExtraAny || 0); }
             // (mix149 Krydle of Baldur's Gate, "whenever you attack": a subject this check cannot read is not a gap of the card)

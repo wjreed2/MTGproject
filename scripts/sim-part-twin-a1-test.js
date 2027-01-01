@@ -2677,6 +2677,15 @@ row('Q, Stacking the Deck', () => {
     check(`${spell ? 'a Hill Giant' : 'only Mountains'} in the library: ${spell ? 'cast' : 'held'}`, cast === spell && g.you.library.length > 0, [cast, g.you.library.length]);
   }
 });
+console.log('Our attack trigger\'s "for each flip you lose, it deals 2 damage to you" risks 2 at least (a989 game 10 l1313: Yusri, Fortune\'s Flame attacked at 1 life, one flip lost: out)');
+row("Yusri, Fortune's Flame", () => {
+  for (const life of [2, 10]) {
+    const { log } = turn(["Yusri, Fortune's Flame", 'Island x20'], ['Plains x8'], (H, g) => {
+      const y = H.put("me:Yusri, Fortune's Flame"); y.sick = false; g.you.life = life; });
+    const atk = log.some(l => /attack with Yusri/.test(l));
+    check(`life ${life}: Yusri ${life === 2 ? 'stays home' : 'attacks'}`, life === 2 ? !atk : atk, log.filter(l => /attack|life|flip/.test(l)).slice(0, 4));
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
