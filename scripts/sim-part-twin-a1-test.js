@@ -2499,6 +2499,40 @@ row("Chandra's Phoenix", () => {
   check('Chandra, Pyromaster\'s +1 to an opponent: the Phoenix back in hand, no gap', H3.z('me', 'hand').includes("Chandra's Phoenix") && H3.skips().length === 0, [H3.z('me', 'hand'), H3.skips()]);
 });
 
+console.log('"Exchange control of two target nonland permanents that share a card type": the pair rule is not asked of each target (a937 game 6: Bilbo, Luckwearer // Burglar\'s Plot a gap 23 times, "filter: nonland, share a card type")');
+row("Burglar's Plot", () => {
+  const { H, g } = turn(["Bilbo, Luckwearer // Burglar's Plot", 'Vampire Nighthawk', 'Island x20'], ['Enigma Thief', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 5); H.put("me:Bilbo, Luckwearer // Burglar's Plot", 'hand'); H.put('op:Enigma Thief'); H.put('me:Vampire Nighthawk');
+  });
+  check("Burglar's Plot's turn: no gap", H.skips().length === 0, H.skips());
+  // (the game's own: castGate judges the adventure face as the card, castable(face, 'hand'))
+  const H2 = table(["Bilbo, Luckwearer // Burglar's Plot", 'Vampire Nighthawk', 'Island x20'], ['Enigma Thief', 'Plains x8']), g2 = H2.G('me');
+  g2.you.hand.slice().forEach(o => g2.move(o, 'library'));
+  puts(H2, 'me', 'Island', 5); const b = H2.put("me:Bilbo, Luckwearer // Burglar's Plot", 'hand'); H2.put('op:Enigma Thief'); H2.put('me:Vampire Nighthawk');   // (the Thief first: its enters trigger bounces one of ours)
+  const info = g2.castable(Object.assign(Object.create(b), { def: b.def.backDef, isCommander: false }), 'hand');
+  check("the Burglar's Plot face castable with Vampire Nighthawk and Enigma Thief, no gap", !!info && H2.skips().length === 0, H2.skips());
+  // the pair rule still holds: Enigma Thief shares no card type with our Islands alone
+  const H3 = table(["Bilbo, Luckwearer // Burglar's Plot", 'Island x20'], ['Enigma Thief', 'Plains x8']), g3 = H3.G('me');
+  g3.you.hand.slice().forEach(o => g3.move(o, 'library'));
+  puts(H3, 'me', 'Island', 5); const b3 = H3.put("me:Bilbo, Luckwearer // Burglar's Plot", 'hand'); H3.put('op:Enigma Thief');
+  check("with Enigma Thief the only nonland permanent: the Burglar's Plot face not castable, no gap", !g3.castable(Object.assign(Object.create(b3), { def: b3.def.backDef, isCommander: false }), 'hand') && H3.skips().length === 0, H3.skips());
+});
+console.log('"Discard your hand, then draw a card for each card you\'ve discarded this turn" with nothing to discard and none discarded this turn is not cast (a937 game 40 l474: Change of Fortune cast with an empty hand, drew nothing)');
+row('Change of Fortune', () => {
+  // (the pilot's priority of the card, as mainPhase's castOptions judges it: in the game 46, and cast)
+  for (const held of [0, 2]) {
+    const H = table(['Change of Fortune', 'Sire of Insanity', 'Hill Giant', 'Mountain x20']), g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 4); const c = H.put('me:Change of Fortune', 'hand'); if (held) { H.put('me:Sire of Insanity', 'hand'); H.put('me:Hill Giant', 'hand'); }
+    const pr = makePilot().priority(g, c);
+    check(`${held} other cards in hand: Change of Fortune ${held ? 'worth casting' : 'not worth casting'}`, held ? pr > 0 : pr <= 0, pr);
+  }
+  // one discarded earlier this turn: it draws one
+  const H = table(['Change of Fortune', 'Hill Giant', 'Mountain x20']), g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Mountain', 4); const c = H.put('me:Change of Fortune', 'hand'); g.discard(H.put('me:Hill Giant', 'hand'));
+  check('a card discarded this turn already: worth casting with an empty hand', makePilot().priority(g, c) > 0, [H.z('me', 'graveyard'), makePilot().priority(g, c)]);
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

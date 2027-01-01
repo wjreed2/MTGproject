@@ -2569,6 +2569,14 @@ function makePilot(options) {
     // off as they enter ("whenever this or another enchantment you control enters, draw a card"), theirs and our permanents', that
     // would deck us
     if (!d.isPermanent && g.you.library.length <= 40) { const ret = massReturnDraws(g, d); if (ret > 0 && (ret >= g.you.library.length - 1 || wouldDeck(g, ret))) return -1; }
+    // (twin-a1 a937 game 40 l474: Change of Fortune, "Discard your hand, then draw a card for each card you've discarded this turn",
+    // cast with an empty hand after Sire of Insanity's discard the turn before: drew nothing for 4 mana): the draws are the discards
+    // this turn so far plus the rest of our hand; none, not cast
+    { const es = spellEffects(d);
+      if (!d.isPermanent && es.length === 2 && es[0] && es[0].op === 'discard' && es[0].n && es[0].n.kind === 'count' && es[0].n.of && es[0].n.of.zone === 'hand' && es[1] && es[1].op === 'draw'
+        && es[1].n && /^for each card you'?ve discarded this turn$/i.test(String(es[1].n.formula || '').trim())) {
+        let v = 0; try { v = F.quantity(g, es[1].n, { src: obj, g }); } catch (_) { v = 0; }
+        if ((Number.isFinite(v) ? v : 0) + g.you.hand.filter(x => x !== obj).length <= 0) return -1; } }
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
