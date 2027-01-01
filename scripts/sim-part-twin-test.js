@@ -3758,5 +3758,91 @@ row('a station ability the data gives as its reminder words only ("… Station o
   check('with only the 0-power Ornithopter left: not activatable', !g.activatable(s, rec), (g.activatable(s, rec) || {}).tapOther);
 });
 
+console.log('"for each other creature on the battlefield that shares a creature type with it" counted by groups (Coat of Arms, a3688 g94)');
+row('Coat of Arms', () => {
+  const H = table(['Coat of Arms', 'Savannah Lions x2', 'Changeling Outcast', 'Ornithopter', 'Plains x20'], ['Savannah Lions', 'Plains x20']);
+  H.put('me:Coat of Arms'); H.put('me:Savannah Lions'); H.put('me:Savannah Lions'); H.put('me:Changeling Outcast'); H.put('me:Ornithopter'); H.put('op:Savannah Lions');
+  const pts = () => { const g = H.G('me'), o = H.G('op'), at = (h, n) => h.bf.filter(x => x.def.name === n).map(x => h.chars(x).power + '/' + h.chars(x).toughness);
+    return { mine: at(g, 'Savannah Lions'), out: at(g, 'Changeling Outcast')[0], orn: at(g, 'Ornithopter')[0], op: at(o, 'Savannah Lions')[0] }; };
+  const a = pts(), b = pts();   // (the second read comes from the kept answer)
+  const ok = x => x.mine.join() === '5/4,5/4' && x.out === '5/5' && x.orn === '1/3' && x.op === '5/4';
+  check('each Lion gets +1/+1 for the two other Lions and the changeling; the changeling for the three Lions and the Thopter; Ornithopter (a Thopter) for the changeling', ok(a) && ok(b), [a, b]);
+  H.G('op').move(H.G('op').bf.find(x => x.def.name === 'Savannah Lions'), 'graveyard'); H.settle();
+  const c = pts();
+  check('the opponent\'s Lion dies: my Lions are 4/3, the changeling 4/4', c.mine.join() === '4/3,4/3' && c.out === '4/4' && c.orn === '1/3', c);
+});
+
+console.log('"You may sacrifice a Mountain rather than pay …", "where X is the number of Mountains you control" (a839 g34)');
+row('Downhill Charge', () => {
+  const { pitchCast } = require('../engine2/sim/pilot');
+  for (const n of [1, 2]) {
+    const H = table(['Downhill Charge', 'Hill Giant', 'Mountain x20']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', n); H.put('me:Hill Giant'); const dc = H.find('me:Downhill Charge'); g.move(dc, 'hand');
+    const pc = pitchCast(g, dc);
+    check(n === 1 ? 'the one Mountain is not sacrificed for +0/+0' : 'with two Mountains it may be paid by sacrificing one (+1/+0)', n === 1 ? !pc : !!pc, pc && pc.substPay && pc.substPay.map(p => p.objs.map(o => o.def.name)));
+  }
+});
+
+row('a targeted card in exile with no exile before it is the target itself, not a blink\'s second half: Sentinel of Lost Lore\'s "Return target card you own in exile that has an Adventure to your hand" returns our exiled Bonecrusher Giant; Hill Giant (no Adventure) stays in exile (p, v\'s open item)', () => {
+  const { g, log } = turn(['Sentinel of Lost Lore', 'Bonecrusher Giant', 'Hill Giant', 'Forest x10'], null, (H, g) => { puts(H, 'me', 'Forest', 5);
+    for (const n of ['Bonecrusher Giant', 'Hill Giant']) g.move(g.you.library.find(o => o.def.name === n), 'exile');
+    g.move(g.you.library.find(o => o.def.name === 'Sentinel of Lost Lore'), 'hand'); });
+  check('Bonecrusher Giant in hand, Hill Giant still in exile', g.you.hand.some(o => o.def.name === 'Bonecrusher Giant') && g.you.exile.some(o => o.def.name === 'Hill Giant'), log.filter(s => /Sentinel|mode|targeting|returns|exile/.test(s)));
+});
+
+row('a "target player draws" aimed at ourselves counts what the draws cost us at our end step: Peer into the Abyss at 13 life beside our own Vislor Turlough ("… you lose life equal to the number of cards in your hand") goes to an opponent; with no Vislor it is still ours (q, mix807 g21: 39 cards drawn, dead at the end step)', () => {
+  for (const vis of [true, false]) {
+    const H = table(['Peer into the Abyss', 'Vislor Turlough', 'Island x40'], ['Plains x40'], ['Plains x40']); const g = H.G('me'); g.you.life = 13;
+    g.you.command.slice().forEach(o => g.move(o, 'exile')); if (vis) { const co = g.pilot.chooseOptional; g.pilot.chooseOptional = () => false; H.put('me:Vislor Turlough'); g.pilot.chooseOptional = co; }   // (kept: not given away as it enters)
+    const lib0 = g.you.library.length - 1, op = H.G('op'), olib0 = op.you.library.length;
+    H.cast('me:Peer into the Abyss');
+    const mine = g.you.library.length < lib0 - 5, theirs = op.you.library.length < olib0 - 1;
+    check(vis ? 'Vislor out: an opponent draws, not us' : 'no Vislor: we draw', vis ? theirs && !mine : mine && !theirs, [lib0, g.you.library.length, olib0, op.you.library.length, g.you.life]);
+  }
+});
+
+row('a harmless choice vote goes with the vote of a player whose "each opponent who voted for a choice you didn\'t vote for loses N life" trigger would kill us: at 2 life we vote evidence after the opponent\'s Tivit, Seller of Secrets voted evidence beside its Grudge Keeper (at 20 life, as before); (q, mix826 g20: voted bribery at 1 life, dead)', () => {
+  for (const life of [2, 20]) {
+    const H = table(['Island x10'], ['Tivit, Seller of Secrets', 'Grudge Keeper', 'Plains x8']); const g = H.G('me'), op = H.G('op'); g.you.life = life;
+    op.you.command.slice().forEach(o => op.move(o, 'exile')); op.pilot.chooseVote = () => 'evidence'; op.pilot.chooseVoteExtra = () => false;
+    H.put('op:Grudge Keeper'); H.put('op:Tivit, Seller of Secrets');
+    const mine = H.log(/votes for/, 99).filter(s => /^\s*\[\d\]\s+me votes for/.test(s) || / me votes for/.test(s));
+    check(life === 2 ? 'at 2 life: we vote evidence and live' : 'at 20 life: the vote as before (bribery)', life === 2 ? mine.length > 0 && mine.every(s => /evidence/.test(s)) && g.you.life === 2 : mine.some(s => /bribery/.test(s)), [mine, g.you.life]);
+  }
+});
+
+row('a trigger on another player\'s attack deals its damage to the defending player, not the attacking one: Squall, Gunblade Duelist (number 3) as the opponent\'s Hill Giant attacks the other opponent: 3 damage to that opponent beside the Giant\'s 3, none to the attacker (mix736 g8, mix55 g26: the attacker took it, out)', () => {
+  const H = table(['Squall, Gunblade Duelist'], ['Hill Giant'], []); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const sq = H.put('me:Squall, Gunblade Duelist'); sq.chosenNumber = 3; const hg = H.put('op:Hill Giant'); hg.sick = false;
+  const L = [g.you.life, op.you.life, op2.you.life];
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('the defending opponent takes 6, the attacker none', op2.you.life === L[2] - 6 && op.you.life === L[1] && g.you.life === L[0], [L, g.you.life, op.you.life, op2.you.life]);
+});
+
+row('a Treasure sacrificed for mana pays what an opponent\'s sacrifice trigger can deal us: at 1 life, Llanowar Elves with only a Treasure to pay, under the opponent\'s Mayhem Devil ("Whenever a player sacrifices a permanent, this creature deals 1 damage to any target"): not cast, alive; with no Devil, cast (mix825 g2, mix146 g32: Treasures sacrificed at low life into Mayhem Devil, out)', () => {
+  const { tokenDef } = require('../engine2/sim/cards');
+  for (const dev of [true, false]) {
+    const r = turn(['Llanowar Elves', 'Hill Giant x10'], [dev ? 'Mayhem Devil' : 'Island', 'Plains x8'], (H, g) => { g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      H.put('me:Llanowar Elves', 'hand'); g.createToken(tokenDef({ name: 'Treasure', types: 'Artifact', predefined: true })); if (dev) H.put('op:Mayhem Devil'); H.G('op2').eliminated = true; g.you.life = 1; });
+    check(dev ? 'Mayhem Devil: the Treasure kept, alive' : 'no Devil: Llanowar Elves cast with the Treasure', dev ? !did(r.log, /cast Llanowar Elves/) && r.g.you.life === 1 : did(r.log, /cast Llanowar Elves/), r.log.filter(x => /cast|sacrifice|trigger|out/.test(x)));
+  }
+});
+
+row('a morph cost of mana alone, filed as an activated ability, is the face-up cost only: Ashcloud Phoenix ("Morph {4}{R}{R}") face up with seven Mountains is not activated; face down it is turned face up (q, mix842 g3: activated face up for nothing)', () => {
+  for (const down of [false, true]) {
+    const r = turn(['Ashcloud Phoenix', 'Mountain x30'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Mountain', 7); const p = H.put('me:Ashcloud Phoenix'); p.sick = false; p.enteredTurn = -5; if (down) g.putFaceDown(p, 'morph'); });
+    const act = did(r.log, /activate Ashcloud Phoenix: Morph/), up = did(r.log, /turn Ashcloud Phoenix face up/);
+    check(down ? 'face down: turned face up' : 'face up: the morph line not activated', down ? up && !act : !act, r.log.filter(x => /Phoenix|face/.test(x)).slice(0, 5));
+  }
+});
+
+row('storm copies of a "target player loses N life" spell count the copies already aimed: Tendrils of Agony after three Ornithoppers with one opponent on 4 life and one on 10 sends two drains at each, none fizzles (r, mix853 g16: six copies at the opponent on 3 life, four fizzled)', () => {
+  const H = table(['Tendrils of Agony', 'Ornithopter x5', 'Swamp x20']);
+  puts(H, 'me', 'Swamp', 4); for (let i = 0; i < 3; i++) H.cast('me:Ornithopter');
+  H.G('op').you.life = 4; H.G('op2').you.life = 10;
+  H.cast('me:Tendrils of Agony');
+  check('the 4-life opponent at 0, the other at 6, no fizzle', H.G('op').you.life <= 0 && H.G('op2').you.life === 6 && !H.log(/fizzles/, 40).length, [H.G('op').you.life, H.G('op2').you.life, H.log(/fizzles|targeting|copy/, 20)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

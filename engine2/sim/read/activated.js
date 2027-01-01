@@ -455,6 +455,9 @@ function cutOf(line) {
   if (!tail) return { n: +m[1] };
   if (tail === 'during your turn') return { n: +m[1], yourTurn: true };
   if (/^for each colou?r of the creature it targets$/.test(tail)) return { n: +m[1], colours: true };
+  // (a850, Warrior's Blades: "Equip {3}. This ability costs {1} less to activate for each +1/+1 counter on the creature it targets"):
+  // the target's counters of that kind, counted on the host as the colours are (Game#activatable, Game#equipHostCost: hostCtr)
+  { const hm = /^for each (\+1\/\+1|-1\/-1|[a-z]+) counter on the creature it targets$/.exec(tail); if (hm) return { n: +m[1], colours: true, hostCtr: hm[1] }; }
   if (/^for each /.test(tail)) {
     const each = tail.replace(/^for each /, '');
     // "for each legendary creature you control" (channel), "…other artifact you control": counted by its own words (the card
@@ -521,6 +524,10 @@ function readWith(a, line, selfName) {
   /* c5c34c (Urborg Panther): "Sacrifice a creature named Feral Shadow, a creature named Breathstealer, and this creature" whole in the words
      and in the data's sacrifice: read once, from the sacrifice (the FIX5 pieces below: namedOther, sac_self) */
   if (other && c.sacrifice && c.sacrifice.text && other.toLowerCase().trim().replace(/\.$/, '') === 'sacrifice ' + String(c.sacrifice.text).toLowerCase().trim().replace(/\.$/, '') && /,/.test(String(c.sacrifice.text))) other = '';
+  // (q mix842 g3, Ashcloud Phoenix: the bare keyword line "Morph {4}{R}{R}" filed as an activated transform_flip with that mana cost,
+  // activated face up for nothing): a morph, megamorph or disguise cost of mana alone is the keyword's face-up cost (read/keyword.js
+  // faceUpKw; Game#faceUpOptions), no ability of its own
+  if (!other && /^(?:(?:mega)?morph|disguise) (?:\{[^}]+\})+\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).some(e => e && e.op === 'transform_flip')) rd.elsewhere = 'face_up';
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);
     if (!rd.elsewhere) {

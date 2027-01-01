@@ -2087,6 +2087,17 @@ function finishDef(def) {
     { const es = a.effects || [], am = /(?:^|, |\. )(assimilate target [a-z ,'-]+?card from [a-z ,'-]+?graveyard)\.?$/i.exec(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim());
       if (am && es.length === 3 && es[0] && es[0].op === 'reanimate' && /^put it onto the battlefield under your control$/i.test(String(es[0].text || '').trim()) && es[1] && es[1].op === 'put_counter' && /^with a \+1\/\+1 counter$/i.test(String(es[1].text || '').trim()) && es[2] && es[2].op === 'change_type' && /^it'?s a borg artifact creature and loses all other creature types\.?$/i.test(String(es[2].text || '').trim()))
         a.effects = [Object.assign({}, es[0], { text: am[1] })]; }
+    // (Queen's Bay Paladin, Rite of the Moth): "return [up to one] target … card from your graveyard to the battlefield with a finality
+    // counter on it" filed with a put_counter of its own target (a battlefield Vampire / creature): the counter is the return's rider
+    // (read/put_counter.js with_return, put on the card as it enters), no second target: with no card returned it went on another creature
+    { const es = a.effects || [];
+      for (let i = 1; i < es.length; i++) { const e = es[i], p = es[i - 1];
+        if (e && e.op === 'put_counter' && p && p.op === 'reanimate' && e.target && e.target.n_targets && /^with (?:a|an|one|two|three|\d+) [a-z0-9+/-]+ counters? on (?:it|them)\.?$/i.test(String(e.text || '').trim())) es[i] = Object.assign({}, e, { target: { who: 'you' } }); } }
+    // (a832 g28, Earl of Squirrel): "Squirrellink (Damage dealt by this creature also causes you to create that many 1/1 green Squirrel
+    // creature tokens.)" filed as a deals_damage trigger whose text is the keyword alone: its reminder's words, a trigger of its own damage
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'deals_damage' && /^[a-z]+link$/i.test(String(a.text || '').trim())) {
+      const lm = new RegExp('(?:^|\\n)' + String(a.text).trim() + ' \\(damage dealt by this creature also causes you to ([^()]+?)\\.\\)', 'i').exec(String(def.text || ''));
+      if (lm) a.text = 'Whenever this creature deals damage, ' + lm[1] + '.'; }
     // (a355, Robot Domination: "Whenever one or more creature cards are put into your graveyard from anywhere, …" filed under dies): a card
     // put into a graveyard from anywhere is the mill event's head (read/trigger_mill.js), not a creature dying
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'dies' && /^whenever one or more creature cards are put into (?:your|an opponent's) graveyard from anywhere, /i.test(String(a.text || '').trim()))

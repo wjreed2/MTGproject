@@ -4342,7 +4342,10 @@ class Game {
       this.move(o, 'exile');
       if (o.zone !== 'exile' || !o.def.backDef) return;
       const front = o.def; o.def = front.backDef;
-      let info = null; try { info = this.castable(o, 'free'); } finally { o.def = front; }
+      let info = null, why = null; try { info = this.castable(o, 'free'); if (!info && this.table) why = this.table.cantCastWhy(this, o); } finally { o.def = front; }
+      // (a411 game 2: Invasion of Theros defeated under its own controller's Arcane Laboratory, "Each player can't cast more than one spell
+      // each turn", the Siege already that turn's spell): a cast a rule forbids is not cast, and is no gap
+      if (!info && why) { this.note(`    ${front.backDef.name} can't be cast: ${why}`); return; }
       // (a835 game 63: Zilortha, Apex of Ikoria under an opponent's Grand Arbiter Augustin IV, "Spells your opponents cast cost {1} more",
       // with no mana open in its own combat: a cost increase applies to a cast without paying the mana cost too, 601.2f): a tax that
       // can't be paid is no gap; the card stays in exile
@@ -8157,13 +8160,31 @@ class Game {
    *  Vault, "Whenever an artifact is put into a graveyard from the battlefield, you may have target opponent lose 1 life"): the fixed
    *  life other players' artifact-to-graveyard triggers can take from us when an artifact of ours sacrificed for mana goes there */
   artDrain(obj) {
-    const ty = obj && obj.def && obj.def.types; if (!this.table || !(ty && ty.has && ty.has('artifact'))) return 0;
-    let n = 0;
+    const ty = obj && obj.def && obj.def.types; if (!this.table) return 0;
+    // (p, mix825 g2 / mix146 g32: Treasures sacrificed for mana at 3 life under an opponent's Mayhem Devil, "Whenever a player sacrifices
+    // a permanent, this creature deals 1 damage to any target": out) another player's fixed ping on any player's sacrifice, aimed at us
+    // at worst (sacPing)
+    const sp = obj ? this.sacPing(obj) : 0;
+    if (!(ty && ty.has && ty.has('artifact'))) return sp;
+    let n = sp;
     for (const h of this.table.games) { if (h === this || h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
         for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn) continue;
           const sub = t.subject || {}; if (sub.or_self || sub.controller === 'you' || !(sub.types || []).includes('artifact')) continue;
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && /^(?:each_opponent|target_player|target_opponent|each_player|any|controller)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; } } }
+    return n;
+  }
+  /** The fixed damage or life loss other players' "whenever a player / an opponent sacrifices a permanent" triggers (event 'sacrifice',
+   *  read subject) can aim at this player when it sacrifices `obj`: "any target", "target opponent / player", "that player". */
+  sacPing(obj) {
+    if (!this.table || !obj || !obj.def) return 0; let n = 0;
+    for (const h of this.table.games) { if (h === this || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'sacrifice' || t.condition || t.once_each_turn) continue;
+          if (t.controller_scope !== 'any' && t.controller_scope !== 'opponent') continue;
+          const sub = t.subject || {}; if (sub.or_self || sub.controller === 'you') continue;
+          let fit = true; try { fit = F.matches(this, Object.assign({}, sub, { controller: null, zone: null }), obj, o) !== false; } catch (_) { fit = false; } if (!fit) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && /^(?:each_opponent|target_player|target_opponent|each_player|any|that)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; } } }
     return n;
   }
   /** The life a payment plan costs as Game#pay spends it: life paid, damage its sources deal (see _planSafe). */
@@ -12165,9 +12186,9 @@ class Game {
         const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
         const hosts = this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)) && this.equipHostOk(rd, a, obj, o));
         if (!hosts.length) return null;
-        const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
+        const best = hosts.slice().sort((p, q) => this.hostCutCount(rd.cut, q) - this.hostCutCount(rd.cut, p))[0];
         X({ equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
-        cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
+        cost.generic = Math.max(0, cost.generic - rd.cut.n * this.hostCutCount(rd.cut, best));
       } else if (rd.cut.aimPowLe != null) {
         // t326 (Raft Security Officer): {N} less "if it targets a creature with power N or less": taken when no opponent controls a
         // bigger creature (the AI's pick would be the biggest) and such a target is there; then only those may be targeted
@@ -12754,6 +12775,9 @@ class Game {
   }
   syncExiledWith() {
     if (!this.table) return;
+    // (a842 game 32: Jeleva's stand-in for an opponent's Extract from Darkness left in our exile once the card was cast and in its
+    // owner's graveyard, then cast again): a stand-in whose card has left exile is gone
+    for (const x of this.you.exile.slice()) if (x.stolen && x.stolen.held && x.stolen.card && x.stolen.card.zone !== 'exile') this.you.exile.splice(this.you.exile.indexOf(x), 1);
     const ks = this.castFromEach().filter(k => k.zone === 'exile_with'), kc = this.rules().castFrom.filter(k => k.zone === 'exile_counter' && !k.ownOnly);
     // T20: "you may play cards you don't own with stash counters on them from exile" (Tinybones): any other player's exiled card with that counter
     if (kc.length) for (const h of this.table.games) if (h !== this) for (const c of h.you.exile.slice()) {
@@ -13604,9 +13628,11 @@ class Game {
     const q = RKW.equipQualOf(eq.def, a && a.text);
     return !q || RKW.equipHost(this, q, o);
   }
+  /** A cut counted on the equip's target: its colours (Dragonfire Blade) or its counters of a kind (cut.hostCtr: Warrior's Blades). */
+  hostCutCount(cut, h) { return cut && cut.hostCtr ? ((h && h.counters && h.counters[cut.hostCtr]) || 0) : this.colorCount(h); }
   equipHostCost(base, rd, h, eq) {   // (eq: the Equipment, for its own cut: Ghostfire Blade)
     const k = cloneCost(base);
-    const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.colorCount(h) : 0)
+    const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.hostCutCount(rd.cut, h) : 0)
       + this.equipTargetCuts().filter(c => (c.anyEquip || !rd || rd.equip) && (c.own ? c.o === eq && c.host === 'colorless' && this.colorCount(h) === 0 : c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);   // trip3 (Ghostfire Blade): own, 'colorless'
     k.generic = Math.max(0, k.generic - n);
     return k;

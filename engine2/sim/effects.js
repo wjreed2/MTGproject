@@ -1780,7 +1780,10 @@ function chosenPlayer(g, e, ctx, ai) {
     try { tpAmt = e.op === 'damage' ? dmgAmount(g, e, e.rd || {}, ctx, ctx.src) : F.quantity(g, e.n, ctx, null); } catch (_) { tpAmt = null; }
     if (!(tpAmt > 0)) tpAmt = null; }
   if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && ((e.n.kind === 'fixed' && e.n.value > 0) || tpAmt)) {
-    const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && it.obj === ctx.src) || (it.src && it.src === ctx.src) || (it.ctx.src && it.ctx.src === ctx.src));
+    // (r, mix853 g16: Tendrils of Agony's six storm copies all aimed at the opponent on 3 life, the four the original and the first
+    // copy left fizzling while another opponent lived on 5): a copy of a spell (copyOf) is the same source as the spell and its other copies
+    const fam = o => (o && o.isCopy && o.copyOf) || o, me = fam(ctx.src);
+    const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && fam(it.obj) === me) || (it.src && it.src === ctx.src) || (it.ctx.src && fam(it.ctx.src) === me));
     // (mix208 g32, Blood Artist beside Bastion of Remembrance: the fixed loss our other triggers on the stack, or waiting to go on it,
     // deal each opponent counts too)
     const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);
@@ -1847,7 +1850,11 @@ const selfBoost = e => !!(e && e.target && e.target.object && e.target.object.al
 function selfLethal(g, e, ctx) {
   if (g.isHuman || (g.lifeFrozen && g.lifeFrozen())) return false;
   const live = Object.assign(Object.create(ctx), { tpNow: { self: true }, announcing: true });
-  let n = 0; for (const x of [e].concat(ctx.tpChainEffs || [])) if (x && (x.op === 'lose_life' || x.op === 'drain') && x.n && playerWho(x) === playerWho(e)) { let v = 0; try { v = F.quantity(g, x.n, live, 0) || 0; } catch (_) { v = 0; } n += v; }
+  let n = 0, k = 0; for (const x of [e].concat(ctx.tpChainEffs || [])) if (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'draw') && x.n && playerWho(x) === playerWho(e)) { let v = 0; try { v = (x.op === 'draw' ? drawCount(g, x, live, drawRead(x, live), g) : F.quantity(g, x.n, live, 0)) || 0; } catch (_) { v = 0; } if (x.op === 'draw') k += v; else n += v; }
+  // (q mix807 g21, Peer into the Abyss at 13 life aimed at ourselves beside our own Vislor Turlough, "At the beginning of your end step,
+  // draw a card, then you lose life equal to the number of cards in your hand": 39 cards drawn, dead at that end step): the cards the
+  // chain draws us cost what opponents' draw punishers take (drawPunish) and this turn's end-step toll with them in our hand (pilot)
+  if (k > 0) { n += drawPunish(g, k); if (g.pilot && g.pilot.endTollAt && g.you.hand) n += +g.pilot.endTollAt(g, g.you.hand.length + k) || 0; }
   return n > 0 && n >= g.you.life;
 }
 // a45 game 11 (Ignite Memories: "Target player reveals a card at random from their hand. Ignite Memories deals damage to that player
@@ -1877,6 +1884,10 @@ function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; retur
 // House playtest 23 Dec (A11, Michiko Konda: "Whenever a source an opponent controls deals damage to you, that player sacrifices
 // a permanent"): damage dealt to this player by another player's source: "that player" is the source's controller
 // (damage-events.js sourceCtl). Combat damage had its attacker's controller; a spell's damage had nobody, and an opponent was picked.
+// (p, mix736 g8: Squall, Gunblade Duelist, "Whenever one or more creatures attack one of your opponents, … to defending player", on
+// another opponent's attack): the other player the event's attacker attacks (F.defendingGame), or null (the event's opponent is then
+// the attacking player, not the defending one)
+function evtDefending(g, ctx) { const ev = ctx.evt; if (!ev || !ev.obj || !g.table) return null; const d = F.defendingGame(g, ctx.src, ev.obj); return d && d !== 'many' && d !== g && !d.eliminated ? d : null; }
 function dmgSrcOpp(g, ctx) { const ev = ctx.evt; if (!ev || !g.table || ev.victim !== g || !ev.sourceCtl || ev.sourceCtl === g || ev.sourceCtl.eliminated) return null; return g.opps.find(p => p.game === ev.sourceCtl) || null; }
 function aimerOpp(g, ctx) { const ev = ctx.evt; if (!ev || !ev.entry || !ev.caster || ev.caster === g || !g.table) return null; const c = ev.caster.game || ev.caster; return g.opps.find(p => p.game === c) || null; }
 // RF3: "At the beginning of each opponent's upkeep / combat on each opponent's turn, … that player …" (Topplegeist, Citadel
@@ -2869,7 +2880,7 @@ function mayDraw(g, e, ctx, rd, seat, n) {
     return !!(ch && ch !== g && ch.pilot && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, seatGame(g, seat) || g), n, ctx));
   }
   if (!h) return true;
-  return !h.pilot.declineDraw(h, n);
+  return !h.pilot.declineDraw(h, n, e, ctx);   // (e, ctx: the steps riding on this draw, pilot.js declineDraw)
 }
 /** Each seat's hand and creatures now (read/draw.js rdWatch: "each player who discarded / sacrificed … this way"). */
 function watchSnap(g) {
@@ -3297,7 +3308,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'chosen_opp': { const p = T ? chooseOppNow(g, e, ctx) : null; return p && p.game && !p.dead ? [p.game] : []; }   // T326 day D (read/discard.js)
     case 'those': return order(attackedSeats(g, ctx).map(p => p.game));   // the players the attack was aimed at (read/discard.js: Zurzoth)
     case 'about': { const h = aboutPayer(g, ctx); return h && !h.eliminated ? [h] : []; }   // c5c34c (read/discard.js: Chain of Plasma)
-    case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
+    case 'defending': { const dg = evtDefending(g, ctx); if (dg) return [dg]; const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
     case 'controller': {                                               // the controller of the object the ability is about
       const o = ctx.removed || (ctx.evt && ctx.evt.obj) || (ctx.aimed && ctx.aimed[0]) || null;
       const h = o && (o.home || (o.ownerCard && o.ownerCard.h)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null;
@@ -6355,7 +6366,7 @@ const OPS = {
       case 'any_player': players = seatsFrom(living()); break;
       // T112: the players the lose_life before it chose on announcement (Priest of Forgotten Gods), rechecked now (608.2b)
       case 'target_players_of': players = e.rdTpOf ? seatsFrom(((ctx.tpMulti && ctx.tpMulti.get(e.rdTpOf)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)).filter(Boolean)) : []; if (!e.rdTpOf) g.skip(ctx.src ? ctx.src.def.name : 'sacrifice', 'sacrifice: whose players not found'); break;
-      case 'defending': { const d = ctx.evt && ctx.evt.opp; players = d && d.game && !d.dead ? [d.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game); break; }
+      case 'defending': { const dg = evtDefending(g, ctx), d = ctx.evt && ctx.evt.opp; players = dg ? [dg] : d && d.game && !d.dead ? [d.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game); break; }
       default: {                                                         // target / that / controller: the player the ability chose or is about
         // T26: "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land"
         // (Chain of Vapor): the controller of the permanent this spell just removed, another player's too (side() says 'none')
@@ -7623,7 +7634,10 @@ const OPS = {
             for (const p of g.livingOpps()) { const c = cands.filter(o => (o.home || g) === p.game); if (c.length) out.push(...g.pilot.chooseEnemyTargets(g, c, 1, 'gain_control', () => c, !rd.upTo, !!rd.upTo).slice(0, 1)); }
             return out;
           }
-          const c = cands.filter(o => (o.home || g) !== g);
+          // (a838 game 13: Welcome to the Fold cast for its mana cost at Mycoloth, toughness over 2, "control does not change"): with
+          // "if its toughness is N or less" (rd.tghLe), the creatures that fit are the choice while there are any
+          const c1 = cands.filter(o => (o.home || g) !== g), tFit = o => ((o.home || g).chars(o).toughness || 0) <= rd.tghLe;
+          const c = rd.tghLe != null && !(src && src.castMode === 'madness') && c1.some(tFit) ? c1.filter(tFit) : c1;
           // T326 (The Super Hero Civil War, read/gain_control.js totalMv): "up to two target creatures with total mana value 6 or
           // less": each next target among those that still fit the total (601.2c)
           if (rd.totalMv != null) { const out = []; let left = rd.totalMv;
@@ -21642,6 +21656,24 @@ function gyReturn(g, e, ctx) {
       ctx.blinked = rd.delay ? null : back.map(o => stoleAs.get(o) || o).filter(o => o.zone === 'battlefield');
       return true;
     }
+    case 'exile_target': {
+      // (p: read/reanimate.js 'exile_target', Sentinel of Lost Lore): the target card in exile itself, face up, your own while rd.mine,
+      // of the target's kind (an Adventure: rd.adventure), to rd.to under its owner; the AI takes the one of most mana value
+      const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const ownerOf = o => seats.find(h => h.you.exile.includes(o));
+      const f = (e.target && e.target.object) || {};
+      const fits = o => { const h = o && o.zone === 'exile' && !o.faceDown ? ownerOf(o) : null; if (!h || (rd.mine && h !== g) || (rd.adventure && o.def.layout !== 'adventure')) return false;
+        return !(f.types && f.types.length) || f.types.some(t => o.def.types.has(t)); };
+      const [c] = chosen(g, e, ctx, () => { const cands = seats.flatMap(h => h.you.exile.filter(fits)); if (!cands.length) return [];
+        if (g.isHuman && g.pilot.chooseCards) return [].concat(g.pilot.chooseCards(g, cands, 1, rd.to === 'hand' ? 'hand' : null) || []).filter(o => cands.includes(o)).slice(0, 1);
+        return cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1); });
+      if (ctx.announcing) return !!c;
+      if (!c || !fits(c)) return false;
+      const h = ownerOf(c), p = putBack(h, c, h, Object.assign({}, rd, { control: 'owner' }), ctx);
+      if (!p) return false;
+      ctx.last = [p]; g.note(`    ${c.def.name} returns from exile → ${rd.to === 'hand' ? h.name + "'s hand" : rd.to}`);
+      return true;
+    }
     case 'commander_hand': {
       // T326: "Put your commander into your hand from the command zone" (Road of Return): one of yours there (two partners: you choose)
       if (ctx.announcing) return false;
@@ -22634,6 +22666,10 @@ function castNow(g, e, ctx, rd, ff) {
       const mvEq = rd.mvEq ? mvCapOf({ mvCap: rd.mvEq }, ctx, g) : null;
       if (rd.mvEq && mvEq == null) return skip(g, ctx, 'cast from exile: X not known');
       let cands = (g.table ? g.table.games : [g]).filter(h => !rd.ownOnly || h === g).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && (!rd.types || rd.types.some(t => o.def.types.has(t))) && (mvEq == null || (o.def.mv || 0) === mvEq) && F.matches(h, ff, o, ctx.src)));
+      // (a842 game 32: Jeleva, Nephalia's Scourge cast an opponent's Extract from Darkness, then again from the stand-in Game#syncExiledWith
+      // had left in its own exile, the card then in its owner's graveyard and exile at once): a stand-in (o.stolen) is not a card of its
+      // own: the real card is the candidate, and one whose card has left exile is none
+      cands = cands.filter(o => !(o.stolen && o.stolen.held && o.stolen.card && (o.stolen.card.zone !== 'exile' || cands.includes(o.stolen.card))));
       if (!cands.length) return false;
       // T257: "choose one of them at random. You may cast it" (River Song's Diary): that one card only
       if (rd.random) { cands = [cands[Math.floor(g.rng() * cands.length)]]; if (cands[0].def.isLand) return false; }
@@ -24358,6 +24394,8 @@ function dmgPlayerRef(g, e, rd, ctx) {
       // T148: a block trigger's "defending player" (block-events.js evt.dg, the blocker's controller): the event's controller
       // field is the trigger controller's side there, never the defending player (Tormentor's Helm, Simian Sling)
       if (rd.player === 'defending' && ev.dg && ev.dg !== g && !ev.opp && (ev.side === 'block' || ev.side === 'blocked')) { const p = pickOf(g, ev.dg); if (p && !(p.opp && p.opp.dead)) return p; }
+      // (p, mix736 g8 / mix55 g26: Squall's damage to "defending player" on another opponent's attack went to the attacker: evtDefending)
+      if (rd.player === 'defending') { const d = evtDefending(g, ctx); if (d) { const p = pickOf(g, d); if (p && !(p.opp && p.opp.dead)) return p; } }
       const t = thatOppOf(g, ctx); if (t && !t.dead) return { opp: t };
       if (ev.player && ev.player.you) return pickOf(g, ev.player);
       if (ev.controller === 'you' || ev.player === g) return { self: true };
@@ -24828,6 +24866,7 @@ function voteAt(g, ctx) {
   }
   const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text, round: !!V.round, secret: !!V.secret };
   const counts = {}, per = new Map(), byVoter = [], perSeat = new Map();
+  if (!V.secret) V2.byVoter = byVoter;   // (q mix826 g20: the votes cast so far, seen by the later voters: pilot chooseVote, Grudge Keeper)
   // T344: a secret vote or choice ("secretly chooses …, then the choices are revealed"): no one sees another's until all are made
   const hidden = [], say = s => (V.secret ? hidden.push(s) : g.note(s));
   for (const o of V.opts || []) counts[o] = 0;
@@ -27463,7 +27502,7 @@ function estimate(g, list, ctx) {
     // chosen, its 2/1 flier and two more held back by one Serra Angel; Icy Manipulator's "{1}, {T}: Tap target artifact, creature, or
     // land" never activated): tapping one target creature an opponent controls before our attack is declared, an untapped one of
     // theirs it could take and a creature of ours ready to attack, takes a blocker away
-    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle)
+    if (e.op === 'tap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'you' && !e.target.object.zone && !(e.rd && e.rd.toggle) && !(e.rd && e.rd.form === 'by')   // (a846 g23: Teferi, Who Slows the Sunset's tap is its untap's, read/tap.js)
       && ((e.target.object.types || []).includes('creature') || !(e.target.object.types || []).length) && g.foreignBf && g.table && g.table.active === g && !g.isHuman
       && (g.phase === 'main1' || (g.phase === 'combat' && g.combat && !(g.combat.attackers || []).length && !g.combat.declared))) {
       const f = Object.assign({}, e.target.object, { controller: null }), src = ctx && ctx.src;
