@@ -2047,5 +2047,18 @@ row('Selesnya Sanctuary', () => {
   }
 });
 
+console.log('A prepared ritual is cast only for what its mana buys (a938 game 6: Seething Song cast off a prepared Blazing Firesinger with nothing left in hand)');
+row('Blazing Firesinger // Seething Song', () => {
+  for (const h of [false, true]) {
+    const { H, log } = turn(['Blazing Firesinger // Seething Song', 'Shivan Dragon x4', 'Mountain x12'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', h ? 4 : 3); const b = H.put('me:Blazing Firesinger // Seething Song'); b.prepared = true;
+      if (h) H.put('me:Shivan Dragon', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    if (!h) check('nothing in hand: the prepared Seething Song is not cast', !log.some(s => /cast Seething Song/.test(s)), log);
+    else check('Shivan Dragon in hand, four Mountains: Seething Song cast, then the Dragon', log.some(s => /cast Seething Song/.test(s)) && H.bf('me').some(x => /^Shivan Dragon/.test(x)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

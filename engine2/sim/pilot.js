@@ -6428,7 +6428,11 @@ function makePilot(options) {
         // (a406 g100, Arc of Fortune cast off a prepared Variable Chaser at 2 life into an opponent's Spellshock: dead): the cast gates,
         // as for the spell cast from the hand (castGate)
         const prepGate = o => { try { return castGate(g, Object.assign(Object.create(o), { def: o.def.prepDef, isCommander: false })); } catch (_) { return false; } };
-        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(g.preparedCost(o)) && prepLive(o) && !prepGate(o));
+        // (a938 game 6: Seething Song cast off a prepared Blazing Firesinger with nothing left in hand to buy): a prepared ritual is cast only
+        // for what the ritual (priority's) buys
+        const prepRit = o => { const es = spellEffects(o.def.prepDef); if (!es.some(e => e && e.op === 'add_mana') || !es.every(e => e && (e.op === 'add_mana' || e.op === 'restriction'))) return false;
+          try { return priority(g, Object.assign(Object.create(o), { def: o.def.prepDef, isCommander: false })) <= 0; } catch (_) { return false; } };
+        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(g.preparedCost(o)) && prepLive(o) && !prepGate(o) && !prepRit(o));
         // (mix213 g22, Braingeyser cast off a prepared Dirgur Focusmage for X=11 with five cards left): our own cast, its X capped as
         // handCast's is (Game#castable _xCapAsk)
         if (pc) { const was = g._xCapAsk; g._xCapAsk = true; let ok = false; try { ok = g.castPrepared(pc); } finally { g._xCapAsk = was; } if (ok) continue; }
