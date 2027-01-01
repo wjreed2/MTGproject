@@ -2994,7 +2994,10 @@ function makePilot(options) {
       const tapFirst = effs.length === 2 && effs[0].op === 'tap' && effs[0].target && effs[0].target.n_targets === 1 && effs[0].target.object && effs[0].target.object.controller === 'you'
         && effs[1].op === 'add_mana' && /^if you do$/i.test(String((effs[1].condition && effs[1].condition.text) || '').trim()) && effs[1].n && /^that creature's mana value$/i.test(String(effs[1].n.formula || '').trim()) ? effs[0] : null;
       const tapMv = tapFirst ? Math.max(0, ...g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o) && !o.tapped).map(o => +o.def.mv || 0)) : 0;
-      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e) || e === tapFirst)) {
+      // (a1030 game 7: Irencrag Feat, "Add seven {R}. You can cast only one more spell this turn.", cast with an empty hand): its one-more-spell
+      // limit rides along, the ritual judged as any other
+      const oneMore = e => e.op === 'restriction' && e.restriction_kind === 'max_one_spell';
+      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e) || e === tapFirst || oneMore(e))) {
         let made = 0; const cols = new Set(), units = []; let unitsOk = true;
         for (const e of manaEffs) { const n = tapFirst && e === effs[1] ? tapMv : e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; if (u) units.push(...u); else unitsOk = false; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;

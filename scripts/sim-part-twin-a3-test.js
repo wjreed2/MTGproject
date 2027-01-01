@@ -2221,5 +2221,17 @@ row('Settle the Wreckage', () => {
   check('op2\'s attacking Serra Angel exiled, op\'s creatures kept, no gap', !H.bf('op2').includes('Serra Angel') && H.bf('op').includes('Hill Giant') && !H.skips().length, [H.log(/Settle|exile|search/, 5), H.skips()]);
 });
 
+console.log('"Add seven {R}. You can cast only one more spell this turn." is a ritual: not cast with nothing to buy (a1030 game 7: Irencrag Feat cast off a Treasure with an empty hand)');
+row('Irencrag Feat', () => {
+  for (const buy of [false, true]) {
+    const { log } = turn(['Irencrag Feat', 'Shivan Dragon', 'Mountain x12'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Irencrag Feat', 'hand'); if (buy) H.put('me:Shivan Dragon', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    if (!buy) check('nothing else in hand: Irencrag Feat kept', !log.some(s => /cast Irencrag Feat/.test(s)), log);
+    else check('Shivan Dragon in hand: Irencrag Feat cast, then Shivan Dragon', log.some(s => /cast Irencrag Feat/.test(s)) && log.some(s => /cast Shivan Dragon/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
