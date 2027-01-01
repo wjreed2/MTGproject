@@ -10065,7 +10065,10 @@ class Game {
       // (a3648 game 49: Enchantment Alteration, "Attach target Aura attached to a creature or land to another permanent of that type", cast
       // with no Aura anywhere: the data's words for the step are only "to another permanent of that type")
       const attachT = e.op === 'attach' && /^attach target\b/i.test(String((obj && obj.def && obj.def.text) || '').trim());
-      if (!f || !nT || e.target.up_to || f.all || f.or_self || (!attachT && !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target')))) continue;
+      // (a2109 game 86, Yuna's Decision's "Return one or two target permanent cards from your graveyard" chosen with that graveyard
+      // empty: the data files "one or two target" as "up to two"; read/target_count.js: at least one, 601.2c)
+      const upTo = e.target && e.target.up_to && !(((require('./read/target_count').range(e.text || (o2 && o2.words) || '')) || {}).min > 0);
+      if (!f || !nT || upTo || f.all || f.or_self || (!attachT && !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target')))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;

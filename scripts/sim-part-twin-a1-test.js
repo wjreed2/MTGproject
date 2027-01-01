@@ -3590,5 +3590,16 @@ row('Inner Fire', () => {
   }
 });
 
+console.log('A "one or two target" mode is not chosen with nothing to target (a2109 game 86: Yuna\'s Decision cast with an empty graveyard and no creature, mode 2 resolving as nothing)');
+row("Yuna's Decision", () => {
+  for (const gy of [false, true]) {
+    const { log } = turn(["Yuna's Decision", 'Forest x10'], null, (H, g) => {
+      if (gy) g.move(g.you.library.find(o => o.def.name === 'Forest'), 'graveyard');
+      puts(H, 'me', 'Forest', 4); H.put("me:Yuna's Decision", 'hand'); });
+    const cast = log.some(s => /cast Yuna's Decision/.test(s));
+    check(gy ? 'a Forest in the graveyard: cast for mode 2' : 'empty graveyard, no creature: held', gy ? cast && log.some(s => /choosing mode 2/.test(s)) : !cast, log.slice(0, 4));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
