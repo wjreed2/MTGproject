@@ -1922,5 +1922,20 @@ row('Windswift Slice', () => {
   check('a 6/4 kills it, with two tokens: worth casting', g.pilot.priority(g, w) > 0, g.pilot.priority(g, w));
 });
 
+console.log('A ritual is cast only for what the engine could cast once the ritual is paid, with its mana (a910 game 7: Dark Ritual paid with Overgrown Tomb, the only green source, with Legolas Greenleaf, {2}{G}, in hand: nothing cast after it)');
+row('Dark Ritual, Overgrown Tomb', () => {
+  const play = (hand, bf) => { const H = table(hand.concat(bf, ['Swamp x10'])); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of bf) H.put('me:' + n); for (const n of hand) H.put('me:' + n, 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    return H.log(/./, 99999).slice(n0); };
+  { const log = play(['Dark Ritual', 'Cankerbloom', 'Legolas Greenleaf', 'Agent Frank Horrigan'], ['Overgrown Tomb', 'Sol Ring']);
+    check('Tomb and Sol Ring: Legolas cast, no Dark Ritual', log.some(l => /cast Legolas Greenleaf/.test(l)) && !log.some(l => /cast Dark Ritual/.test(l)), log); }
+  { const log = play(['Dark Ritual', 'Gray Merchant of Asphodel'], ['Swamp', 'Swamp', 'Swamp']);
+    check('three Swamps and Gray Merchant: the ritual and the Merchant cast', log.some(l => /cast Dark Ritual/.test(l)) && log.some(l => /cast Gray Merchant/.test(l)), log); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

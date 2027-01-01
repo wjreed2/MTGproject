@@ -2728,8 +2728,8 @@ function makePilot(options) {
       for (const b of effs.filter(manaBr)) { let on = false; try { on = F.condition(g, b.condition, { src: obj }) === true; } catch (_) { on = false; }
         if (on) manaEffs = b.sub.some(x => /^instead\b/i.test(String(x.text || '').trim())) ? b.sub.slice() : manaEffs.concat(b.sub); }
       if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e))) {
-        let made = 0; const cols = new Set();
-        for (const e of manaEffs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        let made = 0; const cols = new Set(), units = []; let unitsOk = true;
+        for (const e of manaEffs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; if (u) units.push(...u); else unitsOk = false; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
@@ -2740,7 +2740,16 @@ function makePilot(options) {
         // (w301 game 45: Culling the Weak sacrificing Esper Sentinel for Aetherflux Reservoir under an opponent's Lavinia, Azorius Renegade,
         // "can't cast noncreature spells with mana value greater than the number of lands that player controls"): what it buys has to be castable
         const castOk = o => { if (!g.table || o.isCommander) return true; try { return !g.table.cantCast(g, o) && (o.def.mv || 0) <= g.table.mvCap(g, o); } catch (_) { return true; } };
-        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o) && castOk(o); };
+        // (a910 game 7: Dark Ritual paid with Overgrown Tomb, the only green source, for Legolas Greenleaf, {2}{G}, then nothing cast):
+        // what it buys is what the engine could cast with the ritual's own payment made and its mana in the pool
+        let ritInf; const castAfter = (o, mode) => { if (!unitsOk || !units.length || !g.sources || !Array.isArray(g.you.pool)) return true;
+          if (ritInf === undefined) { try { ritInf = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { ritInf = null; } }
+          if (!ritInf || !ritInf.plan || !Array.isArray(ritInf.plan.tap)) return true;
+          let byId; try { byId = new Map(g.sources().map(sr => [sr.id, sr])); } catch (_) { return true; }
+          const objs = [...new Set(ritInf.plan.tap.map(id => (byId.get(id) || {}).obj).filter(x => x && x.zone === 'battlefield' && !x.tapped))], keepPool = g.you.pool;
+          objs.forEach(x => { x.tapped = true; }); g.you.pool = (Array.isArray(ritInf.plan.poolAfter) ? ritInf.plan.poolAfter : keepPool).concat(units); g.dirty();
+          try { return !!g.castable(o, mode); } catch (_) { return true; } finally { objs.forEach(x => { x.tapped = false; }); g.you.pool = keepPool; g.dirty(); } };
+        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o) && castOk(o) && castAfter(o, o.isCommander && o.zone === 'command' ? 'command' : 'hand'); };
         g._ritual = true;
         let wants = false;
         try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
