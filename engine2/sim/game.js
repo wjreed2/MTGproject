@@ -12155,7 +12155,10 @@ class Game {
     let rc = null;
     if ((c.remove_counter && !rd.parts.some(p => p.fromRc)) || rd.counter) {   // (T15: or read from the cost's words, rd.counter; T324: not "X energy", the energy_x piece)
       const spec = rd.counter;
-      if (spec && spec.from) { rc = this.counterPay(obj, spec); if (!rc) return null; if (spec.x) x = rc.n; }   // (P11b) from other permanents of yours
+      if (spec && spec.from) { rc = this.counterPay(obj, spec); if (!rc) return null;
+        // (n) the AI's X of counters removed from among ours (Retribution of the Ancients): the X the pilot weighed (chooseActX), no more
+        if (spec.x && !this.isHuman && this.pilot.chooseActX && rc.n > 1) { const k = +this.pilot.chooseActX(this, obj, rec, rc.n); if (Number.isFinite(k) && k >= 1 && k < rc.n) rc = this.counterPay(obj, spec, Math.floor(k)) || rc; }
+        if (spec.x) x = rc.n; }   // (P11b) from other permanents of yours
       // e3 (Hankyu: "Remove all aim counters from Hankyu", read/activated.js rd.counter.granter): from the permanent granting it
       else if (spec && spec.granter) { const gr = rec && rec.granter; if (!gr || gr.zone !== 'battlefield' || spec.x || spec.any) return null; rc = this.counterPay(gr, spec); if (!rc) return null; rc.on = gr; }
       else if (spec && (spec.x || spec.any)) {
