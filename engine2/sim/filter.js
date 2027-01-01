@@ -4573,6 +4573,7 @@ function whileFn(g, kind, src) {
 }
 const AW_COND = new WeakMap();
 const condHasKw = { busy: false };
+const ONLY_IF = new WeakMap();
 function condition(g, cond, ctx) {
   if (!cond) return true;
   // mix16 (Mendicant Core, Guidelight "Max speed — as long as you have max speed"): an ability word before the condition's own words
@@ -4593,6 +4594,12 @@ function condition(g, cond, ctx) {
   // (twin-a1 a409, Bolshack Dragon: "While attacking, this creature gets +10/+0 for each …", a static condition gap): the source
   // is attacking
   if (/^while attacking$/i.test(String(cond.text || '').trim().replace(/[.,]$/, ''))) return !!(src && src.zone === 'battlefield' && src.attacking);
+  // (s, mix800-882: the March of the Machine praetors' "{4}{B}: Exile Sheoldred, then return it to the battlefield transformed …
+  // Activate only as a sorcery and only if an opponent has eight or more cards in their graveyard", the data's branch condition
+  // "only if an opponent has …" read as nothing, so the pilot never activated it: Sheoldred 10 games, Elesh Norn 9, Jin-Gitaxias 7):
+  // a restriction's "only if <condition>" is that condition's "if"
+  { const oi = /^only if (.+)$/i.exec(String(cond.text || '').trim());
+    if (oi && !/\bonly if\b/i.test(oi[1])) { let c2 = ONLY_IF.get(cond); if (!c2) { c2 = { text: 'if ' + oi[1] }; ONLY_IF.set(cond, c2); } return condition(g, c2, ctx); } }
   // T326 (Moonshadow): a trigger's "while this creature has a -1/-1 counter on it" (read/trigger_leave.js): the same test as its "if"
   { const wc = /^while ((?:this creature|~) has an? [+-]\d\/[+-]\d counter on it)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }

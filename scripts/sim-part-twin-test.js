@@ -3867,5 +3867,18 @@ row('Crush Underfoot ("Choose a Giant creature you control. It deals damage equa
   }
 });
 
+// s (mix800-882: Sheoldred // The True Scriptures' "{4}{B}: Exile Sheoldred, then return it to the battlefield transformed …
+// Activate only as a sorcery and only if an opponent has eight or more cards in their graveyard" on the battlefield 10 games, never
+// activated; Elesh Norn and Jin-Gitaxias the same): a restriction's "only if <condition>" (the data's branch condition) reads as "if"
+row('an activation restriction\'s "only if an opponent has eight or more cards in their graveyard" is read: Sheoldred turns into The True Scriptures with nine there, is left with seven', () => {
+  for (const n of [9, 7]) {
+    const { log, g } = turn(['Sheoldred', 'Swamp x10'], ['Hill Giant', 'Plains x12'], (H, g) => { puts(H, 'me', 'Swamp', 6); const s = H.put('me:Sheoldred'); s.enteredTurn = -5; H.put('op:Hill Giant'); puts(H, 'op', 'Plains', 0); const op = H.G('op'); for (let i = 0; i < n; i++) op.move(op.you.library.find(x => x.def.name === 'Plains'), 'graveyard'); });
+    const act = did(log, /^\[1\] activate Sheoldred/);
+    check(n + ' cards in their graveyard: ' + (n >= 8 ? 'transformed' : 'left'), n >= 8 ? act && g.bf.some(o => o.def.name === 'The True Scriptures') : !act, log.filter(s => /Sheoldred|Scriptures|attack/.test(s)).slice(0, 4));
+  }
+  const H = table(['Sheoldred', 'Swamp x10'], ['Plains x12']); const op = H.G('op'); for (let i = 0; i < 8; i++) op.move(op.you.library.find(x => x.def.name === 'Plains'), 'graveyard');
+  check('F.condition "only if an opponent has eight or more cards in their graveyard" with eight: true', F.condition(H.G('me'), { text: 'only if an opponent has eight or more cards in their graveyard' }, {}) === true);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -5456,6 +5456,34 @@ row('fast mana is worth answering early: Disenchant is cast at the end of the tu
     check(tgs.join(' + ') + ' on ' + nl + ' lands: ' + (gone ? gone + ' destroyed' : 'held'), gone ? cast && ts.every(t => (t.zone === 'battlefield') === (nm(t) !== gone)) : !cast, log.filter(s => /^\[1\]/.test(s)));
   }
 });
+row('a team pump or team lifelink of a permanent of ours is activated once blocks are declared when the attack gains: Jazal Goldmane ("Attacking creatures you control get +X/+X") with three Hill Giants unblocked, Vito\'s lifelink, Mirror Entity X=6; Mirror Entity with X=2 beside Craw Wurms is left (s, mix800-882: Jazal, Mirror Entity, Vito, Jolrael, The Wind Crystal on the battlefield 7-16 games each, never activated)', () => {
+  for (const [src, body, n, want] of [['Jazal Goldmane', 'Hill Giant', 10, true], ['Vito, Thorn of the Dusk Rose', 'Hill Giant', 10, true], ['Mirror Entity', 'Hill Giant', 6, true], ['Mirror Entity', 'Craw Wurm', 2, false]]) {
+    const { log } = turn([src, body + ' x3', 'Plains x6', 'Swamp x6'], ['Plains x8'], (H, g) => { for (let i = 0; i < n; i++) H.put('me:' + (i % 2 ? 'Swamp' : 'Plains')); for (const o of [H.put('me:' + src), H.put('me:' + body), H.put('me:' + body), H.put('me:' + body)]) o.enteredTurn = -5; });
+    const act = did(log, new RegExp('^\\[1\\] activate ' + src.split(',')[0]));
+    check(src + ' beside ' + body + ' x3, ' + n + ' lands: ' + (want ? 'activated after blocks' : 'left'), did(log, /attack with/) && act === want, log.filter(x => /attack|activate|blockers/.test(x)).slice(0, 4));
+  }
+});
+row('an Aura is not aimed at an opponent\'s creature whose ward we can\'t pay: Pacifism on two Plains goes on their Runeclaw Bear, not on Ghyrson Starn (ward {2}); with four Plains and no Bear it goes on Ghyrson and the ward is paid (r, mix840-887: 25 spells and abilities countered by an unpaid ward; mix856 g18 Screams from Within and Martial Impetus on Balan)', () => {
+  for (const [nl, host] of [[2, 'Runeclaw Bear'], [4, 'Ghyrson Starn, Kelermorph']]) {
+    const H = mk({ me: ['Pacifism', 'Plains x10', 'Ornithopter x20'], op: ['Ghyrson Starn, Kelermorph', 'Runeclaw Bear', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile')); op.you.command.slice().forEach(o => op.move(o, 'exile'));
+    lands(H, nl - 1, 'Plains'); g.move(g.you.library.find(o => nm(o) === 'Plains'), 'hand'); g.move(g.you.library.find(o => nm(o) === 'Pacifism'), 'hand');
+    H.put('op:Ghyrson Starn, Kelermorph'); if (nl === 2) H.put('op:Runeclaw Bear');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0), pac = g.bf.find(o => nm(o) === 'Pacifism');
+    check(nl + ' Plains: Pacifism on ' + host, !!pac && !!pac.attachedTo && nm(pac.attachedTo) === host && !did(log, /Pacifism is countered/), log.filter(s => /Pacifism|ward/.test(s)));
+  }
+});
+row('an ability whose only target is a permanent whose ward we can\'t pay is not activated: Kelsien, the Plague, no mana open, with Ghyrson Starn (ward {2}) the one creature of theirs, attacks instead of pinging it (r: Kelsien\'s ping countered, mix882 g23)', () => {
+  const H = mk({ me: ['Kelsien, the Plague', 'Swamp x10', 'Ornithopter x20'], op: ['Ghyrson Starn, Kelermorph', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile')); op.you.command.slice().forEach(o => op.move(o, 'exile'));
+  const k = H.put('me:Kelsien, the Plague'); k.sick = false; k.enteredTurn = -5; H.put('op:Ghyrson Starn, Kelermorph');
+  const real = makePilot(); for (const kk of Object.keys(real)) if (typeof real[kk] === 'function' && kk !== 'mainPhase') g.pilot[kk] = real[kk];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0);
+  check('not activated, no ward countered', !did(log, /activate Kelsien/) && !did(log, /is countered/), log.filter(s => /Kelsien|ward/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

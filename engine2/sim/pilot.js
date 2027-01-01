@@ -3331,6 +3331,28 @@ function makePilot(options) {
         let k = null; try { k = F.quantity(g, e.n, { src: obj }, null); } catch (_) { k = null; } if (k == null || isNaN(+k)) return null; n += +k; any = true; } }
     return any ? n : null;
   };
+  // (r, mix840-887: 25 spells and abilities aimed at an opponent's permanent whose ward their caster then could not pay, countered:
+  // Feed the Swarm, Despark, See Double, Rite of Replication, Rikku, Kelsien, Aura hosts) another player's permanent whose ward we
+  // can't pay past `spent`, the mana the spell or ability itself takes
+  const wardBarred = (g, o, spent) => { if (!(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield')) return false; try { return WARD.costFor(g, o, spent || 0) === null; } catch (_) { return false; } };
+  // a targeted step of these effects (one target on the battlefield, not "up to") every permanent fitting which is one of those: the
+  // spell or ability is countered whatever it aims at
+  const wardOnly = (g, effs, src, spent) => {
+    if (!g.table || g.isHuman) return false;
+    for (const e of effs || []) {
+      const t = e && e.target, f = t && t.object;
+      if (!f || !t.n_targets || f.all || (f.zone && f.zone !== 'battlefield') || t.up_to || t.upTo || e.optional) continue;
+      const fits = [];
+      for (const h of g.table.games) { if (h.eliminated) continue;
+        for (const o of h.bf) { if (o.zone !== 'battlefield' || o.phasedOut) continue;
+          if ((f.controller === 'you' && h !== g) || (f.controller === 'opp' && h === g)) continue;
+          if (h !== g && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud'))) continue;
+          let ok = false; try { ok = F.matches(g, Object.assign({}, f, { controller: null }), o, src); } catch (_) { ok = false; }
+          if (ok) fits.push(o); } }
+      if (fits.length && fits.every(o => wardBarred(g, o, spent))) return true;
+    }
+    return false;
+  };
   const deadOnArrival = (g, obj) => {
     const d = obj.def;
     let plus = 0;
@@ -4599,7 +4621,7 @@ function makePilot(options) {
   // once a turn: a second one puts its card over the first, nothing drawn between
   const topTuckAgain = (g, obj) => { const d = obj && obj.def; if (!d || d.isPermanent || !g.castNames || !g.castNames.has(d.name)) return false;
     const effs = spellEffects(d); return effs.length > 0 && effs.every(e => e && e.op === 'return_from_gy' && e.zone_to === 'library' && e.library_position === 'top'); };
-  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj) || poisonCast(g, obj) || endCast(g, obj) || (obj.zone === 'hand' && lethalAfterPay(g, obj, 'hand'))));
+  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || (!obj.def.isPermanent && wardOnly(g, spellEffects(obj.def), obj, obj.def.mv || 0)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj) || poisonCast(g, obj) || endCast(g, obj) || (obj.zone === 'hand' && lethalAfterPay(g, obj, 'hand'))));
   // w301 game 45 (Dream Halls casts "for 0" and a free Edgar Markov under an opponent's Lavinia, Azorius Renegade, "Whenever an opponent
   // casts a spell, if no mana was spent to cast it, counter that spell": each one countered): a cast paying no mana is not made into it
   const freeCountered = (g, info) => { const c = info && info.cost; if (!c || !g.table || (c.generic || 0) + ((c.pips || []).length) > 0 || c.x) return false;
@@ -5697,6 +5719,7 @@ function makePilot(options) {
           if (own > 0 && own >= g.you.life) continue; }
         // (ownDeathToll: a token it makes that we must sacrifice, Kiki-Jiki's copy under an opponent's Massacre Wurm)
         if (effs.some(e => e && (e.op === 'copy_permanent' || e.op === 'create_token')) && effs.some(e => e && e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && e.target.object && e.target.object.token) && !g.lifeFrozen?.()) { const dt = ownDeathToll(g); if (dt > 0 && dt >= g.you.life) continue; }   // (branchHurt: Fires of Mount Doom at 1 life)   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
+        if (wardOnly(g, effs, obj, mana)) continue;   // (r: Rikku's Steal, Kelsien's ping at a warded creature, countered)
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });
       }
     }
@@ -8982,6 +9005,10 @@ function makePilot(options) {
       const blows = o => !!o && !aura.def.bestowed && o.zone === 'battlefield' && !!o.home && o.home !== g && !g.lifeFrozen?.() && aimBlow(g, o, aura, true) >= g.you.life;
       if (blows(r)) { const val = o => (o.home || g).isCreature(o) ? threat(g, o) : 0;
         r = (g.enchantHosts ? g.enchantHosts(aura) : []).filter(o => o.zone === 'battlefield' && (o.home || g) !== g && !blows(o)).sort((a, b) => val(b) - val(a))[0] || null; }
+      // (r, mix856 g18: Screams from Within and Martial Impetus aimed at Balan, Wandering Knight, ward {2}, unpaid) a host whose ward
+      // we can't pay is passed over for another on the same side while there is one
+      if (r && !aura.def.bestowed && wardBarred(g, r, aura.def.mv || 0) && g.enchantHosts) { const side = (r.home || g) === g, val = o => (o.home || g).isCreature(o) ? threat(g, o) : 0;
+        const alt = g.enchantHosts(aura).filter(o => o.zone === 'battlefield' && ((o.home || g) === g) === side && !wardBarred(g, o, aura.def.mv || 0) && !blows(o)).sort((a, b) => val(b) - val(a))[0]; if (alt) r = alt; }
       // (mix16 Changing Loyalty replicated: copies of an Aura spell each go to a host the others are not aimed at, on the same side,
       // while there is one, Game#auraCopyTarget g.spreadTargets)
       if (r && g.spreadTargets && g.spreadTargets.has(r) && g.enchantHosts && !aura.def.bestowed) {
@@ -9462,7 +9489,7 @@ function makePilot(options) {
     respond(g, v) {
       const r = this.respond0(g, v);
       // (house77, Anguished Unmaking at Queen Marchesa's 4 life off a painland at an opponent's end step: the life the payment leaves; at 9 poison, a proliferate answer)
-      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || decksUs(g, r.obj) || (g.table && deadOnArrival(g, r.obj)) || lethalAfterPay(g, r.obj, r.info && r.info.mode) || poisonCast(g, r.obj))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
+      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || decksUs(g, r.obj) || (g.table && deadOnArrival(g, r.obj)) || (!r.obj.def.isPermanent && wardOnly(g, spellEffects(r.obj.def), r.obj, r.obj.def.mv || 0)) || lethalAfterPay(g, r.obj, r.info && r.info.mode) || poisonCast(g, r.obj))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
       return r;
     },
     respond0(g, v) {
@@ -9586,7 +9613,7 @@ function makePilot(options) {
         if (!mine) { const bo = P.bandingBlock(g, fs); if (bo) return bo; }   // trip3 (banding)
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
-        if (mine) { const sp = P.selfPumpAfterBlocks(g, pairs, unblocked); if (sp) return sp; }
+        if (mine) { const sp = P.selfPumpAfterBlocks(g, pairs, unblocked) || P.teamPumpAfterBlocks(g, pairs, unblocked); if (sp) return sp; }
         return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked });
       }
       if (g === v.active) return null;
@@ -9669,6 +9696,79 @@ function makePilot(options) {
         if (worth) { const info = g.activatable(att, rec); if (info) return { obj: att, rec, info }; }
       }
       return null;
+    },
+    // (s, mix800-882: Jazal Goldmane's "{3}{W}{W}: Attacking creatures you control get +X/+X", Mirror Entity's "{X}: … creatures you
+    // control have base power and toughness X/X", Jolrael, Vito's and The Wind Crystal's team lifelink: 7-16 games each on the
+    // battlefield, never activated; only self pumps and hand tricks were asked once blocks were declared): an activated ability of
+    // ours whose every effect is a pump, a base size or a combat keyword for all our creatures until end of turn, weighed on our
+    // attackers as chooseTrick weighs a trick (blocked fights, unblocked damage, lethal) plus the life a granted lifelink gains
+    teamPumpAfterBlocks(g, pairs, unblocked) {
+      const T = g.table; if (!T || !T.duel) return null;
+      const { parseCost } = require('./mana');
+      const atts = pairs.map(x => x.att).concat(unblocked.map(x => x.att)).filter(a => (a.home || g) === g && a.zone === 'battlefield');
+      if (!atts.length) return null;
+      const KW = /^(?:lifelink|double strike|first strike|trample|deathtouch|indestructible)$/i;
+      const dmg = a => { const c = g.chars(a); return Math.max(0, g.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1); };
+      let best = null;
+      for (const obj of g.bf) {
+        if ((obj.home || g) !== g || obj.zone !== 'battlefield') continue;
+        for (const rec of obj.def.activated || []) {
+          const a = rec.a || {}, c = a.cost || {}, es = (a.effects || []).filter(Boolean);
+          if (!es.length || c.sacrifice || c.discard || c.exile || c.life || c.tapOthers || (c.tap && atts.includes(obj))) continue;
+          const team = e => e.duration === 'eot' && !e.cond && e.target && e.target.object && (e.target.object.all || !e.target.n_targets) && !e.target.up_to && e.target.object.controller === 'you' && (e.target.object.types || []).includes('creature') && !e.target.object.zone;
+          if (!es.every(e => team(e) && (e.op === 'pump' || e.op === 'set_pt' || e.op === 'grant_keyword' || e.op === 'change_type'))) continue;
+          if (!es.some(e => e.op === 'pump' || e.op === 'set_pt' || (e.op === 'grant_keyword' && KW.test(String(e.keyword || ''))))) continue;
+          const mc = parseCost(String(c.mana || '')), fixed = mc.generic + mc.pips.length;
+          const rsv = responseReserve(g), x = mc.x ? Math.floor(Math.max(0, g.available() - fixed - rsv) / mc.x) : undefined;
+          if (mc.x && !(x > 0)) continue;
+          const ctx = { src: obj, announcing: true, x };
+          const q = n => { let v = null; try { v = F.quantity(g, n, ctx, null); } catch (_) { v = null; } return Number.isFinite(+v) && v != null ? +v : null; };
+          // the mods each effect puts on one attacker of ours (null: an amount not read, the ability left alone)
+          const modsFor = att => { const out = [];
+            for (const e of es) {
+              if (e.op === 'change_type') continue;
+              let fits = false; try { fits = F.matches(g, e.target.object, att, obj); } catch (_) { fits = false; }
+              if (!fits) continue;
+              if (e.op === 'pump') {
+                if (e.pump && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t)) out.push({ p: +e.pump.p, t: +e.pump.t, until: 'eot' });
+                else if (!e.pump && e.n && /\+X\/\+X\b/.test(String(e.text || a.text || ''))) { const n = q(e.n); if (n == null) return null; out.push({ p: n, t: n, until: 'eot' }); }
+                else return null;
+              } else if (e.op === 'set_pt') { const n = e.n && e.n.kind === 'x' ? x : e.n ? q(e.n) : null; if (n == null || !(n >= 0)) return null; out.push({ setPow: n, setTou: n, until: 'eot' }); }
+              else if (e.op === 'grant_keyword') { const kw = String(e.keyword || '').toLowerCase(); if (!g.chars(att).keywords.has(kw)) out.push({ kw, until: 'eot' }); }
+            }
+            return out; };
+          const all = new Map(); let bad = false;
+          for (const att of atts) { const m = modsFor(att); if (m == null) { bad = true; break; } all.set(att, m); }
+          if (bad || ![...all.values()].some(m => m.length)) continue;
+          const saved = new Map(atts.map(o => [o, o.mods]));
+          const on = () => { for (const [o, m] of all) if (m.length) o.mods = (saved.get(o) || []).concat(m); g.dirty(); };
+          const off = () => { for (const [o, m] of saved) o.mods = m; g.dirty(); };
+          let gain = 0;
+          try {
+            const r0s = pairs.filter(x => (x.att.home || g) === g).map(({ att, block }) => ({ att, block, r: T.duel(g, att, block, false) }));
+            const d0 = new Map(unblocked.map(u => [u.att, dmg(u.att)]));
+            on();
+            for (const { att, block, r } of r0s) {
+              const r1 = T.duel(g, att, block, false);
+              gain += (r.attDies && !r1.attDies ? threat(g, att) : 0) - (!r.attDies && r1.attDies ? threat(g, att) : 0)
+                + r1.killed.filter(b => !r.killed.includes(b)).reduce((n, b) => n + 1.5 + threat(g, b) * 0.5, 0) + (r1.through - r.through) * 0.5;
+              if (g.chars(att).keywords.has('lifelink') && !(saved.get(att) || []).some(m => m.kw === 'lifelink') && (all.get(att) || []).some(m => m.kw === 'lifelink')) gain += Math.min(dmg(att), block.blockers.reduce((n, b) => n + Math.max(0, block.dg.chars(b).toughness), 0) + r1.through) * 0.4;
+            }
+            const opps = [...new Set(unblocked.map(u => u.opp))];
+            for (const opp of opps) {
+              const us = unblocked.filter(u => u.opp === opp && (u.att.home || g) === g);
+              const before = us.reduce((n, u) => n + d0.get(u.att), 0), after = us.reduce((n, u) => n + dmg(u.att), 0);
+              const life = opp.life != null ? opp.life : opp.game && opp.game.you ? opp.game.you.life : Infinity;
+              if (before < life && after >= life) gain += 20; else gain += (after - before) * 0.5;
+              for (const u of us) if ((all.get(u.att) || []).some(m => m.kw === 'lifelink')) gain += dmg(u.att) * 0.4;
+            }
+          } finally { off(); }
+          gain -= (fixed + (x || 0)) * 0.25;
+          if (gain < 20 && rsv && g.available() - fixed - (x || 0) < rsv) continue;   // the mana a held answer wants (responseReserve)
+          if (gain >= 2 && (!best || gain > best.gain)) { const info = g.activatable(obj, rec, x); if (info) { if (x != null) info.x = x; best = { obj, rec, info, gain }; } }
+        }
+      }
+      return best ? { obj: best.obj, rec: best.rec, info: best.info } : null;
     },
     anyActOption(g, v) {
       const T = g.table; if (!T) return null;
