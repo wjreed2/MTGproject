@@ -3936,5 +3936,35 @@ row('Summon: Fenrir chapter III ("Draw a card if you control the creature with t
   }
 });
 
+// t (reading exile returns for the commander-blink lead: Otherworldly Journey and Long Road Home exiled a creature for good): "Exile
+// target creature. At the beginning of the next end step, return that card to the battlefield under its owner's control with a +1/+1
+// counter on it": the return's timing filed as its condition too was delayed again at the end step (Journey); the return with a
+// rider after it was taken for a spell's trailing sentence and run then without its card (Long Road Home)
+row('an exiled card returned at the next end step with a rider comes back with it: Otherworldly Journey and Long Road Home on our Wall of Omens', () => {
+  for (const sp of ['Otherworldly Journey', 'Long Road Home']) {
+    const H = table([sp, 'Wall of Omens', 'Plains x8', 'Island x20']); const g = H.G('me');
+    g.you.command.slice().forEach(o => { g.move(o, 'exile'); o.isCommander = false; });
+    const o = H.put('me:Wall of Omens');
+    H.turn('me', { main1: () => H.cast('me:' + sp, { aim: o, keepTurn: true, pool: ['W', 'W', 'C', 'C'] }) });
+    const w = g.bf.find(x => x.def.name === 'Wall of Omens');
+    check(sp + ': back with a +1/+1 counter', !!w && !!w.counters && w.counters['+1/+1'] === 1, [o.zone, w && w.counters, H.log(/Wall|Journey|Road|return/, 8)]);
+  }
+});
+
+// t (mix871-911: Charming Prince's "Exile another target creature you own. Return it to the battlefield under your control at the
+// beginning of the next end step" sent its own commander to the command zone 9 times): read/exile.js backLater reads a return at the
+// next end step under our control, or with its timing first ("At the beginning of the next end step, return that card …"), so the
+// AI owner leaves the commander in exile to come back (903.9a)
+row('a commander we blink until the next end step stays in exile and comes back: Charming Prince and Otherworldly Journey on our commander Wall of Omens', () => {
+  for (const sp of ['Charming Prince', 'Otherworldly Journey']) {
+    const H = table([sp, 'Wall of Omens', 'Plains x8', 'Island x20']); const g = H.G('me');
+    g.you.command.slice().forEach(o => { g.move(o, 'exile'); o.isCommander = false; });
+    const o = H.put('me:Wall of Omens'); o.isCommander = true; g.commander = o;
+    const cm = g.pilot.chooseModes; g.pilot.chooseModes = function (gg, m) { if (gg === g && m && m.modes && m.modes.options && m.modes.options.length === 3) return [2]; return cm.apply(this, arguments); };
+    H.turn('me', { main1: () => H.cast('me:' + sp, sp === 'Charming Prince' ? { keepTurn: true, pool: ['W', 'W'] } : { aim: o, keepTurn: true, pool: ['W', 'W'] }) });
+    check(sp + ': the commander back on the battlefield, not in the command zone', o.zone === 'battlefield' && !g.you.command.includes(o), [o.zone, H.log(/Wall|Prince|Journey/, 8)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

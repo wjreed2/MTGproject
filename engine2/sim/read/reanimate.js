@@ -838,6 +838,9 @@ function classify(e, rd, w, at, def, a) {
   // other to the battlefield tapped.": of the two cards the cost exiled (ctx.costGyExiled), the opponent's pick to the bottom, the other back
   if (/^return the other to the battlefield tapped$/.test(w) && a && /\ban opponent chooses one of the exiled cards\. you put that card on the bottom of your library and return the other to the battlefield tapped\b/.test(lc(a.text))) { rd.coinSplit = true; w = 'return the chosen card to the battlefield tapped'; }
   let why = grammar(rd, w);
+  // (t, Otherworldly Journey: "At the beginning of the next end step, return that card …" with that timing filed as its condition too):
+  // the condition is only the timing the words lead with (effects.js runList: met when the delayed return runs, not delayed again)
+  if (rd.leadDelay && e.condition && lc(e.condition.text).replace(/[.,]$/, '') === 'at the beginning of ' + (rd.delay === 'yourEnd' ? 'your' : 'the') + ' next end step') rd.condTiming = true;
   // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again.": the data files the exile as the
   // effect after it (an exile of "them", the cards this returned); the return itself is the words before it
   if (!why && rd.thenSacBeside && !(a && listOf(a.effects, []).some(x => x && x.op === 'sacrifice_forced'))) why = 'after: then sacrifice';   // (c5c34c Nim Devourer: only with that sacrifice)

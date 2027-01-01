@@ -984,8 +984,15 @@ function backLater(e, list) {
   const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
   // (a4 mix192 g2: Hikari, Twilight Guardian's "you may exile Hikari. If you do, return it … at the beginning of the next end step" and
   // Glimmerpoint Stag's return, filed with the condition "If you do" / "at the beginning of the next end step": the same return later)
-  const cond = !nx || !nx.condition || /^(?:if you do|at the beginning of the next end step)[.,]?$/i.test(String(nx.condition.text || '').trim());
-  return !!(nx && cond && (nx.op === 'reanimate' || nx.op === 'return_from_gy' || nx.op === 'gain_control') && /^(?:then )?return (?:it|that card|them|those cards|that creature|the exiled card|the exiled cards) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/i.test(String(nx.text || '').trim()));
+  // (t, mix871-911: Charming Prince's "Return it to the battlefield under your control at the beginning of the next end step" blinked
+  // its commander into the command zone 9 times; Otherworldly Journey, Semester's End, Phelia, Flickerform: "At the beginning of the
+  // next end step, return that card to the battlefield under its owner's control"; Astral Drift's "If you do, return …"): whoever
+  // controls it, in either order, tapped or with a counter; not a return its controller may pay to stop (Koya) or a gift may cancel
+  if (!nx || !['reanimate', 'return_from_gy', 'gain_control', 'play_from_zone', 'branch'].includes(nx.op)) return false;
+  const ct = nx.condition ? String(nx.condition.text || '').trim() : '', w = (String(nx.text || '').trim() + ' ' + (ct && !String(nx.text || '').includes(ct) ? ct : '')).toLowerCase();
+  const cond = !ct || /^(?:if you do|at the beginning of (?:the|your) next end step)[.,]?$/i.test(ct);
+  return cond && !/\b(?:if you don'?t|unless|gift|pay)\b/.test(w) && /\bat the beginning of (?:the|your) next end step\b/.test(w)
+    && /^(?:(?:then |if you do, )?return|at the beginning of (?:the|your) next end step, return) (?:it|that card|them|those cards|that creature|those creatures|the exiled cards?|each of them)\b(?: tapped)? to the battlefield\b/.test(w);
 }
 
 function walkAbility(a, def) {

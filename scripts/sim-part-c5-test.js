@@ -12916,7 +12916,8 @@ row('Melkotian Adjudicator', () => {
   check('a spell with no modes: no dilemma, no counter', !(ma.counters || {})['+1/+1'], ma.counters);
   H.cast('me:Izzet Charm', { pool: ['U', 'R'], keepTurn: true }); H.settle();
   check('I cast a modal spell (Izzet Charm, choose one): I face a dilemma, a +1/+1 counter on it', (ma.counters || {})['+1/+1'] === 1, [ma.counters, H.log(/Melkotian|Charm|mode/i, 6)]);
-  H.cast('op:Izzet Charm', { pool: ['U', 'R'], keepTurn: true }); H.settle();
+  // (t-3: the opponent's AI now takes the 2-damage mode at the 2/2 Adjudicator, a kill; its loot mode keeps the row about the dilemma)
+  H.cast('op:Izzet Charm', { pool: ['U', 'R'], keepTurn: true, modes: [2] }); H.settle();
   check("an opponent's modal spell: not my dilemma", (ma.counters || {})['+1/+1'] === 1, ma.counters);
   check('no gaps', H.skips().length === 0, H.skips());
 });

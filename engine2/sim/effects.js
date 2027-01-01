@@ -25729,14 +25729,18 @@ function runList0(g, list, ctx) {
     // "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered
     // under your control, …" (Phelia): the return and everything after it is one delayed trigger, run then with this ctx.
     if (!ctx.announcing && e.op === 'reanimate' && rdGy(e, ctx).leadDelay && list.indexOf(e) < list.length - 1) {
-      const rest = list.slice(list.indexOf(e) + 1), now = Object.assign({}, e, { rd: Object.assign({}, e.rd, { delay: null, leadDelay: false }) });
+      // (t: the timing filed as its condition too, Otherworldly Journey's "At the beginning of the next end step", read/reanimate.js
+      // condTiming: met then, not delayed again to the end step after, where the card never came back)
+      const rest = list.slice(list.indexOf(e) + 1), now = Object.assign({}, e, { rd: Object.assign({}, e.rd, { delay: null, leadDelay: false }) }, e.condition && rdGy(e, ctx).condTiming ? { condition: null } : {});
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; run(g, [now].concat(rest), ctx); });
       ctx.prevDid = true; any = true; break;
     }
     // T326 (Synthetic Destiny): "<effects>. At the beginning of the next end step, <the rest>" on a spell: the rest (this effect on)
     // is one delayed trigger (603.7) run then with this ctx (the count the effects before it took: ctx.amount). (One effect alone:
     // the delayed effect below.)
-    if (!ctx.announcing && !ctx.laterNext && list.indexOf(e) > 0 && list.indexOf(e) < list.length - 1 && /^at the beginning of the next end step, /i.test(String(e.text || '')) && /\. at the beginning of the next end step, [^.]*\.?$/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || ''))) {   // (the rest of the ability is that one sentence)
+    // (t: not a return of the card exiled before it, whose riders go with it in the delayed return below: Otherworldly Journey's and
+    // Long Road Home's "At the beginning of the next end step, return that card … with a +1/+1 counter on it" returned nothing)
+    if (!ctx.announcing && !ctx.laterNext && list.indexOf(e) > 0 && list.indexOf(e) < list.length - 1 && !((e.op === 'reanimate' || e.op === 'return_from_gy') && rdGy(e, ctx).gy) && /^at the beginning of the next end step, /i.test(String(e.text || '')) && /\. at the beginning of the next end step, [^.]*\.?$/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || ''))) {   // (the rest of the ability is that one sentence)
       const now = e, rest = list.slice(list.indexOf(e) + 1);   // (its reading keeps the timing words: read/reveal.js)
       g.note('    at the beginning of the next end step: ' + String(e.text).replace(/^at the beginning of the next end step, /i, '').slice(0, 80));
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; ctx.laterNext = true; run(g, [now].concat(rest), ctx); });
@@ -27618,7 +27622,11 @@ function estimate(g, list, ctx) {
         // b68 (Rise of the Dark Realms, nine mana, cast with no creature card in any graveyard): "all <cards> from all graveyards / your
         // graveyard" is worth the cards there, nothing with none
         if (e.op === 'reanimate' && e.rd && e.rd.gy && e.rd.all && g.you && g.you.graveyard) {
-          const of = e.n && e.n.of && typeof e.n.of === 'object' ? Object.assign({}, e.n.of, { zone: null, controller: null, all: null }) : null;
+          // (w, mix800-896: Aftermath Analyst's "Return all land cards from your graveyard to the battlefield tapped" 18 games on the
+          // battlefield, never activated, worth 0 with three lands there: only creature cards were counted): with no count, the cards
+          // of the kind its own object names
+          const tf = e.target && e.target.object, tk = tf && ((tf.types || []).length || (tf.sub || []).length) ? Object.assign({}, tf, { zone: null, controller: null, all: null, text: null }) : null;   // (its words, "of a type chosen this way": not known before it resolves)
+          const of = e.n && e.n.of && typeof e.n.of === 'object' ? Object.assign({}, e.n.of, { zone: null, controller: null, all: null }) : tk;
           const pool = e.rd.from === 'you' || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
           let k = 0; for (const o of pool) { let hit = true; try { hit = of ? F.matches(g, of, o, ctx && ctx.src) : !!(o.def.types && o.def.types.has('creature')); } catch (_) { hit = true; } if (hit) k++; }
           if (!k) break;
@@ -27688,6 +27696,11 @@ function estimate(g, list, ctx) {
         const k = e.n && e.n.kind === 'fixed' ? Math.max(0, +e.n.value || 0) : 1, hs = g.livingOpps().filter(p => p.game && p.game.you).map(p => Math.min(k, p.game.you.hand.length));
         v += s === 'opps' ? hs.reduce((a, b) => a + b, 0) : Math.max(0, ...hs); } break;
       case 'grant_keyword': {
+        // (w, mix800-896: Ba Sing Se's "{2}{G}, {T}: Earthbend 2. Activate only as a sorcery." 18 games on the battlefield, never activated,
+        // worth 0): earthbend N (read/earthbend.js e.rdEb, 701.66a) makes a land of ours a 0/0 haste creature with N +1/+1 counters:
+        // worth the counters, nothing with no land of ours to take them
+        if (e.rdEb && g.bf) { const n = e.rdEb.x || e.rdEb.n == null ? (ctx && Number.isFinite(+ctx.x) ? +ctx.x : 0) : +e.rdEb.n || 0;
+          if (n > 0 && g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && o.def.isLand)) v += 1 + n * 0.5; break; }
         // f301 game 53 (Jawbone Skulkin's "{2}: Target red creature gains haste until end of turn" activated twice at Reaper King): haste for
         // one target creature of ours is worth something only to one that is summoning sick without it
         const f = e.target && e.target.object;
