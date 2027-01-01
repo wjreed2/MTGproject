@@ -1993,5 +1993,14 @@ row('Compel Brutality', () => {
   check('Craw Wurm to bite with: worth casting', g2.pilot.priority(g2, c2) > 0, g2.pilot.priority(g2, c2));
 });
 
+console.log('"Whenever you cast your second spell each turn" in the trigger\'s condition is no payoff for the first spell (a920 game 28: Mana Geyser cast under Shiko and Narset, Unified with nothing red to buy)');
+row('Mana Geyser, Shiko and Narset', () => {
+  const { log } = turn(['Mana Geyser', 'Shiko and Narset, Unified', 'Time Wipe', 'Mountain x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Shiko and Narset, Unified'); H.put('me:Mana Geyser', 'hand'); H.put('me:Time Wipe', 'hand');
+    const op = H.G('op'); for (let i = 0; i < 6; i++) { const l = H.put('op:Plains'); l.tapped = true; }
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+  check('Mana Geyser kept: its red buys nothing in hand', !log.some(l => /cast Mana Geyser/.test(l)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

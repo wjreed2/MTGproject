@@ -677,6 +677,10 @@ function makePilot(options) {
       if (rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch) continue;
       // (a837 game 19: Hallar, the Firefletcher's "Whenever you cast a spell, if that spell was kicked" set off, as the pilot saw it, by
       // Gift of Growth cast unkicked in a first main phase): a kicked-only trigger fires only if this cast pays the kicker
+      // (a920 game 28: Mana Geyser cast as the first spell of the turn under Shiko and Narset, Unified, "Flurry — Whenever you cast your
+      // second spell each turn, …", the count in the trigger's condition): fires only when this spell would be that one
+      { const nc = /^(?:whenever you cast )?your (first|second|third|fourth|fifth) spell each turn$/i.exec(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim());
+        if (nc) { const want = ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(nc[1].toLowerCase()) + 1; if ((g.you.spellsThisTurn || 0) + 1 !== want) continue; } }
       if (/^if (?:that|the|it) spell was kicked$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) { let info = null; try { info = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { info = null; } if (!(info && info.kicks > 0)) continue; }
       // tw r12 game 13 (Zada, Hedron Grinder's "Whenever you cast an instant or sorcery spell that targets only Zada" counted as the
       // payoff for Mana Geyser and Battle Hymn, cast with nothing to spend their mana on): a trigger on what a spell targets is not
