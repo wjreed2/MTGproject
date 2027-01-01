@@ -65,7 +65,11 @@ function mk(decks, opts) {
     const P = g.pilot; H.aimObj = null; H.aimPlayer = null; if (!aim) return;
     if (/^player:/.test(aim)) H.aimPlayer = playerOf(g, aim.slice(7)); else H.aimObj = typeof aim === 'string' ? (ref(aim).o || H.find(aim)) : aim;
     if (humanMe && g === t.games[0]) return;
-    if (/^player:/.test(aim)) { const p = playerOf(g, aim.slice(7)); P.chooseTargetPlayer = () => p; g.targetOpp = () => p.opp || g.opps[0]; P.chooseAnyTarget = undefined; return; }
+    // (z-10) an aimed player is also the one target of an "any target" damage (chooseDamageTargets), which may aim at a creature it kills
+    if (/^player:/.test(aim)) { const p = playerOf(g, aim.slice(7)); P.chooseTargetPlayer = () => p; g.targetOpp = () => p.opp || g.opps[0]; P.chooseAnyTarget = undefined;
+      if (!P._dmgT0) P._dmgT0 = P.chooseDamageTargets;
+      P.chooseDamageTargets = (gg, ctx, spec) => { const hit = spec.n === 1 && (spec.cands || []).find(c => (p.self && c.self) || (p.opp && c.opp === p.opp)); return hit ? [hit] : P._dmgT0 ? P._dmgT0.call(P, gg, ctx, spec) : []; };
+      return; }
     const o = typeof aim === 'string' ? (ref(aim).o || H.find(aim)) : aim;
     const one = c => (o && c.includes(o) ? [o] : c.slice(0, 1));
     // T166: one target of any kind ("deals 3 damage to any target": Lightning Bolt, Shock) goes through chooseDamageTargets,

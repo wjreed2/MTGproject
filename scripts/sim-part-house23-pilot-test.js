@@ -5993,6 +5993,35 @@ row('an activated removal ability paid with counters on its own source answers a
     check(`Font of Agonies with ${n} blood counters vs an attacking Hill Giant: ${want ? 'destroyed' : 'held'}`, want ? act && a.zone === 'graveyard' : !act, log.filter(x => /activate|destroy|remove|attack/.test(x)).slice(0, 4));
   }
 });
+row("an ability that deals damage to each attacking creature a target player controls answers an attack at us, aimed at the attacking player: Brigid kills the second opponent's attacking Gray Ogre and Savannah Lions; a lone Craw Wurm it cannot kill, it holds (z: never activated, and its player was the target opponent, not the attacker)", () => {
+  for (const [atks, want] of [[['Gray Ogre', 'Savannah Lions'], true], [['Craw Wurm'], false]]) {
+    const H = mk({ me: ['Brigid, Hero of Kinsbaile', 'Plains x12'], op: ['Hill Giant', 'Plains x8'], op2: atks.concat(['Plains x8']) }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 3, 'Plains'); H.put('me:Brigid, Hero of Kinsbaile').enteredTurn = -5; H.put('op:Hill Giant').enteredTurn = -5; const as = atks.map(n => { const o = H.put('op2:' + n); o.enteredTurn = -5; return o; });
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op2', { attack: atks.map(n => ['op2:' + n, 'me']) }, {});
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, /^\[1\] activate Brigid/);
+    check(`Brigid vs ${atks.join(' and ')}: ${want ? 'both die' : 'held'}`, want ? act && as.every(o => o.zone === 'graveyard') : !act, log.filter(x => /activate|damage|attack/.test(x)).slice(0, 4));
+  }
+});
+row("a return of one target creature to its owner's hand answers an attacker at us after blocks: Aether Spellbomb sacrifices itself to bounce an attacking Craw Wurm, not a Savannah Lions (z: mazeAttacker read no bounce)", () => {
+  for (const [atk, want] of [['Craw Wurm', true], ['Savannah Lions', false]]) {
+    const H = mk({ me: ['Aether Spellbomb', 'Island x12'], op: [atk, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 3, 'Island'); H.put('me:Aether Spellbomb').enteredTurn = -5; const a = H.put('op:' + atk); a.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const L0 = g.you.life, n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:' + atk, 'me']] }, {});
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, /^\[1\] activate Aether Spellbomb/);
+    check(`Aether Spellbomb vs an attacking ${atk}: ${want ? 'bounced' : 'held'}`, want ? act && a.zone === 'hand' && g.you.life === L0 : !act, log.filter(x => /activate|return|attack/.test(x)).slice(0, 4));
+  }
+});
+row('an "any target" pinger kills a creature when that beats the damage to a player: Prodigal Pyromancer shoots a Savannah Lions, but the player at 1 life (y: the one-target aim was always the player)', () => {
+  for (const [life, want] of [[40, 'creature'], [1, 'player']]) {
+    const { log, H } = turn(['Prodigal Pyromancer', 'Mountain x12'], ['Savannah Lions', 'Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Prodigal Pyromancer').enteredTurn = -5; H.put('op:Savannah Lions').enteredTurn = -5; H.G('op').you.life = life; });
+    const lions = H.G('op').bf.some(o => o.def.name === 'Savannah Lions');
+    check(`op at ${life}: the ${want}`, want === 'creature' ? !lions && H.G('op').you.life === 40 : H.G('op').you.life <= 0 || !!H.G('op').eliminated, log.filter(x => /activate|damage/.test(x)).slice(0, 3));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

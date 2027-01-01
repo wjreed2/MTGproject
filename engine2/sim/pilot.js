@@ -9265,6 +9265,13 @@ function makePilot(options) {
       // original aims at) come after the others
       const spread = g.spreadTargets, sp = o => (spread && spread.has(o) ? 1 : 0);
       const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
+      // (y: Prodigal Pyromancer, Cunning Sparkmage and other "any target" pingers shot the player past a creature they kill) an activated
+      // ability's one target (spec.one: its amount) aims at a creature of an opponent's it kills when that beats the damage to a player:
+      // the creature's threat 1 + half a point a point of damage or more, and no player that damage takes out
+      if (per === 0 && spec.amount == null && spec.n === 1 && !spec.divided && +spec.one > 0 && ctx && ctx.activated) {
+        const d = +spec.one, lethalPl = cs.some(p => p.opp && (() => { const h = p.opp.game || p.opp; return !!(h && h.you && h.you.life <= d); })());
+        if (!lethalPl && theirs.some(p => (p.obj.home || g).isCreature(p.obj) && need(p.obj) <= d && threat(g, p.obj) >= 1 + d * 0.5)) per = d;
+      }
       let left = per;
       for (const p of theirs) { if (out.length >= spec.n) break; const k = spec.divided ? need(p.obj) : per; if ((spec.divided ? left - k >= 0 : need(p.obj) <= per) && out.length < spec.n) { out.push(p); if (spec.divided) left -= k; } }
       const opp = g.targetOpp && g.targetOpp(), players = cs.filter(p => p.opp);
@@ -10453,6 +10460,7 @@ function makePilot(options) {
         if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
         if (!mine) { const lb = P.lifeBuy(g, fs); if (lb) return lb; }
         if (!mine) { const mz = P.mazeAttacker(g, fs); if (mz) return mz; }
+        if (!mine) { const cw = P.combatSweep(g, fs); if (cw) return cw; }
         // T326 (Mirror Match): a spell that makes a token copy blocking each creature attacking us (effects.js 'mirror_block'), cast
         // once blockers are declared when at least one attacker is ours to face
         if (!mine && fs.assign && fs.assign.some(([a, p]) => a && a.zone === 'battlefield' && a.attacking && p && !p.dead && p.game === g)) {
@@ -10716,12 +10724,42 @@ function makePilot(options) {
     // by that creature this turn" 17 games on the battlefield, Ith, High Arcanist 8, never activated): once blocks are declared on an
     // opponent's attack, an ability of ours that prevents the combat damage of one target attacking creature is aimed at the attacker
     // at us that matters most: its unblocked damage, or the blocker of ours it would kill
+    // (z, est-all: Brigid, Hero of Kinsbaile's "{T}: Brigid deals 2 damage to each attacking or blocking creature target player
+    // controls" never activated) once blocks are declared on an opponent's attack at us, an ability of ours (mana and {T} only) whose
+    // one effect deals fixed damage to each attacking creature a target player controls is aimed at the attacking player when the
+    // attackers it kills are worth 3 or more (threat)
+    combatSweep(g, fs) {
+      const T = g.table; if (!T || !fs || !fs.assign) return null;
+      const ag = fs.ag; if (!ag || ag === g) return null;
+      if (!fs.assign.some(([a, p]) => a && a.attacking && p && p.game === g)) return null;
+      for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
+        for (const rec of o.def.activated || []) { const a = rec.a || {}, es = (a.effects || []).filter(Boolean), c = a.cost || {}, e = es[0];
+          if (es.length !== 1 || !e || e.op !== 'damage' || e.condition || !e.n || e.n.kind !== 'fixed' || Object.keys(c).some(k => k !== 'mana' && k !== 'tap' && c[k])) continue;
+          const rd = e.rd || {}, pf = rd.each && rd.each.perms;
+          if (rd.to !== 'each' || !pf || rd.each.players || !e.target || e.target.who !== 'target_player' || !/\battacking\b/i.test(String(pf.text || '')) || (rd.from && rd.from !== 'self')) continue;
+          const n = +e.n.value || 0; let v = 0;
+          for (const x of ag.bf) { if (x.zone !== 'battlefield' || x.phasedOut || !x.attacking || !ag.isCreature(x) || ag.hasKw(x, 'indestructible') || ag.hasKw(x, 'protection')) continue;
+            if (ag.chars(x).toughness - (x.damage || 0) <= n) v += quietly([g, ag], () => threat(ag, x), 0); }
+          if (v < 3) continue;
+          let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+          g._eachDmgWant = { g: ag, src: o, key: T.turnId() };
+          return { obj: o, rec, info }; } }
+      return null;
+    },
+    /** (z) "each … creature target player controls" damage: the opponent combatSweep weighed it on (g._eachDmgWant), else null. */
+    chooseEachDmgPlayer(g, ctx) { const w = g._eachDmgWant; if (!w || !g.table || w.key !== g.table.turnId() || !ctx || ctx.src !== w.src) return null; return g.livingOpps().find(p => p.game === w.g) || null; },
     mazeAttacker(g, fs) {
       const T = g.table; if (!T || !fs || !fs.assign) return null;
       const ag = fs.ag, offers = [];
       for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
         for (const rec of o.def.activated || []) { const a = rec.a || {}, es = (a.effects || []).filter(Boolean), c = a.cost || {};
-          if (Object.keys(c).some(k => k !== 'mana' && k !== 'tap' && c[k])) continue;
+          // (z, est-all: Aether Spellbomb's "{U}, Sacrifice this artifact: Return target creature to its owner's hand" never used on an
+          // attack) a return of one target creature to its owner's hand: out of the combat; paid with mana, {T} or the source itself
+          const b0 = es.length === 1 && es[0].op === 'bounce' && !es[0].condition && (!es[0].zone_to || es[0].zone_to === 'hand') && es[0].target && es[0].target.n_targets === 1 && !es[0].target.up_to && es[0].target.object
+            && !es[0].target.object.all && !es[0].target.object.zone && es[0].target.object.controller !== 'you' && !es[0].target.object.other && (es[0].target.object.types || []).includes('creature') ? es[0] : null;
+          const bSac = !!(b0 && c.sacrifice && c.sacrifice.or_self && !c.sacrifice.other && !o.def.isLand && !o.isCommander);
+          if (Object.keys(c).some(k => k !== 'mana' && k !== 'tap' && c[k] && !(k === 'sacrifice' && bSac))) continue;
+          if (b0) { offers.push({ o, rec, bounce: true, sac: bSac }); continue; }
           const one = es.find(e => e.target && e.target.n_targets === 1 && e.target.object && /\battacking\b/i.test(String(e.target.object.text || '')));
           // (z) "Exile target attacking creature an opponent controls. At the beginning of the next end step, return it to the battlefield"
           // (Mystifying Maze): out of the combat, back after it: the same as its combat damage prevented
@@ -10741,7 +10779,11 @@ function makePilot(options) {
         if (v >= 2 && (!best || v > best.v)) best = { a, v };
       }
       if (!best) return null;
-      for (const { o, rec } of offers) {
+      // (z) a bounce: its target filter must take that attacker; one that costs its source, only for 2 more than the source (threat)
+      for (const { o, rec, bounce, sac } of offers.slice().sort((x, y) => (x.sac ? 1 : 0) - (y.sac ? 1 : 0))) {
+        if (bounce) { const f = ((rec.a.effects || []).find(e => e && e.op === 'bounce') || {}).target.object;
+          if (!quietly([g, ag], () => F.matches(g, Object.assign({}, f, { controller: null }), best.a, o) && effects.legalTarget(g, best.a, { src: o }), false)) continue;
+          if (sac && best.v < 2 + quietly([g], () => threat(g, o), 9)) continue; }
         let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
         g.tapWant = { o: best.a, key: T.turnId(), any: true };
         return { obj: o, rec, info };
