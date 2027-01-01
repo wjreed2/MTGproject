@@ -886,7 +886,13 @@ function makePilot(options) {
     // of the source beside it is no other effect
     const selfOf = e => !!(e.target && e.target.object && e.target.object.or_self && !e.target.n_targets && !(e.target.object.types || []).length);
     const pr = es.filter(e => e && e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && e.target && e.target.object && (e.target.object.controller === 'you' || selfOf(e)) && !e.condition);
-    if (!pr.length || pr.length !== es.filter(e => e && !(e.op === 'tap' && selfOf(e))).length) return null;
+    // (z, mix901-915: Skrelv, Defector Mite's "{W/P}, {T}: Choose a color. Another target creature you control gains toxic 1 and hexproof
+    // from that color until end of turn. It can't be blocked by creatures of that color this turn." 8 games, never used) a colour chosen
+    // first (chooseColor: the colour of the spell aimed at it) and riders on the same creature (a keyword, a blocking restriction) are
+    // part of the grant
+    const same = e => !!(pr[0] && e && e.target && e.target.object && JSON.stringify(e.target.object) === JSON.stringify(pr[0].target.object) && !e.condition);
+    const rider = e => !!e && ((e.op === 'choose' && e.choice === 'color' && es.indexOf(e) === 0) || (same(e) && (e.op === 'grant_keyword' || e.op === 'restriction') && !pr.includes(e)));
+    if (!pr.length || pr.length !== es.filter(e => e && !(e.op === 'tap' && selfOf(e)) && !rider(e)).length) return null;
     const self = pr.every(selfOf);
     return { mass: !self && pr.every(e => e.target.object.all), kws: new Set(pr.map(e => String(e.keyword).toLowerCase())), types: self ? [] : (pr[0].target.object.types || []).map(t => String(t).toLowerCase()), other: pr.some(e => e.target.object.other), self };
   }
@@ -3526,9 +3532,12 @@ function makePilot(options) {
     const scored = new Map(lands.map(o => [o, ex('land') ? landScore(o) : { now: 0, fixes: 0, up: tapped(o) ? 0 : 1, n: colourSet(o).size }]));
     const anyNow = [...scored.values()].some(v => v.now > 0);
     const idle = !anyNow && !wanted.some(w => w.cost.mv <= avail && payable(w.cost, haveUnits));
+    // (mix971 g017, Party Thrasher's Jetmir's Garden, "you may play that card this turn", passed over for a Plains from hand): a land
+    // whose permission to play it from exile ends this turn is lost if not played now; one in hand is still there next turn
+    const lapses = o => o.zone === 'exile' && !o.warpedAt && !o.playUntilOf && o.playableUntil !== Infinity && o.playableUntil === g.turnSeq ? 1 : 0;
     lands.sort((a, b) => {
       const x = scored.get(a), y = scored.get(b);
-      return (y.now - x.now) || (fedOnly(a) - fedOnly(b)) || (idle ? x.up - y.up : y.up - x.up) || (y.fixes - x.fixes) || (y.n - x.n);
+      return (lapses(b) - lapses(a)) || (y.now - x.now) || (fedOnly(a) - fedOnly(b)) || (idle ? x.up - y.up : y.up - x.up) || (y.fixes - x.fixes) || (y.n - x.n);
     });
     // Paying life for an untapped shock land is only worth it with something to spend the mana on.
     g.payForUntapped = !idle;
@@ -5734,7 +5743,15 @@ function makePilot(options) {
           const f = Object.assign({}, c.sacrifice, { controller: null, other: null });
           const small = o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && o !== obj && (o.home || g) === g && !(o.def.manaAbilities || []).length && !o.isCommander
             && (!g.isCreature(o) || g.chars(o).power <= 1) && (() => { const q0 = g.quietSkips; g.quietSkips = true; try { return F.matches(g, f, o, obj); } catch (_) { return false; } finally { g.quietSkips = q0; } })();   // (a look ahead: a cost filter it can't read, Bolas's Citadel's "ten nonland permanents", is no gap to record here: the push card lock 31 Dec)
-          const toks = g.bf.filter(small); if (toks.length < need + 1) return false;
+          // (n, z's open item: Throne of Geth's "{T}, Sacrifice an artifact: Proliferate" in an artifact deck with no token to give up):
+          // a permanent of ours that is not a token may go too, one kept back being no matter: a mana rock that does nothing else once
+          // eight lands are out (for an effect worth 2 or more), or any permanent but a land or our commander for an effect that wins
+          // (the tenth poison counter, prolifWorth 20)
+          let est = 0; try { est = effects.estimate(g, effs, { src: obj }); } catch (_) { est = 0; } const worth = Math.max(est, prolif);
+          const spent = o => !o.isToken && o.zone === 'battlefield' && !o.phasedOut && o !== obj && (o.home || g) === g && !o.isCommander && !o.def.isLand
+            && (worth >= 20 || (worth >= 2 && !g.isCreature(o) && landsInPlay(g) >= 8 && (o.def.manaAbilities || []).length && ['activated', 'triggers', 'statics', 'replacements'].every(k => !(o.def[k] || []).length)))
+            && quietly([g], () => F.matches(g, f, o, obj), false);
+          const toks = g.bf.filter(small), spare = g.bf.filter(spent); if (toks.length < need + 1 && spare.length < need) return false;
           // (main's guard on w-7) the crack-back: every opponent's creatures' power (double strike twice) in the round before our next
           // turn, the biggest of them chumped one each by our untapped creatures; the tokens given up must not bring the life that
           // leaves us under 5
@@ -5744,9 +5761,9 @@ function makePilot(options) {
             const hit = b => pw.slice(Math.max(0, b)).reduce((n, x) => n + x, 0);
             const lost = Math.min(need, toks.filter(o => !o.tapped || g.hasKw(o, 'vigilance')).length);   // (a tapped token given up blocks nothing anyway)
             if (lost > 0 && g.you.life - hit(guards - lost) < 5) return false; }
-          let est = 0; try { est = effects.estimate(g, effs, { src: obj }); } catch (_) { est = 0; } if (!(Math.max(est, prolif) >= 1)) return false;
+          if (!(worth >= 1)) return false;
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
-          if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !small(pick)) return false; }
+          if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
         if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
@@ -8615,6 +8632,11 @@ function makePilot(options) {
       if (ctx && ctx.keepOwn) { const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.bf) { const cs = (g.chars(o).colors || o.def.colors || []).filter(c => /^[WUBRG]$/.test(c)); if (cs.length === 1) n[cs[0]] += 1 + (o.def.mv || 0); } return Object.keys(n).sort((a, b) => n[b] - n[a] || g.identity.includes(b) - g.identity.includes(a))[0]; }
       const not = ctx && ctx.choice && ctx.choice.not;   // P48: "a color other than blue" (read/choose.js)
       if (not) { const c = this.chooseColor(g, obj, Object.assign({}, ctx, { choice: null })); if (c !== not) return c; const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.you.library.concat(g.you.hand, g.bf)) for (const k of o.def.colors || []) n[k]++; return 'WUBRG'.split('').filter(k => k !== not).sort((a, b) => n[b] - n[a] || g.identity.includes(b) - g.identity.includes(a))[0]; }
+      // (z) a colour the ability then gives our target creature hexproof or protection from (Skrelv): chosen as protection for it
+      if (ctx && ctx.choice && !ctx.forProtection && ctx.picked && typeof ctx.picked.entries === 'function') {
+        const mine = [...ctx.picked.entries()].filter(([e]) => e && e.op === 'grant_keyword' && /^(?:hexproof|protection)$/i.test(String(e.keyword || '')) && /\bchosen\b/i.test(String(e.keyword_param || '')))
+          .flatMap(([, xs]) => xs || []).filter(x => x && x.def && x.zone === 'battlefield' && (x.home || g) === g);
+        if (mine.length) return this.chooseColor(g, obj, Object.assign({}, ctx, { choice: null, forProtection: mine })); }
       // P48: a choice whose effect harms what has the colour (Sudden Demise: read/choose.js rd.harm): the opponents' most common colour
       if (ctx && ctx.choice && ctx.choice.harm) { const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c] += 1 + (g.isCreature ? 0 : 0); for (const o of g.bf) if (!o.def.isLand) for (const c of o.def.colors || []) n[c] -= 0.75; const best = 'WUBRG'.split('').sort((a, b) => n[b] - n[a])[0]; if (n[best] > 0) return best; }
       // "Choose a color. Add … of that color equal to your devotion to that color" (Nykthos): the colour that makes the most.
@@ -10460,7 +10482,7 @@ function makePilot(options) {
         if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
         if (!mine) { const lb = P.lifeBuy(g, fs); if (lb) return lb; }
         if (!mine) { const mz = P.mazeAttacker(g, fs); if (mz) return mz; }
-        if (!mine) { const cw = P.combatSweep(g, fs); if (cw) return cw; }
+        { const cw = P.combatSweep(g, fs); if (cw) return cw; }
         // T326 (Mirror Match): a spell that makes a token copy blocking each creature attacking us (effects.js 'mirror_block'), cast
         // once blockers are declared when at least one attacker is ours to face
         if (!mine && fs.assign && fs.assign.some(([a, p]) => a && a.zone === 'battlefield' && a.attacking && p && !p.dead && p.game === g)) {
@@ -10727,22 +10749,31 @@ function makePilot(options) {
     // (z, est-all: Brigid, Hero of Kinsbaile's "{T}: Brigid deals 2 damage to each attacking or blocking creature target player
     // controls" never activated) once blocks are declared on an opponent's attack at us, an ability of ours (mana and {T} only) whose
     // one effect deals fixed damage to each attacking creature a target player controls is aimed at the attacking player when the
-    // attackers it kills are worth 3 or more (threat)
+    // attackers it kills are worth 3 or more (threat); on our attack, one that hits blocking creatures at the defending player whose
+    // blockers it kills are worth most (3 or more)
     combatSweep(g, fs) {
       const T = g.table; if (!T || !fs || !fs.assign) return null;
-      const ag = fs.ag; if (!ag || ag === g) return null;
-      if (!fs.assign.some(([a, p]) => a && a.attacking && p && p.game === g)) return null;
+      const ag = fs.ag; if (!ag) return null;
+      const mine = ag === g;
+      // on their attack: the attackers at us; on ours ("or blocking"): each defending player's blockers, the player with most to lose
+      const sides = [];
+      if (!mine) { if (!fs.assign.some(([a, p]) => a && a.attacking && p && p.game === g)) return null; sides.push({ h: ag, xs: ag.bf.filter(x => x.attacking), word: /\battacking\b/i }); }
+      else { const by = new Map(); for (const [, b] of fs.blocks || []) for (const x of (b && b.blockers) || []) { const h = x.home; if (!h || h === g || x.zone !== 'battlefield') continue; if (!by.has(h)) by.set(h, []); by.get(h).push(x); }
+        for (const [h, xs] of by) sides.push({ h, xs, word: /\bblocking\b/i }); }
+      if (!sides.length) return null;
       for (const o of g.bf) { if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
         for (const rec of o.def.activated || []) { const a = rec.a || {}, es = (a.effects || []).filter(Boolean), c = a.cost || {}, e = es[0];
           if (es.length !== 1 || !e || e.op !== 'damage' || e.condition || !e.n || e.n.kind !== 'fixed' || Object.keys(c).some(k => k !== 'mana' && k !== 'tap' && c[k])) continue;
           const rd = e.rd || {}, pf = rd.each && rd.each.perms;
-          if (rd.to !== 'each' || !pf || rd.each.players || !e.target || e.target.who !== 'target_player' || !/\battacking\b/i.test(String(pf.text || '')) || (rd.from && rd.from !== 'self')) continue;
-          const n = +e.n.value || 0; let v = 0;
-          for (const x of ag.bf) { if (x.zone !== 'battlefield' || x.phasedOut || !x.attacking || !ag.isCreature(x) || ag.hasKw(x, 'indestructible') || ag.hasKw(x, 'protection')) continue;
-            if (ag.chars(x).toughness - (x.damage || 0) <= n) v += quietly([g, ag], () => threat(ag, x), 0); }
-          if (v < 3) continue;
+          if (rd.to !== 'each' || !pf || rd.each.players || !e.target || e.target.who !== 'target_player' || (rd.from && rd.from !== 'self')) continue;
+          const n = +e.n.value || 0; let best = null;
+          for (const sd of sides) { if (!sd.word.test(String(pf.text || ''))) continue; const h = sd.h; let v = 0;
+            for (const x of sd.xs) { if (x.zone !== 'battlefield' || x.phasedOut || !h.isCreature(x) || h.hasKw(x, 'indestructible') || h.hasKw(x, 'protection')) continue;
+              if (h.chars(x).toughness - (x.damage || 0) <= n) v += quietly([g, h], () => threat(h, x), 0); }
+            if (v >= 3 && (!best || v > best.v)) best = { h, v }; }
+          if (!best) continue;
           let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
-          g._eachDmgWant = { g: ag, src: o, key: T.turnId() };
+          g._eachDmgWant = { g: best.h, src: o, key: T.turnId() };
           return { obj: o, rec, info }; } }
       return null;
     },

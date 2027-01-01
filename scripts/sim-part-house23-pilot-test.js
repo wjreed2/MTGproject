@@ -6022,6 +6022,44 @@ row('an "any target" pinger kills a creature when that beats the damage to a pla
     check(`op at ${life}: the ${want}`, want === 'creature' ? !lions && H.G('op').you.life === 40 : H.G('op').you.life <= 0 || !!H.G('op').eliminated, log.filter(x => /activate|damage/.test(x)).slice(0, 3));
   }
 });
+row("on our attack, an ability dealing damage to each blocking creature a target player controls kills the defending player's blockers: Brigid kills the Gray Ogre and Savannah Lions blocking our Gray Ogre and Hill Giant, our Ogre lives (z: combatSweep only on their attack)", () => {
+  const H = mk({ me: ['Brigid, Hero of Kinsbaile', 'Gray Ogre', 'Hill Giant', 'Plains x12'], op: ['Gray Ogre', 'Savannah Lions', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+  lands(H, 3, 'Plains'); H.put('me:Brigid, Hero of Kinsbaile').enteredTurn = -5; const mo = H.put('me:Gray Ogre'); mo.enteredTurn = -5; H.put('me:Hill Giant').enteredTurn = -5;
+  const bo = H.put('op:Gray Ogre'); bo.enteredTurn = -5; const bl = H.put('op:Savannah Lions'); bl.enteredTurn = -5;
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { attack: [['me:Gray Ogre', 'op'], ['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Gray Ogre', 'op:Savannah Lions': 'me:Hill Giant' } } });
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+  check('Brigid kills both blockers, our Gray Ogre lives', did(log, /^\[1\] activate Brigid/) && bo.zone === 'graveyard' && bl.zone === 'graveyard' && mo.zone === 'battlefield', log.filter(x => /activate|damage|block/.test(x)).slice(0, 6));
+});
+row("a protection grant that first asks for a colour answers removal aimed at our creature: Skrelv chooses black and gives our Craw Wurm hexproof from it against a Murder; a Murder on a Savannah Lions is let through (z: actProtection took no colour choice or riders)", () => {
+  for (const [tgt, want] of [['Craw Wurm', true], ['Savannah Lions', false]]) {
+    const H = mk({ me: ['Skrelv, Defector Mite', tgt, 'Plains x12'], op: ['Murder', 'Swamp x10'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+    lands(H, 4, 'Plains'); H.put('me:Skrelv, Defector Mite').enteredTurn = -5; const c = H.put('me:' + tgt); c.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.cast('op:Murder', { aim: 'me:' + tgt });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, /^\[1\] activate Skrelv/);
+    check(`Murder at our ${tgt}: ${want ? 'hexproof from black, it lives' : 'let through'}`, want ? act && did(log, /chooses black/) && c.zone === 'battlefield' : !act, log.filter(x => /activate|chooses|hexproof|destroy|fizzles/.test(x)).slice(0, 5));
+  }
+});
+row("a sacrifice of another permanent for an effect worth it takes a non-token one that is spent: Throne of Geth gives up an Arcane Signet with eight lands out (not six) to proliferate Grizzly Bears' counters and both opponents' poison, and a Bonesplitter for the tenth poison counter (n: tokSac took tokens only)", () => {
+  for (const [fod, n, poi, want] of [['Arcane Signet', 8, 1, true], ['Arcane Signet', 6, 1, false], ['Bonesplitter', 4, 9, true]]) {
+    const { log, H } = turn(['Throne of Geth', fod, 'Grizzly Bears', 'Plains x20'], ['Plains x8'], (H, g) => { lands(H, n, 'Plains'); H.put('me:Throne of Geth').enteredTurn = -5; H.put('me:' + fod).enteredTurn = -5;
+      const b = H.put('me:Grizzly Bears'); b.enteredTurn = -5; b.counters = Object.assign(b.counters || {}, { '+1/+1': 2 }); for (const x of g.table.games) if (x !== g) x.you.poison = poi; });
+    const act = did(log, /^\[1\] activate Throne of Geth/) && did(log, new RegExp('^\\[1\\] sacrifice ' + fod));
+    check(`Throne of Geth with ${fod}, ${n} lands, poison ${poi}: ${want ? 'proliferated' : 'held'}`, want ? act && H.G('op').you.poison === poi + 1 : !act, log.filter(x => /activate|sacrifice|proliferate/.test(x)).slice(0, 4));
+  }
+});
+row("a land it may play from exile only this turn is played before one from hand: Party Thrasher's Jetmir's Garden (mix971 g017)", () => {
+  // setup runs before the turn starts (Game turnSeq + 1 is the turn played); a Savannah Lions in hand wants the untapped Plains
+  const go = k => turn(['Savannah Lions', "Jetmir's Garden", 'Plains x20'], ['Plains x8'], (H, g) => { lands(H, 2, 'Plains'); H.put('me:Plains', 'hand'); H.put('me:Savannah Lions', 'hand');
+    const j = H.put("me:Jetmir's Garden", 'exile'); j.playableUntil = g.turnSeq + k; });
+  const a = go(1), b = go(2);
+  check('the lapsing Garden is played from exile', did(a.log, /play Jetmir's Garden from exile/), a.log.filter(s => /^\[1\] play /.test(s)));
+  check('with its permission lasting another turn, the Plains from hand is played', did(b.log, /^\[1\] play Plains$/) && !did(b.log, /play Jetmir's Garden/), b.log.filter(s => /^\[1\] play /.test(s)));
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
