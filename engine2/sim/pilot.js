@@ -2850,8 +2850,16 @@ function makePilot(options) {
       // twin a7 (Final Fortune cast on turn 1: "Take an extra turn after this one. At the beginning of that turn's end step, you lose
       // the game."): a loss with no way out is cast only when the creatures we have can take every opponent's life in that turn
       else if (spellEffects(d).some(e => e && e.op === 'lose_game' && (!e.target || e.target.who === 'you')) && !/\bunless\b|\bif you don'?t\b/i.test(String(d.text || ''))) {
-        const power = g.bf.filter(o => o.zone === 'battlefield' && g.isCreature(o) && !g.hasKw(o, 'defender')).reduce((t, o) => t + Math.max(0, g.chars(o).power), 0);
+        const atk = g.bf.filter(o => o.zone === 'battlefield' && g.isCreature(o) && !g.hasKw(o, 'defender'));
+        let power = atk.reduce((t, o) => t + Math.max(0, g.chars(o).power), 0);
         const life = (g.livingOpps ? g.livingOpps() : []).reduce((t, p) => t + Math.max(0, (p.game ? p.game.you.life : p.life) || 0), 0);
+        // a999 g54 (Last Chance cast with Vivi Ornitier 22/25 against 18 life and four untapped Rat Colonies): opponents do not untap
+        // before the extra turn, so each creature of theirs that is untapped now and can block one of ours chumps our biggest attacker
+        if (g.table && g.table.canBlock && atk.length) { const T = g.table, left = atk.slice().sort((a, b) => g.chars(b).power - g.chars(a).power);
+          for (const p of g.livingOpps()) { const pg = p.game || p; if (!pg || !pg.bf) continue;
+            for (const b of pg.bf) { if (!left.length) break; if (!pg.isCreature(b) || (b.home || pg) !== pg) continue;
+              let i = -1; try { i = left.findIndex(a => T.canBlock(pg, b, g, a)); } catch (_) { i = -1; }
+              if (i >= 0) { power -= Math.max(0, g.chars(left[i]).power); left.splice(i, 1); } } } }
         if (!life || power < life) return -1; } }
     // twin a7 (Toxic Deluge cast for X=0, "pay X life" with the life cushion leaving nothing to pay): Game#cast pays the life that kills
     // the largest opposing creature it can, keeping 8; when that is none, the spell would do nothing

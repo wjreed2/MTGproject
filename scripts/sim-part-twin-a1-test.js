@@ -2729,6 +2729,19 @@ row('Archfiend of the Dross', () => {
     check(`${oil} oil counter${oil === 1 ? '' : 's'}: Ephemerate takes ${oil === 1 ? 'Archfiend' : 'Haliya'}`, p[0] === (oil === 1 ? a : h), p.map(o => o.def.name));
   }
 });
+console.log('An extra turn that ends in our loss is taken only when our attackers get through the blockers the opponents still have untapped (a999 game 54: Vivi Ornitier cast Last Chance into four untapped Rat Colonies and lost)');
+row('Last Chance', () => {
+  for (const tapped of [false, true]) {
+    const { H, log } = turn(['Last Chance', 'Craw Wurm', 'Mountain x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Craw Wurm'); const hg = H.put('op:Hill Giant'); hg.tapped = tapped; H.put('me:Last Chance', 'hand');
+      for (const s of ['op', 'op2']) H.G(s).you.life = 3;
+    });
+    const cast = log.some(l => /cast Last Chance/.test(l));
+    if (tapped) check('their only creature tapped: Last Chance cast (Craw Wurm 6 power against 6 life)', cast, log.slice(0, 8));
+    else check('an untapped Hill Giant to chump Craw Wurm: Last Chance held', !cast, log.slice(0, 8));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
