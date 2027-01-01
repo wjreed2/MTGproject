@@ -9545,6 +9545,10 @@ function makePilot(options) {
     deadSpell(g, obj) { const d = obj && obj.def; if (!d || d.isPermanent || !g.you) return false;
       const es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction');
       try { if (deadNow(g, es, { src: obj })) return true; } catch (_) { return false; }
+      // (a1004 game 30: Emet-Selch of the Third Seat's "you may cast target instant or sorcery card from your graveyard", Dark Ritual
+      // cast in another player's draw step, its mana lost and the card exiled): a ritual the engine offers is cast only when a cast of
+      // it from the hand would be (priority: something to spend the mana on)
+      if (es.length && es.every(e => e.op === 'add_mana' || e.op === 'restriction') && es.some(e => e.op === 'add_mana')) { let p = 1; try { p = api.priority(g, obj); } catch (_) { p = 1; } if (!(p > 0)) return true; }
       // (a spell only of steps on every creature, "deals 3 damage to each creature", with no creature on any battlefield)
       if (g.table && es.length && es.every(e => e.target && (!e.target.who || e.target.who === 'any') && e.target.object && e.target.object.all && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.zone)
         && !g.table.games.some(h => !h.eliminated && h.bf.some(o => o.zone === 'battlefield' && h.isCreature(o)))) return true;

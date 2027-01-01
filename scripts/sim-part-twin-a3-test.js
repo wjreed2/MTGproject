@@ -2166,5 +2166,23 @@ row('Pull from the Grave', () => {
   }
 });
 
+console.log('"You may cast target instant or sorcery card from your graveyard" offering a ritual: cast only with something to spend its mana on (a1004 game 30: Emet-Selch of the Third Seat cast Dark Ritual in another player\'s draw step, the mana lost, the card exiled)');
+row('Emet-Selch of the Third Seat', () => {
+  for (const ours of [false, true]) {
+    const H = table(['Emet-Selch of the Third Seat', 'Dark Ritual', 'Hill Giant', 'Swamp x10', 'Mountain x3']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Swamp'); H.put('me:Mountain'); H.put('me:Emet-Selch of the Third Seat'); const dr = H.put('me:Dark Ritual', 'graveyard');
+    if (ours) H.put('me:Hill Giant', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    if (!ours) H.turn('op', { main1: () => { H.G('op').loseLife(1); H.settle(); } });
+    else H.turn('me', { main1: () => { H.G('op').loseLife(1); H.settle(); real.mainPhase(g); } });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    if (!ours) check('another player\'s turn: Dark Ritual not cast, still in our graveyard', !log.some(s => /cast Dark Ritual/.test(s)) && dr.zone === 'graveyard', log);
+    else check('our main phase with Hill Giant in hand: Dark Ritual cast, then Hill Giant', log.some(s => /cast Dark Ritual/.test(s)) && log.some(s => /cast Hill Giant/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
