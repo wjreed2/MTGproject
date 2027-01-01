@@ -3999,6 +3999,36 @@ row('a dies trigger that puts a permanent with mana value up to that creature\'s
   }
 });
 
+console.log('A return that another replaces with "return that card to the battlefield instead" moves the card the first one targeted (mix940 g2: Doctor Jane Foster returned nothing in each of four turns with life gained)');
+row('Doctor Jane Foster enters with Voice of the Blessed in our graveyard: to our hand, or to the battlefield once we gained life this turn', () => {
+  for (const [gain, want] of [[0, 'hand'], [2, 'battlefield']]) {
+    const H = table(['Doctor Jane Foster', 'Voice of the Blessed', 'Plains x8']); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const v = g.you.library.find(o => o.def.name === 'Voice of the Blessed'); g.move(v, 'graveyard');
+    if (gain) g.gainLife(gain);
+    puts(H, 'me', 'Plains', 4); g.move(g.you.library.find(o => o.def.name === 'Doctor Jane Foster'), 'hand');
+    H.cast('me:Doctor Jane Foster');
+    check(`gained ${gain}: Voice of the Blessed to the ${want}`, v.zone === want || (want === 'battlefield' && g.bf.some(o => o.def.name === 'Voice of the Blessed')), v.zone);
+  }
+});
+
+console.log('A card another player may cast from exile has one stand-in per player, never a stand-in of a stand-in, and once cast it ends in its owner\'s graveyard (mix948 g11: Ian Malcolm, Chaotician exiled a Dark Ritual cast 16,000 times)');
+row('Ian Malcolm exiles op\'s Dark Ritual; op2 casts it, then nobody can again', () => {
+  const H = table(['Ian Malcolm, Chaotician', 'Swamp x8'], ['Dark Ritual x60']); const g = H.G('me'), op = H.G('op'), o2 = H.G('op2');
+  for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+  H.put('me:Ian Malcolm, Chaotician');
+  { const L = op.you.library, rs = L.filter(o => o.def.name === 'Dark Ritual'); for (const r of rs.slice(0, 4)) { L.splice(L.indexOf(r), 1); L.unshift(r); } }
+  op.draw(1); H.settle(); op.draw(1); H.settle();
+  for (const h of g.table.games) h.syncExiledWith();
+  const rit = h => h.you.exile.filter(o => o.def.name === 'Dark Ritual');
+  check('one card in op\'s exile, one stand-in each for me and op2, none of a stand-in', rit(op).length === 1 && !rit(op)[0].stolen && rit(g).length === 1 && rit(o2).length === 1 && [...rit(g), ...rit(o2)].every(o => o.stolen && !o.stolen.card.stolen), [rit(op).length, rit(g).length, rit(o2).length]);
+  g.table.active = o2; const x = rit(o2)[0]; for (const m of 'BBB') o2.you.pool.push(m);
+  const info = x && o2.castable(x, 'exile'); if (info) { o2.cast(x, info); H.settle(); } o2.you.pool.length = 0;
+  for (const h of g.table.games) h.syncExiledWith();
+  check('cast once: in op\'s graveyard, no stand-in left', !!info && op.you.graveyard.filter(o => o.def.name === 'Dark Ritual').length === 1 && !g.table.games.some(h => rit(h).length), [op.you.graveyard.length, g.table.games.map(h => rit(h).length)]);
+});
+
 console.log('"Whenever this or another Goblin you control dies, exile the top card of your library. If it\'s a Goblin creature card, you may cast that card until the end of your next turn" (card lock: krenko-goblins never reached it)');
 row('Rundvelt Hordemaster', () => {
   for (const top of ['Goblin Piker', 'Hill Giant']) {

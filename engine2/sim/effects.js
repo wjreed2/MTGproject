@@ -21840,6 +21840,10 @@ function gyReturn(g, e, ctx) {
       its = its.filter(o => o && (fromLib ? o.zone === 'library' : o.zone === (rd.fromExile ? 'exile' : 'graveyard')) && !o.isToken);   // (D4f Athreos: read/reanimate.js rd.fromExile, the exiled card)
       // P27: the card that died is found only while it is the same object (400.7): it may have left the graveyard and come back
       its = its.filter(o => !(ctx.evt && o === ctx.evt.obj && ctx.evt.objMoves != null && o.moves !== ctx.evt.objMoves));
+      // t-17 (mix940 g2, Doctor Jane Foster: "return target creature card … to your hand. If you gained life this turn, return that card
+      // to the battlefield instead"): "that card" of an instead-return is the card the return it replaces targeted (lastPick), still
+      // in the graveyard as that return did not run, when the trigger's own object (the creature that entered) is no such card
+      if (!its.length && rd.instead && !fromLib && lp && lp.zone === (rd.fromExile ? 'exile' : 'graveyard') && !lp.isToken) its = [lp];
       // (T326 Aether Rift: "discard a card at random. If you discard a creature card this way, return it": the card the discard took, ctx.discarded)
       if (!its.length) return false;
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
