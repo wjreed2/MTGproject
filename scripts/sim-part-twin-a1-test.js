@@ -2418,6 +2418,20 @@ row('Choco, Seeker of Paradise', () => {
   check('five cards before the draw: some library left after the attack', H.G('me').you.library.length > 0, [H.G('me').you.library.length, log.slice(0, 8)]);
 });
 
+console.log('Demonic Consultation goes before Thassa\'s Oracle, and only with the mana for both (a901 game 37: Oloro cast Thassa\'s Oracle, then Consultation with its trigger gone: decked)');
+row("Thassa's Oracle", () => {
+  for (const isl of [2, 1]) {
+    const { H, log } = turn(["Thassa's Oracle", 'Demonic Consultation', 'Craw Wurm x30'], null, (H, g) => {
+      puts(H, 'me', 'Island', isl); puts(H, 'me', 'Swamp', 1); H.put("me:Thassa's Oracle", 'hand'); H.put('me:Demonic Consultation', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const ic = log.findIndex(l => /cast Demonic Consultation/.test(l)), io = log.findIndex(l => /cast Thassa's Oracle/.test(l));
+    if (isl === 2) check('two Islands and a Swamp: Consultation first, then the Oracle', ic >= 0 && io > ic, log.slice(0, 12));
+    if (isl === 2) check('… naming a card not in the library: the whole library exiled, the Oracle wins', log.some(l => /wins/.test(l)), log.slice(0, 14));
+    else check('one Island: no Consultation', ic < 0 && H.G('me').you.library.length > 0, log.slice(0, 12));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

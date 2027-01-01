@@ -2436,6 +2436,9 @@ function makePilot(options) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
     if (cloneDies(g, obj)) return -1;
+    // tw a901 game 37 (Thassa's Oracle cast beside Demonic Consultation in hand: its trigger went with 73 cards left, the Consultation after
+    // it decked Oloro): the Oracle waits while a Consultation in hand can empty the library first
+    if (ORACLE_WIN.test(String(d.text || '')) && g.you.library.length > 3 && g.you.hand.some(o => o !== obj && o.def && CONSULT.test(String(o.def.text || '')))) return -1;
     // tw a903 game 32 (Demonic Pact, "At the beginning of your upkeep, choose one that hasn't been chosen — … • You lose the game", cast
     // with no way to be rid of it: Ertai Resurrected lost at the fourth upkeep): a permanent whose own modes end in our loss is not cast
     // without a card in hand that gives it away
@@ -3258,6 +3261,10 @@ function makePilot(options) {
       if (rp) { const N = +rp[1], nl = g.you.library.filter(c => c !== obj && c.def && !c.def.isLand), hi = nl.filter(c => (+c.def.mv || 0) >= N).length;
         if (nl.length) { const q = hi / nl.length; n += q >= 1 ? nl.length : q <= 0 ? 1 : Math.min(nl.length, 1 + Math.ceil(Math.log(0.1) / Math.log(q))); } } }
     return n; };
+  // Thassa's Oracle: "When this creature enters, look at the top X cards of your library, where X is your devotion to blue. … If X is
+  // greater than or equal to the number of cards in your library, you win the game."
+  const ORACLE_WIN = /\bwhen [^.]*\benters, look at the top x cards of your library, where x is your devotion to blue\b[\s\S]*\byou win the game\b/i;
+  const CONSULT = /\bexile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name\b/i;
   const lethalSelfLoss0 = (g, obj, ov) => {
     const d = obj && obj.def; if (!d) return false;
     // (a305 game 65, Rout cast at 0 or less life beside every player's "can't lose" from an opponent's Abyssal Persecutor: it destroyed
@@ -4186,8 +4193,11 @@ function makePilot(options) {
     // (a306 seed-55306 g23, g91: Demonic Consultation cast as a tutor on turn 1 and turn 4, naming Force of Will, the one copy among the
     // top six it exiles first: the whole library exiled, decked at the next draw): a singleton name in the top six (about 6 in the
     // library's size, the order unknown) loses the game; cast only beside our own "you win the game" on an empty library
+    // (tw a901 game 37: Oloro cast Thassa's Oracle, then Consultation with the Oracle's enters trigger gone: decked) a win card in play
+    // counts only when its win is not an enters trigger that already went; one in hand only with the mana for both
     if (/\bexile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name\b/i.test(String(d.text || ''))
-      && !g.bf.concat(g.you.hand).some(o => o !== obj && o.def && /\byou win the game\b/i.test(String(o.def.text || '')) && /\blibrary\b/i.test(String(o.def.text || '')))) return true;
+      && !g.bf.concat(g.you.hand).some(o => o !== obj && o.def && /\byou win the game\b/i.test(String(o.def.text || '')) && /\blibrary\b/i.test(String(o.def.text || ''))
+        && (g.you.hand.includes(o) ? g.available() >= (+d.mv || 0) + (+o.def.mv || 0) : !ORACLE_WIN.test(String(o.def.text || ''))))) return true;
     // (a306 seed-55306 g58, Jodah: Immortal Coil, "When there are no cards in your graveyard, you lose the game", cast with an empty
     // graveyard and lost at once): a permanent whose own state trigger loses the game on an empty graveyard, while ours is empty
     // (the spell itself goes to the battlefield, not the graveyard)
@@ -7322,6 +7332,11 @@ function makePilot(options) {
       // twin a129 (Demonic Consultation named an opponent's commander and exiled its whole library on turn 1): "reveal cards from the top
       // of your library until you reveal a card with the chosen name": a card in our own library (its order unknown: the best of them)
       // (a597 g23, Spoils of the Vault, "… until you reveal a card with that name", named Zilortha, an opponent's commander: 40 to -51)
+      // (tw a901 game 37) with Thassa's Oracle in hand and the mana for it, Demonic Consultation is how the library empties: a name none of
+      // its cards has (the Oracle's own)
+      if (src && src.def && CONSULT.test(String(src.def.text || '')) && !(ctx && ctx.nameFrom && ctx.nameFrom !== g)) {
+        const orc = g.you.hand.find(o => o.def && ORACLE_WIN.test(String(o.def.text || '')) && !g.you.library.some(c => c.def && c.def.name === o.def.name) && CH.nameFits(rd || {}, o.def));
+        if (orc && g.available() >= (+orc.def.mv || 0)) return orc.def.name; }
       if (!(ctx && ctx.nameFrom && ctx.nameFrom !== g) && /\breveal cards from the top of your library until you reveal a card with (?:the chosen|that) name\b/i.test(String((src && src.def && src.def.text) || ''))) {
         const own = g.you.library.filter(fits), pool = own.some(o => !o.def.isLand) ? own.filter(o => !o.def.isLand) : own;
         if (pool.length) return pool.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0].def.name; }
