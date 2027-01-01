@@ -27407,6 +27407,7 @@ function ownCreatures(g, list) {
    worth to the AI: a land nothing (one land for another), a creature with power its size and cost (one with none, Ornithopter, nothing:
    it enters no battlefield, so it has no enters-trigger), another permanent its cost */
 function gyCopyWorth(o) { if (!o || !o.def || o.def.isLand) return 0; if (o.def.isCreature) return (o.def.basePower || 0) > 0 ? 5 + (o.def.mv || 0) : 0; return 1 + (o.def.mv || 0); }
+let EST_DISC_IN = false;   // (estimate: a discard-up-to pick of the AI's is under way)
 function estimate(g, list, ctx) {
   let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false, discNone = false;
   // s301 games 1 and 2 (Cathartic Pyre's "Discard up to two cards, then draw that many cards", Steal the Show's "Target player discards
@@ -27597,7 +27598,10 @@ function estimate(g, list, ctx) {
     // with a hand the AI keeps whole, discarding none): the AI's own pick (pilot chooseDiscardUpTo) of none is worth nothing, and
     // "draw that many" after it draws none
     if (e.op === 'discard' && e.rd && e.rd.upTo && e.rd.who === 'you' && !e.rd.random && typeof e.rd.n === 'number' && g.you && g.pilot && g.pilot.chooseDiscardUpTo) {
-      let ps = [1]; try { const src = ctx && ctx.src, sd = (src && src.def) || (ctx && ctx.estDef); ps = g.pilot.chooseDiscardUpTo(g, e.rd.n, { src, only: o => o !== src && !(sd && o.def === sd) }) || []; } catch (_) { ps = [1]; }
+      // (a1600 game 12: a hang on turn 6, the pick's keepValue -> priority -> enemyTargetValue -> threat -> estimate of another
+      // permanent's trigger with a discard up to -> this pick again, the calls multiplying with each level): asked again inside
+      // its own pick, the AI is taken to discard some
+      let ps = [1]; if (!EST_DISC_IN) { EST_DISC_IN = true; try { const src = ctx && ctx.src, sd = (src && src.def) || (ctx && ctx.estDef); ps = g.pilot.chooseDiscardUpTo(g, e.rd.n, { src, only: o => o !== src && !(sd && o.def === sd) }) || []; } catch (_) { ps = [1]; } finally { EST_DISC_IN = false; } }
       if (!ps.length) { discNone = true; continue; }
     }
     if (discNone && e.op === 'draw' && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'carry'; } catch (_) { return false; } })()) continue;   // ("that many": read/amount 'carry')

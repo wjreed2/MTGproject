@@ -2539,5 +2539,16 @@ row('Summer Bloom', () => {
   }
 });
 
+console.log('The AI\'s "discard up to" pick inside an estimate is not asked again inside itself (a1600 game 12: a hang on turn 6, keepValue -> priority -> threat of an opposing Sokka, Bold Boomeranger -> its "discard up to two cards" -> the pick again, multiplying)');
+row('Sokka, Bold Boomeranger', () => {
+  const H = table(['Doom Blade x4', 'Sokka, Bold Boomeranger', 'Swamp x12'], ['Sokka, Bold Boomeranger x3', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Swamp', 4); puts(H, 'op', 'Sokka, Bold Boomeranger', 3);
+  const ds = []; for (let i = 0; i < 4; i++) ds.push(H.put('me:Doom Blade', 'hand')); H.put('me:Sokka, Bold Boomeranger', 'hand');
+  const P = makePilot(); let n = 0; g.pilot.chooseDiscardUpTo = function () { n++; return P.chooseDiscardUpTo.apply(this, arguments); };
+  P.priority(g, ds[0]);
+  check('a handful of picks, not hundreds', n <= 10, n);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
