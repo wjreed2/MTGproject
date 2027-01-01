@@ -1972,5 +1972,16 @@ row("Legolas's Quick Reflexes", () => {
   check('Noble Hierarch tapped, nothing aimed at ours: not cast in our own turn', !log.some(l => /cast Legolas's Quick Reflexes/.test(l)), log);
 });
 
+console.log('"Tap target untapped creature you control. If you do, add {C} equal to its mana value" is a ritual (a914 game 12: Energy Tap tapped Nicol Bolas, the Ravager for four with nothing to spend it on)');
+row('Energy Tap', () => {
+  for (const dragon of [false, true]) {
+    const { log } = turn(['Energy Tap', 'Hill Giant', 'Solemn Simulacrum', 'Island x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Hill Giant'); H.put('me:Energy Tap', 'hand'); if (dragon) H.put('me:Solemn Simulacrum', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    if (!dragon) check('nothing else in hand: kept', !log.some(l => /cast Energy Tap/.test(l)), log);
+    else check('Solemn Simulacrum in hand: Energy Tap on Hill Giant pays for it', log.some(l => /cast Energy Tap/.test(l)) && log.some(l => /cast Solemn Simulacrum/.test(l)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
