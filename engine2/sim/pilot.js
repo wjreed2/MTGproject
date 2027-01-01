@@ -5818,6 +5818,16 @@ function makePilot(options) {
           let t = null; try { t = sweepToll(g, obj.def, effs); } catch (_) { t = null; } if (!t || !(t.theirs > 0)) return false;
           const self = g.isCreature(obj) ? Math.max(0, g.chars(obj).power) + 2 : Math.max(1, Math.min(6, obj.def.mv || 0));
           let k = -1; try { k = sweepNow(g, t.mine + self, t.theirs); } catch (_) { k = -1; } return k >= 0; })();
+        // (n, z's open item: Redemption Arc's "{1}{W}: Exile enchanted creature", Path to Redemption's "{5}, Sacrifice this Aura: Exile
+        // enchanted creature. Create a 1/1 white Ally creature token" never activated on the opponent's creature they enchant): an Aura of
+        // ours on an opponent's creature whose ability exiles or destroys that creature (mana, {T} or the Aura itself as the cost) is worth
+        // it on a creature of threat 4.5 or more (not indestructible for a destroy; a Hill Giant, not a Savannah Lions)
+        const auraKill = !!(obj.attachedTo && obj.def.types && obj.def.types.has('enchantment') && g.table && effs.length && Object.keys(c).every(k => !c[k] || k === 'mana' || k === 'tap' || (k === 'sacrifice' && c.sacrifice.or_self && !c.sacrifice.other)) && (() => {
+          const host = obj.attachedTo, h = host.home; if (!h || h === g || host.zone !== 'battlefield' || !h.isCreature(host) || !g.livingOpps().some(p => p.game === h)) return false;
+          const e = effs.find(x => x && /^(?:exile|destroy)$/.test(x.op) && x.target && x.target.object && !x.target.n_targets && /^enchanted creature$/i.test(String(x.target.object.text || '').trim()));
+          if (!e || e.condition || (e.op === 'destroy' && h.hasKw(host, 'indestructible')) || effs.some(x => x !== e && x && !(x.op === 'create_token' && (!x.target || x.target.who === 'you')))) return false;
+          const mc = require('./mana').parseCost(String(c.mana || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < responseReserve(g)) return false;
+          return quietly([g, h], () => threat(g, host), 0) >= 4.5; })());
         const cardSac = selfSac && !obj.isToken && !g.isCreature(obj) && !(obj.def.manaAbilities || []).length && effs.length > 0 && !effs.some(e => e && e.op === 'add_mana')
           && effs.every(e => e && (landToHand(e) || (CARD_OPS.has(e.op) && (e.op !== 'draw' || !e.target || e.target.who === 'you'))))
           && (effs.some(landToHand) ? !g.you.hand.some(h => h.def && h.def.isLand) && ((g.phase === 'main1' && g.you.landsPlayed < g.landPlays()) || g.phase === 'main2') : g.phase === 'main2' && effs.some(e => e.op === 'draw') && !drawLocked())
@@ -5905,7 +5915,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !(toks.length >= need + 1 ? small(pick) : spent(pick))) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !voidSac) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac && !massSac && !auraKill && !voidSac) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -6160,6 +6170,7 @@ function makePilot(options) {
         // estimate sees no gain in an aimed artifact or enchantment answer; a cash-in the gate above found worth the trade is worth it
         if ((answerSac || answerAct) && v <= 0) v = 2;
         if (massSac && v <= 2) v = 3;
+        if (auraKill && v < 2) v = 2;
         // mix370 g17 (Rogue's Passage's "{4}, {T}: Target creature can't be blocked this turn" left up with six Forests, an 80/79 Titanbones
         // and the last opponent at 15 behind one blocker, no attack): making a creature of ours unblockable is worth it when its hit then kills
         if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;

@@ -6161,6 +6161,13 @@ row("a spell whose die-roll row deals each player damage as large as our life is
   check('at 2 life not cast and alive; at 20 cast', !did(a.log, /cast Farideh's Fireball/) && a.g.you.life > 0 && did(b.log, /cast Farideh's Fireball/), [a.log.filter(s => /Fireball|rolled|damage/.test(s)), b.log.filter(s => /Fireball/.test(s))]);
 });
 
+row("an Aura of ours on an opponent's creature whose ability exiles that creature is removal: Path to Redemption (sacrificed as the cost) and Redemption Arc exile the Craw Wurm they enchant, not a Savannah Lions (n: never activated, and the sacrificed Aura's enchanted creature was none)", () => {
+  for (const aura of ['Path to Redemption', 'Redemption Arc']) for (const [tgt, want] of [['Craw Wurm', true], ['Savannah Lions', false]]) {
+    const { log, H } = turn([aura, 'Plains x20'], [tgt, 'Plains x8'], (H, g) => { lands(H, 6, 'Plains'); const t = H.put('op:' + tgt); t.enteredTurn = -5; const a = H.put('me:' + aura); a.enteredTurn = -5; if (g.attach) g.attach(a, t); else a.attachedTo = t; });
+    const act = did(log, new RegExp('^\\[1\\] activate ' + aura)), t = H.G('op').bf.find(o => o.def.name === tgt);
+    check(`${aura} on ${tgt}: ${want ? 'exiled' : 'held'}`, want ? act && !t : !act, log.filter(s => /activate|exile|sacrifice/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
