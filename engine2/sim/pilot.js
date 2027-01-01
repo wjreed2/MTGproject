@@ -3624,6 +3624,13 @@ function makePilot(options) {
     // "If this land would enter, sacrifice two untapped lands instead" can't be paid now only goes to the graveyard (Game#move enterSac)
     lands = lands.filter(o => { const es = o.def.rdReps && o.def.rdReps.enterSac; if (!es) return true;
       return g.bf.filter(x => x !== o && x.zone === 'battlefield' && g.isLandObj(x) && (!es.untapped || !x.tapped) && (!es.sub || F.hasSub(g, x, es.sub)) && !g.sacProtected(x)).length >= es.n; });
+    // (mix1076 g004: Dwarven Mine, "When this land enters untapped, create a 1/1 red Dwarf creature token", played at 1 life beside our
+    // own Rampaging Ferocidon: out): the creature tokens a land's own enters trigger makes pay what each one entering costs us
+    if (!g.isHuman && !lifeSafe(g) && !lossMoot(g)) lands = lands.filter(o => { let t = 0;
+      try { const effs = (o.def.triggers || []).filter(r => { const t0 = r.a && r.a.trigger; if (!t0 || t0.event !== 'etb' || !t0.subject || !t0.subject.or_self) return false;
+          if (!t0.condition) return true; return /^enters untapped$/i.test(String(t0.condition.text || '').trim()) && !g._entersTapped(o, true); }).flatMap(r => r.a.effects || []);
+        const k = madeToks(g, effs, o); t = k > 0 ? landToll(g) + k * (enterToll(g, null) + ownEnterToll(g)) : 0; } catch (_) { t = 0; }
+      return !(t > 0 && t >= g.you.life); });
     if (!lands.length) {
       // A modal double-faced card with a land on the back: play it as a land when short on lands.
       const backs = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
@@ -4621,7 +4628,9 @@ function makePilot(options) {
         if (!t || t.event !== 'etb' || (t.condition && !sameName) || t.once_each_turn || t.controller_scope === 'opponent') continue;
         const sub = t.subject || {}; if (sub.or_self || sub.other === false || sub.controller === 'opp' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent')) || (!sub.types || !sub.types.length)) continue;
         for (const e of r.a.effects || []) { if (!e || e.condition || !e.n || e.n.kind !== 'fixed' || optional(r, e)) continue;
-          if (!sameName && (e.op === 'lose_life' || e.op === 'damage') && e.target && e.target.who === 'you' && !e.target.object) n += +e.n.value || 0;
+          // (mix1076 g004: Dwarven Mine played at 1 life beside our own Rampaging Ferocidon, "deals 1 damage to that creature's
+          // controller"): the entering creature's controller is us
+          if (!sameName && (e.op === 'lose_life' || e.op === 'damage') && e.target && (e.target.who === 'you' || e.target.who === 'controller') && !e.target.object) n += +e.n.value || 0;
           else if (e.op === 'draw' && (!e.target || e.target.who === 'you')) { let d = 0; try { d = drawToll(g); } catch (_) { d = 0; } n += (+e.n.value || 0) * d; } } } }
     return n;
   };
@@ -4889,7 +4898,7 @@ function makePilot(options) {
     const act = g.table.active || g, ours = act === g;
     let n = 0, k = 0;
     for (const h of g.table.games) { if (h.eliminated) continue;
-      for (const s of o.extra && h === g ? h.bf.concat([o.extra]) : h.bf) { if (s.phasedOut || s.neutered) continue;
+      for (const s of o.extra && h === g ? h.bf.concat([o.extra]) : h.bf) { if (s.phasedOut || s.neutered || s === o.skip) continue;   // (o.skip: a source left out, giveAwayEnd)
         for (const r of s.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'end_step') continue;
           const sc = t.controller_scope; if (!(sc === 'any' || (sc === 'you' ? act === h : sc === 'opponent' && act !== h))) continue;
           if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: s }) === true; } catch (_) { ok = false; } if (!ok) continue; }
@@ -6899,7 +6908,8 @@ function makePilot(options) {
   function giveWorth(g, effs, obj, cost, rec) {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return null;
     const e = effs[0]; if (!e || e.op !== 'gain_control' || e.condition || e.cond || !e.target || !/^target_(?:opponent|player)$/.test(String(e.target.who || ''))) return null;
-    let rd = null; try { rd = RGC.of(e, { rec, src: obj }); } catch (_) { rd = null; } if (!rd || rd.form !== 'give' || rd.dur !== 'perm' || rd.any || rd.of !== 'target') return null;
+    let rd = null; try { rd = RGC.of(e, { rec, src: obj }); } catch (_) { rd = null; } const selfGive = !!rd && (!rd.of || rd.of === 'self') && rd.to === 'target_opp' && (!e.target.object || e.target.object.or_self);
+    if (!rd || rd.form !== 'give' || rd.dur !== 'perm' || rd.any || (rd.of !== 'target' && !selfGive)) return null;
     if (Object.keys(cost || {}).some(k => cost[k] && k !== 'mana' && k !== 'tap' && k !== 'sacrifice')) return null;
     const sc = cost && cost.sacrifice; if (sc && (sc.or_self || +sc.n > 1)) return null;
     const mc = require('./mana').parseCost(String((cost && cost.mana) || '')); if (mc.x || g.available() - mc.generic - mc.pips.length < responseReserve(g)) return null;
@@ -6912,12 +6922,17 @@ function makePilot(options) {
     const owned = q => q && q.kind === 'count' && q.of && q.of.controller === 'opp' && /\byou own\b/i.test(String(q.of.text || ''));
     let pay = 0; for (const o of g.bf) { if ((o.home || g) !== g || o.phasedOut) continue;
       for (const r of o.def.triggers || []) { const xs = ((r && r.a && r.a.effects) || []).filter(x => x && owned(x.n)); if (xs.length) pay += est(g, xs.map(x => Object.assign({}, x, { n: { kind: 'fixed', value: 1 } })), o); } }
-    const worth = o => g.isCreature(o) ? quietly([g], () => threat(g, o), 3) : g.isLandObj(o) ? 3 : o.isToken ? 0.5 : Math.max(0.5, Math.min(6, o.def.mv || 0));
+    // (q2, q's open item: Jinxed Idol's own "Sacrifice a creature: Target opponent gains control of this artifact") a noncreature
+    // nonland permanent whose every trigger is such an upkeep toll, with no static ability and no activated ability but give-aways
+    // of itself, is worth nothing to us: only its toll is left
+    const pureLiab = o => !g.isCreature(o) && !g.isLandObj(o) && liab(o) > 0 && !(o.def.statics || []).length && (o.def.triggers || []).every(r => { const t = r && r.a && r.a.trigger, xs = (r && r.a && r.a.effects) || []; return t && t.event === 'upkeep' && xs.length && xs.every(hurt); })
+      && (o.def.activated || []).every(r => ((r && r.a && r.a.effects) || []).every(x => x && x.op === 'gain_control'));
+    const worth = o => g.isCreature(o) ? quietly([g], () => threat(g, o), 3) : g.isLandObj(o) ? 3 : pureLiab(o) ? 0 : o.isToken ? 0.5 : Math.max(0.5, Math.min(6, o.def.mv || 0));
     let sacLoss = 0;
     if (sc) { const cs = g.bf.filter(o => (o.home || g) === g && o !== obj && !o.phasedOut && !o.isCommander && quietly([g], () => F.matches(g, Object.assign({}, sc, { n: null }), o, obj), false));
       if (!cs.length) return null; sacLoss = Math.min(...cs.map(o => g.isCreature(o) ? quietly([g], () => threat(g, o), 3) : worth(o))); }
     const f = e.target.object || {};
-    const cands = g.bf.filter(o => (o.home || g) === g && o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.isCommander && quietly([g], () => F.matches(g, Object.assign({}, f, { controller: null }), o, obj), false));
+    const cands = selfGive ? (obj.zone === 'battlefield' && !obj.phasedOut && !obj.isCommander && (obj.home || g) === g ? [obj] : []) : g.bf.filter(o => (o.home || g) === g && o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.isCommander && quietly([g], () => F.matches(g, Object.assign({}, f, { controller: null }), o, obj), false));
     let best = null;
     for (const o of cands) { if (o.isCommander) continue; const v = 2 * liab(o) + pay - worth(o) - sacLoss; if (v >= 1 && (!best || v > best.v)) best = { v, o }; }
     return best;
@@ -7562,6 +7577,15 @@ function makePilot(options) {
     if (o.mana && spare.length && reach(made * spare.length)) return spare[0];
     return null;
   }
+  /** mix1014 g007: on our own turn before the end step, would paying n mana leave a hand spell we would cast now (priority > 0,
+   *  castable with the mana we have, costing at least the payment: a payment dearer than the spell is weighed as the bigger play, Jacob
+   *  Hauken's {4}{U}{U} transform over a Hill Giant) unaffordable? */
+  function mayPayStrands(g, n) {
+    if (!(n > 0) || !g.table || g.table.active !== g || /^(?:end|cleanup)$/.test(String(g.phase || '')) || typeof g.available !== 'function') return false;
+    const have = g.available(); if (have < n) return false;
+    return g.you.hand.some(o => { const d = o.def; if (!d || d.isLand || !d.cost || (d.mv || 0) > have || have - n >= (d.mv || 0) || (d.mv || 0) < n) return false;
+      try { return priority(g, o) > 0 && !!handCast(g, o); } catch (_) { return false; } });
+  }
   const parseCostMv = m => { let n = 0; for (const x of String(m || '').match(/\{[^}]+\}/g) || []) { const k = x.slice(1, -1); n += /^\d+$/.test(k) ? +k : 1; } return n; };
 
   // Would putting `other` onto the battlefield (or casting it) trigger one of `d`'s abilities? Landfall for a land,
@@ -7602,6 +7626,28 @@ function makePilot(options) {
         if (effs.length !== 1 || effs[0].op !== 'gain_control' || !effs[0].target || effs[0].target.who !== 'target_opponent' || !(effs[0].target.object && effs[0].target.object.or_self)) continue;
         let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
         g.activate(o, rec, info); return true; } }
+    return false;
+  }
+  // (mix1063 g008: Blim at 5 life with five cards in hand beside our own Demonic Lore, "At the beginning of your end step, you lose 2
+  // life for each card in your hand", cast Abyssal Persecutor and Curse of Opulence with Harmless Offering in hand: out at that end step)
+  // in our main phase, when this turn's end-step toll takes all our life and one permanent of ours is what makes it so, a spell whose
+  // one step hands a target permanent of ours to another player for good ("Target opponent gains control of target permanent you
+  // control") is cast on it first
+  function giveAwayEnd(g) {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || lossMoot(g) || (g.lifeFrozen && g.lifeFrozen())) return false;
+    if (!g.you.hand.some(c => c.def && !c.def.isPermanent && spellEffects(c.def).some(e => e && e.op === 'gain_control'))) return false;
+    const rest = g.you.hand.length - 1;
+    if (!(quietly([g], () => endToll(g, { hand: rest }), 0) >= g.you.life)) return false;
+    for (const c of g.you.hand) { const d = c.def; if (!d || d.isPermanent || !d.cost) continue;
+      const effs = spellEffects(d), e = effs.length === 1 ? effs[0] : null;
+      if (!e || e.op !== 'gain_control' || e.condition || e.cond || !e.target || !/^target_(?:opponent|player)$/.test(String(e.target.who || ''))) continue;
+      let rd = null; try { rd = RGC.of(e, { src: c }); } catch (_) { rd = null; } if (!rd || rd.form !== 'give' || rd.dur !== 'perm' || rd.any || rd.of !== 'target') continue;
+      const f = e.target.object || {};
+      const o = g.bf.find(s => (s.home || g) === g && s.zone === 'battlefield' && !s.phasedOut && !s.isCommander && quietly([g], () => F.matches(g, Object.assign({}, f, { controller: null }), s, c), false)
+        && quietly([g], () => endToll(g, { hand: rest, skip: s }), Infinity) < g.you.life);
+      if (!o) continue;
+      let info = null; try { info = handCast(g, c); } catch (_) { info = null; } if (!info) continue;
+      g._giveWant = { o, src: c, key: g.turnKey }; g.cast(c, info); return true; }
     return false;
   }
   function endTheTurn(g) {
@@ -7649,6 +7695,7 @@ function makePilot(options) {
         if (first) { if (first.mark) first.mark(); g.cast(first.obj, first.info); continue; }
       }
       if (playLand(g)) continue;
+      if (giveAwayEnd(g)) continue;   // (mix1063 g008: the permanent whose end-step toll kills us given away first)
       // house C66 (Jaya's Phoenix / Leori: every turn the walkers were used first, and the combat trigger that copies their next
       // ability had nothing to copy): before combat, with such a creature able to attack, the loyalty abilities wait for main 2
       const pw = g.phase === 'main1' && copiesWalkerLater(g) ? null : loyaltyOption(g);
@@ -10454,6 +10501,11 @@ function makePilot(options) {
      *  pay … When you do / If you do, <copy target creature you control>" is paid only when there is a creature worth copying. */
     wantsPayFor(g, ctx, list) {
       const walk = es => (es || []).flatMap(e => (e && typeof e === 'object' ? [e].concat(walk([].concat(e.sub || [], e.then || [], e.else || []))) : []));
+      // (mix1014 g007: Animation Module, "Whenever one or more +1/+1 counters are put on a permanent you control, you may pay {1}. If you
+      // do, create a 1/1 colorless Servo", beside Mm'menon, Uthros Exile and Thopter Spy Network: paid six times each upkeep, no spell
+      // cast for four turns) on our own turn, before the end step, no mana is paid that leaves a hand spell we would cast now unaffordable
+      { const mm = ctx && /\byou may pay ((?:\{[^}]+\})+)/i.exec(String(ctx.abilityText || ''));
+        if (mm && !/\{(?:E|X)\}/i.test(mm[1]) && mayPayStrands(g, parseCostMv(mm[1]))) return false; }
       // (a211 g9: Call of the Ring, "you may pay 2 life. If you do, draw a card", paid with an empty library: Sauron lost the game)
       // no payment for draws the library can't give (704.5b)
       { const dr = walk(list).filter(e => e.op === 'draw' && (!e.target || e.target.who === 'you')).reduce((k, e) => k + (e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1), 0);

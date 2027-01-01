@@ -6523,6 +6523,20 @@ row("an attacker of ours that dies in its fight killing no blocker is taken out 
     check(`Reconnaissance, Grizzly Bears blocked by ${blk}: ${want ? 'removed from combat, alive' : 'held'}`, want ? act && b.zone === 'battlefield' : !act, log.filter(s => /activate|removed|block/.test(s)).slice(0, 3));
   }
 });
+// q2-1 (q's open item: Jinxed Idol's own "Sacrifice a creature: Target opponent gains control of this artifact" never used: giveWorth
+// read only a target permanent of ours)
+row("a permanent's own give-away of itself is worth the life its upkeep takes from us: Jinxed Idol goes for a Llanowar Elves, not for a Grizzly Bears (q2-1)", () => {
+  for (const [mine, want] of [['Llanowar Elves', true], ['Grizzly Bears', false]]) {
+    const H = mk({ me: ['Jinxed Idol', mine, 'Forest x10'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 4, 'Forest'); H.put('me:Jinxed Idol').enteredTurn = -5; H.put('me:' + mine).enteredTurn = -5;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), gone = !g.bf.some(o => nm(o) === 'Jinxed Idol') && g.table.games.some(h => h !== g && h.bf.some(o => nm(o) === 'Jinxed Idol'));
+    check(`Jinxed Idol with ${mine}: ${want ? 'handed to an opponent' : 'kept'}`, want ? gone : !gone && !did(log, /activate Jinxed Idol/), log.filter(s => /activate|sacrifice|gain control/.test(s)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
@@ -6559,6 +6573,27 @@ row('cards put into our graveyard are priced under an opponent\'s Bloodchief Asc
   const H = mk({ me: ['Opt', 'Island x10'], op: ['Bloodchief Ascension', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
   g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 1, 'Island'); const c = H.put('me:Opt', 'hand'); H.put('op:Bloodchief Ascension').counters = { quest: 3 }; g.you.life = 2;
   check('Opt at 2 life under the Ascension: held by the cast gates', !!makePilot().freeCastGate(g, c));
+});
+row('an optional mana payment on our own turn is not made when it leaves a hand spell we would cast unaffordable: Nadir Kraken\'s draw-step "you may pay {1}" with Hill Giant in hand, 4 lands (declined, Giant cast) and 5 lands (paid, Giant cast) (mix1014 g007: Animation Module paid every upkeep)', () => {
+  for (const [n, paid] of [[4, false], [5, true]]) {
+    const r = turn(['Nadir Kraken', 'Hill Giant', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, n, 'Mountain'); H.put('me:Nadir Kraken'); H.put('me:Hill Giant', 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`${n} lands: Kraken's {1} ${paid ? 'paid' : 'not paid'}, Hill Giant cast`, did(r.log, /pays \{1\}/) === paid && did(r.log, /cast Hill Giant/), r.log.filter(x => /Kraken|pay|cast|Tentacle/.test(x)));
+  }
+});
+row('a land whose own enters trigger makes a creature token pays what the token entering costs us, and our own "that creature\'s controller" enters damage is ours: Dwarven Mine (3 other Mountains) and Hill Giant beside our own Rampaging Ferocidon, at 1 life (neither) and 3 life (both) (mix1076 g004: out to its own Ferocidon)', () => {
+  for (const [life, ok] of [[1, false], [3, true]]) {
+    const r = turn(['Rampaging Ferocidon', 'Dwarven Mine', 'Savannah Lions', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 3, 'Mountain'); H.put('me:Rampaging Ferocidon'); H.put('me:Dwarven Mine', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Dwarven Mine at ${life} life: ${ok ? 'played' : 'not played'}, alive`, did(r.log, /play Dwarven Mine/) === ok && r.g.you.life > 0, r.log.filter(x => /Mine|Dwarf|Ferocidon|damage|cast|play/.test(x)).slice(0, 10));
+    const r2 = turn(['Rampaging Ferocidon', 'Hill Giant', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Rampaging Ferocidon'); H.put('me:Hill Giant', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Hill Giant at ${life} life: ${ok ? 'cast' : 'held'}, alive`, did(r2.log, /cast Hill Giant/) === ok && r2.g.you.life > 0, r2.log.filter(x => /Giant|Ferocidon|damage|cast/.test(x)).slice(0, 10));
+  }
+});
+row('a permanent of ours whose end-step loss takes all our life is given away first: Demonic Lore ("you lose 2 life for each card in your hand") with Harmless Offering and three Hill Giants in hand, at 5 life (Offering cast on the Lore, alive) and 40 (Giant cast, Lore kept) (mix1063 g008)', () => {
+  for (const [life, give] of [[5, true], [40, false]]) {
+    const r = turn(['Demonic Lore', 'Harmless Offering', 'Hill Giant x3', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Demonic Lore'); H.put('me:Harmless Offering', 'hand'); for (let i = 0; i < 3; i++) H.put('me:Hill Giant', 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life; });
+    const gave = did(r.log, /cast Harmless Offering/) && !r.g.bf.some(o => o.def.name === 'Demonic Lore' && (o.home || r.g) === r.g);
+    check(`at ${life} life: Demonic Lore ${give ? 'given away' : 'kept'}, alive`, gave === give && !r.g.you.lost && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /cast|Lore|Offering|out/.test(x))]);
+  }
 });
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
