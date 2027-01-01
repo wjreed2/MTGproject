@@ -2606,6 +2606,16 @@ row('Rakdos Charm', () => {
     check(`life ${life}: ${life === 3 ? 'the graveyard mode, not three damage to us' : 'the damage mode'}`, life === 3 ? pick.length === 1 && pick[0] === 1 : pick[0] === 0, pick);
   }
 });
+console.log('Anyone\'s "Whenever a player plays a land, that player draws a card" is our draw when we play a land, and pays our draw tolls (a967 game 12 l677: Nekusar at 1 life played a Swamp beside its own Horn of Greed and Spiteful Visions: out)');
+row('Horn of Greed', () => {
+  for (const life of [3, 10]) {
+    const { H, g } = turn(['Horn of Greed', 'Spiteful Visions', 'Swamp x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Horn of Greed'); H.put('me:Spiteful Visions'); H.put('me:Swamp', 'hand'); g.you.life = life;
+    });
+    const played = H.log(/^\[1\] play Swamp/, 9).length > 0;
+    check(`life ${life}: ${life === 3 ? 'no land played, alive at 1' : 'a land played'}`, life === 3 ? !played && g.you.life === 1 && !g.eliminated : played, [played, g.you.life, H.log(/play|draws|damage/i, 8)]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

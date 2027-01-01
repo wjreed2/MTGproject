@@ -3999,7 +3999,10 @@ function makePilot(options) {
         // (a306 seed-77306 g100, a land played at 1 life beside our own Nissa, Leyline Tamer, "Landfall — Whenever a land you control
         // enters, draw a card", under an opponent's Scrawling Crawler, "Whenever an opponent draws a card, that player loses 1 life"):
         // our landfall's own draws pay the draw tolls
-        if (h === g) for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g);
+        // (twin-a1 a967 game 12 l677: Nekusar at 1 life played a Swamp beside its own Horn of Greed, "Whenever a player plays a land, that
+        // player draws a card", and Spiteful Visions, "Whenever a player draws a card, … 1 damage to that player": out) "that player
+        // draws", anyone's trigger, is our draw too
+        for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && ((h === g && (!e.target || e.target.who === 'you')) || (e.target && e.target.who === 'controller')) && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g);
         // (a583 g4, Flubs, the Fool: "Whenever you play a land …, draw a card if you have no cards in hand. Otherwise, discard a card"):
         // our landfall's own discard, with a card still in hand once the land is played, pays the discard tolls
         if (h === g && g.you.hand.filter(c => c && c.def && !c.def.isLand).length + Math.max(0, g.you.hand.filter(c => c && c.def && c.def.isLand).length - 1) > 0) for (const e of r.a.effects || []) {
