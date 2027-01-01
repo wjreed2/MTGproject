@@ -2528,5 +2528,16 @@ row('Will of the Mardu', () => {
   }
 });
 
+console.log('"You may play up to three additional lands this turn" is worth nothing without a land in hand beyond the turn\'s drop (a2106 game 51: Summer Bloom cast with no land card in hand)');
+row('Summer Bloom', () => {
+  for (const n of [0, 1, 2]) {
+    const H = table(['Summer Bloom', 'Forest x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 3); for (let i = 0; i < n; i++) H.put('me:Forest', 'hand');
+    const pr = makePilot().priority(g, H.put('me:Summer Bloom', 'hand'));
+    check(n + ' lands in hand: ' + (n >= 2 ? 'worth casting' : 'not worth casting'), n >= 2 ? pr > 0 : pr <= 0, pr);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

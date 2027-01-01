@@ -2942,6 +2942,11 @@ function makePilot(options) {
       // Victory) is what makes the pumped attackers lethal through chump blockers — cast it ahead of bodies (ex('trample')).
       if (ex('trample') && g.you.hand.includes(obj) && COMBO.grantsTrample(obj.def) && !g.bf.some(o => COMBO.grantsTrample(o.def)) && attackLoopNear(g)) { const v = priority0(g, obj); if (v > 0) return Math.max(v, 91); }
     }
+    // (a2106 game 51: Summer Bloom, "You may play up to three additional lands this turn.", cast with no land card in hand): a spell
+    // that only lets us play more lands this turn is worth nothing without a land in hand beyond the drops we already have
+    if (!obj.def.isPermanent && g.you && obj.zone === 'hand' && /^you may play (?:up to )?(?:an|one|two|three|four|x) additional lands? this turn\.?$/i.test(String(obj.def.text || '').trim())) {
+      let free = 1; try { free = Math.max(0, g.landPlays() - (g.you.landsPlayed || 0)); } catch (_) { free = 1; }
+      if (g.you.hand.filter(o => o !== obj && o.def.isLand).length <= free) return -1; }
     // Mox Diamond: only with a land to spare (one is still wanted for this turn's land drop).
     if (/if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/i.test(obj.def.text || '') && g.you.hand.filter(o => o.def.isLand).length < (g.you.landsPlayed > 0 ? 1 : 2)) return 0;
     // a4: a permanent whose own upkeep trigger hurts us (upkeepToll): not cast with nothing to feed it and a big part of our life to pay
