@@ -3013,6 +3013,15 @@ function makePilot(options) {
       } }
     // house C68: a spell that only searches our library for lands, with no such land left in it, finds nothing
     if (!d.isPermanent) { const ss = spellEffects(d).filter(e => e && e.op === 'search_library'); if (ss.length && ss.every(searchFindsLand) && spellEffects(d).every(e => e.op === 'search_library' || e.op === 'shuffle') && !ss.some(e => landLeftFor(g, e, obj))) return -1; }
+    // (a1055 g37, Mordor on the March on turn 5 with an empty graveyard: "Exile a creature card from your graveyard. Create a token that's
+    // a copy of it …": "nothing to copy"): a spell that first takes a card of a kind from our graveyard, the rest of it about "it",
+    // with no such card there, does nothing
+    if (!d.isPermanent) { const es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction'), e0 = es[0], f = e0 && e0.target && e0.target.object;
+      if (e0 && /^(?:exile|return|reanimate)$/.test(e0.op) && f && e0.target.who === 'you' && f.zone === 'graveyard' && f.controller === 'you' && !f.all && (f.types || []).length && es.length > 1
+        && es.slice(1).every(e => /\b(?:it|that card|the exiled card)\b/i.test(String(e.text || '')))) {
+        const f2 = Object.assign({}, f, { zone: null, controller: null }), q0 = g.quietSkips; g.quietSkips = true;
+        let any = true; try { any = g.you.graveyard.some(o => o !== obj && F.matches(g, f2, o, obj) !== false); } catch (_) { any = true; } finally { g.quietSkips = q0; }
+        if (!any) return -1; } }
     // s301 game 15 (Seize the Day: "Untap target creature. After this main phase, there is an additional combat phase followed by an
     // additional main phase"): before combat it only moves the turn's one attack; held for the second main phase, it untaps an attacker
     // for a second one
@@ -3873,7 +3882,11 @@ function makePilot(options) {
       const cnt = x => { if (x.n.kind !== 'count') return 0; const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src: obj, phantom: true }, 0); return Number.isFinite(v) ? v : 0; } catch (_) { return 0; } finally { g.skip = s0; } };
       // (a306 seed-66306 g97, Painful Truths at 1 life: "You draw X cards and lose X life, where X is the number of colors of mana spent to
       // cast this spell"): at least the colours its own pips ask for
-      const conv = x => x.n.kind === 'x' && /\bnumber of colou?rs of mana spent to cast this spell\b/i.test(String((d.cdf && d.cdf.formula) || x.text || '')) ? new Set([].concat((d.cost && d.cost.pips) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean)).size : 0;
+      // (a1043 g5, Painful Truths at 3 life paid from a Mountain, a Plains and a Swamp: X = 3, out): or the colours the payment we
+      // would make now spends, each unit as Game#settleSpent names it (the first colour it could be, a pip's own where it pays one)
+      const planned = () => { const s0 = g.skip; g.skip = () => {}; try { const c = costNow(g, obj), q = c && g.planPay ? g.planPay(c, obj) : null; if (!q || !q.spentUnits) return 0;
+        return new Set(q.spentUnits.map(x => { let o = x.pip && x.pip !== 'C' ? [...x.u].filter(c2 => x.pip.includes(c2)) : [...x.u]; if (!o.length) o = [...x.u]; o = o.filter(c2 => c2 === 'C' || 'WUBRG'.includes(c2)); return o[0] && o[0] !== 'C' ? o[0] : null; }).filter(Boolean)).size; } catch (_) { return 0; } finally { g.skip = s0; } };
+      const conv = x => x.n.kind === 'x' && /\bnumber of colou?rs of mana spent to cast this spell\b/i.test(String((d.cdf && d.cdf.formula) || x.text || '')) ? Math.max(new Set([].concat((d.cost && d.cost.pips) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean)).size, planned()) : 0;
       // (a629 g64, Eternal Flame at 2 life: "deals X damage to target opponent … and half X damage, rounded up, to you, where X is the
       // number of Mountains you control", read as "half the number of Mountains you control, rounded up"): that count now
       const halfX = x => { if (x.n.kind !== 'variable' || !/^half the number of\b[^.]*\brounded up$/i.test(String(x.n.formula || '').trim())) return 0;
@@ -5491,7 +5504,14 @@ function makePilot(options) {
   /** Graveyard cards the AI can spare: not ones it can cast or use from there (flashback, escape, graveyard abilities) or a combo wants. */
   const gySpare = (g, cands) => cands.filter(o => !(o.def.alternative.length || o.def.gyAbilities.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def))));
   /** Immortal Coil: with no cards in the graveyard you lose, so never exile the last one. */
-  const gyLossGuard = g => g.bf.some(o => /when there are no cards in your graveyard, you lose the game/i.test(o.def.text || ''));
+  // (a1049 g1, Phage: Immortal Coil's "{T}, Exile two cards from your graveyard: Draw a card" taken with 3 there against a 3/3, whose
+  // attack, its damage prevented by exiling a card per point, emptied it: lost): under a card that turns damage to us into cards exiled
+  // from the graveyard, the cards kept back are also the opposing creatures' power
+  const gyLossGuard = g => { const L = g.bf.filter(o => /when there are no cards in your graveyard, you lose the game/i.test(o.def.text || ''));
+    if (!L.length) return 0;
+    if (!L.some(o => /\bexile a card from your graveyard for each 1 damage prevented this way\b/i.test(o.def.text || '')) || !g.table || !g.foreignBf) return 1;
+    let pw = 0; try { pw = g.foreignBf().filter(o => o.home && o.home.isCreature(o)).reduce((t, o) => t + Math.max(0, o.home.chars(o).power), 0); } catch (_) { pw = 0; }
+    return 1 + pw; };
 
   function abilityOptions(g) {
     const out = [];
@@ -6436,7 +6456,7 @@ function makePilot(options) {
         // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
         if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
-        if (info.extra && info.extra.gyExile && !info.extra.gyExile.x && gySpare(g, info.extra.gyExile.cands).length < info.extra.gyExile.n + (gyLossGuard(g) ? 1 : 0)) continue;
+        if (info.extra && info.extra.gyExile && !info.extra.gyExile.x && gySpare(g, info.extra.gyExile.cands).length < info.extra.gyExile.n + gyLossGuard(g)) continue;
         // Discarding the hand: only a hand with nothing in it worth keeping.
         if (info.extra && info.extra.discardHand && g.you.hand.length && !g.pilot.wantsDiscard(g, g.you.hand.length)) continue;
         const mana = info.cost.generic + info.cost.pips.length;
@@ -6470,6 +6490,11 @@ function makePilot(options) {
           if (own > 0 && own >= g.you.life) continue; }
         // (ownDeathToll: a token it makes that we must sacrifice, Kiki-Jiki's copy under an opponent's Massacre Wurm)
         if (effs.some(e => e && (e.op === 'copy_permanent' || e.op === 'create_token')) && effs.some(e => e && e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && e.target.object && e.target.object.token) && !g.lifeFrozen?.()) { const dt = ownDeathToll(g); if (dt > 0 && dt >= g.you.life) continue; }   // (branchHurt: Fires of Mount Doom at 1 life)   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
+        // (a1051 g15, Volrath, the Shapestealer: "{1}: Until your next turn, Volrath becomes a copy of target creature with a counter on it,
+        // except … it has this ability", taken again and again each turn, a copy of the Imp, of the Rats, of the Imp, every mana spent):
+        // a "this becomes a copy of target …" activation once a turn, not on a permanent that already became a copy this turn
+        if (obj.copyFx && obj.copyFx.length && effs.length && effs.every(e => e && e.op === 'copy_permanent' && /\bbecomes a copy of target\b/i.test(String(e.text || '')))) {
+          const T = g.table, tid = T && T.turnId ? T.turnId() : g.turnKey; if (obj.copyFx.some(x => x && x.tid === tid)) continue; }
         if (wardOnly(g, effs, obj, mana)) continue;   // (r: Rikku's Steal, Kelsien's ping at a warded creature, countered)
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });
       }
@@ -7846,19 +7871,31 @@ function makePilot(options) {
         let pend = 0; const aimed = new Set();
         if (lossStat && T && Array.isArray(T.stack)) for (const it of T.stack) { if (!it || it.g !== g || !it.obj || !it.obj.def || it.obj === sp || !it.ctx || !it.ctx.picked || selfLossStat(it.obj.def) !== lossStat) continue;
           for (const v of it.ctx.picked.values()) for (const x of [].concat(v || [])) if (x && x.def && x.zone === 'graveyard' && !aimed.has(x)) { aimed.add(x); pend += Math.max(0, +statOf(x, lossStat) || 0); } }
-        if (lossStat && cands.some(o => o && o.def && o.zone === 'graveyard')) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def) || (aimed.has(o) ? pend : pend + statOf(o, lossStat)) + at < g.you.life); } }
+        // (a1063 g40, Reanimate at -9 life under an opponent's Abyssal Persecutor, every card passed over and nothing taken): not while a
+        // loss of life can't matter (lossMoot)
+        if (lossStat && !lossMoot(g) && cands.some(o => o && o.def && o.zone === 'graveyard')) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def) || (aimed.has(o) ? pend : pend + statOf(o, lossStat)) + at < g.you.life); } }
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) + (fix ? 20 * fix(o) : 0) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx, op) {
+      // (a1212 game 6: two Seasoned Dungeoneer attack triggers, "target attacking Cleric, Rogue, Warrior, or Wizard gains protection
+      // from creatures until end of turn. It explores.", both at Terra, Herald of Hope: the first's protection made the second fizzle, no
+      // explore): a creature another ability of ours on the stack already gives this keyword is passed over while there is another
+      if (purpose === 'grant_keyword' && op && !g.isHuman && g.table && Array.isArray(cands) && cands.length > 1) {
+        const kw = String(op).toLowerCase();
+        const has = o => (g.table.stack || []).some(it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.picked && (it.effs || []).some(e => e && e.op === 'grant_keyword' && String(e.keyword || '').toLowerCase() === kw)
+          && [...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o)));
+        if (cands.some(has)) { const rest = cands.filter(o => !has(o)); if (rest.length) cands = rest; } }
       // (twin-a1 a1019 game 6: The Fire Crystal's "create a token that's a copy of target creature you control" took Themberchaud, "he
       // deals X damage to … each player, where X is the number of Mountains you control", at 11 life with 6 Mountains beside Panharmonicon:
       // 12 to us, out): a copy of ours whose own enters trigger's damage to each player, as many times as it triggers, takes all our life
       // is not made, unless every opponent dies of it too
+      // (a1061 g62, Echocasting Symposium's paradigm copy at 1 life took Boomer Scrapper, "Whenever this creature enters or attacks, you
+      // lose 1 life": out): its own enters loss of ours (etbLoss) the same
       if (purpose === 'copy' && g.you && !lossMoot(g)) { const kills = o => { if (!o || !o.def || (o.home || g) !== g || g.isForeign(o)) return false; let k = 0;
-          const q0 = g.quietSkips; g.quietSkips = true; try { k = eachEtbDmg(g, o.def, o) * etbTimes(g, g, o); } catch (_) { k = 0; } finally { g.quietSkips = q0; }
+          const q0 = g.quietSkips; g.quietSkips = true; try { k = (eachEtbDmg(g, o.def, o) + etbLoss(g, o)) * etbTimes(g, g, o); } catch (_) { k = 0; } finally { g.quietSkips = q0; }
           return k > 0 && k >= g.you.life && !(g.table && g.livingOpps().every(p => p.game && p.game.you.life <= k)); };
         if (cands.some(kills)) cands = cands.filter(o => !kills(o)); }
       // (r: Mother of Runes answering a Murder) a protective grant to one creature of ours goes to the one an opponent's spell or
@@ -7979,7 +8016,7 @@ function makePilot(options) {
      * ability is not used). Any other X ability is not used.
      */
     chooseGyX(g, obj, a, max, gy) {
-      const cap = Math.min(max, gySpare(g, gy.cands).length - (gyLossGuard(g) ? 1 : 0));
+      const cap = Math.min(max, gySpare(g, gy.cands).length - gyLossGuard(g));
       if (cap < 1) return 0;
       // c5c34c (Ludevic, Necrogenius): "Exile X creature cards …: Transform" into a copy with a counter per card exiled: all it can spare
       if ((a.effects || []).some(x => x && x.op === 'transform_flip') && obj && obj.def.backDef && /\bcounters? on [^.]* equal to the number of creature cards exiled with it\b/i.test(String(obj.def.backDef.text || ''))) return cap;
@@ -10584,7 +10621,7 @@ function makePilot(options) {
       // house33 mix46 (Devour in Shadow at 2 life: "Destroy target creature. … You lose life equal to that creature's toughness", aimed
       // at a 4-toughness commander): a target whose stat that loss counts would take our life to 0 is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
-        if (lossStat) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) + wardLife(g, o) + at < g.you.life); } }
+        if (lossStat && !lossMoot(g)) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) + wardLife(g, o) + at < g.you.life); } }
       // mix137: a target whose controller's gain from the spell comes back to us as a loss as large as our life is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), gk = sp && sp.def ? giftStat(sp.def) : null;
         if (gk) cands = cands.filter(o => !(o && o.def && !o.kind) || !giftKills(g, o, gk)); }

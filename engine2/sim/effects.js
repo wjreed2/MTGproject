@@ -1778,10 +1778,12 @@ function chosenPlayer(g, e, ctx, ai) {
     // by the cards in it
     // (a398 game 46, Talara's Bane: "Target opponent reveals their hand. You choose a green or white creature card from it …", aimed at
     // the one opponent with an empty hand: a hand revealed for a pick is the same as a discard)
+    // (a1049 g27, Duress: "Target opponent reveals their hand. You choose a noncreature, nonland card from it", its reveal read with no
+    // zone, aimed at Homer with none in hand while another opponent held seven): the same for a reveal that says "reveals their hand"
     // (tw a3678 game 26, Divest: "Target player reveals their hand. You choose an artifact or creature card from it", aimed at Ultron
     // with an empty hand): the same for a target player's hand revealed, unless the pilot aims it itself (chooseTargetPlayer: the
     // harness's aim, t139 Gix's Caress)
-    else if ((who === 'target_opponent' || (who === 'target_player' && !g.pilot.chooseTargetPlayer && e.op === 'reveal')) && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || (e.op === 'reveal' && e.target && e.target.object && e.target.object.zone === 'hand') || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
+    else if ((who === 'target_opponent' || (who === 'target_player' && !g.pilot.chooseTargetPlayer && e.op === 'reveal')) && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || (e.op === 'reveal' && ((e.target && e.target.object && e.target.object.zone === 'hand') || /^target (?:opponent|player) reveals their hand\b/i.test(String(e.text || '').trim()))) || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
       const zone = e.op === 'discard' || e.op === 'reveal' ? 'hand' : 'library';
       const n = o => (o && o.game && o.game.you ? o.game.you[zone].length : 0), o0 = g.targetOpp();
       const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));
@@ -1879,7 +1881,12 @@ function selfLethal(g, e, ctx) {
   // draw a card, then you lose life equal to the number of cards in your hand": 39 cards drawn, dead at that end step): the cards the
   // chain draws us cost what opponents' draw punishers take (drawPunish) and this turn's end-step toll with them in our hand (pilot)
   if (k > 0) { n += drawPunish(g, k); if (g.pilot && g.pilot.endTollAt && g.you.hand) n += +g.pilot.endTollAt(g, g.you.hand.length + k) || 0; }
-  return n > 0 && n >= g.you.life;
+  // (a1053 g9, Codie, Ravenous Codex at 6 life copying Ancestral Craving, "Target player draws three cards and loses 3 life", the copy
+  // aimed at us as the spell was: 3 lost twice, out): the loss our own spells and abilities on the stack already aim at us (ownTpLoss,
+  // recorded as they took us) counts too
+  const T = g.table, pend = n > 0 && T && T.stack ? T.stack.reduce((m, it) => m + (it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.ownTpLoss > 0 ? it.ctx.ownTpLoss : 0), 0) : 0;
+  if (n > 0 && n + pend < g.you.life && ctx) ctx.ownTpLoss = Math.max(+ctx.ownTpLoss || 0, n);
+  return n > 0 && n + pend >= g.you.life;
 }
 // a45 game 11 (Ignite Memories: "Target player reveals a card at random from their hand. Ignite Memories deals damage to that player
 // equal to that card's mana value."): a look or reveal whose player is then dealt damage is aimed at an opponent
@@ -7012,6 +7019,12 @@ const OPS = {
       const item = T && sp && T.stack.find(x => x.obj === sp && x.kind === 'spell');
       const from = item && item.g;
       if (!item || !from || from === g || from.eliminated || !me || me.zone !== 'battlefield' || (me.home || g) !== g) { g.note('    the exchange can\'t happen: nothing changes hands'); return false; }
+      // tw a1382 game 22 (Perplexing Chimera took Mana Drain cast at our own Fractured Identity, the one other spell on the stack, and
+      // countered it for them): a counterspell whose only targets left are spells of ours is not taken (the exchange is "may")
+      if (!g.isHuman && (item.effs || []).some(x => x && x.op === 'counter_spell')) {
+        const others = T.stack.filter(x => x && x !== item && x.kind === 'spell' && x.obj && x.obj.zone === 'stack');
+        if (others.length && others.every(x => x.g === g)) { g.note(`    ${g.name} declines the exchange: ${sp.def.name} could only counter a spell of theirs`); return false; }
+      }
       if (!stealSpell(g, item, rd.newTargets)) return false;
       const n = from.takeControl(me, {});
       g.note(`    ${from.name} gains control of ${me.def.name}`);
@@ -24797,6 +24810,9 @@ function dealDamage(g, e, ctx) {
       if (!p && rd.player === 'evt_ctl' && !ctx.evt && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.last && ctx.last.length)) { if (!ctx.announcing) g.note('    no such permanent: nothing is dealt'); return false; }
       // tw a28 (Saskia the Unyielding, "it deals that much damage to the chosen player", that player out of the game): no one, nothing is dealt (800.4a)
       if (!p && rd.player === 'chosen' && ctx.src && (() => { const c = ctx.src.chosenPlayer || ctx.src.chosenOpp || ctx.chosenPlayer; return !!c && (!!c.dead || !!c.eliminated || !!(c.game && c.game.eliminated)); })()) { if (!ctx.announcing) g.note('    the chosen player has left the game'); return false; }
+      // (a1206 game 8, Irma, Part-Time Mutant become a copy of Stuffy Doll: "it deals that much damage to the chosen player" with no player
+      // chosen, the choice made as Stuffy Doll entered is no copiable value, 707.2): no one, nothing is dealt
+      if (!p && rd.player === 'chosen' && ctx.src && (ctx.src.copyFx || ctx.src.cloneOf) && !(ctx.src.chosenPlayer || ctx.src.chosenOpp || ctx.chosenPlayer)) { if (!ctx.announcing) g.note('    no player was chosen for it: nothing is dealt'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here');
       // T326 (Curse of the Pierced Heart): "to that player or a planeswalker that player controls" (rd.orWalker), any player ref
       // besides the random one (handled in dmgPlayerRef): the controller may hit one of that player's planeswalkers instead

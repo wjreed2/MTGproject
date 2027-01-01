@@ -2872,6 +2872,100 @@ row('Sangromancer', () => {
   }
 });
 
+console.log('A converge loss counts the colours the payment would spend, not only its pips (a1043 g5: Kaalia at 3 life cast Painful Truths from a Mountain, a Plains and a Swamp: out)');
+row('Painful Truths', () => {
+  for (const [life, cast] of [[3, false], [4, true]]) {
+    const { g, log } = turn(['Painful Truths', 'Craw Wurm x30'], null, (H, g) => { puts(H, 'me', 'Mountain', 1); puts(H, 'me', 'Plains', 1); puts(H, 'me', 'Swamp', 1); H.put('me:Painful Truths', 'hand'); g.you.life = life; });
+    check(`at ${life} life, three colours up: Painful Truths ${cast ? 'cast' : 'held'}, alive`, /\] cast Painful Truths/.test(log.join('\n')) === cast && g.you.life > 0, log.filter(x => /cast|out|life/.test(x)));
+  }
+});
+
+console.log('Immortal Coil\'s own graveyard-exile activation keeps back the opposing creatures\' power too (a1049 g1: Phage drew with 3 cards there against a 3/3, whose attack emptied it: lost)');
+row('Immortal Coil', () => {
+  for (const gy of [3, 7]) {
+    const { g, log } = turn(['Immortal Coil', 'Craw Wurm x40'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      for (let i = 0; i < gy; i++) H.put('me:Craw Wurm', 'graveyard');
+      puts(H, 'me', 'Swamp', 2); H.put('me:Immortal Coil'); H.put('op:Hill Giant');
+    });
+    const act = log.some(l => /\] activate Immortal Coil/.test(l));
+    check(`graveyard of ${gy} against a Hill Giant (3 power): Coil's draw ${gy > 5 ? 'taken' : 'held'}, ${g.you.graveyard.length} left`, gy > 5 ? act : !act, log.filter(x => /activate|exile|lose/.test(x)));
+  }
+});
+
+console.log('A "this becomes a copy of target creature" activation is taken once a turn, not over and over (a1051 g15: Volrath, the Shapestealer copied the Imp, the Rats, the Imp … with every mana)');
+row('Volrath, the Shapestealer', () => {
+  const { g, log } = turn(['Volrath, the Shapestealer', 'Flesh-Eater Imp', 'Ichor Rats', 'Craw Wurm x30'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 6); const v = H.put('me:Volrath, the Shapestealer'); const a = H.put('me:Flesh-Eater Imp'), b = H.put('me:Ichor Rats');
+    for (const o of [a, b]) o.counters = Object.assign({}, o.counters, { '+1/+1': 1 });
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  const n = log.filter(l => /\] activate .*becomes a copy of/.test(l)).length;
+  check(`six Swamps, two creatures with counters: Volrath's copy ability taken at most once (${n})`, n <= 1, log.filter(x => /activate|copy/.test(x)));
+});
+
+console.log('A copy\'s "target player" with a self-loss counts the loss the spell it copies already aims at us (a1053 g9: Codie, Ravenous Codex at 6 life copied Ancestral Craving, "Target player draws three cards and loses 3 life", both at us: out)');
+row('Codie, Ravenous Codex', () => {
+  const { g, log } = turn(['Codie, Ravenous Codex', 'Bloodline Recollector // Ancestral Craving', 'Craw Wurm x30'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 4); H.put('me:Codie, Ravenous Codex'); const b = H.put('me:Bloodline Recollector // Ancestral Craving'); b.prepared = true; g.you.life = 6;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at 6 life, Codie out, the Recollector prepared: alive after Ancestral Craving and its copy', g.you.life > 0 && !log.some(l => /me is out/.test(l)), [g.you.life, log.filter(x => /cast|copy|out|target/.test(x))]);
+});
+
+console.log('A spell that first takes a card of a kind from our graveyard, the rest about "it", is not cast with none there (a1055 g37: Mordor on the March on turn 5, graveyard empty: "nothing to copy")');
+row('Mordor on the March', () => {
+  for (const gy of [0, 1]) {
+    const { log } = turn(['Mordor on the March', 'Craw Wurm x30'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 4); puts(H, 'me', 'Mountain', 2); H.put('me:Mordor on the March', 'hand'); if (gy) H.put('me:Craw Wurm', 'graveyard');
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const cast = log.some(l => /\] cast Mordor on the March/.test(l));
+    check(`${gy ? 'a Craw Wurm' : 'nothing'} in the graveyard: Mordor on the March ${gy ? 'cast' : 'held'}`, cast === !!gy, log.filter(x => /cast|copy|token/.test(x)));
+  }
+});
+
+console.log('The graveyard-first spell gate reads a first exile with no target (a1059 game 51: Abstract Performance, "Exile the top four cards of your library …", priced in hand: crash)');
+row('Abstract Performance', () => {
+  const { log } = turn(['Abstract Performance', 'Craw Wurm x30'], null, (H, g) => {
+    puts(H, 'me', 'Island', 6); H.put('me:Abstract Performance', 'hand');
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('six Islands, Abstract Performance in hand: the turn plays through', log.some(l => /Turn/.test(l)), log.filter(x => /cast|exile/.test(x)));
+});
+
+console.log('A token copy of ours is not made of a creature whose own enters loss takes all our life (a1061 g62: Echocasting Symposium\'s copy at 1 life took Boomer Scrapper, "Whenever this creature enters or attacks, you lose 1 life": out)');
+row('Boomer Scrapper', () => {
+  const { g, log } = turn(['Echocasting Symposium', 'Boomer Scrapper', 'Craw Wurm x30'], null, (H, g) => {
+    puts(H, 'me', 'Island', 7); H.put('me:Boomer Scrapper'); H.put('me:Craw Wurm'); H.put('me:Echocasting Symposium', 'hand'); g.you.life = 1;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at 1 life, Boomer Scrapper and a Craw Wurm out: the copy is not of the Scrapper, alive', g.you.life > 0 && !log.some(l => /targeting Boomer Scrapper/.test(l)), [g.you.life, log.filter(x => /cast|copy|target|out/.test(x))]);
+});
+
+console.log('A "target opponent reveals their hand" then discard goes to an opponent with cards in hand (a1049 g27: Duress aimed at Homer with an empty hand while another opponent held seven)');
+row('Duress', () => {
+  for (const emptyOp of ['op', 'op2']) {
+    const fullOp = emptyOp === 'op' ? 'op2' : 'op';
+    const { H, log } = turn(['Duress', 'Craw Wurm x30'], ['Painful Truths x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 1); H.put('me:Duress', 'hand');
+      for (const s of ['op', 'op2']) H.G(s).you.hand.slice().forEach(o => H.G(s).move(o, 'library'));
+      for (let i = 0; i < 3; i++) H.put(fullOp + ':Painful Truths', 'hand');
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    }, ['Painful Truths x3', 'Plains x8']);
+    const full = H.G(fullOp), hit = log.some(l => new RegExp(full.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'s hand revealed: [1-9]").test(l));
+    check(`${emptyOp}'s hand empty, ${fullOp} holds 3: Duress reveals ${fullOp}'s`, hit, log.filter(x => /cast|reveal|discard/.test(x)));
+  }
+});
+
+console.log('A loss equal to the card\'s stat is not weighed while a loss can\'t matter (a1063 g40: Reanimate at -9 life under an opponent\'s Abyssal Persecutor took nothing)');
+row('Reanimate', () => {
+  const { g, log } = turn(['Reanimate', 'Craw Wurm x30'], ['Abyssal Persecutor', 'Plains x8'], (H, g) => {
+    H.put('op:Abyssal Persecutor'); puts(H, 'me', 'Swamp', 1); H.put('me:Craw Wurm', 'graveyard'); H.put('me:Reanimate', 'hand'); g.you.life = -5;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at -5 life beside an opponent\'s Abyssal Persecutor: Reanimate returns the Craw Wurm', g.bf.some(o => o.def.name === 'Craw Wurm'), log.filter(x => /cast|Reanimate|battlefield/.test(x)));
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
