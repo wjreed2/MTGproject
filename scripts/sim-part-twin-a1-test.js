@@ -3692,5 +3692,22 @@ row('Rite of Harmony', () => {
   }
 });
 
+console.log('An edict with a "gift was promised" return is held with no opposing creature, or cast with the gift for a creature card of ours (a419 game 48: Consumed by Greed after our Mutilate, no gift, nothing)');
+row('Consumed by Greed', () => {
+  // (an instant: the AI casts it on an opponent's turn, so the gift choice is asked of the pilot directly)
+  for (const gy of [false, true]) {
+    const H = table(['Consumed by Greed', 'Hill Giant', 'Swamp x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    H.put('op:Grizzly Bears'); if (gy) H.put('me:Hill Giant', 'graveyard');
+    const o = H.put('me:Consumed by Greed', 'hand'), gift = makePilot().chooseGift(g, o, {});
+    check(gy ? 'Hill Giant (mana value 4) in our graveyard: the gift promised' : 'no creature card in our graveyard: no gift', gift === gy, gift);
+  }
+  // no creature opposite and none in our graveyard: nothing to do
+  { const { log } = turn(['Consumed by Greed', 'Hill Giant', 'Swamp x20', 'Craw Wurm x10'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Consumed by Greed', 'hand');
+      g.you.library.filter(o => o.def.isLand || o.def.name === 'Hill Giant').forEach(o => g.move(o, 'exile'));
+    });
+    check('no creature anywhere: held', !log.some(s => /cast Consumed by Greed/.test(s)), log.filter(s => /cast|gift/.test(s))); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2957,7 +2957,10 @@ function makePilot(options) {
     if (!obj.def.isPermanent && g.table) { const es = spellEffects(obj.def);
       const edict = e => e && e.op === 'sacrifice_forced' && !e.condition && e.target && (e.target.who === 'each_opponent' || e.target.who === 'target_opponent') && e.target.object && (e.target.object.types || []).length && !e.target.object.text;
       const thisWay = e => e && !e.condition && e.n && /\bsacrificed this way\b/i.test(String(e.n.formula || (e.n.of && e.n.of.text) || ''));
-      if (es.length && es.some(edict) && es.every(e => edict(e) || thisWay(e) || (e && e.op === 'cost_reduction'))) {
+      // (a419 game 48, Consumed by Greed cast after our Mutilate left no opponent a creature, the gift not promised: nothing) the steps a
+      // gift not promised skips count for nothing (pilot.chooseGift)
+      const giftOff = e => e && e.condition && /^if (?:the gift was|you) promised (?:a|the) gift$|^if the gift was promised$/i.test(String(e.condition.text || '').trim()) && !(g.pilot.chooseGift && g.pilot.chooseGift(g, obj, {}));
+      if (es.length && es.some(edict) && es.every(e => edict(e) || thisWay(e) || giftOff(e) || (e && e.op === 'cost_reduction'))) {
         const has = e => { const f = Object.assign({}, e.target.object, { controller: null }); return g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (() => { try { return F.matches(p.game, f, o, obj) !== false; } catch (_) { return true; } })())); };
         if (!es.filter(edict).some(has)) return -1; } }
     { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
@@ -11063,6 +11066,11 @@ function makePilot(options) {
       // worth an opponent's card when a nontoken creature of ours with mana value 3 or more would die.
       if (spellEffects(obj.def).some(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') && (e.sub || []).some(x => x.op === 'reanimate' && x.rd && x.rd.form === 'this_way' && x.rd.yours)))
         return g.bf.some(o => g.isCreature(o) && !o.isToken && (o.def.mv || 0) >= 3);
+      // (a419 game 48: Consumed by Greed, "If the gift was promised, return target creature card from your graveyard to your hand", cast
+      // with Kalitas, Traitor of Ghet and Vengeful Dead in our graveyard, no gift): worth an opponent's card for a creature card of ours with
+      // mana value 3 or more there
+      if (spellEffects(obj.def).some(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') && (e.sub || []).some(x => x.op === 'return_from_gy' && x.zone_to === 'hand' && x.target && x.target.who === 'you' && x.target.object && (x.target.object.types || []).includes('creature'))))
+        return g.you.graveyard.some(o => o.def.isCreature && (o.def.mv || 0) >= 3);
       const ce = counterEffect(obj.def), aim = opts && opts.aim;
       if (!ce || !aim || aim.kind !== 'spell' || !aim.obj) return false;
       // A spell sent back to its owner's hand (Bilbo's Gambit) whose promised gift stops everyone casting spells this turn: worth
