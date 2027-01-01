@@ -708,6 +708,9 @@ function makePilot(options) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
       if (gone && src === gone) continue;
+      // (a415 game 16: Pyretic Ritual cast in a first main phase with nothing to buy, Zuko, Firebending Master's "Whenever you cast a
+      // spell during combat, you get an experience counter" weighed as its payoff): a during-combat trigger only while a combat is on
+      if (/^during combat$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) { const ag = g.table ? g.table.active : g; if (!(ag && ag.phase === 'combat' && ag.combat)) continue; }
       // (a888 game 30: Seething Song cast under Birgi, God of Storytelling, "Whenever you cast a spell, add {R}. Until end of turn, you
       // don't lose this mana as steps and phases end.", with nothing it could buy): a trigger that only adds mana is no payoff of its own
       if ((rec.a.effects || []).length && rec.a.effects.every(e => e && (e.op === 'add_mana' || (e.op === 'restriction' && e.restriction_kind === 'mana_persists')))) continue;

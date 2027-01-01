@@ -2204,5 +2204,14 @@ row("Jhoira's Toolbox", () => {
   check('activated with no crash: a regeneration shield on an artifact creature, not the Bears', !err && log.some(s => /regeneration shield on (?:Jhoira's Toolbox|Ornithopter)/.test(s)) && !log.some(s => /Grizzly Bears/.test(s)) && !H.skips().length, [err, log, H.skips()]);
 });
 
+console.log('"Whenever you cast a spell during combat, …" is no payoff for a ritual cast in a main phase (a415 game 16: Pyretic Ritual cast beside Zuko, Firebending Master with nothing to buy)');
+row('Zuko, Firebending Master', () => {
+  const { log } = turn(['Pyretic Ritual', 'Zuko, Firebending Master', 'Reckless Blaze', 'Mountain x10', 'Swamp x3'], null, (H, g) => {
+    H.put('me:Mountain'); H.put('me:Mountain'); H.put('me:Zuko, Firebending Master'); H.put('me:Pyretic Ritual', 'hand'); H.put('me:Swamp', 'hand'); H.put('me:Reckless Blaze', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('Pyretic Ritual kept in the main phase', !log.some(s => /cast Pyretic Ritual/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
