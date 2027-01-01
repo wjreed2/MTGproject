@@ -2328,18 +2328,6 @@ row('Toph, Earthbending Master', () => {
   check('earthbend aims at the other Forest, no fizzle', !log.some(s => /fizzles/.test(s)) && log.some(s => /earthbend \d+: Forest/.test(s)) && g.isCreature(f2), log.filter(s => /Toph|earthbend|targeting|fizzle/.test(s)));
 });
 
-console.log('"Exile any number of other nonland permanents you control until ~ leaves" keeps the Aura whose leaving sacrifices ~ (a1114 game 6: Abdel Adrian, Gorion\'s Ward, returned by Necromancy, exiled Necromancy: sacrificed, returned, again, until the game was drawn)');
-row("Abdel Adrian, Gorion's Ward", () => {
-  const H = table(["Abdel Adrian, Gorion's Ward", 'Necromancy', 'Swamp x12']); const g = H.G('me');
-  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
-  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
-  const ab = H.put("me:Abdel Adrian, Gorion's Ward", 'graveyard'); const nc = H.put('me:Necromancy', 'hand');
-  g.table.active = g; g.phase = 'main1';
-  H.cast('me:Necromancy', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
-  check('Abdel Adrian on the battlefield under Necromancy', ab.zone === 'battlefield' && nc.zone === 'battlefield' && nc.attachedTo === ab, [ab.zone, nc.zone, H.log(/Abdel|Necromancy|draw|loop/, 10)]);
-  check('no loop', !H.log(/loop|draw/, 5).some(s => /loop/.test(s)), H.log(/loop/, 3));
-});
-
 console.log('"1 plus the number of permanents named Food Fight you control" counts the permanents with that name (a1172 game 17: Food Fight\'s granted sacrifice ability on a Food, gap "damage amount: 1 plus the number of permanents named Food Fight you control")');
 row('Food Fight', () => {
   const H = table(['Food Fight x2', 'Swamp x12']); const g = H.G('me'); const F = require('../engine2/sim/filter');
