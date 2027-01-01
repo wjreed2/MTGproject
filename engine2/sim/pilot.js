@@ -7750,7 +7750,11 @@ function makePilot(options) {
         // whose return's own enters trigger takes all our life (the cast gate's reading) is not taken
         const killsBack = o => { if (info.op !== 'exile' || !o.def || !o.def.isPermanent || o.zone !== 'battlefield') return false;
           const q0 = g.quietSkips; g.quietSkips = true; try { return !!lethalSelfLoss(g, o); } catch (_) { return false; } finally { g.quietSkips = q0; } };
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
+        // (a1114 game 6: Abdel Adrian, Gorion's Ward, back under Necromancy, exiled Necromancy "until Abdel Adrian leaves": its "When
+        // Necromancy leaves the battlefield, that creature's controller sacrifices it" took Abdel, Necromancy returned with him, and
+        // the loop drew the game): an Aura or Equipment on the source whose leaving sacrifices the source is not taken
+        const holdsSrc = o => info.op === 'exile' && !!info.src && o.attachedTo === info.src && /\bwhen [^.]*\bleaves the battlefield, [^.]*\bsacrifices? (?:it|that creature|the creature)\b/i.test(String(o.def.text || ''));
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) || holdsSrc(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {

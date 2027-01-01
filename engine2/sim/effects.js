@@ -19442,7 +19442,8 @@ function removal(g, e, ctx, act) {
     // (twin-a1 a1001 game 1: Conjurer's Closet, "you may exile target creature you control, then return that card …", the "you may" on the
     // data's branch around this step, blinked Themberchaud into its own lethal damage): a step the ability's words open with "you may" is optional
     const mayWrapped = !!(e.text && e.text.length > 8 && String(ctx.abilityText || (ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.text) || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || '').toLowerCase().includes('you may ' + String(e.text).toLowerCase()));
-    const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || '')) || mayWrapped;
+    // (a1114 game 6, Abdel Adrian, Gorion's Ward: "exile any number of other nonland permanents you control …": none is a choice too)
+    const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || '')) || mayWrapped || /^(?:exile )?any number of\b/i.test(String(e.text || (e.target && e.target.object && e.target.object.text) || '').trim());
     const xTo = e.n && e.n.kind === 'x' && xr && xr.xTargets ? Math.min(Math.max(1, ctx.x || 0), cands.length) : 0;   // e2 (Waterbender's Restoration): "exile X target creatures you control": X of them
     const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
