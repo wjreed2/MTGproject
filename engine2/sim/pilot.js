@@ -2770,6 +2770,18 @@ function makePilot(options) {
   // with no mana left for another): such a spell goes first, while a spell it pays off still fits in the mana left after it; else it waits
   function thisTurnCastPayoff(g, obj) {
     const m = /^whenever you cast an? ([a-z]+) spell this turn, /i.exec(String(obj.def.text || '').trim());
+    if (!m && !obj.def.isPermanent) {
+      // a419 game 27 (Rite of Harmony, "Whenever a creature or enchantment you control enters this turn, draw a card", cast twice with
+      // no creature or enchantment it could cast after it): the same for a permanent of those types entering, cast from the hand
+      const en = /^whenever an? ((?:artifact|creature|enchantment|planeswalker)(?:(?:, | or |, or )(?:artifact|creature|enchantment|planeswalker))*) you control enters this turn, [^.]*\.?(?:\nflashback [^\n]*)?$/i.exec(String(obj.def.text || '').trim());
+      if (!en) return null;
+      // (both paid together: this spell's cost as cast from where it is, flashback's from the graveyard, and the permanent's)
+      const ks = en[1].toLowerCase().split(/, or |, | or /), costOf = (o, z) => { try { return (g.spellCost && g.spellCost(o, z)) || o.def.cost; } catch (_) { return o.def.cost; } };
+      const mine = costOf(obj, obj.zone === 'graveyard' ? 'flashback' : 'hand'); if (!mine || mine.x) return null;
+      const both = o => { const c = costOf(o, 'hand'); if (!c || c.x) return false; const s0 = g.skip; g.skip = () => {};
+        try { return !!g.planPay({ generic: (mine.generic || 0) + (c.generic || 0), pips: (mine.pips || []).concat(c.pips || []) }, null); } catch (_) { return false; } finally { g.skip = s0; } };
+      return g.you.hand.some(o => o !== obj && o.def.isPermanent && ks.some(k => o.def.types.has(k)) && both(o)) ? 96 : -1;
+    }
     if (!m || obj.def.isPermanent) return null;
     const k = m[1].toLowerCase(), fits = d => !d.isLand && (k === 'creature' ? d.isCreature : k === 'noncreature' ? !d.isCreature : k === 'artifact' ? d.types.has('artifact') : true);
     const left = g.available() - (obj.def.mv || 0);

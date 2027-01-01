@@ -3680,5 +3680,17 @@ row('Talisman of Dominance', () => {
   }
 });
 
+console.log('A "whenever a creature or enchantment you control enters this turn" spell waits for one it can cast after it (a419 game 27: Rite of Harmony cast, then flashed back, with none in hand)');
+row('Rite of Harmony', () => {
+  for (const [lions, zone] of [[false, 'hand'], [true, 'hand'], [false, 'graveyard']]) {
+    const { log } = turn(['Rite of Harmony', 'Savannah Lions', 'Forest x10', 'Plains x10', 'Hill Giant x10'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 3); puts(H, 'me', 'Plains', 3); H.put('me:Rite of Harmony', zone); if (lions) H.put('me:Savannah Lions', 'hand'); H.put('me:Hill Giant', 'hand');
+      g.you.library.filter(o => o.def.isLand || o.def.name === 'Savannah Lions').forEach(o => g.move(o, 'exile'));
+    });
+    const rite = log.findIndex(s => /cast Rite of Harmony/.test(s)), gb = log.findIndex(s => /cast Savannah Lions/.test(s));
+    check(lions ? 'Savannah Lions in hand: Rite first, then the Lions' : `in the ${zone}, only Hill Giant ({R}, no red source) to follow: held`, lions ? rite >= 0 && gb > rite : rite < 0, log.filter(s => /cast/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
