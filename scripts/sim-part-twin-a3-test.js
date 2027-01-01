@@ -2506,5 +2506,16 @@ row('Niv-Mizzet, Parun', () => {
   check('op out to the Crawler, Niv-Mizzet\'s 2 at op2 (10 - 2 - 2 = 6), no fizzle', H.G('op').eliminated && H.G('op2').you.life === 6 && !H.log(/fizzles/, 9).length, [H.life(), H.log(/./, 8)]);
 });
 
+console.log('A copy of "copy target instant or sorcery spell" passes over the copier of its own name it copies (a2104 game 30: a Primal Wellspring copy of Expansion // Explosion aimed at that Expansion, 299 copies to the chain cap)');
+row('Expansion // Explosion', () => {
+  const E = require('../engine2/sim/effects');
+  const H = table(['Expansion // Explosion', 'Reiterate', 'Island x12'], ['Blasphemous Act', 'Plains x8']); const g = H.G('me');
+  H.t.running = true; H.cast('op:Blasphemous Act', { hold: true, keepTurn: true }); H.cast('me:Reiterate', { hold: true, keepTurn: true }); H.cast('me:Expansion // Explosion', { hold: true, keepTurn: true });
+  const it = H.t.stack.find(x => x.obj && /^Expansion/.test(x.obj.def.name));
+  if (it) E.copyStackSpell(g, it, 1, 'test'); H.t.running = false; H.settle();
+  const n = H.log(/copy Expansion/, 9999).length;
+  check('the copy aims at Reiterate: one copy of Expansion, no chain', !!it && n === 1 && !H.log(/targeting me's Expansion/, 99).length && !H.skips().some(s => /copy chain/.test(s)), [n, H.skips(), H.log(/./, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

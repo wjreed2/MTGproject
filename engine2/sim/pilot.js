@@ -9552,10 +9552,14 @@ function makePilot(options) {
       else if (!cost || cost.generic + cost.pips.length < 3) return null;
       return opts[0] || null;
     },
-    chooseCopySpell(g, items) {
+    chooseCopySpell(g, items, src) {
       const copier = it => (it.effs || []).some(z => z.op === 'copy_spell');
+      // (a2104 game 30: a Primal Wellspring copy of Expansion // Explosion, "copy target instant or sorcery spell", aimed at the Expansion
+      // it copied, each copy of it then copying that Expansion again, 299 copies): a copier of ours of the same name as the one
+      // copying is no pick (its copy is one more of this copier, choosing again)
+      const same = it => !!(src && src.def && it.g === g && it.obj && it.obj.def && copier(it) && it.obj.def.name === src.def.name);
       const rank = it => (it.g === g ? 0 : 2) + (copier(it) ? 4 : 0) + (it.copy ? 1 : 0);
-      return items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || a.i - b.i)[0]?.it || null;
+      return items.filter(it => !same(it)).map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || a.i - b.i)[0]?.it || null;
     },
     /**
      * A copy "may choose new targets" (707.10c): choose them again — the AI's own choosers then aim at what suits it (never at
