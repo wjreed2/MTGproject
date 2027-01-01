@@ -3717,5 +3717,16 @@ row('Ureni, the Song Unending', () => {
   check('two triggers of 6: all four creatures dead, none fizzles', !H.bf('op').concat(H.bf('op2')).length && !H.log(/fizzles/, 99).length, [H.bf('op'), H.bf('op2'), H.log(/targeting|fizzles/, 9)]);
 });
 
+console.log('A spell passes over a creature that sacrifices itself for tokens as it is targeted (a2117 game 8: Chaos Warp at Myriad Construct, fizzled, six Constructs made)');
+row('Myriad Construct', () => {
+  for (const giant of [true, false]) {
+    const H = table(['Chaos Warp', 'Mountain x20'], ['Myriad Construct', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Mountain', 3); H.put('op:Myriad Construct'); if (giant) H.put('op:Hill Giant');
+    H.cast('me:Chaos Warp'); H.settle();
+    check(giant ? 'Hill Giant there too: Chaos Warp takes it' : 'Myriad Construct alone: not aimed at', giant ? !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Myriad Construct') : !H.bf('op').some(n => n === 'Construct'), [H.bf('op'), H.log(/targeting|fizzles/, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

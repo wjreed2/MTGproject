@@ -4840,7 +4840,11 @@ function makePilot(options) {
     const evt = Object.assign({ obj: o, player: null, controller: 'opp', entry, log: [entry] }, entry);
     for (const s of h.bf) { if (s.phasedOut || s.neutered) continue;
       for (const r of s.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'becomes_target' || r.keyword || t.condition) continue;
-        const es = r.a.effects || []; if (!es.length || !es.every(e => e && e.op === 'phase_out' && !e.condition)) continue;
+        // (a2117 game 8: Chaos Warp at an opponent's Myriad Construct, "When this creature becomes the target of a spell, sacrifice it and
+        // create a number of 1/1 colorless Construct artifact creature tokens equal to its power": it fizzled, six Constructs made) a
+        // creature that sacrifices itself for tokens as it is aimed at dodges too
+        const sacMakes = es => es.some(e => e && e.op === 'sacrifice_forced' && !e.condition && e.target && e.target.who === 'you' && e.target.object && e.target.object.or_self) && es.some(e => e && e.op === 'create_token' && !e.condition);
+        const es = r.a.effects || []; if (!es.length || !(es.every(e => e && e.op === 'phase_out' && !e.condition) || sacMakes(es))) continue;
         let hit = false; try { const rd = TBT.read(r, s.def); hit = !!rd && !rd.unread && TBT.fits(h, rd, evt, s, F); } catch (_) { hit = false; }
         if (hit) return true; } }
     return false;
