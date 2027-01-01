@@ -3611,7 +3611,7 @@ class Game {
       // opponent our own life-loss or damage already on the stack takes to 0 is passed over while there is another
       const due = new Map();
       if (!this.isHuman && this.table) for (const it of this.table.stack || []) { if (!it || it.g !== this || !it.ctx || !it.ctx.tpPick) continue;
-        for (const [e, pk] of it.ctx.tpPick) { if (!e || !pk || !pk.opp || (e.op !== 'lose_life' && e.op !== 'damage') || !e.n) continue;
+        for (const [e, pk] of it.ctx.tpPick) { if (!e || !pk || !pk.opp || (e.op !== 'lose_life' && e.op !== 'damage' && e.op !== 'drain') || !e.n) continue;
           let n = 0; const q0 = this.quietSkips; this.quietSkips = true; try { n = +F.quantity(this, e.n, it.ctx, 0) || 0; } catch (_) { n = 0; } finally { this.quietSkips = q0; }
           if (n > 0) due.set(pk.opp, (due.get(pk.opp) || 0) + n); } }
       const doomed = o => due.has(o) && o.life - due.get(o) <= 0 && !held({ life: 0, game: o.game });

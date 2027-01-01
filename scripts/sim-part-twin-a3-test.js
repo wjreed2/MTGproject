@@ -2428,5 +2428,14 @@ row('Silent Arbiter', () => {
   check('no pump of Shivan Dragon, the Bears attack', pumps === 0 && log.some(s => /attack with Grizzly Bears/.test(s)), [pumps, log.filter(s => /attack|Shivan|Arbiter/.test(s)).slice(0, 6)]);
 });
 
+console.log('Two "target opponent loses 1 life and you gain 1 life" triggers of two permanents at once: the second passes over the opponent the first already takes to 0 (a1472 game 32: Sephiroth, One-Winged Angel and its emblem both at Maralen\'s player at 1 life, one fizzled)');
+row('Blood Artist', () => {
+  const H = table(['Blood Artist x2', 'Grizzly Bears', 'Island x12']); const g = H.G('me');
+  H.put('me:Blood Artist'); H.put('me:Blood Artist'); const b = H.put('me:Grizzly Bears'); H.settle();
+  H.G('op').you.life = 1; const l2 = H.G('op2').you.life;
+  g.destroy ? g.destroy(b) : g.move(b, 'graveyard'); H.settle();
+  check('one drain takes op, the other op2; no fizzle', H.G('op').eliminated && H.G('op2').you.life === l2 - 1 && !H.log(/fizzles/, 5).length, [H.G('op').you.life, !!H.G('op').eliminated, l2, H.G('op2').you.life, H.log(/Blood Artist|fizzle|life|dies/, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
