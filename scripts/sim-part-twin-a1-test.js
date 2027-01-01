@@ -3873,5 +3873,19 @@ row('Oskar, Rubbish Reclaimer', () => {
   }
 });
 
+console.log('Damage to any target kills the one permanent that keeps an opponent at 0 or less life in the game (a421 game 83: Aetherflux Reservoir shot Rowan, Scion of War at -53 twenty times past Georgiou, Terran Emperor)');
+row('Aetherflux Reservoir', () => {
+  for (const keeper of ['Georgiou, Terran Emperor', 'Platinum Angel']) {
+    const H = table(['Aetherflux Reservoir', 'Swamp x20'], [keeper, 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Aetherflux Reservoir'); const kp = H.put('op:' + keeper); g.you.life = 120; H.G('op2').you.life = 100;
+    H.G('op').you.life = -20; H.settle();
+    const alive0 = !H.G('op').eliminated;
+    H.activate('me:Aetherflux Reservoir', 0);
+    check(`${keeper} keeps the opponent at -20 in: it takes the 50 and the opponent is out`, alive0 && kp.zone !== 'battlefield' && H.G('op').eliminated, [alive0, kp.zone, H.G('op').eliminated, H.life(), H.log(/targeting|damage/, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

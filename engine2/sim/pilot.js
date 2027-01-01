@@ -10514,6 +10514,17 @@ function makePilot(options) {
         if (PV.temp(h).some(sh => PV.fits(h, sh, dsrc, rec, false, n)) || PV.standing(h).some(sh => (sh.rd.redirect || sh.rd.mirror || sh.rd.then || sh.rd.may) && PV.fits(h, sh, dsrc, rec, false, n))) return false;
         return PV.apply(h, n, dsrc, rec, { peek: true }) <= 0; } catch (_) { return false; } };
       const cs = cs0.some(p => !p.self && !walled(p)) ? cs0.filter(p => !walled(p)) : cs0;
+      // (twin-a1 a421 game 83: Aetherflux Reservoir's "50 damage to any target" shot Rowan, Scion of War at -53 life twenty times, her
+      // Georgiou, Terran Emperor, "You don't lose the game for having 0 or less life", left): one target's fixed amount aims at the
+      // one permanent that keeps an opponent at 0 or less life in the game (Table#cantLose), when it kills that permanent
+      { const d = spec.n === 1 && !spec.divided ? (per > 0 ? per : +spec.one || 0) : 0;
+        if (d > 0 && g.table && g.table.cantLose) {
+          const keeper = cs.find(p => { const o = p.obj, h = o && (o.home || g); if (!o || h === g || h.eliminated || !h.you || h.you.life > 0 || o.zone !== 'battlefield' || !h.isCreature(o) || h.hasKw(o, 'indestructible')) return false;
+            if (h.chars(o).toughness - (o.damage || 0) > d) return false;
+            let k = null; try { k = g.table.cantLose(h, 'life total reached 0'); } catch (_) { k = null; } if (k !== o) return false;
+            const ph = o.phasedOut; let after = k; o.phasedOut = true; try { after = g.table.cantLose(h, 'life total reached 0'); } catch (_) { after = k; } finally { o.phasedOut = ph; }
+            return !after; });
+          if (keeper) return [keeper]; } }
       const pw = o => { const h = o.home || g; return h.isCreature(o) ? h.chars(o).power : (o.counters || {}).loyalty || 0; };
       const need = o => { const h = o.home || g; return h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || (o.counters || {}).defense || 1); };
       // (a312 game 8, a314 games 3 and 6: Captain America's "damage … divided as you choose among one, two, or three targets" copied by
