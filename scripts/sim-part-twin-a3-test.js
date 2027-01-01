@@ -2696,5 +2696,16 @@ row('Derevi, Empyrial Tactician', () => {
   check('the first at the one we meant, the second at the other', first[0] === A && second[0] === B, [first.map(o => o.id), second.map(o => o.id), A.id, B.id]);
 });
 
+console.log('A stacked "target opponent loses 1 life … loses 2 life instead if …" counts the 2 once its condition holds (a2142 game 4: Vengeance Mission at 20+ quest counters, its triggers and Blood Artist\'s at the opponent on 5, five fizzled)');
+row('Vengeance Mission', () => {
+  const H = table(['Vengeance Mission', 'Pyroclasm', 'Mountain x20'], ['Llanowar Elves x3', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const V = H.put('me:Vengeance Mission'); V.counters = Object.assign({}, V.counters, { quest: 10 }); puts(H, 'op', 'Llanowar Elves', 3);
+  H.G('op').you.life = 3; H.G('op2').you.life = 30;
+  H.cast('me:Pyroclasm');
+  const fz = H.log(/fizzles|no legal target/, 99).length;
+  check('two at the opponent on 3 (out), the third at the other; none fizzles', H.G('op').eliminated && H.G('op2').you.life === 28 && fz === 0, [fz, H.life(), H.log(/Vengeance|life|fizzles/, 12)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

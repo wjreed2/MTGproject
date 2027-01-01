@@ -1823,7 +1823,14 @@ function chosenPlayer(g, e, ctx, ai) {
     // deal each opponent counts too)
     const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);
     const each = g.table.stack.reduce((n, it) => it && it.g === g && it.ctx !== ctx && !same(it) ? n + eachOf(it.effs) : n, 0) + (g.queue || []).reduce((n, q) => n + eachOf(q && q.rec && q.rec.a && q.rec.a.effects), 0);
-    const per = it => (e.n && e.n.kind === 'fixed' ? e.n.value : it.ctx.tpAmt || (revealHit ? tpAmt : 0));   // (a copy made before its spell's pick was aimed has no tpAmt of its own)
+    // (twin-a3, a2142 game 4: Vengeance Mission, "Target opponent loses 1 life. That player loses 2 life instead if there are seven or more
+    // quest counters on this enchantment", at 20 counters: each counted as 1, five fizzled) a fixed "… instead if …" amount of the same
+    // kind, in a branch after it whose condition holds now, is the amount
+    const instead = it => { const es = (it && it.effs) || []; for (const x of es) { if (!x || x.op !== 'branch' || !x.condition || !(x.sub || []).length) continue;
+        const y = x.sub.find(z => z && z.op === e.op && z.n && z.n.kind === 'fixed' && /\binstead\b/i.test(String(z.text || '')) && (!z.target || /^(?:target_opponent|target_player|that_player)$/.test(String(z.target.who || '')) || !z.target.n_targets));
+        if (!y) continue; let ok = false; try { ok = F.condition(it.g || g, x.condition, it.ctx || { src: it.src }) === true; } catch (_) { ok = false; } if (ok) return +y.n.value || 0; }
+      return null; };
+    const per = it => (e.n && e.n.kind === 'fixed' ? (instead(it) != null ? instead(it) : e.n.value) : it.ctx.tpAmt || (revealHit ? tpAmt : 0));   // (a copy made before its spell's pick was aimed has no tpAmt of its own)
     const aimed = o => each + g.table.stack.filter(same).reduce((n, it) => n + per(it) * [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
     const left = o => { const h = o.game || o; return h && h.you ? h.you.life - aimed(o) : 1; };
     if ((pick.opp.game || pick.opp).you.life > 0 && aimed(pick.opp) > 0 && left(pick.opp) <= 0) {
