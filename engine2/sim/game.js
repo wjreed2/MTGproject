@@ -10065,7 +10065,10 @@ class Game {
       // (a3648 game 49: Enchantment Alteration, "Attach target Aura attached to a creature or land to another permanent of that type", cast
       // with no Aura anywhere: the data's words for the step are only "to another permanent of that type")
       const attachT = e.op === 'attach' && /^attach target\b/i.test(String((obj && obj.def && obj.def.text) || '').trim());
-      if (!f || !nT || e.target.up_to || f.all || f.or_self || (!attachT && !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target')))) continue;
+      // (a2109 game 86, Yuna's Decision's "Return one or two target permanent cards from your graveyard" chosen with that graveyard
+      // empty: the data files "one or two target" as "up to two"; read/target_count.js: at least one, 601.2c)
+      const upTo = e.target && e.target.up_to && !(((require('./read/target_count').range(e.text || (o2 && o2.words) || '')) || {}).min > 0);
+      if (!f || !nT || upTo || f.all || f.or_self || (!attachT && !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target')))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;
@@ -10268,6 +10271,9 @@ class Game {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
     if (info.plan && this.rhysticFirst(info.plan)) { const ni = this.castable(obj, info.mode); if (!ni) { this.note(`    ${obj.def.name}: its cost can't be paid now`); return null; } info.plan = ni.plan; info.cost = ni.cost; }   // e3e415 (Rhystic Cave)
     if (!this.isHuman && info.plan && info.cost && this.table) { const q = this._planKeepColours(info.plan, info.cost, obj); if (q !== info.plan) info = Object.assign({}, info, { plan: q }); }
+    // (a1081 g25: Feed the Swarm at 3 life aimed at a mana value 2 creature, then paid with Talisman of Indulgence's 1 damage: out): the
+    // payment this cast will make, for the pilot's targets chosen as it is announced, before it is paid (pilot announceToll)
+    this._annPlan = info.plan ? { obj, plan: info.plan, key: this.turnKey } : null;
     if (this.anyTypeOne != null) this.anyTypeOne = null;   // e3e415 (North Star): "for one spell this turn": this one
     if (obj && obj.zone === 'exile' && obj.xwTopSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwTopSrc) this.shareTop(obj);   // trip3 (Share the Spoils)
     // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn

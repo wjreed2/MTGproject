@@ -1781,7 +1781,11 @@ function makePilot(options) {
       if (e.op === 'fight' && /^(?:fights (?:target|the chosen) creature an opponent controls|target creature you control and target creature an opponent controls)$/i.test(String(f.text || '').trim())) f.text = null;
       // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
       const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
-      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o) && !(e.op === 'destroy' && (o.def.mv || 0) > mvCap)) best = Math.max(best, threat(g, o));
+      // (a416 game 26: Drown in the Loch's "Destroy target creature or planeswalker with mana value less than or equal to the number of
+      // cards in its controller's graveyard" cast with one card in the opponent's graveyard, our own creatures the only ones that low:
+      // it resolved as nothing): the limit the data dropped (read/destroy.js mvMax 'controller_gy') is the target's controller's graveyard
+      let gyCap = false; if (e.op === 'destroy' && /\bmana value less than or equal to the number of cards in its controller'?s graveyard\b/i.test(String(e.text || ''))) { try { const xr = require('./read/destroy').read(e, null, def); gyCap = !!(xr && xr.mvMax === 'controller_gy'); } catch (_) { gyCap = false; } }
+      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o) && !(e.op === 'destroy' && (o.def.mv || 0) > mvCap) && !(gyCap && (o.def.mv || 0) > (((o.home || g).you || {}).graveyard || []).length)) best = Math.max(best, threat(g, o));
     }
     return best;
   }
@@ -2176,7 +2180,7 @@ function makePilot(options) {
     // the main phase, Jazal Goldmane's and Castle Embereth-like team pumps the same): a pump or keyword for each attacking creature of
     // ours, with none attacking (the data's object: the words "attacking", no "all")
     { const fa = e.target && e.target.object;
-      if ((e.op === 'pump' || e.op === 'grant_keyword') && fa && !e.target.n_targets && fa.controller === 'you' && !fa.zone && String(fa.text || '').trim().toLowerCase() === 'attacking' && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true; }
+      if ((e.op === 'pump' || e.op === 'grant_keyword' || (e.op === 'grant_ability' && fa && fa.all)) && fa && !e.target.n_targets && fa.controller === 'you' && !fa.zone && String(fa.text || '').trim().toLowerCase() === 'attacking' && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true; }
     // (Oviya's "If you put an artifact onto the battlefield this way, …" after a put that does nothing: nothing either)
     if (prevDead && e.op === 'branch' && e.condition && /^if you put\b[^.]*\bthis way$/i.test(String(e.condition.text || '').trim())) return true;
     // (a842 game 40, The Elderspell cast with no planeswalker on any battlefield: "Destroy any number of target planeswalkers. Choose a
@@ -2306,7 +2310,9 @@ function makePilot(options) {
     if (prevDead && e.op === 'put_counter' && e.target && e.target.object && /^each of them$/i.test(String(e.target.object.text || '').trim())) return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
-    if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token'].includes(e.op)
+    // (a2101 game 37: Dragonrage, "Add {R} for each attacking creature you control. Until end of turn, attacking creatures you control gain
+    // '{R}: This creature gets +1/+0 until end of turn.'", cast in a main phase: no mana, no creature to gain it): the mana and the grant too
+    if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token', 'add_mana'].includes(e.op)
       && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true;
     // tw a32 game 17 (Crypt Incursion: "Exile all creature cards from target player's graveyard" with none in any): every card of a kind
     // from graveyards, with no such card in one
@@ -2414,6 +2420,14 @@ function makePilot(options) {
     // all of them
     if (e.n && e.n.kind === 'variable' && e.target && e.target.who === 'target_opponent' && /\bthose opponents\b/i.test(String(e.n.formula || ''))
       && zero(Object.assign({}, e.n, { formula: String(e.n.formula).replace(/\bthose opponents\b/gi, 'your opponents') }))) return true;
+    // (a2105 game 39: Spoils of Evil, "For each artifact or creature card in target opponent's graveyard, add {C} and you gain 1 life",
+    // cast with only lands in the opponents' graveyards; the count, before its opponent is chosen, read as nothing): a count of the cards
+    // of a kind in target opponent's zone is the most any opponent has
+    if (e.op === 'repeat_for_each' && e.n && e.n.kind === 'count' && e.n.of && typeof e.n.of === 'object' && e.n.of.controller === 'opp' && /^(?:graveyard|hand|exile)$/.test(String(e.n.of.zone || '')) && !e.n.of.text
+      && e.target && e.target.who === 'target_opponent' && g.table) {
+      const of = e.n.of, ff = Object.assign({}, of, { zone: null, controller: null });
+      let most = 1; try { most = Math.max(0, ...g.livingOpps().map(p => (p.game.you[of.zone] || []).filter(c => F.matches(p.game, ff, c, ctx && ctx.src) !== false).length)); } catch (_) { most = 1; }
+      if (most === 0) return true; }
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
     // tw a3670 game 92 (Lifestream's Blessing cast for six mana after Time Wipe left no creature: "Draw X cards, where X is the greatest
     // power among creatures you controlled as you cast this spell"): an X the words define (no X in the cost) counted now that is 0
@@ -2858,6 +2872,10 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // (a2105 game 50: Changeling Berserker cast on turn 2, "Champion a creature", with no other creature of ours: sacrificed as it
+    // entered): a champion permanent with nothing of ours to exile for it is no cast
+    if (obj.def.isPermanent && /\bchampion an? /i.test(String(obj.def.text || ''))) { let q = null; try { const rc = require('./read/keyword').kw1(obj.def, 'champion'); q = rc && !rc.unread ? rc.param : null; } catch (_) { q = null; }
+      if (q && !g.bf.some(o => o !== obj && (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && (q.types ? g.isCreature(o) : (q.subs || []).some(t => F.hasSub(g, o, t))))) return -1; }
     // (p, r's mix877 g9: Repay in Kind, "Each player's life total becomes the lowest life total among all players", cast at 72 life
     // against 30 and 18: 72 -> 18; mix8xx Sahir at 66): a life total set to the lowest is worth what it takes from the opponents over
     // what it takes from us, once for each of them (each life of ours stands against all of theirs)
@@ -3267,7 +3285,10 @@ function makePilot(options) {
       const oneMore = e => e.op === 'restriction' && e.restriction_kind === 'max_one_spell';
       if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e) || manaBr(e) || e === tapFirst || oneMore(e))) {
         let made = 0; const cols = new Set(), units = []; let unitsOk = true;
-        for (const e of manaEffs) { const n = tapFirst && e === effs[1] ? tapMv : e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; if (u) units.push(...u); else unitsOk = false; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        // (a2107 game 33: Inner Fire, "Add {R} for each card in your hand.", cast for four with five cards in hand counting itself, then
+        // nothing cast with its four): the spell is on the stack as it resolves, no card of our hand
+        const selfInHand = e => !!(e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'hand' && e.n.of.controller === 'you' && !e.n.of.text && !(e.n.of.types || []).length && obj.zone === 'hand');
+        for (const e of manaEffs) { const n0 = tapFirst && e === effs[1] ? tapMv : e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text), n = Number.isFinite(n0) && selfInHand(e) ? Math.max(0, n0 - 1) : n0; const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; if (u) units.push(...u); else unitsOk = false; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
@@ -4195,7 +4216,10 @@ function makePilot(options) {
   let chooseCastXBusy = false;
   // (mvAs: the mana value the spell will have on the stack, an X spell's X counted: chooseCastX)
   // The life a spell's cast triggers will take that its target is picked before: it is being announced, not yet cast (mix974 g024)
-  const announceToll = (g, sp) => (sp && g.table && g.announcingSrc === sp && !g.casting && sp.zone !== 'battlefield' && !(g.lifeFrozen && g.lifeFrozen()) ? castToll(g, sp) : 0);
+  // (a1081 g25, Feed the Swarm at 3 life aimed at a mana value 2 creature, paid with Talisman of Indulgence's 1 damage: out): the damage
+  // the payment about to be made deals us (Game#cast _annPlan, Game#planHurt) counts too
+  const annPain = (g, sp) => { const ap = g._annPlan; if (!ap || ap.obj !== sp || ap.key !== g.turnKey || !ap.plan || !g.planHurt) return 0; try { return +g.planHurt(ap.plan, g.sourcesFor(sp)) || 0; } catch (_) { return 0; } };
+  const announceToll = (g, sp) => (sp && g.table && g.announcingSrc === sp && !g.casting && sp.zone !== 'battlefield' && !(g.lifeFrozen && g.lifeFrozen()) ? castToll(g, sp) + annPain(g, sp) : 0);
   const castToll = (g, obj, mvAs) => {
     if (!g.table || !obj || !obj.def) return 0;
     const mvOf = () => (mvAs != null ? +mvAs : +obj.def.mv || 0);
@@ -10730,6 +10754,14 @@ function makePilot(options) {
           if (tg.length && cur.length && cur.every(o => o && o.zone === 'graveyard' && (o.home || g) === g) && tg.every(e => e.target.object.zone === 'graveyard' && e.target.who === 'you')) {
             const fresh = e => g.you.graveyard.some(o => !cur.includes(o) && (() => { try { return F.matches(g, Object.assign({}, e.target.object, { zone: null, text: null }), o, sp.obj) !== false; } catch (_) { return true; } })());
             if (!tg.some(fresh)) return false; } }
+        // (a2101 game 97: Rings of Brighthearth paid {2} to copy Academy Ruins' "Put target artifact card from your graveyard on top of
+        // your library" at Junk Diver, the only artifact card there: the copy took it, the ability fizzled): the same for a copy of our
+        // ability whose every target is a card in our graveyard
+        if (it) { const tg2 = (it.effs || []).filter(e => e && e.target && (e.target.n_targets || e.target.up_to) && e.target.object && !e.target.object.or_self);
+          let cur2 = []; try { cur2 = effects.itemTargets(it).objs; } catch (_) { cur2 = []; }
+          if (tg2.length && cur2.length && cur2.every(o => o && o.zone === 'graveyard' && (o.home || g) === g) && tg2.every(e => e.target.object.zone === 'graveyard' && (e.target.who === 'you' || (e.target.who === 'any' && /\bfrom your graveyard\b/i.test(String(e.text || '')))))) {
+            const fresh = e => g.you.graveyard.some(o => !cur2.includes(o) && (() => { try { return F.matches(g, Object.assign({}, e.target.object, { zone: null, text: null }), o, it.src) !== false; } catch (_) { return true; } })());
+            if (!tg2.some(fresh)) return false; } }
       }
       const cp = walk(list).find(e => (e.op === 'copy_permanent' || e.op === 'clone') && e.target && e.target.object && e.target.object.controller === 'you');
       if (!cp) return true;

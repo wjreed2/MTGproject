@@ -548,6 +548,10 @@ function interpretText(text) {
     if (d === 'many') { if (src) g.skip(src.def.frontName || src.def.name, 'filter: defending player controls (several defending players: the choice of one is not modelled)'); return false; }
     return !!d && !d.eliminated && (o.home || g) === d;
   });
+  // (a2105 game 24: Avalanche Tusker, "… target creature defending player controls blocks it this combat if able", the data's object
+  // text "defending player controls; blocks it", a gap as its target was looked for): the words after the ";" are the block
+  // requirement (read/restriction.js blockReqOf), not a quality of the target
+  eat(/;\s*blocks it$/g, () => true);
   // T326 (Saruman of Many Colors): "… card with equal or lesser mana value than that spell": the spell the trigger is about
   eat(/\bwith equal or lesser mana value than that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) <= (ref.def.mv || 0));
   // c5 (Celestial Kirin): "destroy all permanents with that spell's mana value": the spell the trigger is about

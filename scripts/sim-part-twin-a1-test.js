@@ -3472,5 +3472,134 @@ row("Nashi, Moon Sage's Scion", () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A destroy capped by its target\'s controller\'s graveyard is not cast when only our own creatures are that low (a416 game 26: Drown in the Loch cast at one card in the opponent\'s graveyard, resolved as nothing)');
+row('Drown in the Loch', () => {
+  for (const gy of [1, 4]) {
+    const { H, log } = turn(['Drown in the Loch', 'Grizzly Bears', 'Island x10', 'Swamp x10'], ['Plains x8', 'Hill Giant'], (H, g) => {
+      H.put('me:Island'); H.put('me:Swamp'); H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); const d = H.G('op'); for (let i = 0; i < gy; i++) d.move(d.you.library[0], 'graveyard');
+      for (let i = 0; i < 8; i++) g.move(g.you.library.find(o => o.def.name === 'Island'), 'graveyard');
+      g.move(g.you.library.find(o => o.def.name === 'Drown in the Loch'), 'hand'); });
+    const cast = log.some(s => /cast Drown in the Loch/.test(s));
+    check(gy === 1 ? 'opponent\'s graveyard 1, ours 8: held, Grizzly Bears kept' : 'opponent\'s graveyard 4: cast, Hill Giant destroyed', gy === 1 ? !cast && H.bf('me').some(n => /^Grizzly Bears/.test(n)) : cast && !H.bf('op').includes('Hill Giant'), [log.filter(s => /Drown|destroy|target/.test(s)), H.bf('op')]);
+  }
+});
+
+console.log('An ability that removes a target attacking creature of ours from combat takes out the one blocked to its death, not the unblocked ones (a416 game 5: Reconnaissance activated forty times on unblocked Warriors)');
+row('Reconnaissance', () => {
+  const cs = ['Grizzly Bears', 'Savannah Lions', 'Llanowar Elves', 'Doomed Traveler', 'Fleecemane Lion'];
+  const H = table(['Reconnaissance'].concat(cs, ['Forest x20']), ['Plains x8', 'Hill Giant']); const g = H.G('me');
+  for (const s of ['me', 'op']) { const x = H.G(s); x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'library')); }
+  H.put('me:Reconnaissance'); for (const c of cs) H.put('me:' + c); H.put('op:Hill Giant');
+  g.pilot.respond = makePilot().respond;
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { attack: cs.map(c => ['me:' + c, 'op']), blocks: { 'op:Hill Giant': 'me:Grizzly Bears' } });
+  const log = H.log(/./, 99999).slice(n0), acts = log.filter(s => /activate Reconnaissance/.test(s)).length;
+  check('one activation, on Grizzly Bears: it lives, the other four deal 7', acts === 1 && H.bf('me').includes('Grizzly Bears') && H.G('op').you.life === 33, [acts, log.filter(s => /removed from combat/.test(s)), H.life()]);
+});
+
+console.log('A target whose mana value we lose is chosen with the damage the payment deals us counted (a1081 game 25: Feed the Swarm at 3 life on a mana value 2 creature, paid with Talisman of Indulgence\'s 1 damage: out)');
+row('Feed the Swarm', () => {
+  for (const life of [3, 4]) {
+    const { H, g } = turn(['Feed the Swarm', 'Talisman of Indulgence', 'Swamp x20', 'Hill Giant x10'], ['Plains x8', 'Grizzly Bears', 'Savannah Lions'], (H, g) => {
+      H.put('me:Talisman of Indulgence'); g.you.life = life; H.put('op:Grizzly Bears'); H.put('op:Savannah Lions'); H.put('me:Feed the Swarm', 'hand');
+      g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' }));
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    check(`life ${life}: ${life === 3 ? 'Savannah Lions destroyed (1 damage + 1 life)' : 'Grizzly Bears destroyed'}, alive`, !g.eliminated && g.you.life > 0 && !H.bf('op').includes(life === 3 ? 'Savannah Lions' : 'Grizzly Bears'), [H.bf('op'), g.you.life]);
+  }
+});
+
+console.log('Mana counted on our attacking creatures and a grant to them are nothing in a main phase (a2101 game 37: Dragonrage cast on turn 5 before combat)');
+row('Dragonrage', () => {
+  const { log } = turn(['Dragonrage', 'Grizzly Bears', 'Mountain x20', 'Hill Giant x10'], null, (H, g) => {
+    for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.put('me:Grizzly Bears'); H.put('me:Dragonrage', 'hand'); });
+  check('not cast in the main phase', !log.some(s => /cast Dragonrage/.test(s)), log.slice(0, 6));
+});
+
+console.log('A copy of our ability whose only target is the one card of its kind in our graveyard is not paid for (a2101 game 97: Rings of Brighthearth copied Academy Ruins at Junk Diver, the ability fizzled)');
+row('Rings of Brighthearth', () => {
+  for (const two of [false, true]) {
+    const { log } = turn(['Rings of Brighthearth', 'Academy Ruins', 'Junk Diver', 'Sol Ring', 'Island x20', 'Hill Giant x10'], null, (H, g) => {
+      puts(H, 'me', 'Island', 5); H.put('me:Rings of Brighthearth'); H.put('me:Academy Ruins'); H.put('me:Junk Diver', 'graveyard'); if (two) H.put('me:Sol Ring', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const paid = log.some(s => /copy Academy Ruins's ability/.test(s)), fz = log.some(s => /Academy Ruins's ability fizzles/.test(s));
+    check(two ? 'Sol Ring there too: copied, both go on top' : 'Junk Diver alone: not copied, no fizzle', two ? paid && !fz : !paid && !fz, log.filter(s => /Ruins|Rings|copy|pays|fizzle|return/.test(s)));
+  }
+});
+
+console.log('"Return this creature to its owner\'s hand" with no object in the data returns the source (a2101 game 97: Glitterfang\'s end-step return never happened)');
+row('Glitterfang', () => {
+  const H = table(['Glitterfang', 'Mountain x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Glitterfang'); H.turn('me', {});
+  check('end step: Glitterfang back in hand', !H.bf('me').includes('Glitterfang') && H.z('me', 'hand').includes('Glitterfang') && !H.skips().length, [H.bf('me'), H.z('me', 'hand'), H.skips()]);
+});
+
+console.log('"Target creature defending player controls blocks it this combat if able" finds its target without a gap (a2105 game 24: Avalanche Tusker, "filter: defending player controls; blocks it")');
+row('Avalanche Tusker', () => {
+  const H = table(['Avalanche Tusker', 'Mountain x20'], ['Plains x8', 'Hill Giant', 'Savannah Lions']);
+  for (const s of ['me', 'op']) { const x = H.G(s); x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'library')); }
+  H.put('me:Avalanche Tusker'); H.put('op:Savannah Lions'); H.put('op:Hill Giant');
+  const t = H.ref('me:Avalanche Tusker').o, hg = H.ref('op:Hill Giant').o, f = t.def.triggers[0].a.effects[0].target.object;
+  check('the target\'s words fit the defending player\'s creature (as the trigger\'s target is looked for), no gap', (() => { const g = H.G('me'); g._runDef = H.G('op'); try { return require('../engine2/sim/filter').matches(g, f, hg, t) === true; } finally { delete g._runDef; } })() && !H.skips().length, H.skips());
+  H.turn('me', { attack: [['me:Avalanche Tusker', 'op']] });
+  check('an opponent\'s creature is made to block it, no gap', H.log(/must block Avalanche Tusker/, 9).length > 0 && !H.skips().length, [H.log(/Tusker|block/, 9), H.skips()]);
+});
+
+console.log('A "for each <kind> card in target opponent\'s graveyard" with no such card in any is not cast (a2105 game 39: Spoils of Evil cast with only lands there)');
+row('Spoils of Evil', () => {
+  for (const gy of ['Plains', 'Hill Giant']) {
+    const { g, log } = turn(['Spoils of Evil', 'Swamp x20', 'Craw Wurm x10'], ['Plains x8', 'Hill Giant'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Spoils of Evil', 'hand'); H.put('op:' + gy, 'graveyard'); });
+    const cast = log.some(s => /cast Spoils of Evil/.test(s));
+    check(gy === 'Plains' ? 'only a land there: held' : 'Hill Giant there: cast, 1 life', gy === 'Plains' ? !cast : cast && g.you.life === 41, [log.slice(0, 5), g.you.life]);
+  }
+});
+
+console.log('A champion creature is not cast with nothing of ours to champion (a2105 game 50: Changeling Berserker sacrificed as it entered on turn 2)');
+row('Changeling Berserker', () => {
+  for (const bear of [false, true]) {
+    const { H, log } = turn(['Changeling Berserker', 'Grizzly Bears', 'Mountain x20', 'Craw Wurm x10'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); if (bear) H.put('me:Grizzly Bears'); H.put('me:Changeling Berserker', 'hand'); });
+    const cast = log.some(s => /cast Changeling Berserker/.test(s));
+    check(bear ? 'Grizzly Bears out: cast, the Bears championed' : 'no creature: held', bear ? cast && H.bf('me').some(n => /^Changeling Berserker/.test(n)) : !cast, log.filter(s => /Berserker|champion/.test(s)));
+  }
+});
+
+console.log('An activated ability\'s own "Activate only if …" restriction reads right as it resolves after a look at the card\'s whole text (a2107 game 20: Isolated Watchtower, "restriction (cant_activate) not read")');
+row('Isolated Watchtower', () => {
+  const H = table(['Isolated Watchtower', 'Island x20', 'Hill Giant x30'], ['Plains x30']); const g = H.G('me');
+  const iw = H.put('me:Isolated Watchtower'); puts(H, 'me', 'Island', 4); puts(H, 'op', 'Plains', 8);
+  g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  const rec = iw.def.activated.find(r => /Scry/.test(r.a.text)), e = rec.a.effects.find(x => x.op === 'restriction');
+  require('../engine2/sim/rules').restrictionKeywords(e, { text: iw.def.text });   // (the pilot's look, pilot.js asKw)
+  const info = g.activatable(iw, rec); if (info) { g.activate(iw, rec, info); H.settle(); }
+  check('activated with the opponent two lands ahead: scry, no gap', !!info && H.log(/scry 1/, 9).length > 0 && !H.skips().length, [!!info, H.skips()]);
+});
+
+console.log('A ritual counting the cards in our hand does not count itself (a2107 game 33: Inner Fire cast for four with five cards in hand, its four red spent on nothing)');
+row('Inner Fire', () => {
+  for (const n of [5, 6]) {
+    const { log } = turn(['Inner Fire', 'Gilded Lotus', 'Mountain x20', 'Craw Wurm x10'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Inner Fire', 'hand'); H.put('me:Gilded Lotus', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      for (let i = 0; i < n - 3; i++) g.move(g.you.library[0], 'hand'); });
+    const fire = log.some(s => /cast Inner Fire/.test(s)), lotus = log.some(s => /cast Gilded Lotus/.test(s));
+    check(n === 5 ? 'five in hand (four red): held' : 'six in hand (five red): cast, then Gilded Lotus', n === 5 ? !fire : fire && lotus, log.filter(s => /cast/.test(s)));
+  }
+});
+
+console.log('A "one or two target" mode is not chosen with nothing to target (a2109 game 86: Yuna\'s Decision cast with an empty graveyard and no creature, mode 2 resolving as nothing)');
+row("Yuna's Decision", () => {
+  for (const gy of [false, true]) {
+    const { log } = turn(["Yuna's Decision", 'Forest x10'], null, (H, g) => {
+      if (gy) g.move(g.you.library.find(o => o.def.name === 'Forest'), 'graveyard');
+      puts(H, 'me', 'Forest', 4); H.put("me:Yuna's Decision", 'hand'); });
+    const cast = log.some(s => /cast Yuna's Decision/.test(s));
+    check(gy ? 'a Forest in the graveyard: cast for mode 2' : 'empty graveyard, no creature: held', gy ? cast && log.some(s => /choosing mode 2/.test(s)) : !cast, log.slice(0, 4));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

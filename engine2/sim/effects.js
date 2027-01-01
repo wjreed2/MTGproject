@@ -15041,6 +15041,11 @@ const OPS = {
     if (rd.unread && !rd.form && ctx.activated && ctx.src && ctx.src.def) {
       const d = ctx.src.def, ab = [].concat((d.activated || []).map(r => r && r.a), d.abilities || []).find(a => a && Array.isArray(a.effects) && a.effects.includes(e));
       if (ab) { let r2 = null; try { r2 = RS.read(Object.assign({}, e, { rd: null }), ab, d, 'activated'); } catch (_) { r2 = null; } if (r2 && r2.form) rd = r2; } }
+    // (a2107 game 20: Isolated Watchtower's "… Activate only if an opponent controls at least two more lands than you." filed as a
+    // restriction effect of the ability, its reading first made for the card's whole text by a look of the pilot's: unread as it
+    // resolved): an activated ability's own restriction is read with that ability and its card (read/restriction.js 'by' activated)
+    if (rd.unread && ctx.activated && ctx.src && ctx.src.def) { const rec = [].concat(ctx.src.def.activated || [], ctx.src.def.manaAbilities || []).find(r => r && r.a && (r.a.effects || []).includes(e));
+      if (rec) { const r2 = RS.read(e, rec.a, ctx.src.def, 'activated'); if (r2 && !r2.unread) rd = r2; } }
     if (rd.form === 'unsuspect_may') { if (ctx.announcing) return false;   // c5 (Deadly Complication, read/restriction.js): the creature the counter went on stops being suspected, if its controller wants
       const o = (ctx.last || []).find(x => x && x.def && x.zone === 'battlefield') || (ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'battlefield' && x.suspected) : null);
       if (!o || !o.suspected) return false;
@@ -15529,7 +15534,10 @@ const OPS = {
           if (g.isHuman) return g.pilot.chooseEnemyTargets(g, cands, 1, 'remove_combat') || [];   // the person: any legal target, any controller
           const mine = cands.filter(o => (o.home || g) === g), theirs = cands.filter(o => (o.home || g) !== g);
           // (the AI takes an opponent's creature out of a fight when it may, else its own)
-          return (theirs.length ? g.pilot.chooseEnemyTargets(g, theirs, 1, 'remove_combat') : g.pilot.chooseOwnTargets(g, mine, 1, 'remove_combat')) || [];
+          // (a416 game 5: Reconnaissance's "{0}: Remove target attacking creature you control from combat and untap it", activated for a
+          // Warrior blocked to its death, took the unblocked ones out one by one, forty times): its own creature is the one the pilot
+          // activated it for (pilot pullDoomed's g._evadeWant, which chooseOwnTargets reads off the ability's source)
+          return (theirs.length ? g.pilot.chooseEnemyTargets(g, theirs, 1, 'remove_combat') : g.pilot.chooseOwnTargets(g, mine, 1, { op: 'remove_combat', src: ctx.src })) || [];
         });
       } else if (rd.rc === 'enchanted') hit = ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : [];
       else if (rd.rc === 'event') hit = ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [];
