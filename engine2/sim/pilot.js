@@ -10147,7 +10147,10 @@ function makePilot(options) {
       const effs = (top.effs || []).filter(e => e && !e.condition && !e.cond);
       if (top.ctx && top.ctx.picked) for (const [e, xs] of top.ctx.picked) { if (!e || e.condition || e.cond || !effs.includes(e)) continue; const n = e.n ? qty(e) : 1;
         for (const x of [].concat(xs || [])) if (mine(x) && dies(x, e, e.op === 'put_counter' && !e.n ? 1 : n)) doomed.add(x); }
+      // (a1016 game 31: Trostani Discordant's "each player gains control of all creatures they own" asked of our creatures, a filter
+      // gap recorded for words no kill reads): only the kinds of step dies() judges
       for (const e of effs) { const f = e.target && e.target.object; if (!f || !f.all || f.controller === 'you' || f.zone || (f.types && f.types.length && !f.types.some(t => t === 'creature' || t === 'permanent'))) continue;
+        if (!['exile', 'destroy', 'damage', 'put_counter', 'pump'].includes(e.op)) continue;
         const n = e.n ? qty(e) : 1;
         for (const o of g.bf) { if (!mine(o) || doomed.has(o)) continue; let fits = false; try { fits = F.matches(tg, Object.assign({}, f, { controller: null, all: false }), o, src); } catch (_) { fits = false; }
           if (fits && dies(o, e, n)) doomed.add(o); } }

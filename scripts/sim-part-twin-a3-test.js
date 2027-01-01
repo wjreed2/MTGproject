@@ -2184,5 +2184,16 @@ row('Emet-Selch of the Third Seat', () => {
   }
 });
 
+console.log('Answering an opponent\'s trigger with a sacrifice outlet: only its kill steps are asked of our creatures (a1016 game 31: Trostani Discordant\'s "each player gains control of all creatures they own" recorded a filter gap)');
+row('Trostani Discordant', () => {
+  const H = table(['Viscera Seer', 'Grizzly Bears', 'Swamp x10'], ['Trostani Discordant', 'Plains x20']); const g = H.G('me');
+  H.put('me:Viscera Seer'); H.put('me:Grizzly Bears'); H.put('op:Trostani Discordant');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('op', { main1: () => {}, main2: () => {} });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('its end step trigger resolves with no gap, our creatures kept', log.some(s => /Trostani Discordant triggers \(end_step\)/.test(s)) && !H.skips().length && H.bf('me').includes('Grizzly Bears'), [log, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
