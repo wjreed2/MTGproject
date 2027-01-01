@@ -2817,6 +2817,18 @@ function makePilot(options) {
       && ctx && ctx.src && ctx.src.zone === 'hand' && ctx.src.def && !ctx.src.def.isPermanent && g.you && g.table && g.table.active === g) {
       let left = 1; try { left = g.available() - (ctx.src.def.mv || 0); } catch (_) { left = 1; }
       if (left <= 0 && g.you.landsPlayed >= g.landPlays()) return true; }
+    // (twin-a1 a2121 game 14: Mission Briefing, "Surveil 2, then choose an instant or sorcery card in your graveyard. You may cast it
+    // this turn.", cast from the hand with the mana spent and Spectacular Showdown the one such card there): a spell of a look and a
+    // permission to cast a graveyard card this turn (read/play_from_zone.js gy_target), with no such card the mana left after the
+    // spell pays for, does nothing worth the card
+    { const pi = xs.findIndex(e => e.op === 'play_from_zone' && e.zone_from === 'graveyard' && e.duration === 'eot' && e.target && e.target.who === 'you' && e.target.object);
+      if (pi >= 0 && ctx && ctx.src && ctx.src.zone === 'hand' && ctx.src.def && !ctx.src.def.isPermanent && g.you && xs.every((e, i) => i === pi || /^(?:surveil|scry|branch)$/.test(e.op))) {
+        let rdG = null; try { rdG = xs[pi].rd && xs[pi].rd.form ? xs[pi].rd : require('./read/play_from_zone').read(xs[pi], { text: ctx.src.def.text }, ctx.src.def); } catch (_) { rdG = null; }
+        if (rdG && rdG.form === 'gy_target' && rdG.verb === 'cast' && !rdG.free && !rdG.anyMana && !rdG.anyGy) {
+          let left = 1; try { left = g.available() - (ctx.src.def.mv || 0); } catch (_) { left = 1; }
+          const fo = Object.assign({}, xs[pi].target.object, { zone: null, controller: null });
+          let fits = true; try { fits = g.you.graveyard.some(c => c !== ctx.src && c.def && !c.def.isLand && F.matches(g, fo, c, ctx.src) && (c.def.mv || 0) <= left); } catch (_) { fits = true; }
+          if (!fits) return true; } } }
     // (cards.js empties the "If you control a commander as you cast this spell, you may choose both instead" branch, the modes read once:
     // a branch with no steps is nothing to judge)
     for (const e of xs) { if (e.op === 'branch' && !(e.sub || []).length && !(e.else || []).length && xs.length > 1) continue; prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
@@ -3139,6 +3151,13 @@ function makePilot(options) {
     // hand instead. If you can't, you lose the game", its own words exiling every card bound for it: lost at the next draw): a permanent
     // that turns our draws into returns from our graveyard on pain of losing waits for a graveyard that lasts (8 cards)
     if (d.isPermanent && /\bif you would draw a card, return a card from your graveyard to your hand instead\. if you can't, you lose the game\b/i.test(String(d.text || '')) && g.you.graveyard.length < 8) return -1;
+    // (twin-a1 a2129 game 5: Doomsday cast free off Improvisation Capstone at 11 life, "Search your library and graveyard for five
+    // cards and exile the rest. … You lose half your life", with no card that wins on a small library: five cards left, out soon
+    // after): a pile of five is a combo piece, cast only beside our own "you win the game" card on a library (one in hand with the
+    // mana for both; one in play whose win is not an enters trigger that already went)
+    if (!d.isPermanent && /\bsearch your library and graveyard for five cards and exile the rest\b/i.test(String(d.text || ''))
+      && !g.bf.concat(g.you.hand).some(o => o !== obj && o.def && /\byou win the game\b/i.test(String(o.def.text || '')) && /\blibrary\b/i.test(String(o.def.text || ''))
+        && (g.you.hand.includes(o) ? g.available() >= (+d.mv || 0) + (+o.def.mv || 0) : !ORACLE_WIN.test(String(o.def.text || ''))))) return -1;
     // r8 game 9 (Rushed Rebirth, "Choose target creature. When that creature dies this turn, search your library for a creature card
     // with lesser mana value …", cast in a main phase with no way to make a creature die): a spell whose every step waits on the chosen
     // creature dying this turn, in our own turn with no sacrifice outlet of ours, does nothing
@@ -5470,6 +5489,16 @@ function makePilot(options) {
     // (tw a210 game 12: Etali cast a dozen spells in one turn into an opponent's Forced Fruition, "Whenever an opponent casts a spell, that
     // player draws seven cards", and drew its 85 cards out): an opponent's trigger on our cast that makes us draw counts too, with the
     // draws we are forced to make before our next turn left over
+    // (twin-a1 a419 game 16: Krang cast Counterspell with one card left beside its own Anthropological Mission, "Whenever you cast a
+    // noncreature spell, put a quest counter on this enchantment. Draw a card.", under its own Mr. Spock, Science Officer, "If you would
+    // draw a card, draw two cards instead": decked): the mandatory draws and mills our own cast triggers make us for this spell count
+    // too, and each draw of ours is as many as our draw replacements make it
+    { const rr = g.rules(), dk = Math.max(1, ((rr && rr.drawMult) || 1) * ((rr && rr.drawMultAll) || 1)); let own = 0;
+      for (const o of g.bf) { if (o === obj || o.phasedOut || o.neutered || (o.home || g) !== g) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent' || t.condition || t.once_each_turn) continue;
+          let fit = false; try { fit = castSubFits(g, r, o, obj); } catch (_) { fit = false; } if (!fit) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'draw' || e.op === 'mill') && !e.condition && !optional(r, e) && (!e.target || !e.target.who || /^(?:you|controller)$/.test(e.target.who)) && e.n && e.n.kind === 'fixed') own += (+e.n.value || 0) * (e.op === 'draw' ? dk : 1); } }
+      draws = draws * dk + own; }
     let theirs = 0;
     if (g.table) for (const h of g.table.games) { if (h === g || h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
@@ -7218,6 +7247,7 @@ function makePilot(options) {
     }
     return best;
   }
+  const loseTrig = o => !!(o && o.def && (o.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event !== 'etb' && /\byou lose the game\b/i.test(String(r.a.text || '')); }));
   function giveWorth(g, effs, obj, cost, rec) {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !effs || effs.length !== 1) return null;
     const e = effs[0]; if (!e || e.op !== 'gain_control' || e.condition || e.cond || !e.target || !/^target_(?:opponent|player)$/.test(String(e.target.who || ''))) return null;
@@ -7247,7 +7277,11 @@ function makePilot(options) {
     const f = e.target.object || {};
     const cands = selfGive ? (obj.zone === 'battlefield' && !obj.phasedOut && !obj.isCommander && (obj.home || g) === g ? [obj] : []) : g.bf.filter(o => (o.home || g) === g && o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.isCommander && quietly([g], () => F.matches(g, Object.assign({}, f, { controller: null }), o, obj), false));
     let best = null;
-    for (const o of cands) { if (o.isCommander) continue; const v = 2 * liab(o) + pay - worth(o) - sacLoss; if (v >= 1 && (!best || v > best.v)) best = { v, o }; }
+    // (twin-a1 a420 game 48 / game 86: Zedruu the Greathearted kept its own Nine Lives, "When this enchantment leaves the battlefield,
+    // you lose the game", and Transcendence, "When you have 20 or more life, you lose the game", and lost to each): a permanent whose own
+    // trigger (past its entering) makes us lose the game is a liability worth giving away, 10
+    const loses = o => loseTrig(o) ? 10 : 0;
+    for (const o of cands) { if (o.isCommander) continue; const v = 2 * liab(o) + loses(o) + pay - worth(o) - sacLoss; if (v >= 1 && (!best || v > best.v)) best = { v, o }; }
     return best;
   }
   const homeWorth = (g, effs, cost) => {
@@ -7968,6 +8002,20 @@ function makePilot(options) {
   // in our main phase, when this turn's end-step toll takes all our life and one permanent of ours is what makes it so, a spell whose
   // one step hands a target permanent of ours to another player for good ("Target opponent gains control of target permanent you
   // control") is cast on it first
+  // (twin-a1 a420 game 48: Zedruu the Greathearted cast Mystic Barrier with the mana its own "{U}{R}{W}: Target opponent gains control of
+  // target permanent you control" needed to hand over Nine Lives, "When this enchantment leaves the battlefield, you lose the game", and
+  // lost to it): in our main phase, a give-away ability that giveWorth weighs on a permanent of ours whose own trigger makes us lose the
+  // game is activated before the turn's spells spend its mana
+  function giveAwayLose(g) {
+    const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !g.bf.some(o => (o.home || g) === g && !o.phasedOut && loseTrig(o))) return false;
+    for (const o of g.bf.slice()) { if (o.phasedOut || o.neutered || (o.home || g) !== g) continue;
+      for (const rec of o.def.activated || []) { const effs = (rec && rec.a && rec.a.effects) || [];
+        if (effs.length !== 1 || !effs[0] || effs[0].op !== 'gain_control') continue;
+        const gv = quietly([g], () => giveWorth(g, effs, o, rec.a.cost || {}, rec), null); if (!gv || !loseTrig(gv.o)) continue;
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+        g._giveWant = { o: gv.o, src: o, key: g.turnKey }; g.activate(o, rec, info); return true; } }
+    return false;
+  }
   function giveAwayEnd(g) {
     const T = g.table; if (!T || T.active !== g || !/^main[12]$/.test(String(g.phase || '')) || lossMoot(g) || (g.lifeFrozen && g.lifeFrozen())) return false;
     if (!g.you.hand.some(c => c.def && !c.def.isPermanent && spellEffects(c.def).some(e => e && e.op === 'gain_control'))) return false;
@@ -8067,6 +8115,7 @@ function makePilot(options) {
       }
       if (playLand(g)) continue;
       if (giveAwayEnd(g)) continue;   // (mix1063 g008: the permanent whose end-step toll kills us given away first)
+      if (giveAwayLose(g)) continue;
       if (upkeepSave(g)) continue;   // (mix1095 g010: a Food eaten first when our next upkeep's own losses take all our life)
       if (poolSpend(g)) continue;   // (mix1100 g007: the pool spent on a spell when losing it as it empties takes all our life)
       // house C66 (Jaya's Phoenix / Leori: every turn the walkers were used first, and the combat trigger that copies their next
@@ -9815,7 +9864,10 @@ function makePilot(options) {
     },
     chooseFlip(g, cands) {
       const v = o => { const d = o.faceDown.def; return (d.isCreature ? 20 + (d.basePower || 0) + (d.baseToughness || 0) : 0) + (flipValue(d) ? 8 : 0) + d.mv; };
-      return cands.slice().sort((a, b) => v(b) - v(a))[0] || null;
+      // (twin-a1 a420 game 91: Zimone, Mystery Unraveler's "you may turn a permanent you control face up" picked a manifested instant
+      // six times, "it can't be turned face up"): a face-down instant or sorcery card of ours stays face down (701.40g), no pick
+      const up = cands.filter(o => !(o.faceDown && o.faceDown.def && o.faceDown.def.types && (o.faceDown.def.types.has('instant') || o.faceDown.def.types.has('sorcery'))));
+      return up.sort((a, b) => v(b) - v(a))[0] || null;
     },
     /** Which card to manifest: a creature card that is cheap to turn face up; from hand, the card the hand needs least. */
     chooseManifest(g, cands, fromHand) {

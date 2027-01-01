@@ -3779,5 +3779,82 @@ row('Puppeteer Clique', () => {
   g.table.stack.pop();
 });
 
+console.log('A noncreature response is held when our own cast trigger\'s draw, made two by a draw replacement, empties the library (a419 game 16: Krang cast Counterspell with one card left beside Anthropological Mission under Mr. Spock, Science Officer)');
+row('Anthropological Mission', () => {
+  for (const lib of [1, 5]) {
+    const H = table(['Anthropological Mission', 'Mr. Spock, Science Officer', 'Counterspell', 'Island x20'], ['Wrath of God', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Island', 2); H.put('me:Anthropological Mission'); H.put('me:Mr. Spock, Science Officer'); const cs = H.put('me:Counterspell', 'hand');
+    while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    const P = makePilot({ interaction: 'fire' }); H.resp.me = (gg, v) => P.respond(gg, v);
+    H.put('op:Wrath of God', 'hand');
+    H.turn('op', { main1: () => { H.cast('op:Wrath of God', { pool: ['W', 'W', 'C', 'C'], keepTurn: true }); H.settle(); } });
+    const cast = cs.zone !== 'hand';
+    check(lib === 1 ? 'one card left, two draws a cast: Counterspell held, not decked' : 'five left: Wrath of God countered', lib === 1 ? !cast && !g.eliminated : cast && H.bf('me').some(n => /Spock/.test(n)), [cs.zone, g.eliminated, g.you.library.length, H.bf('op')]);
+  }
+});
+
+console.log('"Combined, enchanted, and equipped creatures you control have menace": a creature with an Aura or an Equipment on it (a420 games 41 and 79: Grusilda, Monster Masher, a filter gap each look)');
+row('Grusilda, Monster Masher', () => {
+  const H = table(['Grusilda, Monster Masher', 'Bonesplitter', 'Ethereal Armor', 'Hill Giant x3', 'Swamp x20']); const g = H.G('me');
+  H.put('me:Grusilda, Monster Masher'); const [a, b, c] = [0, 1, 2].map(() => H.put('me:Hill Giant'));
+  H.put('me:Bonesplitter').attachedTo = a; H.put('me:Ethereal Armor').attachedTo = b; g.dirty();
+  const m = o => g.hasKw(o, 'menace');
+  check('equipped and enchanted Hill Giants have menace, the bare one not', m(a) && m(b) && !m(c), [m(a), m(b), m(c)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A look and a permission to cast a graveyard instant or sorcery this turn is held when no such card fits the mana left (a2121 game 14: Mission Briefing cast with Spectacular Showdown there and no mana for it)');
+row('Mission Briefing', () => {
+  for (const lands of [3, 4]) {
+    const H = table(['Mission Briefing', 'Spectacular Showdown', 'Hill Giant', 'Volcanic Island x20'], ['Craw Wurm', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Volcanic Island', lands); H.put('me:Hill Giant'); H.put('op:Craw Wurm');
+    const mb = H.put('me:Mission Briefing', 'hand'); H.put('me:Spectacular Showdown', 'graveyard'); g.phase = 'main1';
+    const pr = makePilot().priority(g, mb);
+    check(lands === 3 ? 'three lands, one left after it: Mission Briefing held' : 'four lands, two left for Spectacular Showdown: Mission Briefing worth casting', lands === 3 ? !(pr > 0) : pr > 0, pr);
+  }
+});
+
+console.log('"You may turn a permanent you control face up" passes over a face-down instant or sorcery card, which can\'t be turned face up (a420 game 91: Zimone, Mystery Unraveler picked a manifested instant six times)');
+row('Zimone, Mystery Unraveler', () => {
+  const H = table(['Counterspell', 'Island x20']); const g = H.G('me');
+  const fd = nm => { const c = g.you.library.find(x => x.def.name === nm); return g.manifest(c); };
+  const cs = fd('Counterspell'), isl = fd('Island'); H.settle();
+  const P = makePilot();
+  check('a face-down Counterspell and a face-down Island: the Island', P.chooseFlip(g, [cs, isl]) === isl, [cs && cs.faceDown && cs.faceDown.def.name, isl && isl.faceDown && isl.faceDown.def.name]);
+  check('only the face-down Counterspell: no pick', P.chooseFlip(g, [cs]) === null, P.chooseFlip(g, [cs]) && 'picked');
+});
+
+console.log('Doomsday (a pile of five, the rest of the library exiled) is cast only beside a card that wins on a small library (a2129 game 5: cast free off Improvisation Capstone with no such card, out soon after)');
+row('Doomsday', () => {
+  for (const oracle of [false, true]) {
+    const H = table(['Doomsday', "Thassa's Oracle", 'Island x20', 'Craw Wurm x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Island', 5); const d = H.put('me:Doomsday', 'hand'); if (oracle) H.put("me:Thassa's Oracle", 'hand'); g.phase = 'main1';
+    const pr = makePilot().priority(g, d);
+    check(oracle ? "Thassa's Oracle in hand, mana for both: worth casting" : 'no win card: not worth casting', oracle ? pr > 0 : !(pr > 0), pr);
+  }
+});
+
+console.log('A permanent of ours whose own trigger makes us lose the game is given away by a give-away ability (a420 games 48 and 86: Zedruu the Greathearted kept its Nine Lives and its Transcendence and lost to each)');
+row('Zedruu the Greathearted', () => {
+  for (const card of ['Nine Lives', 'Transcendence']) {
+    const { H, log } = turn(['Zedruu the Greathearted', card, 'Volcanic Island x20', 'Plains x20'], null, (H, g) => {
+      if (card === 'Transcendence') g.you.life = 15;
+      puts(H, 'me', 'Volcanic Island', 2); puts(H, 'me', 'Plains', 2); H.put('me:Zedruu the Greathearted'); H.put('me:' + card);
+    });
+    const gave = log.some(s => new RegExp('gain control of me\'s ' + card).test(s));
+    if (card === 'Nine Lives') check(card + ': given to an opponent', gave && !H.bf('me').includes(card) && (H.bf('op').includes(card) || H.bf('op2').includes(card)), [H.bf('me'), log.filter(s => /activate|gain control/.test(s))]);
+    else check(card + ': given to an opponent at 40 life, who loses the game to it', gave && (H.G('op').eliminated || H.G('op2').eliminated), [H.bf('me'), log.filter(s => /activate|gain control|loses/.test(s))]);
+  }
+  { // (a420 game 48: Mystic Barrier cast first with the mana the give-away needed)
+    const { H, log } = turn(['Zedruu the Greathearted', 'Nine Lives', 'Mystic Barrier', 'Volcanic Island x20', 'Plains x20'], null, (H, g) => {
+      puts(H, 'me', 'Volcanic Island', 2); puts(H, 'me', 'Plains', 4); H.put('me:Zedruu the Greathearted'); H.put('me:Nine Lives'); H.put('me:Mystic Barrier', 'hand');
+    });
+    check('Mystic Barrier in hand with six lands: Nine Lives given away first', !H.bf('me').includes('Nine Lives'), [H.bf('me'), log.filter(s => /activate|gain control|cast/.test(s))]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
