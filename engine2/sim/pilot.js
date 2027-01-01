@@ -8419,6 +8419,11 @@ function makePilot(options) {
           const q0 = g.quietSkips; g.quietSkips = true; try { k = etbLoss(g, o) * etbTimes(g, g, o); } catch (_) { k = 0; } finally { g.quietSkips = q0; }
           return k > 0 && k >= g.you.life; };
         if (cands.some(kills)) cands = cands.filter(o => !kills(o)); }
+      // (a2119 game 12: Puppeteer Clique and its token copy entering together, "put target creature card from an opponent's graveyard onto
+      // the battlefield under your control", both at one Llanowar Elves, the second fizzling): a graveyard card our own item on the stack
+      // already targets is passed over while enough others are there
+      if (!g.isHuman && g.table && Array.isArray(cands) && cands.length > (n || 1) && cands.some(o => o && o.zone === 'graveyard')) { const tk = stackGyTaken(g);
+        if (cands.some(o => tk.has(o))) { const rest = cands.filter(o => !tk.has(o)); if (rest.length >= (n || 1)) cands = rest; } }
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) + (fix ? 20 * fix(o) : 0) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));

@@ -3767,5 +3767,17 @@ row('Aether Channeler', () => {
   g.table.stack.pop(); g.wantTarget = null;
 });
 
+console.log('A graveyard card our own item on the stack already targets is passed over (a2119 game 12: Puppeteer Clique and its token copy both at one Llanowar Elves card, the second fizzling)');
+row('Puppeteer Clique', () => {
+  const H = table(['Puppeteer Clique', 'Swamp x20'], ['Llanowar Elves', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  const pc = H.put('me:Puppeteer Clique'), elf = H.put('op:Llanowar Elves', 'graveyard'), giant = H.put('op:Hill Giant', 'graveyard');
+  const real = makePilot(), e = pc.def.triggers[0].a.effects[0];
+  const pick = () => (real.chooseCards(g, [elf, giant], 1, 'battlefield') || [])[0];
+  const first = pick(), other = first === elf ? giant : elf;
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: pc, label: 'Puppeteer Clique', effs: [e], ctx: { src: pc, trigger: true, picked: new Map([[e, [first]]]) }, resolve() {} });
+  check('our trigger already at ' + (first && first.def.name) + ': the other card', pick() === other, pick() && pick().def.name);
+  g.table.stack.pop();
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
