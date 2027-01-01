@@ -8880,6 +8880,12 @@ function makePilot(options) {
     chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
     chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
     chooseOptional(g, ctx, may, e) {
+      // (twin-a1 a1027 game 50: Shirei, Shizo's Caretaker's "you may return that card to the battlefield at the beginning of the next end
+      // step" took Dusk Legion Zealot back at 1 life, "When this creature enters, you draw a card and you lose 1 life": out): an optional
+      // return of our card whose own enters trigger's loss takes all our life is declined
+      if (e && e.op === 'reanimate' && (e.zone_to || 'battlefield') === 'battlefield' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj.zone === 'graveyard' && g.you && !lossMoot(g)) {
+        let L = 0; const q0 = g.quietSkips; g.quietSkips = true; try { L = etbLoss(g, ctx.evt.obj); } catch (_) { L = 0; } finally { g.quietSkips = q0; }
+        if (L > 0 && L >= g.you.life) return false; }
       // (u mix466 g10: Hikari, Twilight Guardian's "Whenever you cast a Spirit or Arcane spell, you may exile Hikari. If you do, return it
       // … at the beginning of the next end step" taken while the Arcane spell, Hundred-Talon Strike, was aimed at Hikari: the spell
       // fizzled and Hikari missed the attack): an optional exile of the source itself is declined while a spell or ability of ours

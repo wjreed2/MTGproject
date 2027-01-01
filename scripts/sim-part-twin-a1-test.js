@@ -2829,6 +2829,18 @@ row('Behold the Sinister Six!', () => {
   check('cast with Anhelo\'s casualty on offer: Hill Giant and Craw Wurm back, no gap', cast && H.bf('me').some(n => /Hill Giant/.test(n)) && H.bf('me').some(n => /Craw Wurm/.test(n)) && !H.skips().length, [log.slice(0, 8), H.skips()]);
 });
 
+console.log('An optional return of our card to the battlefield is declined when its own enters trigger\'s loss takes all our life (a1027 game 50: Shirei, Shizo\'s Caretaker returned Dusk Legion Zealot at 1 life: out)');
+row("Shirei, Shizo's Caretaker", () => {
+  for (const life of [1, 3]) {
+    const H = table(["Shirei, Shizo's Caretaker", 'Dusk Legion Zealot', 'Swamp x20']); const g = H.G('me');
+    H.put("me:Shirei, Shizo's Caretaker"); const z = H.put('me:Dusk Legion Zealot'); H.settle(); g.you.life = life;
+    g.move(z, 'graveyard'); H.settle(); H.turn('me', {});
+    const back = H.bf('me').some(n => /Dusk Legion Zealot/.test(n));
+    if (life === 1) check('at 1 life: Zealot left in the graveyard, we live', !back && g.you.life === 1 && !g.you.lost, [H.bf('me'), g.you.life]);
+    else check('at 3 life: Zealot returned (3 to 2)', back && g.you.life === 2, [H.bf('me'), g.you.life]);
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
