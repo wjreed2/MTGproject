@@ -8108,7 +8108,10 @@ const OPS = {
     if (rd.attackEachOpp && made > 0 && g.table) { const ops = g.livingOpps(), per = ops.length ? Math.max(1, Math.round(ctx.last.length / ops.length)) : 0;
       ctx.last.forEach((o, i) => { const p = ops[Math.min(ops.length - 1, Math.floor(i / per))]; if (p && p.game) o.attackAt = { game: p.game, key: g.table.turnId(), combat: null, by: cardName(ctx) }; }); }
     if (!ctx.announcing) (ctx.madeAll = ctx.madeAll || []).push(...(ctx.last || []).filter(o => o && o.isToken));   // T326: every token this ability made (Liberated Livestock)
-    if (rd.leave && made > 0) { const gone = ctx.last.map(o => ({ o, at: o.bfEntries || 0 })); later(g, ctx, rd.leave.when, () => { if (rd.leave.unless === 'blessing' && g.you.blessing) return; if (rd.leave.unless === 'ringbearer' && ctx.src && g.ringBearer === ctx.src && ctx.src.zone === 'battlefield') return; for (const { o, at } of gone) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { if (rd.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
+    // (mix975 g004, Urabrask's Forge: "… create an X/1 … token … Sacrifice that token at the beginning of the next end step", a second
+    // delayed trigger from the sacrifice step after it): these words set the token's leave, so that step makes none of its own (copyLeft)
+    if (rd.leave && made > 0) ctx.copyLeft = { objs: ctx.last.slice(), when: rd.leave.when };
+    if (rd.leave && made > 0) { const gone = ctx.last.map(o => ({ o, at: o.bfEntries || 0 })); later(g, ctx, rd.leave.when, () => { if (rd.leave.unless === 'blessing' && g.you.blessing) return; if (rd.leave.unless === 'ringbearer' && ctx.src && g.ringBearer === ctx.src && ctx.src.zone === 'battlefield') return; for (const { o, at } of gone) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { if (rd.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile'); } } }); }
     return made > 0;
   },
   // copy_permanent and clone (P25b): every wording decision is in read/copy_permanent.js (e.rd); these read its fields only.
@@ -18456,7 +18459,10 @@ function exileBy(g, e, ctx, rd) {
       }
       const made = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && (rd.what !== 'made_tokens' || o.isToken)).map(o => ({ o, at: o.bfEntries || 0 }));
       if (!made.length) return false;
-      later(g, ctx, rd.when === 'combat' ? 'combat' : rd.when === 'upkeep' || rd.when === 'yourUpkeep' || rd.when === 'yourEnd' ? rd.when : 'end', () => { if (rd.unlessBlessing && g.you.blessing) { g.note(`    ${g.name} has the city's blessing: the tokens stay`); return; } for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile', { commanderExile: true }); } });
+      const lw = rd.when === 'combat' ? 'combat' : rd.when === 'upkeep' || rd.when === 'yourUpkeep' || rd.when === 'yourEnd' ? rd.when : 'end';
+      // (mix97 g023, Kari Zev's Ragavan, "Exile that token at end of combat"): a token whose own words already set that leave (copyLeft)
+      if (ctx.copyLeft && ctx.copyLeft.when === lw && made.every(x => ctx.copyLeft.objs.includes(x.o))) return true;
+      later(g, ctx, lw, () => { if (rd.unlessBlessing && g.you.blessing) { g.note(`    ${g.name} has the city's blessing: the tokens stay`); return; } for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile', { commanderExile: true }); } });
       return true;
     }
     case 'imprint': {

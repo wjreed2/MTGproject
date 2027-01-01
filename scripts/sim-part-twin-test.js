@@ -4045,5 +4045,14 @@ row('Rundvelt Hordemaster', () => {
   }
 });
 
+console.log('"create a token … Sacrifice / Exile that token at <time>": one delayed trigger, not one from the token\'s words and one from the step (mix975 g004, mix97 g023)');
+row("Urabrask's Forge, Kari Zev", () => {
+  const dl = log => log.filter(s => / triggers \(delayed\)$/.test(s)).length;
+  const a = turn(["Urabrask's Forge", 'Mountain x20'], null, H => { H.put("me:Urabrask's Forge"); });
+  check("Forge: one delayed trigger, the Horror sacrificed", dl(a.log) === 1 && did(a.log, /sacrifice Phyrexian Horror/) && !a.H.bf('me').includes('Phyrexian Horror'), a.log);
+  const b = turn(['Kari Zev, Skyship Raider', 'Mountain x20'], null, H => { H.put('me:Kari Zev, Skyship Raider'); });
+  check('Kari Zev: one delayed trigger, Ragavan exiled', did(b.log, /create Ragavan/) && dl(b.log) === 1 && did(b.log, /exile Ragavan/) && !b.H.bf('me').includes('Ragavan'), b.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
