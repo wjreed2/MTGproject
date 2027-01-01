@@ -4257,7 +4257,11 @@ function makePilot(options) {
           // (mix120, Swiftfoot Boots cast at 2 life as the turn's second spell under an opponent's Curse of Shaken Faith, "a spell other than
           // the first spell they cast each turn"): the cast reader's "other than the first" (rd.nth.not), judged on our spells this turn
           if (!ok) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.not && rc.nth.n === 1 && !rc.nth.table && (rc.who !== 'enchanted' || o.enchantsPlayer === g)) ok = (g.you.spellsThisTurn || 0) >= 1 && (!rc.nth.f || !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F)); } catch (_) { /* as read */ } }
-          if (ok) n += hits.reduce((k, e) => k + val(e) * (e.op === 'drain' && amp ? 2 : 1) + dmgAmp(h, e, o, g, e.n.kind === 'fixed' ? null : val(e)), 0);
+          // (a1107 g33: Notion Rain cast at 8 life into Kambal, Consul of Allocation beside Rhox Faithmender, "If you would gain life, you
+          // gain twice that much life instead", and Vito: the 2 gained became 4, and 4 lost: out) the gain lost again is the gain as that
+          // player's replacements make it
+          const gainN = v => { if (!(v > 0)) return 0; let r = null; try { r = h.lifeAfter('gain', v, {}); } catch (_) { r = null; } return r && r.on === 'gain' && r.n >= 0 ? r.n : v; };
+          if (ok) n += hits.reduce((k, e) => k + val(e) + (e.op === 'drain' && amp ? gainN(val(e)) : 0) + dmgAmp(h, e, o, g, e.n.kind === 'fixed' ? null : val(e)), 0);
         } } }
     // (house39, Angelic Destiny at 1 life: Sram, Senior Edificer's draw on the cast, under an opponent's Scrawling Crawler "Whenever an
     // opponent draws a card, that player loses 1 life"): what each of our draws costs, times the draws this cast sets off (the

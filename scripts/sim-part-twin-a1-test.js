@@ -3070,6 +3070,19 @@ row('Olivia, Crimson Bride', () => {
   check('at 6 life with six Vampires: Hill Giant returned, not Champion of Dusk', !g.eliminated && g.you.graveyard.some(o => o.def.name === 'Champion of Dusk'), [H.log(/Olivia|return|Champion|draws|Hill Giant/, 8), g.you.life]);
 });
 
+console.log('A cast drain\'s gain that comes back at us is counted as the drainer\'s gain replacements make it (a1107 g33: Notion Rain cast at 8 life into Kambal, Consul of Allocation beside Rhox Faithmender and Vito, Thorn of the Dusk Rose: 2 gained became 4, 4 lost, out)');
+row('Rhox Faithmender', () => {
+  for (const [life, cast] of [[8, false], [9, true]]) {
+    const { g, log } = turn(['Notion Rain', 'Craw Wurm x30'], ['Kambal, Consul of Allocation', 'Vito, Thorn of the Dusk Rose', 'Rhox Faithmender', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 2); puts(H, 'me', 'Swamp', 1); H.put('me:Notion Rain', 'hand'); g.you.life = life;
+      H.put('op:Kambal, Consul of Allocation'); H.put('op:Vito, Thorn of the Dusk Rose'); H.put('op:Rhox Faithmender');
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const did = log.some(l => /cast Notion Rain/.test(l));
+    check(`Notion Rain at ${life} life (toll 2 + 4, its own 2): ${cast ? 'cast' : 'held'}, alive`, did === cast && !g.eliminated, [log.filter(x => /cast|life|out/.test(x)).slice(-6), g.you.life]);
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
