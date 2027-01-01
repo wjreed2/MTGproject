@@ -891,7 +891,11 @@ function makePilot(options) {
     // first (chooseColor: the colour of the spell aimed at it) and riders on the same creature (a keyword, a blocking restriction) are
     // part of the grant
     const same = e => !!(pr[0] && e && e.target && e.target.object && JSON.stringify(e.target.object) === JSON.stringify(pr[0].target.object) && !e.condition);
-    const rider = e => !!e && ((e.op === 'choose' && e.choice === 'color' && es.indexOf(e) === 0) || (same(e) && (e.op === 'grant_keyword' || e.op === 'restriction') && !pr.includes(e)));
+    // (n, est-all: Boromir, Warden of the Tower's "Sacrifice Boromir: Creatures you control gain indestructible until end of turn. The
+    // Ring tempts you." let a Wrath of God take our board) a step after the grant that only gives us more (the Ring tempts us, a card,
+    // a scry or surveil, life) is a rider too
+    const bonus = e => !!e && !e.condition && es.indexOf(e) > 0 && (e.op === 'ring_tempts' || (/^(?:draw|scry|surveil|gain_life)$/.test(e.op) && (!e.target || e.target.who === 'you')));
+    const rider = e => !!e && ((e.op === 'choose' && e.choice === 'color' && es.indexOf(e) === 0) || (same(e) && (e.op === 'grant_keyword' || e.op === 'restriction') && !pr.includes(e)) || bonus(e));
     if (!pr.length || pr.length !== es.filter(e => e && !(e.op === 'tap' && selfOf(e)) && !rider(e)).length) return null;
     const self = pr.every(selfOf);
     return { mass: !self && pr.every(e => e.target.object.all), kws: new Set(pr.map(e => String(e.keyword).toLowerCase())), types: self ? [] : (pr[0].target.object.types || []).map(t => String(t).toLowerCase()), other: pr.some(e => e.target.object.other), self };
