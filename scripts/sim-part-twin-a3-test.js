@@ -2611,5 +2611,17 @@ row('Flare of Denial', () => {
   }
 });
 
+console.log('Storm copies of "Target player reveals a card at random from their hand. ~ deals damage to that player equal to that card\'s mana value" spread past an opponent the others already cover (a2112 game 20: 12 Ignite Memories at the opponent on 7, 11 fizzled)');
+row('Ignite Memories', () => {
+  const H = table(['Ignite Memories', 'Mountain x20'], ['Hill Giant x8', 'Plains x8'], ['Hill Giant x8', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Mountain', 3); for (const s of ['op', 'op2']) { H.G(s).you.hand.slice().forEach(o => H.G(s).move(o, 'library')); puts(H, s, 'Hill Giant', 0); for (let i = 0; i < 4; i++) H.put(s + ':Hill Giant', 'hand'); }
+  H.G('op').you.life = 3; H.G('op2').you.life = 30;
+  g.you.spellsThisTurn = 5; H.cast('me:Ignite Memories');
+  const fz = H.log(/Ignite Memories fizzles/, 99).length;
+  check('storm copies made', H.log(/copy Ignite Memories/, 9).length > 0, H.log(/Ignite/, 9));
+  check('the opponent on 3 out, the other hit; at most one fizzles', H.G('op').eliminated && H.G('op2').you.life < 30 && fz <= 1, [fz, H.life(), H.log(/Ignite|damage/, 14)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

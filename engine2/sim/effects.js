@@ -1805,7 +1805,16 @@ function chosenPlayer(g, e, ctx, ai) {
   if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && ctx.announcing && (e.op === 'lose_life' || e.op === 'damage') && e.n && e.n.kind !== 'fixed' && !e.condition && /^that much(?: damage| life)?$/i.test(String(e.n.formula || '').trim())) {
     try { tpAmt = e.op === 'damage' ? dmgAmount(g, e, e.rd || {}, ctx, ctx.src) : F.quantity(g, e.n, ctx, null); } catch (_) { tpAmt = null; }
     if (!(tpAmt > 0)) tpAmt = null; }
-  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && ((e.n.kind === 'fixed' && e.n.value > 0) || tpAmt)) {
+  // twin-a3 (a2112 game 20: Ignite Memories, "Target player reveals a card at random from their hand. ~ deals damage to that player equal
+  // to that card's mana value", twelve storm copies at the opponent on 7, eleven fizzling): the reveal that picks the player for the
+  // damage after it counts as 2 a pick (a card's mana value, at a guess: the hand is hidden), and an opponent with an empty hand, who
+  // takes none, is passed over for one with a card
+  const revealHit = !!(pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && ctx.announcing && e.op === 'reveal'
+    && /\breveals? a card at random from their hand\b/i.test(String(e.text || '')) && (() => { const es = ctx.next ? [e, ctx.next] : ((ctx.src.def && ctx.src.def.statics) || []).map(r => (r.a && r.a.effects) || []).find(l => l.includes(e)) || [], nx = es[es.indexOf(e) + 1];
+      return !!(nx && nx.op === 'damage' && nx.n && /^that card'?s mana value$/i.test(String(nx.n.formula || '').trim())); })());
+  if (revealHit) { tpAmt = 2;
+    if (!((pick.opp.game || pick.opp).you.hand || []).length) { const alt = g.livingOpps().find(o => o !== pick.opp && o.game && o.game.you.hand.length && playerLegal(g, { opp: o }, ctx.src)); if (alt) pick = { opp: alt }; } }
+  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage' || revealHit) && (revealHit || (e.n && ((e.n.kind === 'fixed' && e.n.value > 0) || tpAmt)))) {
     // (r, mix853 g16: Tendrils of Agony's six storm copies all aimed at the opponent on 3 life, the four the original and the first
     // copy left fizzling while another opponent lived on 5): a copy of a spell (copyOf) is the same source as the spell and its other copies
     const fam = o => (o && o.isCopy && o.copyOf) || o, me = fam(ctx.src);
@@ -1814,7 +1823,7 @@ function chosenPlayer(g, e, ctx, ai) {
     // deal each opponent counts too)
     const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);
     const each = g.table.stack.reduce((n, it) => it && it.g === g && it.ctx !== ctx && !same(it) ? n + eachOf(it.effs) : n, 0) + (g.queue || []).reduce((n, q) => n + eachOf(q && q.rec && q.rec.a && q.rec.a.effects), 0);
-    const per = it => (e.n.kind === 'fixed' ? e.n.value : it.ctx.tpAmt || 0);
+    const per = it => (e.n && e.n.kind === 'fixed' ? e.n.value : it.ctx.tpAmt || (revealHit ? tpAmt : 0));   // (a copy made before its spell's pick was aimed has no tpAmt of its own)
     const aimed = o => each + g.table.stack.filter(same).reduce((n, it) => n + per(it) * [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
     const left = o => { const h = o.game || o; return h && h.you ? h.you.life - aimed(o) : 1; };
     if ((pick.opp.game || pick.opp).you.life > 0 && aimed(pick.opp) > 0 && left(pick.opp) <= 0) {
