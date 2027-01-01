@@ -9049,6 +9049,16 @@ function makePilot(options) {
         const aimedAtOurs = !!(g.table && g.table.stack && g.table.stack.some(it => it && it.g !== g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).some(o => o && o.def && (o.home || null) === g))));
         if (!aimedAtOurs) { const kept = legal.filter(i => !blinkMode(i) || worth(i)); if (kept.length) legal = kept; }
       }
+      // twin-a3 (a2118 game 29: two Silverback Elder triggers, "Destroy target artifact or enchantment" both taken at the one Demonic Ruckus
+      // left, the second fizzling; "gain 4 life" there): a mode that only removes a target permanent of an opponent's, each of which a
+      // removal of ours on the stack already takes, is left when there is another (choose one)
+      if ((M.choose || 1) === 1 && legal.length > 1 && g.table && !g.isHuman && ctx && ctx.src) {
+        const taken = stackTaken(g);
+        if (taken.size) { const dead = i => { const os = [].concat((M.options || [])[i]).filter(Boolean);
+            return os.length > 0 && os.every(x => x && REMOVAL_OPS.has(x.op) && !x.condition && x.target && x.target.n_targets && !x.target.up_to && x.target.object && x.target.object.controller !== 'you' && !x.target.object.all && !x.target.object.zone && (!x.zone_from || x.zone_from === 'battlefield'))
+              && !removalHits(g, os, ctx.src); };
+          const kept = legal.filter(i => !dead(i)); if (kept.length && kept.length < legal.length) legal = kept; }
+      }
       // house60 game 50 (Rankle's Prank cast at 3 life, "Each player loses 4 life" taken with the other two): a mode whose fixed life
       // loss to us is all of our life is left when there is another
       if (!M.against && legal.length > 1 && !lossMoot(g)) {

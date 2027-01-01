@@ -2635,5 +2635,15 @@ row('Arcane Heist', () => {
   }
 });
 
+console.log('A mode whose one target a destroy of ours on the stack already takes is not chosen again (a2118 game 29: two Silverback Elder triggers at the one Demonic Ruckus left, the second fizzled)');
+row('Silverback Elder', () => {
+  const H = table(['Silverback Elder x2', 'Grizzly Bears', 'Forest x20'], ['Glorious Anthem', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  H.put('me:Silverback Elder'); H.put('me:Silverback Elder'); puts(H, 'me', 'Forest', 2); H.put('op:Glorious Anthem');
+  H.cast('me:Grizzly Bears');
+  const fz = H.log(/fizzles|no legal target/, 99).length;
+  check('the Anthem destroyed once; the other trigger takes another mode, nothing fizzles', fz === 0 && !H.bf('op').some(x => /Glorious Anthem/.test(x)) && H.log(/choosing mode [23]/, 9).length === 1, [fz, H.bf('op'), H.log(/Silverback|Anthem|mode|target|life|look/, 12)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
