@@ -2695,6 +2695,14 @@ row('Hauntwoods Shrieker', () => {
     check(`${lib} cards left: Hauntwoods Shrieker ${lib === 2 ? 'stays home' : 'attacks'}`, lib === 2 ? !atk : atk, log.filter(l => /attack|manifest/.test(l)).slice(0, 4));
   }
 });
+console.log('Lethal combat damage coming at us: an ability of ours that only gains life is used (a995 game 36 l800: Hearthhull at 1 life, Zuran Orb in play, never used: out)');
+row('Zuran Orb', () => {
+  const H = table(['Zuran Orb', 'Forest x20'], ['Hill Giant x3', 'Plains x8']), g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('me:Zuran Orb'); puts(H, 'me', 'Forest', 6); const a = H.put('op:Hill Giant'); a.sick = false; g.you.life = 2; H.settle();
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Hill Giant at 2 life: a land sacrificed for 2, alive at 1, the rest kept', !g.eliminated && g.you.life === 1 && g.bf.filter(o => o.def.isLand).length === 5, [g.you.life, g.eliminated, H.log(/Zuran|sacrifice/, 6)]);
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

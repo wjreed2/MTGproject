@@ -10216,6 +10216,7 @@ function makePilot(options) {
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;
         if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
+        if (!mine) { const lb = P.lifeBuy(g, fs); if (lb) return lb; }
         if (!mine) { const mz = P.mazeAttacker(g, fs); if (mz) return mz; }
         // T326 (Mirror Match): a spell that makes a token copy blocking each creature attacking us (effects.js 'mirror_block'), cast
         // once blockers are declared when at least one attacker is ours to face
@@ -10704,6 +10705,26 @@ function makePilot(options) {
     chooseGambit(g, fs) {
       if (!this.combatHurts(g, fs)) return null;
       for (const o of g.you.hand) if (!o.def.isPermanent && /remove all attacking creatures from combat/i.test(o.def.text || '')) { const info = handCast(g, o); if (info) return { obj: o, info }; }
+      return null;
+    },
+    /**
+     * (twin-a1 a995 game 36 l800: Hearthhull at 1 life, three attackers unblocked, Zuran Orb in play, "Sacrifice a land: You gain 2 life",
+     * never used: out) the combat damage coming at us is lethal: an ability of ours that only gains us a fixed life, used while it is
+     * (the window asks again after each one resolves)
+     */
+    lifeBuy(g, fs) {
+      if (!g.table || lossMoot(g) || (g.noGain && g.noGain())) return null;
+      let incoming = 0;
+      for (const [att, p] of fs.assign || []) {
+        if (!att || att.zone !== 'battlefield' || !p || p.game !== g) continue;
+        const ch = fs.ag.chars(att), n = Math.max(0, ch.power) * (ch.keywords.has('double strike') ? 2 : 1);
+        if (fs.blocks.has(att)) { const r = g.table.duel(fs.ag, att, fs.blocks.get(att), false); incoming += r.through; continue; }
+        incoming += n; }
+      if (incoming < g.you.life) return null;
+      for (const o of g.bf) { if (o.phasedOut) continue;
+        for (const rec of o.def.activated || []) { const es = (rec.a && rec.a.effects) || [];
+          if (!es.length || !es.every(e => e && e.op === 'gain_life' && !e.condition && e.n && e.n.kind === 'fixed' && +e.n.value > 0 && (!e.target || e.target.who === 'you'))) continue;
+          let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (info) return { obj: o, rec, info }; } }
       return null;
     },
     /** The combat damage coming at us is lethal, or most of our life, or would kill several of our creatures. */
