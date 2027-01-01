@@ -1098,7 +1098,10 @@ function makePilot(options) {
         // (z: Soul Snare's "{W}, Sacrifice this enchantment: Exile target creature that's attacking you", the Seals) the source itself as
         // the cost, when it is no land or commander and the creature it takes is worth 4 more than it (threat)
         const selfSac = !!(c.sacrifice && c.sacrifice.or_self && !c.sacrifice.other && !(+c.sacrifice.n > 1));
-        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && !(k === 'sacrifice' && selfSac))) continue;
+        // (z: Font of Agonies' "{1}{B}, Remove four blood counters from this enchantment: Destroy target creature") counters removed from
+        // the source itself, a noncreature, non-planeswalker permanent whose counters are only that ability's fuel (Game#activatable pays)
+        const ownCtr = typeof c.remove_counter === 'string' && !/\bamong\b|\byou control\b|\banother\b|\btarget\b|\bx\b/i.test(c.remove_counter) && !g.isCreature(o) && !(o.def.types && o.def.types.has('planeswalker'));
+        if (Object.keys(c).some(k => c[k] && k !== 'mana' && k !== 'tap' && !(k === 'sacrifice' && selfSac) && !(k === 'remove_counter' && ownCtr))) continue;
         if (selfSac && (o.def.isLand || o.isCommander || quietly([g, h], () => threat(h, target) - threat(g, o), 0) < 4)) continue;
         if (e.op !== 'exile' && ind) continue;
         const mc = parseCost(String(c.mana || '')); let xNeed = 0;
@@ -5613,6 +5616,17 @@ function makePilot(options) {
         const CARD_OPS = new Set(['draw', 'look_at', 'scry', 'surveil', 'shuffle', 'reveal']);
         const landToHand = e => e && e.op === 'search_library' && e.zone_to === 'hand' && (!e.target || !e.target.who || e.target.who === 'you') && findsLand(e) && landLeftFor(g, e, obj);
         const drawLocked = () => { try { return !!(g.table && (g.table.locked(g, 'no_draw') || (g.table.locked(g, 'one_draw') && (g.you.drawnThisTurn || 0) >= 1))); } catch (_) { return false; } };
+        // (z, est-all: The Underworld Cookbook's "{4}, {T}, Sacrifice this artifact: Return target creature card from your graveyard to your
+        // hand", Xiahou Dun's "Sacrifice Xiahou Dun: Return target black card from your graveyard to your hand" never activated): a
+        // sacrifice of the source itself (no land, token or commander) that regrows one card of ours trades up when the best card it may
+        // return is worth 10 or more over the source where it is (keepValue), on our turn in a main phase
+        const regrowSac = selfSac && !obj.isToken && !obj.isCommander && !obj.def.isLand && effs.length === 1 && g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && (() => {
+          const e = effs[0], t = e && e.target, f = t && t.object;
+          if (!e || e.op !== 'return_from_gy' || e.zone_to !== 'hand' || (e.zone_from && e.zone_from !== 'graveyard') || e.condition || !t || t.n_targets !== 1 || !f || (t.who && t.who !== 'you' && f.controller !== 'you') || f.all) return false;
+          const ff = Object.assign({}, f, { controller: null });
+          const back = g.you.graveyard.filter(o => quietly([g], () => F.matches(g, ff, o, obj), false)); if (!back.length) return false;
+          const kv = keepValue(g, obj);
+          return back.some(o => { const v = keepValue(g, o); return v - kv >= 10 || (v >= 40 && (o.def.mv || 0) >= (obj.def.mv || 0) + 2); }); })();
         const cardSac = selfSac && !obj.isToken && !g.isCreature(obj) && !(obj.def.manaAbilities || []).length && effs.length > 0 && !effs.some(e => e && e.op === 'add_mana')
           && effs.every(e => e && (landToHand(e) || (CARD_OPS.has(e.op) && (e.op !== 'draw' || !e.target || e.target.who === 'you'))))
           && (effs.some(landToHand) ? !g.you.hand.some(h => h.def && h.def.isLand) && ((g.phase === 'main1' && g.you.landsPlayed < g.landPlays()) || g.phase === 'main2') : g.phase === 'main2' && effs.some(e => e.op === 'draw') && !drawLocked())
@@ -5692,7 +5706,7 @@ function makePilot(options) {
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           if (Array.isArray(info.sac)) { const pick = (g.pilot.chooseSacrifice(g, info.sac, 1, obj) || [])[0]; if (!pick || !small(pick)) return false; }
           return true; })());
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac) continue;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor && !cardSac && !landCash && !resCash && !reanSac && !tokSac && !regrowSac) continue;
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
@@ -5755,7 +5769,7 @@ function makePilot(options) {
         // best card it may return is worth 5 or more over the least the cost may discard (keepValue), on our turn in a main phase
         const discTrade = c.discard === 1 && !c.sacrifice && !c.exile && !randDisc && effs.length === 1 && g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && (() => {
           const e = effs[0], t = e && e.target, f = t && t.object;
-          if (!e || e.op !== 'return_from_gy' || e.zone_to !== 'hand' || (e.zone_from && e.zone_from !== 'graveyard') || e.condition || !t || t.n_targets !== 1 || (t.who && t.who !== 'you') || !f || f.all) return false;
+          if (!e || e.op !== 'return_from_gy' || e.zone_to !== 'hand' || (e.zone_from && e.zone_from !== 'graveyard') || e.condition || !t || t.n_targets !== 1 || !f || (t.who && t.who !== 'you' && f.controller !== 'you') || f.all) return false;
           let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
           const only = info.extra && typeof info.extra.discardOnly === 'function' ? info.extra.discardOnly : null;
           const pay = g.you.hand.filter(o => o !== obj && (!only || quietly([g], () => only(o), false))); if (!pay.length) return false;
@@ -5929,7 +5943,7 @@ function makePilot(options) {
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
         if (prolif > v && v > 0) v = prolif;
-        if (discTrade && v < 2) v = 2;
+        if ((discTrade || regrowSac) && v < 2) v = 2;
         // (s, mix800-894: Mutavault 11 games on the battlefield, Lair of the Hydra 11, Faerie Conclave 9, Restless Vinestalk 7, Mishra's
         // Factory 5, Lumbering Falls 5 and 25 more creature lands, never animated: a land made a creature until end of turn is estimated
         // as nothing): a permanent that makes itself a fixed-size creature until end of turn is worth it when some opponent has no

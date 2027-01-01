@@ -5981,6 +5981,25 @@ row('an activated removal ability paid by sacrificing its own source answers an 
     check(`Soul Snare vs an attacking ${atk}: ${want ? 'exiled' : 'held'}`, want ? act && a.zone === 'exile' : !act, log.filter(x => /activate|exile|attack/.test(x)).slice(0, 4));
   }
 });
+row('a sacrifice of its own source that regrows a better card from our graveyard trades up: The Underworld Cookbook and Xiahou Dun return the Bloodgift Demon and it is cast; a Savannah Lions in the graveyard is not worth them (z: a self-sacrifice regrowth was never weighed)', () => {
+  for (const src of ['The Underworld Cookbook', 'Xiahou Dun, the One-Eyed']) for (const [gy, want] of [['Bloodgift Demon', true], ['Savannah Lions', false]]) {
+    const r = turn([src, 'Savannah Lions', 'Bloodgift Demon', 'Swamp x40'], ['Island x8'], (H, g) => { lands(H, 8, 'Swamp'); H.put('me:' + src).enteredTurn = -5;
+      g.move(g.you.library.find(o => o.def.name === gy), 'graveyard'); g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const act = did(r.log, new RegExp('^\\[1\\] activate ' + src.split(',')[0] + '.*Return target'));
+    check(`${src} with ${gy} in the graveyard: ${want ? 'traded up' : 'held'}`, want ? act && did(r.log, /^\[1\] cast Bloodgift Demon/) : !act, r.log.filter(x => /activate|return|cast/.test(x)).slice(0, 4));
+  }
+});
+row('an activated removal ability paid with counters on its own source answers an attacker: Font of Agonies with four blood counters destroys an attacking Hill Giant, with three it cannot (z: actRemovalFor took no counter cost)', () => {
+  for (const [n, want] of [[4, true], [3, false]]) {
+    const H = mk({ me: ['Font of Agonies', 'Swamp x12'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const x of g.table.games) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 4, 'Swamp'); const fo = H.put('me:Font of Agonies'); fo.enteredTurn = -5; fo.counters = Object.assign(fo.counters || {}, { blood: n }); const a = H.put('op:Hill Giant'); a.enteredTurn = -5;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(k)) g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op', { attack: [['op:Hill Giant', 'me']] }, {});
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), act = did(log, /^\[1\] activate Font of Agonies/);
+    check(`Font of Agonies with ${n} blood counters vs an attacking Hill Giant: ${want ? 'destroyed' : 'held'}`, want ? act && a.zone === 'graveyard' : !act, log.filter(x => /activate|destroy|remove|attack/.test(x)).slice(0, 4));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
