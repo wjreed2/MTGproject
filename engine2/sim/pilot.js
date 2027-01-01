@@ -436,7 +436,8 @@ function doomedOnStack(g, o) {
   let dmg = 0, shrink = 0, kill = false;
   for (const it of g.table.stack || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
     if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
-    for (const e of it.effs || []) { if (!e || e.condition || (e.target && e.target.object && e.target.object.all)) continue; const n = e.n ? (e.n.kind === 'fixed' ? +e.n.value || 0 : 0) : 1;
+    for (const e of it.effs || []) { if (!e || e.condition || (e.target && e.target.object && e.target.object.all)) continue; const sd = e.op === 'damage' ? require('./effects').splitDmgOn(it.ctx, e, o) : null;
+      const n = sd != null ? sd : e.n ? (e.n.kind === 'fixed' ? +e.n.value || 0 : 0) : 1;   // (divided damage: o's part)
       if (e.op === 'put_counter' && e.counter_kind === '-1/-1') shrink += n; else if (e.op === 'damage' && e.n) dmg += n; else if (e.op === 'destroy' && !e.n) kill = true; } }
   if (!dmg && !shrink && !kill) return false;
   let ch; try { ch = h.chars(o); } catch (_) { return false; }
@@ -2537,7 +2538,10 @@ function makePilot(options) {
     // the battlefield, never activated, a land in hand: this step counted no land card): a put of a land card is the put test above's
     if (e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.who === 'you' && g.you && g.you.hand && !((e.target.object && e.target.object.types) || []).includes('land')) {
       const ff = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null });
-      let any = true; try { any = g.you.hand.some(o => o !== (ctx && ctx.src) && !o.def.isLand && quietMatch(g, ff, o, ctx && ctx.src)); } catch (_) { any = true; }
+      // (a2102 game 79: Rishkar's Expertise cast with no creature, its free spell an Eldritch Evolution, "As an additional cost to cast
+      // this spell, sacrifice a creature", with none to sacrifice): a spell whose own additional cost can't be paid is none (Game#castable 'free')
+      const freeOk = o => { if (!(e.rd && e.rd.free) || typeof g.castable !== 'function' || !(o.def.additional || []).some(x => x && x.kind === 'sacrifice')) return true; try { return g.castable(o, 'free') != null; } catch (_) { return true; } };
+      let any = true; try { any = g.you.hand.some(o => o !== (ctx && ctx.src) && !o.def.isLand && quietMatch(g, ff, o, ctx && ctx.src) && freeOk(o)); } catch (_) { any = true; }
       if (!any) return true; }
     // Tip the Scales with no creature: "Sacrifice a creature." with none of ours to sacrifice (and the step that counts it after)
     if (e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && f && !f.all) {
@@ -2940,6 +2944,11 @@ function makePilot(options) {
       // Victory) is what makes the pumped attackers lethal through chump blockers — cast it ahead of bodies (ex('trample')).
       if (ex('trample') && g.you.hand.includes(obj) && COMBO.grantsTrample(obj.def) && !g.bf.some(o => COMBO.grantsTrample(o.def)) && attackLoopNear(g)) { const v = priority0(g, obj); if (v > 0) return Math.max(v, 91); }
     }
+    // (a2106 game 51: Summer Bloom, "You may play up to three additional lands this turn.", cast with no land card in hand): a spell
+    // that only lets us play more lands this turn is worth nothing without a land in hand beyond the drops we already have
+    if (!obj.def.isPermanent && g.you && obj.zone === 'hand' && /^you may play (?:up to )?(?:an|one|two|three|four|x) additional lands? this turn\.?$/i.test(String(obj.def.text || '').trim())) {
+      let free = 1; try { free = Math.max(0, g.landPlays() - (g.you.landsPlayed || 0)); } catch (_) { free = 1; }
+      if (g.you.hand.filter(o => o !== obj && o.def.isLand).length <= free) return -1; }
     // Mox Diamond: only with a land to spare (one is still wanted for this turn's land drop).
     if (/if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/i.test(obj.def.text || '') && g.you.hand.filter(o => o.def.isLand).length < (g.you.landsPlayed > 0 ? 1 : 2)) return 0;
     // a4: a permanent whose own upkeep trigger hurts us (upkeepToll): not cast with nothing to feed it and a big part of our life to pay
@@ -9724,10 +9733,14 @@ function makePilot(options) {
       else if (!cost || cost.generic + cost.pips.length < 3) return null;
       return opts[0] || null;
     },
-    chooseCopySpell(g, items) {
+    chooseCopySpell(g, items, src) {
       const copier = it => (it.effs || []).some(z => z.op === 'copy_spell');
+      // (a2104 game 30: a Primal Wellspring copy of Expansion // Explosion, "copy target instant or sorcery spell", aimed at the Expansion
+      // it copied, each copy of it then copying that Expansion again, 299 copies): a copier of ours of the same name as the one
+      // copying is no pick (its copy is one more of this copier, choosing again)
+      const same = it => !!(src && src.def && it.g === g && it.obj && it.obj.def && copier(it) && it.obj.def.name === src.def.name);
       const rank = it => (it.g === g ? 0 : 2) + (copier(it) ? 4 : 0) + (it.copy ? 1 : 0);
-      return items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || a.i - b.i)[0]?.it || null;
+      return items.filter(it => !same(it)).map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || a.i - b.i)[0]?.it || null;
     },
     /**
      * A copy "may choose new targets" (707.10c): choose them again — the AI's own choosers then aim at what suits it (never at
@@ -9832,7 +9845,11 @@ function makePilot(options) {
     // T190 (Abundance): instead of a draw, 'land' or 'nonland' (or null: draw). A land while short of them, else a nonland.
     // T190 (Eladamri, Korvecdal): the biggest creature card in hand, else null (the top card, unseen)
     chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
-    chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
+    chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; const want = lands + inHand < 5 ? 'land' : 'nonland';
+      // (a2106 game 29: Abundance, nonland chosen 46 times with only lands left in the library, each revealing them all for nothing):
+      // a kind the library (what is left of our own deck, known to us) has none of is not chosen
+      const has = k => g.you.library.some(o => !!o.def.isLand === (k === 'land'));
+      return has(want) ? want : want === 'land' ? 'nonland' : 'land'; },
     chooseOptional(g, ctx, may, e) {
       // (mix1000 g002: Knight of the White Orchid's "you may search your library for a Plains card, put it onto the battlefield", asked
       // as the list runs) an optional search of ours that declineSearch turns down
@@ -10155,7 +10172,12 @@ function makePilot(options) {
       // Illusionist's Bracers, the copy at the same creature, the ability then fizzling): a copy's targets (g.spreadTargets, those the
       // original aims at) come after the others
       const spread = g.spreadTargets, sp = o => (spread && spread.has(o) ? 1 : 0);
-      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
+      // (a1486 game 23: Inferno Titan's "3 damage divided as you choose among one, two, or three targets", four enters triggers under
+      // Panharmonicon all at one Plant, three fizzling): a creature of an opponent's the damage our spells and abilities on the stack
+      // already aim at kills is passed over
+      const onStack = o => { if (!g.table || !(o.home || g).isCreature(o)) return false; const h = o.home || g; if (h.hasKw(o, 'indestructible')) return false;
+        let d = 0; try { d = require('./effects').stackDmgOn(g, o, ctx); } catch (_) { d = 0; } return d > 0 && h.chars(o).toughness - (o.damage || 0) - d <= 0; };
+      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g && !onStack(p.obj)).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
       // (y: Prodigal Pyromancer, Cunning Sparkmage and other "any target" pingers shot the player past a creature they kill) an activated
       // ability's one target (spec.one: its amount) aims at a creature of an opponent's it kills when that beats the damage to a player:
       // the creature's threat 1 + half a point a point of damage or more, and no player that damage takes out
@@ -10183,7 +10205,13 @@ function makePilot(options) {
          as announced (effects.js ctx.anyDmg); a player that much kills is passed over for the one closest to dying */
       if (first && first.opp && g.table && !spec.divided) {
         const gameOf = p => (p.opp && (p.opp.game || p.opp)) || null;
-        const pend = p => g.table.stack.reduce((n, it) => { if (!it || it.g !== g || it.ctx === ctx || !it.ctx || !it.ctx.anyPick || !it.ctx.anyDmg) return n;
+        // (a1508 game 18: Niv-Mizzet, Parun's "1 damage to any target" at the opponent on 2 life that Psychosis Crawler's "each opponent
+        // loses 1 life" triggers beside it took to 0 first, two fizzling): our own untargeted fixed loss or damage to each opponent, on
+        // the stack or in our triggers still to be put above this one (g.queue), counts for every opponent
+        let each = 0;
+        for (const effs of g.table.stack.filter(it => it && it.g === g && it.ctx !== ctx).map(it => it.effs).concat((g.queue || []).map(q => q && q.rec && q.rec.a && q.rec.a.effects))) { if (!Array.isArray(effs)) continue;
+          for (const e of effs) if (e && !e.condition && (e.op === 'lose_life' || e.op === 'damage') && e.target && e.target.who === 'each_opponent' && !e.target.object && e.n && e.n.kind === 'fixed') each += +e.n.value || 0; }
+        const pend = p => each + g.table.stack.reduce((n, it) => { if (!it || it.g !== g || it.ctx === ctx || !it.ctx || !it.ctx.anyPick || !it.ctx.anyDmg) return n;
           for (const [k, q] of it.ctx.anyPick) if (q && q.opp && gameOf(q) === gameOf(p)) n += it.ctx.anyDmg.get(k) || 0; return n; }, 0);
         const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - pend(p) : 1; };
         if ((gameOf(first).you || {}).life > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }

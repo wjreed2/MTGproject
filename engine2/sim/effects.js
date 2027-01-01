@@ -15035,6 +15035,12 @@ const OPS = {
     let rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // (c5c34c, Alchemist's Gambit cast for its cleave cost: the cleaved spell's words, read again as it resolves with no ability text)
     if (rd.unread && !ctx.abilityText && ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cleaved) rd = RS.of(e, { text: ctx.src.def.text }, 'spell');
+    // (a2102 game 52: Isolated Watchtower's "… Activate only if an opponent controls at least two more lands than you.", a gap each
+    // activation: announce's look at the effect, with no card, had kept a read of it that knew neither the ability nor the card):
+    // an unread one is read again with the source's own ability and card
+    if (rd.unread && !rd.form && ctx.activated && ctx.src && ctx.src.def) {
+      const d = ctx.src.def, ab = [].concat((d.activated || []).map(r => r && r.a), d.abilities || []).find(a => a && Array.isArray(a.effects) && a.effects.includes(e));
+      if (ab) { let r2 = null; try { r2 = RS.read(Object.assign({}, e, { rd: null }), ab, d, 'activated'); } catch (_) { r2 = null; } if (r2 && r2.form) rd = r2; } }
     if (rd.form === 'unsuspect_may') { if (ctx.announcing) return false;   // c5 (Deadly Complication, read/restriction.js): the creature the counter went on stops being suspected, if its controller wants
       const o = (ctx.last || []).find(x => x && x.def && x.zone === 'battlefield') || (ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'battlefield' && x.suspected) : null);
       if (!o || !o.suspected) return false;
@@ -18842,7 +18848,13 @@ function exileBy(g, e, ctx, rd) {
       if (!hs.length && rd.whose === 'defending') return false;
       if (!hs.length && g.table && !every) {
         const from = g.livingOpps().map(p => p.game).concat(rd.whose === 'any' ? [g] : []);
-        const pool = [].concat(...from.map(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, null))));
+        let pool = [].concat(...from.map(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, null))));
+        // (a417 game 22: Lazav, Familiar Stranger's crime trigger, "you may exile a card from a graveyard", took the Bonny Pall our own
+        // Reanimate on the stack aimed at, Reanimate fizzling): the AI passes over a card our own spells and abilities on the stack
+        // target; with nothing else, a "may" takes none
+        if (!g.isHuman && !rd.whole && !rd.random) {
+          const aimed = c => g.table.stack.some(it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).includes(c)));
+          if (pool.some(aimed)) { const rest = pool.filter(c => !aimed(c)); if (rest.length || rd.may || rd.upTo) pool = rest; } }
         const take = rd.whole ? pool : rd.random ? randomPick(g, pool, Math.min(count, pool.length)) : choose(pool, count);
         for (const h of from) takeFrom(h, take.filter(c => h.you.graveyard.includes(c)));
         return did > 0;
@@ -24336,12 +24348,18 @@ function aimFits(g, a, o, src) {
  * announcing.
  */
 // the fixed damage our own spells and abilities on the stack aim at creature o (their targets picked)
-function stackDmgOn(g, o) {
+function stackDmgOn(g, o, skipCtx) {
   let n = 0;
-  for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
+  for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked || (skipCtx && it.ctx === skipCtx)) continue;
     if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
-    for (const e of it.effs || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && !(e.target && e.target.object && e.target.object.all)) n += +e.n.value || 0; }
+    for (const e of it.effs || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && !(e.target && e.target.object && e.target.object.all)) n += splitDmgOn(it.ctx, e, o) ?? (+e.n.value || 0); }
   return n;
+}
+/** (a1486 game 23: Inferno Titan's "3 damage divided as you choose among one, two, or three targets") the part of divided damage e
+ *  an item's split (ctx.dmgSplit) gives o; null when e is not divided */
+function splitDmgOn(ctx, e, o) {
+  const sp = ctx && ctx.dmgSplit && ctx.dmgSplit.get(e); if (!Array.isArray(sp)) return null;
+  let n = 0; sp.forEach((v, i) => { const at = ctx.picked.get(dmgSlot(e, i)); if ([].concat(at || []).includes(o)) n += +v || 0; }); return n;
 }
 function dmgAims(g, e, rd, ctx, srcs) {
   const a = rd.aim, T = g.table, src = srcs[0] || ctx.src;
@@ -27389,6 +27407,7 @@ function ownCreatures(g, list) {
    worth to the AI: a land nothing (one land for another), a creature with power its size and cost (one with none, Ornithopter, nothing:
    it enters no battlefield, so it has no enters-trigger), another permanent its cost */
 function gyCopyWorth(o) { if (!o || !o.def || o.def.isLand) return 0; if (o.def.isCreature) return (o.def.basePower || 0) > 0 ? 5 + (o.def.mv || 0) : 0; return 1 + (o.def.mv || 0); }
+let EST_DISC_IN = false;   // (estimate: a discard-up-to pick of the AI's is under way)
 function estimate(g, list, ctx) {
   let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false, discNone = false;
   // s301 games 1 and 2 (Cathartic Pyre's "Discard up to two cards, then draw that many cards", Steal the Show's "Target player discards
@@ -27579,7 +27598,10 @@ function estimate(g, list, ctx) {
     // with a hand the AI keeps whole, discarding none): the AI's own pick (pilot chooseDiscardUpTo) of none is worth nothing, and
     // "draw that many" after it draws none
     if (e.op === 'discard' && e.rd && e.rd.upTo && e.rd.who === 'you' && !e.rd.random && typeof e.rd.n === 'number' && g.you && g.pilot && g.pilot.chooseDiscardUpTo) {
-      let ps = [1]; try { const src = ctx && ctx.src, sd = (src && src.def) || (ctx && ctx.estDef); ps = g.pilot.chooseDiscardUpTo(g, e.rd.n, { src, only: o => o !== src && !(sd && o.def === sd) }) || []; } catch (_) { ps = [1]; }
+      // (a1600 game 12: a hang on turn 6, the pick's keepValue -> priority -> enemyTargetValue -> threat -> estimate of another
+      // permanent's trigger with a discard up to -> this pick again, the calls multiplying with each level): asked again inside
+      // its own pick, the AI is taken to discard some
+      let ps = [1]; if (!EST_DISC_IN) { EST_DISC_IN = true; try { const src = ctx && ctx.src, sd = (src && src.def) || (ctx && ctx.estDef); ps = g.pilot.chooseDiscardUpTo(g, e.rd.n, { src, only: o => o !== src && !(sd && o.def === sd) }) || []; } catch (_) { ps = [1]; } finally { EST_DISC_IN = false; } }
       if (!ps.length) { discNone = true; continue; }
     }
     if (discNone && e.op === 'draw' && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'carry'; } catch (_) { return false; } })()) continue;   // ("that many": read/amount 'carry')
@@ -27642,6 +27664,10 @@ function estimate(g, list, ctx) {
       case 'create_token': if (dmgNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'dealtWay'; } catch (_) { return false; } })()) break;   // (mix22 Shellshock: no creature dealt damage this way)
         // house29 (Curious Herd): tokens counted on a target opponent's things: none for any opponent, nothing made
         if (e.target && e.target.who === 'target_opponent' && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'opp' && g.opps && !g.opps.some(q => { if (q.dead) return false; try { return (F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpNow: { opp: q } }), 0) || 0) > 0; } catch (_) { return true; } })) break;
+        // (a417 game 41: Will of the Mardu's "Create a number of 1/1 red Warrior creature tokens equal to the number of creatures target
+        // player controls" cast on turn 2 with no creature anywhere): the same for "target player": none for any player, us too
+        if (e.target && e.target.who === 'target_player' && e.n && e.n.kind === 'count' && e.n.of && /^target player controls$/i.test(String(e.n.of.text || '').trim()) && !e.n.of.controller && g.opps
+          && ![{ self: true }].concat(g.opps.filter(q => !q.dead).map(q => ({ opp: q }))).some(p => { try { return (F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpPick: new Map([[e.n, p]]) }), 0) || 0) > 0; } catch (_) { return true; } })) break;   // (filter.js tpPerms: the pick keyed by the amount)
         // (mix80 g21, mix108 g18: You've Been Caught Stealing's "You create a Treasure token for each opponent who was dealt damage this
         // turn" cast before combat, no opponent dealt damage: none made): tokens counted off a tally of this turn (read/amount count 'turn',
         // '…Turn') that reads 0 now make none
@@ -28662,4 +28688,4 @@ function gambitSwap(g, ctx, to, n) {
 }
 /** a306 g36 (Miss Highwater; Table#eliminate): the copiable values of each artifact and creature `g` controls as it loses the game. */
 function contractDefs(g) { return g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (g.isCreature(o) || ((g.chars(o) || {}).types || o.def.types).has('artifact'))).map(o => copiableOf(o)); }
-module.exports = { contractDefs, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp, removeFromCombat };
+module.exports = { stackDmgOn, splitDmgOn, contractDefs, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp, removeFromCombat };

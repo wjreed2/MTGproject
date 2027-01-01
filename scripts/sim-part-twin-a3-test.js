@@ -2446,5 +2446,127 @@ row('Chief Magistrate of Mercadia', () => {
   check('no gap; two Goblins (one made, one copied)', !H.skips().some(s => /repeat_for_each/.test(s)) && toks() === 2, [H.skips(), toks(), H.log(/Magistrate|Goblin|copy/, 6)]);
 });
 
+console.log('Two Inferno Titan enters triggers under Panharmonicon ("3 damage divided as you choose among one, two, or three targets"): the second passes over the creature the first already kills (a1486 game 23: four triggers all at one Plant, three fizzled)');
+row('Inferno Titan', () => {
+  const H = table(['Inferno Titan', 'Panharmonicon', 'Mountain x12'], ['Hill Giant x3', 'Plains x8']);
+  H.put('me:Panharmonicon'); for (let i = 0; i < 3; i++) H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Inferno Titan'); H.settle();
+  check('two Hill Giants die, no fizzle', H.bf('op').filter(x => x === 'Hill Giant').length === 1 && !H.log(/fizzles/, 9).length, [H.bf('op'), H.log(/Titan|targeting|fizzle|damage/, 12)]);
+});
+
+console.log('"You may exile a card from a graveyard" passes over the card our own spell on the stack targets (a417 game 22: Lazav, Familiar Stranger\'s crime trigger exiled the Bonny Pall, Clearcutter our Reanimate aimed at; Reanimate fizzled)');
+row('Lazav, Familiar Stranger', () => {
+  const H = table(['Lazav, Familiar Stranger', 'Reanimate', 'Swamp x12'], ['Craw Wurm', 'Plains x8']);
+  H.put('me:Lazav, Familiar Stranger'); H.put('op:Craw Wurm', 'graveyard'); H.settle();
+  H.cast('me:Reanimate'); H.settle();
+  check('Reanimate returns the Wurm; Lazav stays Lazav', H.bf('me').includes('Craw Wurm') && H.bf('me').includes('Lazav, Familiar Stranger') && !H.log(/fizzles/, 9).length, [H.bf('me'), H.log(/./, 8)]);
+});
+
+console.log('A copy of "3 damage to any target" (Rings of Brighthearth) passes over the creature the original already kills (a417 game 31: Ugin, the Spirit Dragon\'s +2 and its copy both at one Solemn Simulacrum, the original fizzled)');
+row('Rings of Brighthearth', () => {
+  const H = table(['Ugin, the Spirit Dragon', 'Rings of Brighthearth', 'Plains x12'], ['Solemn Simulacrum', 'Plains x8']); const g = H.G('me');
+  const u = H.put('me:Ugin, the Spirit Dragon'); H.put('me:Rings of Brighthearth'); puts(H, 'me', 'Plains', 4); H.put('op:Solemn Simulacrum'); H.settle();
+  H.t.active = g; g.phase = 'main1'; u.counters = { loyalty: 7 };
+  g.activateLoyalty(u, u.def.loyaltyAbilities[0], {}); H.settle();
+  check('the Simulacrum dies, the other 3 goes elsewhere; no fizzle', !H.bf('op').includes('Solemn Simulacrum') && !H.log(/fizzles/, 9).length && (H.G('op').you.life < 40 || H.G('op2').you.life < 40), [H.bf('op'), H.life(), H.log(/./, 10)]);
+});
+
+console.log('An activated ability\'s own "Activate only if …" is no gap as it resolves, even after a read of it that knew neither the ability nor the card (a2102 game 52: Isolated Watchtower, a gap each activation)');
+row('Isolated Watchtower', () => {
+  const RS = require('../engine2/sim/read/restriction');
+  const H = table(['Isolated Watchtower', 'Island x12'], ['Plains x8']); const g = H.G('me');
+  const w = H.put('me:Isolated Watchtower'); H.put('me:Island'); H.put('me:Island'); puts(H, 'op', 'Plains', 6); H.settle();
+  H.t.active = g; g.phase = 'main1';
+  const rec = w.def.activated[0], e = rec.a.effects.find(x => x && x.op === 'restriction');
+  e.rd = null; RS.of(e, { text: rec.a.text }, 'triggered');   // (as effects.js announce looks at it: no ability, no card)
+  const info = g.activatable(w, rec); if (info) g.activate(w, rec, info); H.settle();
+  check('activated, no gap', !!info && H.skips().length === 0 && H.log(/scry 1/, 5).length > 0, [!!info, H.skips(), H.log(/./, 6)]);
+});
+
+console.log('"You may cast a spell with mana value 5 or less from your hand without paying its mana cost" counts no spell whose own sacrifice cost can\'t be paid (a2102 game 79: Rishkar\'s Expertise cast with no creature, an Eldritch Evolution the only other spell in hand)');
+row("Rishkar's Expertise", () => {
+  for (const withCr of [false, true]) {
+    const { log } = turn(["Rishkar's Expertise", 'Eldritch Evolution', 'Grizzly Bears', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 6); if (withCr) H.put('me:Grizzly Bears');
+      H.put("me:Rishkar's Expertise", 'hand'); H.put('me:Eldritch Evolution', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Rishkar's Expertise/.test(s));
+    check(withCr ? 'with a Bears: cast' : 'no creature: not cast', cast === withCr, log.filter(s => /cast|draws/.test(s)));
+  }
+});
+
+console.log('"1 damage to any target" passes over the opponent our own "each opponent loses 1 life" triggers beside it already take to 0 (a1508 game 18: Niv-Mizzet, Parun\'s triggers at the opponent on 2 life Psychosis Crawler\'s triggers killed, two fizzled)');
+row('Niv-Mizzet, Parun', () => {
+  const H = table(['Psychosis Crawler', 'Niv-Mizzet, Parun', 'Island x12']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Island', 'hand');
+  H.put('me:Psychosis Crawler'); H.put('me:Niv-Mizzet, Parun'); H.settle();
+  H.G('op').you.life = 2; H.G('op2').you.life = 10;
+  g.draw(2); H.settle();
+  check('op out to the Crawler, Niv-Mizzet\'s 2 at op2 (10 - 2 - 2 = 6), no fizzle', H.G('op').eliminated && H.G('op2').you.life === 6 && !H.log(/fizzles/, 9).length, [H.life(), H.log(/./, 8)]);
+});
+
+console.log('A copy of "copy target instant or sorcery spell" passes over the copier of its own name it copies (a2104 game 30: a Primal Wellspring copy of Expansion // Explosion aimed at that Expansion, 299 copies to the chain cap)');
+row('Expansion // Explosion', () => {
+  const E = require('../engine2/sim/effects');
+  const H = table(['Expansion // Explosion', 'Reiterate', 'Island x12'], ['Blasphemous Act', 'Plains x8']); const g = H.G('me');
+  H.t.running = true; H.cast('op:Blasphemous Act', { hold: true, keepTurn: true }); H.cast('me:Reiterate', { hold: true, keepTurn: true }); H.cast('me:Expansion // Explosion', { hold: true, keepTurn: true });
+  const it = H.t.stack.find(x => x.obj && /^Expansion/.test(x.obj.def.name));
+  if (it) E.copyStackSpell(g, it, 1, 'test'); H.t.running = false; H.settle();
+  const n = H.log(/copy Expansion/, 9999).length;
+  check('the copy aims at Reiterate: one copy of Expansion, no chain', !!it && n === 1 && !H.log(/targeting me's Expansion/, 99).length && !H.skips().some(s => /copy chain/.test(s)), [n, H.skips(), H.log(/./, 8)]);
+});
+
+console.log('"Create a number of 1/1 red Warrior creature tokens equal to the number of creatures target player controls" is worth nothing with no creature anywhere (a417 game 41: Will of the Mardu cast on turn 2, nothing made)');
+row('Will of the Mardu', () => {
+  for (const who of [null, 'op']) {
+    const H = table(['Will of the Mardu', 'Mountain x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 3); if (who) H.put(who + ':Grizzly Bears');
+    const w = H.put('me:Will of the Mardu', 'hand'), pr = makePilot().priority(g, w);
+    check(who ? 'an opposing creature: worth casting' : 'no creature anywhere: not worth casting', who ? pr > 0 : pr <= 0, pr);
+  }
+});
+
+console.log('"You may play up to three additional lands this turn" is worth nothing without a land in hand beyond the turn\'s drop (a2106 game 51: Summer Bloom cast with no land card in hand)');
+row('Summer Bloom', () => {
+  for (const n of [0, 1, 2]) {
+    const H = table(['Summer Bloom', 'Forest x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 3); for (let i = 0; i < n; i++) H.put('me:Forest', 'hand');
+    const pr = makePilot().priority(g, H.put('me:Summer Bloom', 'hand'));
+    check(n + ' lands in hand: ' + (n >= 2 ? 'worth casting' : 'not worth casting'), n >= 2 ? pr > 0 : pr <= 0, pr);
+  }
+});
+
+console.log('The AI\'s "discard up to" pick inside an estimate is not asked again inside itself (a1600 game 12: a hang on turn 6, keepValue -> priority -> threat of an opposing Sokka, Bold Boomeranger -> its "discard up to two cards" -> the pick again, multiplying)');
+row('Sokka, Bold Boomeranger', () => {
+  const H = table(['Doom Blade x4', 'Sokka, Bold Boomeranger', 'Swamp x12'], ['Sokka, Bold Boomeranger x3', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Swamp', 4); puts(H, 'op', 'Sokka, Bold Boomeranger', 3);
+  const ds = []; for (let i = 0; i < 4; i++) ds.push(H.put('me:Doom Blade', 'hand')); H.put('me:Sokka, Bold Boomeranger', 'hand');
+  const P = makePilot(); let n = 0; g.pilot.chooseDiscardUpTo = function () { n++; return P.chooseDiscardUpTo.apply(this, arguments); };
+  P.priority(g, ds[0]);
+  check('a handful of picks, not hundreds', n <= 10, n);
+});
+
+console.log('Abundance\'s "choose land or nonland" takes the kind the library still has (a2106 game 29: nonland chosen 46 times with only lands left, nothing to hand each time)');
+row('Abundance', () => {
+  const H = table(['Abundance', 'Forest x20', 'Grizzly Bears x3']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 6); H.put('me:Abundance');
+  g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  const h0 = g.you.hand.length; g.draw(1); H.settle();
+  check('a land to hand, not "none of that kind"', g.you.hand.length === h0 + 1 && !H.log(/none of that kind/, 9).length, [H.log(/Abundance/, 4)]);
+});
+
+console.log('"When Ghalta enters, put any number of creature cards from your hand onto the battlefield" puts more than one (a417 game 52: Ghalta, Stampede Tyrant read as one card)');
+row('Ghalta, Stampede Tyrant', () => {
+  const H = table(['Ghalta, Stampede Tyrant', 'Regal Behemoth x3', 'Forest x30']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  for (let i = 0; i < 3; i++) H.put('me:Regal Behemoth', 'hand');
+  H.put('me:Ghalta, Stampede Tyrant'); H.settle();
+  check('all three Behemoths put in', H.bf('me').filter(x => /^Regal Behemoth/.test(x)).length === 3, [H.bf('me'), H.log(/put/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
