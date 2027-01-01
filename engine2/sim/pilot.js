@@ -10424,7 +10424,9 @@ function makePilot(options) {
       if (!g.isHuman && g.table) {
         const out = o => { const h = o && o.def && !o.kind && o.home; if (!h || h === g || !h.you || h.you.life > 0 || h.eliminated) return false; let k = null; try { k = g.table.cantLose(h, 'life total reached 0'); } catch (_) { k = null; } return !k; };
         if (cands.some(out)) { const rest = cands.filter(o => !out(o)); if (rest.length) cands = rest; } }
-      const want = g.wantTarget                                // cast at instant speed with one thing in mind
+      // (a1075 g9, Swords to Plowshares cast at Angel of Indemnity, copied by Swarm Intelligence: the copy took the same Angel, the
+      // original fizzled, Vanguard Seraph left): a copy's pick passes over the one thing the spell it copies was cast for (g.spreadTargets)
+      const want = (g.wantTarget && !(g.spreadTargets && g.spreadTargets.has(g.wantTarget) && cands.some(o => !g.spreadTargets.has(o))) ? g.wantTarget : null)   // cast at instant speed with one thing in mind
         || ((op === 'tap' || (g.tapWant && g.tapWant.any)) && g.tapWant && g.table && g.tapWant.key === g.table.turnId() && cands.includes(g.tapWant.o) ? g.tapWant.o : null);   // (tapAttacker; mazeAttacker: any op)
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];

@@ -2997,6 +2997,18 @@ row('Chain of Vapor', () => {
   check('at -3 life beside an opponent\'s Abyssal Persecutor: Chain of Vapor not aimed at the Persecutor, still in the game', !log.some(l => /bounce .*Abyssal Persecutor|targeting .*Abyssal Persecutor/.test(l)) && !g.eliminated, log.filter(x => /cast|bounce|target|out/.test(x)));
 });
 
+console.log('A copy of a spell cast at one thing spreads to another (a1075 g9: Swarm Intelligence copied Swords to Plowshares onto the same Angel of Indemnity the original took)');
+row('Swarm Intelligence', () => {
+  const H = table(['Swarm Intelligence', 'Swords to Plowshares', 'Island x20'], ['Craw Wurm', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  H.put('me:Swarm Intelligence'); const w = H.put('op:Craw Wurm'), h = H.put('op:Hill Giant');
+  const sp = H.put('me:Swords to Plowshares', 'hand'); H.turn('me', { main1: () => {
+    for (const m of ['W', 'W']) g.you.pool.push(m);
+    const info = g.castable(sp, 'hand'); if (info) g.cast(sp, info, { target: w }); H.settle();
+  } });
+  const ex = o => o.zone === 'exile' || (H.G('op').you.exile || []).includes(o);
+  check('Swords cast at Craw Wurm, copied: the copy takes Hill Giant, both exiled', ex(w) && ex(h), [H.log(/Swords|exile|copy/, 10)]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
