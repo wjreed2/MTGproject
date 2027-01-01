@@ -3060,6 +3060,16 @@ row('Charred Foyer // Warped Space', () => {
   }
 });
 
+console.log('A creature card put onto the battlefield is not one whose own enters loss takes our life (a1103 g6: Olivia, Crimson Bride at 4 life returned Champion of Dusk, "you draw X cards and you lose X life, where X is the number of Vampires you control", beside 13 Vampires: out)');
+row('Olivia, Crimson Bride', () => {
+  const H = table(['Olivia, Crimson Bride', 'Champion of Dusk', 'Hill Giant', 'Vampire Nighthawk x5', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const ol = H.put('me:Olivia, Crimson Bride'); ol.sick = false; for (let i = 0; i < 5; i++) H.put('me:Vampire Nighthawk');
+  H.put('me:Champion of Dusk', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); g.you.life = 6;
+  H.turn('me', { attack: [['me:Olivia, Crimson Bride', 'op']] });
+  check('at 6 life with six Vampires: Hill Giant returned, not Champion of Dusk', !g.eliminated && g.you.graveyard.some(o => o.def.name === 'Champion of Dusk'), [H.log(/Olivia|return|Champion|draws|Hill Giant/, 8), g.you.life]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

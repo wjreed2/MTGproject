@@ -7909,6 +7909,13 @@ function makePilot(options) {
         // (a1063 g40, Reanimate at -9 life under an opponent's Abyssal Persecutor, every card passed over and nothing taken): not while a
         // loss of life can't matter (lossMoot)
         if (lossStat && !lossMoot(g) && cands.some(o => o && o.def && o.zone === 'graveyard')) { const at = announceToll(g, sp); cands = cands.filter(o => !(o && o.def) || (aimed.has(o) ? pend : pend + statOf(o, lossStat)) + at < g.you.life); } }
+      // (a1103 g6: Olivia, Crimson Bride's attack trigger at 4 life returned Champion of Dusk, "When this creature enters, you draw X cards
+      // and you lose X life, where X is the number of Vampires you control", beside 13 Vampires: out): a permanent card put onto the
+      // battlefield is not one whose own enters loss (etbLoss, as many times as it triggers) takes our life
+      if (to === 'battlefield' && g.table && !lossMoot(g) && Array.isArray(cands)) { const kills = o => { if (!o || !o.def || !o.def.isPermanent || o.zone === 'battlefield') return false; let k = 0;
+          const q0 = g.quietSkips; g.quietSkips = true; try { k = etbLoss(g, o) * etbTimes(g, g, o); } catch (_) { k = 0; } finally { g.quietSkips = q0; }
+          return k > 0 && k >= g.you.life; };
+        if (cands.some(kills)) cands = cands.filter(o => !kills(o)); }
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) + (fix ? 20 * fix(o) : 0) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
