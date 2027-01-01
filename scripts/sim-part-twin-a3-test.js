@@ -2753,5 +2753,17 @@ row('Doctor Doom, Unrivaled', () => {
   }
 });
 
+console.log('K\'rrik\'s "pay 2 life rather than {B}" is not taken when Vilis, Broker of Blood\'s draws for the life would deck us (a2196 game 14: Vile Entomber paid with life at 126, the draws ran the library out)');
+row('K\'rrik, Son of Yawgmoth', () => {
+  for (const left of [4, 40]) {
+    const { log, g } = turn(['K\'rrik, Son of Yawgmoth', 'Vilis, Broker of Blood', 'Vampire Nighthawk', 'Swamp x20'], null, (H, g) => {
+      for (let i = 0; i < 5; i++) H.put('me:Swamp'); H.put('me:K\'rrik, Son of Yawgmoth'); H.put('me:Vilis, Broker of Blood'); H.put('me:Vampire Nighthawk', 'hand');
+      g.you.library.slice(left).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Vampire Nighthawk/.test(s)), drew = log.some(s => /draws \d/.test(s));
+    check(left === 4 ? 'four cards left: cast with mana, no life paid, not decked' : 'forty left: the life paid, four drawn', left === 4 ? cast && !drew && !g.eliminated : cast && drew && !g.eliminated, log.slice(0, 8));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -678,6 +678,10 @@ function makePilot(options) {
     }
     return n;
   }
+  // (mix190 g34, Vilis, Broker of Blood: "Whenever you lose life, draw that many cards"): how many such draw triggers of ours each point of
+  // life we lose sets off
+  function lossDrawsPer(g) { return g.bf.reduce((k, o) => o.phasedOut || o.neutered || (o.home || g) !== g ? k : k + (o.def.triggers || []).filter(r => { const t = r.a && r.a.trigger; return t && t.event === 'lifeloss' && t.controller_scope === 'you' && !t.condition && !t.once_each_turn
+      && (r.a.effects || []).some(e => e && e.op === 'draw' && !e.condition && !optional(r, e) && e.n && /^that many(?: cards)?$/i.test(String(e.n.formula || '').trim())); }).length, 0); }
   function wouldDeck(g, extra) {
     const f = forcedDraws(g);
     // (a202 g25: five cards left under Notion Thief and a monarch's draw, the seat played no land and cast nothing for its last turns):
@@ -5321,8 +5325,7 @@ function makePilot(options) {
     // (mix190 g34, Reanimate on Massacre Wurm with five cards left beside our own Vilis, Broker of Blood, "Whenever you lose life, draw
     // that many cards"): the spell's own loss of our life draws that many through each such trigger of ours ("that card's mana value":
     // the costliest creature card in a graveyard, the one the spell would take)
-    { const per = g.bf.reduce((k, o) => o.phasedOut || o.neutered || (o.home || g) !== g ? k : k + (o.def.triggers || []).filter(r => { const t = r.a && r.a.trigger; return t && t.event === 'lifeloss' && t.controller_scope === 'you' && !t.condition && !t.once_each_turn
-        && (r.a.effects || []).some(e => e && e.op === 'draw' && !e.condition && !optional(r, e) && e.n && /^that many(?: cards)?$/i.test(String(e.n.formula || '').trim())); }).length, 0);
+    { const per = lossDrawsPer(g);
       if (per > 0) for (const e of spellEffects(d)) { if (!e || e.op !== 'lose_life' || e.condition || (e.target && e.target.who && e.target.who !== 'you') || !e.n) continue;
         const f = String(e.n.formula || '').trim(), gys = (g.table ? g.table.games : [g]).flatMap(h => h.you.graveyard);
         const amt = e.n.kind === 'fixed' ? +e.n.value || 0 : /^(?:that card's|its) mana value$/i.test(f) ? Math.max(0, ...gys.filter(c => c.def && c.def.types && c.def.types.has('creature')).map(c => +c.def.mv || 0)) : 0;
@@ -9682,7 +9685,14 @@ function makePilot(options) {
      * can be paid. Rule: at 20 life or more life is the cheaper resource (fewest mana: the mana stays for other spells);
      * below 20 it pays with as much mana as it can.
      */
-    choosePhyrexian(g, obj, cost, ks) { return g.you.life >= 20 ? ks[0] : ks[ks.length - 1]; },
+    choosePhyrexian(g, obj, cost, ks) {
+      // twin-a3 (a2196 game 14: K'rrik, Son of Yawgmoth's "pay 2 life rather than {B}" taken for Vile Entomber at 126 life beside our own
+      // Vilis, Broker of Blood, "Whenever you lose life, draw that many cards", with three cards left: decked): the life paid draws that many
+      // through each such trigger of ours, so of the ways that pay, the one with the most life that does not deck us
+      const per = lossDrawsPer(g), n = (cost.phy || []).length;
+      if (per > 0 && n) { const ok = ks.filter(k => !wouldDeck(g, 2 * (n - k) * per) && g.you.library.length > 2 * (n - k) * per);
+        if (g.you.life >= 20) return ok.length ? ok[0] : ks[ks.length - 1]; }
+      return g.you.life >= 20 ? ks[0] : ks[ks.length - 1]; },
     chooseSpendColour(g, obj, opts, needs, sofar) {
       const count = c => sofar.filter(x => x === c).length;
       let best = opts[0], score = -1;
