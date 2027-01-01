@@ -434,7 +434,8 @@ function doomedOnStack(g, o) {
   let dmg = 0, shrink = 0, kill = false;
   for (const it of g.table.stack || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
     if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
-    for (const e of it.effs || []) { if (!e || e.condition || (e.target && e.target.object && e.target.object.all)) continue; const n = e.n ? (e.n.kind === 'fixed' ? +e.n.value || 0 : 0) : 1;
+    for (const e of it.effs || []) { if (!e || e.condition || (e.target && e.target.object && e.target.object.all)) continue; const sd = e.op === 'damage' ? require('./effects').splitDmgOn(it.ctx, e, o) : null;
+      const n = sd != null ? sd : e.n ? (e.n.kind === 'fixed' ? +e.n.value || 0 : 0) : 1;   // (divided damage: o's part)
       if (e.op === 'put_counter' && e.counter_kind === '-1/-1') shrink += n; else if (e.op === 'damage' && e.n) dmg += n; else if (e.op === 'destroy' && !e.n) kill = true; } }
   if (!dmg && !shrink && !kill) return false;
   let ch; try { ch = h.chars(o); } catch (_) { return false; }
@@ -9979,7 +9980,12 @@ function makePilot(options) {
       // Illusionist's Bracers, the copy at the same creature, the ability then fizzling): a copy's targets (g.spreadTargets, those the
       // original aims at) come after the others
       const spread = g.spreadTargets, sp = o => (spread && spread.has(o) ? 1 : 0);
-      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
+      // (a1486 game 23: Inferno Titan's "3 damage divided as you choose among one, two, or three targets", four enters triggers under
+      // Panharmonicon all at one Plant, three fizzling): a creature of an opponent's the damage our spells and abilities on the stack
+      // already aim at kills is passed over
+      const onStack = o => { if (!g.table || !(o.home || g).isCreature(o)) return false; const h = o.home || g; if (h.hasKw(o, 'indestructible')) return false;
+        let d = 0; try { d = require('./effects').stackDmgOn(g, o, ctx); } catch (_) { d = 0; } return d > 0 && h.chars(o).toughness - (o.damage || 0) - d <= 0; };
+      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g && !onStack(p.obj)).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
       // (y: Prodigal Pyromancer, Cunning Sparkmage and other "any target" pingers shot the player past a creature they kill) an activated
       // ability's one target (spec.one: its amount) aims at a creature of an opponent's it kills when that beats the damage to a player:
       // the creature's threat 1 + half a point a point of damage or more, and no player that damage takes out

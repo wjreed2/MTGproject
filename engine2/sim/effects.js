@@ -24336,12 +24336,18 @@ function aimFits(g, a, o, src) {
  * announcing.
  */
 // the fixed damage our own spells and abilities on the stack aim at creature o (their targets picked)
-function stackDmgOn(g, o) {
+function stackDmgOn(g, o, skipCtx) {
   let n = 0;
-  for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
+  for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked || (skipCtx && it.ctx === skipCtx)) continue;
     if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
-    for (const e of it.effs || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && !(e.target && e.target.object && e.target.object.all)) n += +e.n.value || 0; }
+    for (const e of it.effs || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && !(e.target && e.target.object && e.target.object.all)) n += splitDmgOn(it.ctx, e, o) ?? (+e.n.value || 0); }
   return n;
+}
+/** (a1486 game 23: Inferno Titan's "3 damage divided as you choose among one, two, or three targets") the part of divided damage e
+ *  an item's split (ctx.dmgSplit) gives o; null when e is not divided */
+function splitDmgOn(ctx, e, o) {
+  const sp = ctx && ctx.dmgSplit && ctx.dmgSplit.get(e); if (!Array.isArray(sp)) return null;
+  let n = 0; sp.forEach((v, i) => { const at = ctx.picked.get(dmgSlot(e, i)); if ([].concat(at || []).includes(o)) n += +v || 0; }); return n;
 }
 function dmgAims(g, e, rd, ctx, srcs) {
   const a = rd.aim, T = g.table, src = srcs[0] || ctx.src;
@@ -28662,4 +28668,4 @@ function gambitSwap(g, ctx, to, n) {
 }
 /** a306 g36 (Miss Highwater; Table#eliminate): the copiable values of each artifact and creature `g` controls as it loses the game. */
 function contractDefs(g) { return g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (g.isCreature(o) || ((g.chars(o) || {}).types || o.def.types).has('artifact'))).map(o => copiableOf(o)); }
-module.exports = { contractDefs, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp, removeFromCombat };
+module.exports = { stackDmgOn, splitDmgOn, contractDefs, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp, removeFromCombat };

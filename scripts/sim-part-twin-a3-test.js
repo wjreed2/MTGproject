@@ -2446,5 +2446,13 @@ row('Chief Magistrate of Mercadia', () => {
   check('no gap; two Goblins (one made, one copied)', !H.skips().some(s => /repeat_for_each/.test(s)) && toks() === 2, [H.skips(), toks(), H.log(/Magistrate|Goblin|copy/, 6)]);
 });
 
+console.log('Two Inferno Titan enters triggers under Panharmonicon ("3 damage divided as you choose among one, two, or three targets"): the second passes over the creature the first already kills (a1486 game 23: four triggers all at one Plant, three fizzled)');
+row('Inferno Titan', () => {
+  const H = table(['Inferno Titan', 'Panharmonicon', 'Mountain x12'], ['Hill Giant x3', 'Plains x8']);
+  H.put('me:Panharmonicon'); for (let i = 0; i < 3; i++) H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Inferno Titan'); H.settle();
+  check('two Hill Giants die, no fizzle', H.bf('op').filter(x => x === 'Hill Giant').length === 1 && !H.log(/fizzles/, 9).length, [H.bf('op'), H.log(/Titan|targeting|fizzle|damage/, 12)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
