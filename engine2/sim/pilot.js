@@ -4251,6 +4251,9 @@ function makePilot(options) {
           if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || t.subject.types || t.condition || /\bmay\b/i.test(String(r.a.text || ''))) continue;
           for (const x of r.a.effects || []) { if (!x || x.op !== 'damage' || x.condition || !x.target || x.target.who !== 'each_player' || x.target.object || !x.n) continue;
             if (x.n.kind === 'fixed') n += +x.n.value || 0;
+            // (twin-a1 a1037 game 64: Sunspine Lynx, "it deals damage to each player equal to the number of nonbasic lands that player
+            // controls", blinked by Conjurer's Closet at 1 life with two nonbasic lands: out): to us, our own nonbasic lands
+            else if (x.n.kind === 'variable' && /^the number of nonbasic lands that player controls$/i.test(String(x.n.formula || '').trim())) n += g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isLandObj(o) && !(o.def.supertypes && o.def.supertypes.has && o.def.supertypes.has('basic'))).length;
             else if (x.n.kind === 'count') { const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src, phantom: true }, 0); n += Number.isFinite(v) ? v : 0; } catch (_) { /* unknown */ } finally { g.skip = s0; } } } }
         return n; };
   // mix154 g22 (Threefold Thunderhulk cast at 2 life into an opponent's Gideon the Oathless, "Whenever a creature an opponent controls

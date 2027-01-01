@@ -2853,6 +2853,14 @@ row('Fleshbag Marauder', () => {
   }
 });
 
+console.log('Damage "to each player equal to the number of nonbasic lands that player controls" counts our nonbasic lands as our share (a1037 game 64: Conjurer\'s Closet blinked Sunspine Lynx at 1 life with two nonbasic lands: out)');
+row('Sunspine Lynx', () => {
+  const { g, log } = turn(["Conjurer's Closet", 'Sunspine Lynx', 'Terrain Generator x2', 'Craw Wurm x20'], ['Grizzly Bears', 'Hill Giant x20'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('me:Terrain Generator'); H.put('me:Terrain Generator'); H.put('me:Sunspine Lynx'); H.put("me:Conjurer's Closet"); g.you.life = 2;
+  });
+  check('at 2 life with two nonbasic lands: Sunspine Lynx not blinked, we live', !log.some(l => /exile Sunspine Lynx/.test(l)) && !g.you.lost && g.you.life === 2, log.filter(l => /Closet|Lynx|out/.test(l)));
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
