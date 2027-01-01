@@ -3847,12 +3847,13 @@ function makePilot(options) {
     // damage to each player of its own enters trigger as large as our life, unless every opponent dies of it too — for a spell that
     // copies a creature of ours, when every creature it could copy does that
     { const eachEtb = (cd, src) => eachEtbDmg(g, cd, src);
-      const kills = n => n > 0 && n >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= n));
+      // (each opponent dies of it too: at the amount it deals that opponent)
+      const kills = (n, cd, src, k) => n > 0 && n >= g.you.life && !lossMoot(g) && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= (cd ? eachEtbDmg(g, cd, src, o.game) * (k || 1) : n)));
       // (twin-a1 a1019 game 6: beside Panharmonicon the trigger happens twice, etbTimes)
-      if (d.isPermanent && kills(eachEtb(d, obj) * etbTimes(g, g, obj))) return true;
+      if (d.isPermanent) { const k = etbTimes(g, g, obj); if (kills(eachEtb(d, obj) * k, d, obj, k)) return true; }
       if (!d.isPermanent) { const cl = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.op === 'clone' && x.target && x.target.n_targets && x.target.object && x.target.object.controller === 'you');
         if (cl) { let cands = []; const q0 = g.quietSkips; g.quietSkips = true; try { cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, cl.target.object, o, obj)); } catch (_) { cands = []; } finally { g.quietSkips = q0; }
-          if (cands.length && cands.every(o => kills(eachEtb(o.def, o)))) return true; } } }
+          if (cands.length && cands.every(o => kills(eachEtb(o.def, o), o.def, o))) return true; } } }
     // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
     // with an unconditional fixed loss of ours as large as our life
     if (d.isPermanent) {
@@ -4393,13 +4394,15 @@ function makePilot(options) {
     return out; };
   // The damage to each player a permanent's own enters trigger deals (Themberchaud: "he deals X damage to … each player, where X is the
   // number of Mountains you control"), its count read now
-  const eachEtbDmg = (g, cd, src) => { let n = 0; for (const r of (cd && cd.triggers) || []) { const t = r && r.a && r.a.trigger;
+  // (k, mix994 g010: Sunspine Lynx cast at 3 life with three nonbasic lands into an opponent at 1 life with none: out, the opponent
+  // untouched): `to`, the player it is dealt to, for an amount counted per player ("… that player controls"; ours otherwise)
+  const eachEtbDmg = (g, cd, src, to) => { let n = 0; const h0 = to || g; for (const r of (cd && cd.triggers) || []) { const t = r && r.a && r.a.trigger;
           if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || t.subject.types || t.condition || /\bmay\b/i.test(String(r.a.text || ''))) continue;
           for (const x of r.a.effects || []) { if (!x || x.op !== 'damage' || x.condition || !x.target || x.target.who !== 'each_player' || x.target.object || !x.n) continue;
             if (x.n.kind === 'fixed') n += +x.n.value || 0;
             // (twin-a1 a1037 game 64: Sunspine Lynx, "it deals damage to each player equal to the number of nonbasic lands that player
             // controls", blinked by Conjurer's Closet at 1 life with two nonbasic lands: out): to us, our own nonbasic lands
-            else if (x.n.kind === 'variable' && /^the number of nonbasic lands that player controls$/i.test(String(x.n.formula || '').trim())) n += g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isLandObj(o) && !(o.def.supertypes && o.def.supertypes.has && o.def.supertypes.has('basic'))).length;
+            else if (x.n.kind === 'variable' && /^the number of nonbasic lands that player controls$/i.test(String(x.n.formula || '').trim())) n += h0.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h0) === h0 && h0.isLandObj(o) && !(o.def.supertypes && o.def.supertypes.has && o.def.supertypes.has('basic'))).length;
             else if (x.n.kind === 'count') { const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src, phantom: true }, 0); n += Number.isFinite(v) ? v : 0; } catch (_) { /* unknown */ } finally { g.skip = s0; } } } }
         return n; };
   // mix154 g22 (Threefold Thunderhulk cast at 2 life into an opponent's Gideon the Oathless, "Whenever a creature an opponent controls

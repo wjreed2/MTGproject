@@ -6255,6 +6255,13 @@ row("a self-sacrifice sweep answers an attack at us, the attackers' power it sto
     check(`Major Teroh vs ${k} Nighthawks${atk ? ' attacking us' : ', our main phase'}: ${want ? 'swept' : 'held'}`, want ? act && left === 0 : !act, log.filter(s => /activate|exile|attack/.test(s)).slice(0, 3));
   }
 });
+// k-7 (mix994 g010: Sunspine Lynx cast at 3 life with three nonbasic lands into the last opponent at 1 life with none: out)
+row("an own enters trigger's damage to each player counted per player (\"the number of nonbasic lands that player controls\") kills an opponent only by that opponent's count: Sunspine Lynx with three nonbasic lands at 3 life, both opponents at 1 life with basics only, is held; at 10 life cast (mix994 g010)", () => {
+  const go = life => turn(['Sunspine Lynx', 'Terrain Generator x3', 'Mountain x20'], ['Plains x8'], (H, g) => { lands(H, 2, 'Mountain'); lands(H, 3, 'Terrain Generator'); H.put('me:Sunspine Lynx', 'hand'); H.G('op').you.life = 1; H.G('op2').you.life = 1; g.you.life = life; });
+  const a = go(3), b = go(10);
+  check('at 3 life not cast and alive; at 10 cast', !did(a.log, /cast Sunspine Lynx/) && a.g.you.life > 0 && !a.g.eliminated && did(b.log, /cast Sunspine Lynx/), [a.log.filter(s => /Lynx|damage|out/.test(s)).slice(0, 5), b.log.filter(s => /Lynx/.test(s)).slice(0, 2)]);
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
