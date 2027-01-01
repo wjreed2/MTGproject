@@ -375,7 +375,10 @@ function pitchCast(g, o) {
   // opponent's spell or ability on the stack aims at, the one it would shield
   const SHIELD = /^(?:hexproof|indestructible|shroud|protection)\b/i;
   const shields = (o.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).some(e => e && e.op === 'grant_keyword' && SHIELD.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you');
-  const shielded = new Set(shields && g.table ? g.table.stack.filter(it => it && it.g !== g && it.ctx && it.ctx.picked).flatMap(it => [...it.ctx.picked.values()].flat()).filter(x => x && !x.kind) : []);
+  // (a2114 game 6: Baral, Chief of Compliance sacrificed to Flare of Denial to counter the Assassin's Trophy aimed only at Baral) a spell
+  // that counters a spell is not paid for by sacrificing one an opponent's spell on the stack aims at: it is lost either way
+  const counters = !shields && (o.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).some(e => e && e.op === 'counter_spell');
+  const shielded = new Set((shields || counters) && g.table ? g.table.stack.filter(it => it && it.g !== g && it.ctx && it.ctx.picked).flatMap(it => [...it.ctx.picked.values()].flat()).filter(x => x && !x.kind) : []);
   for (const part of sb.parts) {
     if (part.kind === 'life') continue;
     if (part.kind === 'reveal_hand') { substPay.push({ part, objs: [o] }); continue; }   // T326 (Land Grant): the hand shown as it is cast

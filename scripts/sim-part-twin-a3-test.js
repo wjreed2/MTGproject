@@ -2596,5 +2596,20 @@ row('Primordial Hydra', () => {
   }
 });
 
+console.log('"Sacrifice a creature rather than pay this spell\'s mana cost. Counter target spell" is not paid with the creature that spell aims at (a2114 game 6: Baral sacrificed to Flare of Denial to counter the Assassin\'s Trophy aimed at Baral)');
+row('Flare of Denial', () => {
+  for (const two of [false, true]) {
+    const H = table(['Flare of Denial', 'Baral, Chief of Compliance', 'Merfolk Looter', 'Island x8'], ['Assassin\'s Trophy', 'Forest x8', 'Swamp x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const B = H.put('me:Baral, Chief of Compliance'); if (two) H.put('me:Merfolk Looter');
+    H.put('op:Forest'); H.put('op:Swamp'); const fl = H.put('me:Flare of Denial', 'hand');
+    H.t.running = true; H.cast('op:Assassin\'s Trophy', { hold: true, keepTurn: true });
+    const it = H.t.stack.find(x => x.obj && x.obj.def.name === 'Assassin\'s Trophy'), aimed = it && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].flat().includes(B);
+    const info = require('../engine2/sim/pilot').pitchCast(g, fl); H.t.running = false;
+    const pays = info && info.substPay.flatMap(p => p.objs.map(x => x.def.name));
+    check(two ? 'Baral aimed at, a Looter beside it: the Looter pays' : 'Baral aimed at, alone: not paid with Baral', !!aimed && (two ? !!pays && pays.join() === 'Merfolk Looter' : !info), [aimed, pays]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
