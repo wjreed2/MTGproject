@@ -6202,6 +6202,14 @@ row("a spell or enters trigger that makes an opponent discard turns on our own \
   }
 });
 
+// k-6 (mix963 g019: The Speed Demon cast at 1 life: "At the beginning of your end step, you draw X cards and lose X life, where X is
+// your speed": out at that end step)
+row("our own end-step loss of a counted amount (X, where X is our speed) is weighed as the quantity reader counts it: The Speed Demon at speed 2 is held at 2 life, cast at 10 (mix963 g019)", () => {
+  const go = life => turn(['The Speed Demon', 'Swamp x30'], ['Plains x8'], (H, g) => { lands(H, 5, 'Swamp'); H.put('me:The Speed Demon', 'hand'); g.speed = 2; g.you.life = life; });
+  const a = go(2), b = go(10);
+  check('at 2 life not cast and alive; at 10 cast', !did(a.log, /cast The Speed Demon/) && a.g.you.life > 0 && !a.g.eliminated && did(b.log, /cast The Speed Demon/), [a.log.filter(s => /Speed Demon|life/.test(s)).slice(0, 5), b.log.filter(s => /Speed Demon/.test(s)).slice(0, 3)]);
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

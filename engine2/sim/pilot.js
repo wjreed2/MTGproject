@@ -4763,7 +4763,11 @@ function makePilot(options) {
             // step, Kratos deals damage to that player equal to the number of creatures that player controls that didn't attack this
             // turn"): our creatures that stay home (o.idle when given), and o.more creature spells we would still cast
             if (ours && e.n.kind === 'count' && /^that player controls that didn'?t attack this turn$/i.test(f.trim()))
-              n += (o.idle != null ? o.idle : g.bf.filter(c => g.isCreature(c) && !c.phasedOut && c.attackedKey !== g.turnKey).length) + (o.more || 0); } } } }
+              n += (o.idle != null ? o.idle : g.bf.filter(c => g.isCreature(c) && !c.phasedOut && c.attackedKey !== g.turnKey).length) + (o.more || 0);
+            // (k, mix963 g019: The Speed Demon cast at 1 life, "At the beginning of your end step, you draw X cards and lose X life, where X
+            // is your speed": out at that end step): any other amount of our own trigger's loss, as the quantity reader counts it now
+            else if (h === g && (e.n.kind === 'x' || e.n.kind === 'variable') && !/\b(?:this way|this turn|that player|they|their)\b/i.test(f)) {
+              const q = quietly([g], () => F.quantity(g, e.n, { src: s, announcing: true }, null), null); if (Number.isFinite(q) && q > 0) n += q; } } } } }
     return o.perLost ? k : n;
   };
   // (Wound Reflection, "each opponent loses life equal to the life they lost this turn" at each end step): a loss t taken now costs
