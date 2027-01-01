@@ -7565,7 +7565,12 @@ function makePilot(options) {
         const backNow = info.op === 'exile' && info.src && info.src.def && /\bexile\b[^.]*\bthen return (?:it|that card|them|those cards)\b(?![^.]*\btapped\b)(?![^.]*\bnext end step\b)/i.test(String(info.src.def.text || ''));
         const resetBack = o => { if (!backNow || o.isToken || o.isCommander || g.bf.some(a => a.attachedTo === o)) return 0; const cs = o.counters || {}, kept = Object.keys(cs).some(k => k !== 'age' && cs[k] > 0);
           if (kept) return 0; return (cs.age > 0 ? cs.age : 0) + (o.tapped && !g.isCreature(o) && !g.isLandObj(o) && (o.def.manaAbilities || []).length && !(() => { try { return !!(g._entersTapped && g._entersTapped(o)); } catch (_) { return true; } })() ? 1 : 0); };
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
+        // (twin-a1 a1001 game 1: Conjurer's Closet's "you may exile target creature you control, then return that card" took Themberchaud,
+        // "he deals X damage to … each player, where X is the number of Mountains you control", at 7 life with 7 Mountains: out): a blink
+        // whose return's own enters trigger takes all our life (the cast gate's reading) is not taken
+        const killsBack = o => { if (info.op !== 'exile' || !o.def || !o.def.isPermanent || o.zone !== 'battlefield') return false;
+          const q0 = g.quietSkips; g.quietSkips = true; try { return !!lethalSelfLoss(g, o); } catch (_) { return false; } finally { g.quietSkips = q0; } };
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {

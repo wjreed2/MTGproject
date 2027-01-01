@@ -2742,6 +2742,18 @@ row('Last Chance', () => {
   }
 });
 
+console.log('A blink of ours passes over a permanent whose return\'s own enters trigger takes all our life (a1001 game 1: Conjurer\'s Closet blinked Themberchaud at 7 life with 7 Mountains, its damage to each player killed us)');
+row("Conjurer's Closet", () => {
+  for (const life of [7, 40]) {
+    const { log } = turn(["Conjurer's Closet", 'Themberchaud', 'Craw Wurm x20'], ['Grizzly Bears', 'Hill Giant x20'], (H, g) => {
+      puts(H, 'me', 'Mountain', 7); H.put('me:Themberchaud'); H.put("me:Conjurer's Closet"); H.put('op:Grizzly Bears'); g.you.life = life;
+    });
+    const blink = log.some(l => /exile Themberchaud/.test(l));
+    if (life === 7) check('at 7 life: Themberchaud not blinked, we live', !blink && !log.some(l => /me is out/.test(l)), log.filter(l => /Closet|Themberchaud|out/.test(l)));
+    else check('at 40 life: Themberchaud blinked (7 to each player, the Bears die again)', blink, log.filter(l => /Closet|Themberchaud|out/.test(l)));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
