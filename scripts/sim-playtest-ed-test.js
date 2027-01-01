@@ -156,13 +156,15 @@ for (const who of ['Captivating Vampire', 'Hill Giant']) {
 {
   const { t, g, put } = pod([['Sorin, Imperious Bloodlord','Captivating Vampire'],['Hill Giant']]); const me = g[0], foe = g[1];
   const s = put(me, 'Sorin, Imperious Bloodlord'); s.counters = { loyalty: 4 };
-  const v = put(me, 'Captivating Vampire'), hg = put(foe, 'Hill Giant');
+  // (z-10: no creature of the opponent's on the board: an "any target" pinger of the AI may aim at a creature its damage kills, pilot.js
+  // chooseDamageTargets; this row is about the reflexive trigger and its damage to a player)
+  const v = put(me, 'Captivating Vampire');
   const l0 = me.you.life, f0 = foe.you.life;
   loyalty(t, me, s, 1);
   const log = (t.log || []).map(x => x.text).join('\n');
   check('+1: you may sacrifice a Vampire (it is sacrificed)', v.zone === 'graveyard' && s.counters.loyalty === 5, { v: v.zone, loy: s.counters.loyalty });
   check('When you do: a reflexive trigger that goes on the stack after the sacrifice (603.12)', /sacrifice Captivating Vampire[\s\S]*Sorin, Imperious Bloodlord triggers/.test(log), log.slice(-300));
-  check('…Sorin deals 3 damage to any target (the AI chose the opponent) and you gain 3 life', foe.you.life === f0 - 3 && hg.zone === 'battlefield' && me.you.life === l0 + 3, { foe: [f0, foe.you.life], life: [l0, me.you.life] });
+  check('…Sorin deals 3 damage to any target (the AI chose the opponent) and you gain 3 life', foe.you.life === f0 - 3 && me.you.life === l0 + 3, { foe: [f0, foe.you.life], life: [l0, me.you.life] });
 }
 {
   const { t, g, put } = pod([['Sorin, Imperious Bloodlord','Hill Giant'],['Forest']]); const me = g[0], foe = g[1];
