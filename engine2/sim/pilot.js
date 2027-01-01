@@ -11347,7 +11347,9 @@ function makePilot(options) {
       for (const { att, block } of pairs) {
         let r = null; try { r = T.duel(fs.ag, att, block, false); } catch (_) { r = null; } if (!r) continue;
         if (fs.ag === g) { if (mine(att) && r.attDies && !r.killed.length && !(r.through > 0)) doomed.push(att); }
-        else if (block.dg === g && !r.attDies) for (const b of block.blockers) if (mine(b) && r.killed.includes(b)) doomed.push(b);
+        // (mix1021 g011 and g017: Greater Good fed blockers of Carnage Tyrant and Vorinclex, tramplers, after blocks) a doomed blocker of
+        // ours still soaks a trampler's damage as it dies (702.19c): not sacrificed when its leaving lets lethal damage through (trampleLeak)
+        else if (block.dg === g && !r.attDies) for (const b of block.blockers) if (mine(b) && r.killed.includes(b) && !(!lossMoot(g) && trampleLeak(g, b) >= g.you.life)) doomed.push(b);
       }
       if (!doomed.length) return null;
       const outObjs = new Set(outs.map(o => o.obj));

@@ -6439,6 +6439,19 @@ row("an ability whose damage or life loss to each opponent takes an opponent's l
     check(`Ramunap Ruins, opponent on ${life}: ${want ? 'sacrificed, opponent out' : 'held'}`, want ? act && op.you.life <= 0 : !act, log.filter(s => /activate|sacrifice|damage/.test(s)).slice(0, 3));
   }
 });
+row('a doomed blocker of a trampler is not sacrificed to our outlet when its leaving lets lethal damage through: Viscera Seer blocking Colossal Dreadmaw kept at 6 life (5 through; the Gigantosaurus row above, no trample, is sacrificed) (mix1021 g017: Greater Good fed Vorinclex\'s blocker)', () => {
+  for (const life of [6]) {
+    const H = mk({ me: ['Viscera Seer', 'Swamp x8'], op: ['Colossal Dreadmaw', 'Forest x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    for (const x of [g, op]) { x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+    lands(H, 2, 'Swamp'); const vs = H.put('me:Viscera Seer'); vs.enteredTurn = -5; const dm = H.put('op:Colossal Dreadmaw'); dm.enteredTurn = -5;
+    g.you.life = life; H.G('op2').eliminated = true;
+    for (const x of [g, op]) { const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') x.pilot[k] = real[k]; }
+    const n0 = H.log(/./, 99999).length; H.turn('op', {});
+    const log = H.log(/./, 99999).slice(n0), blocked = did(log, /block Colossal Dreadmaw with Viscera Seer/), sac = did(log, /^\[1\] sacrifice Viscera Seer/);
+    check(`at ${life} life: blocked, ${life > 6 ? 'sacrificed' : 'kept'}, alive`, blocked && sac === life > 6 && g.you.life > 0 && !g.you.lost, [life, g.you.life, log.filter(x => /block|sacrifice|attack|damage/.test(x)).slice(0, 6)]);
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
