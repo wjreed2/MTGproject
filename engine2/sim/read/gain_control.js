@@ -457,6 +457,9 @@ function read(e, a, def, clause) {
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text).replace(/^[+\u2212\u2013-]?(?:\d+|x): /, '');   // an effect filed without words: its ability's (t326 Ashiok, Sculptor of Fears: less a loyalty cost)
+  // (a1095 g46: Jinxed Idol's "Sacrifice a creature: Target opponent gains control of this artifact." filed without words: a gap) an
+  // activated ability's words are read past its cost
+  { const cm = !e.text && a && a.kind !== 'static' && /^([^:"]+): /.exec(s); if (cm && /\bsacrifice\b|\{|\bpay\b|\bdiscard\b|\bremove\b|\bexile\b/.test(cm[1]) && !VERB.test(cm[1])) s = s.slice(cm[0].length); }
   const at = lc(a && a.text);
   /* c5c34c (Jabari's Influence): "Gain control of target … creature that attacked you this turn and put a -1/-0 counter on it.": the counter
      is the put_counter after it (on the same creature) */

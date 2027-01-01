@@ -3019,6 +3019,19 @@ row('Otherworldly Escort', () => { const F = require('../engine2/sim/filter');
   check('dies again as a Spirit: stays in the graveyard', !g.you.battlefield.some(o => o.def.name === 'Otherworldly Escort'), H.log(/Escort/, 6));
 });
 
+console.log('A permanent that hurts us each upkeep is given away at a token\'s cost when its damage is lethal by our next upkeep (a1095 g46: Darien, King of Kjeldor at 1 life beside 14 Soldiers kept Jinxed Idol, died to its upkeep 2)');
+row('Jinxed Idol', () => {
+  for (const life of [3, 30]) {
+    const { g, H, log } = turn(['Jinxed Idol', 'Grizzly Bears', 'Craw Wurm x30'], ['Plains x8'], (H, g) => {
+      H.put('me:Jinxed Idol'); H.put('me:Grizzly Bears'); puts(H, 'me', 'Plains', 2); g.you.life = life;
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    H.settle(); const gave = !g.eliminated && ['op', 'op2'].some(s => H.G(s).bf.some(o => o.def.name === 'Jinxed Idol'));
+    if (life === 3) check('at 3 life, 1 after its upkeep 2: Grizzly Bears sacrificed, the Idol given to an opponent', gave, [log.slice(-6), H.log(/Idol|control/, 6), H.skips(), ['me','op','op2'].map(s => H.G(s).bf.filter(o => /Idol/.test(o.def.name)).map(o => s + ':' + o.zone)), g.eliminated]);
+    else check('at 30 life: the Idol and Grizzly Bears kept', g.you.battlefield.some(o => o.def.name === 'Jinxed Idol') && g.you.battlefield.some(o => o.def.name === 'Grizzly Bears'), log.slice(-6));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

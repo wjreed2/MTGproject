@@ -7118,6 +7118,19 @@ function makePilot(options) {
   const ctlWaste = g => !!(g.turnCtl && g.turnCtl.by !== g && !g.turnCtl.by.eliminated && !g.turnCtl.by._person);
   const lossDueF = (g, f) => !!(f && f.losesGame && (f.losesGame.when === 'that_turn_end' ? !!g.extraTurnNow && (g.turnSeq || 0) > f.losesGame.made : (g.turnSeq || 0) >= f.losesGame.want));
   const endLossDue = g => (g.endStep || []).some(f => lossDueF(g, f));
+  function giveAwayHurt(g) {
+    if (lossMoot(g)) return false;
+    for (const o of g.bf.slice()) { if (o.phasedOut || o.neutered || (o.home || g) !== g) continue;
+      const hurt = (o.def.triggers || []).reduce((n, r) => { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'upkeep' || (t.controller_scope && t.controller_scope !== 'you') || t.condition) return n;
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && e.target && e.target.who === 'you' && !e.condition && e.n && e.n.kind === 'fixed') n += +e.n.value || 0;
+        return n; }, 0);
+      if (!hurt || g.you.life > hurt) continue;
+      for (const rec of o.def.activated || []) { const effs = (rec && rec.a && rec.a.effects) || [];
+        if (effs.length !== 1 || effs[0].op !== 'gain_control' || !effs[0].target || effs[0].target.who !== 'target_opponent' || !(effs[0].target.object && effs[0].target.object.or_self)) continue;
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+        g.activate(o, rec, info); return true; } }
+    return false;
+  }
   function endTheTurn(g) {
     for (const o of g.bf) { if (o.phasedOut || o.neutered) continue;
       for (const rec of o.def.activated || []) { if (!rec || !rec.a || !/\b(?:may )?end the turn\b/i.test(String(rec.a.text || '')) || !(rec.a.effects || []).some(e => e && e.op === 'skip_step')) continue;
@@ -7349,6 +7362,10 @@ function makePilot(options) {
     // step, you lose the game", with Obeka untapped: "{T}: The player whose turn it is may end the turn"): a turn whose end step would
     // cost us the game is ended first, by an ability of ours that ends the turn
     if (!g.over && g.phase === 'main2' && g.table && g.table.active === g && endLossDue(g)) endTheTurn(g);
+    // (a1095 g46: Darien, King of Kjeldor at 1 life beside 14 Soldier tokens kept Jinxed Idol, "At the beginning of your upkeep, this
+    // artifact deals 2 damage to you. Sacrifice a creature: Target opponent gains control of this artifact.": out at that upkeep): a
+    // permanent of ours whose own upkeep hurt is lethal by then is given to an opponent by its own ability
+    if (!g.over && g.phase === 'main2' && g.table && g.table.active === g) giveAwayHurt(g);
     if (process.env.DEBUG_CMD && g.you.landsPlayed < g.landPlays() && g.you.hand.some(o => o.def.isLand)) g.note(`    [land-idle] ${g.you.landsPlayed}/${g.landPlays()} played, holding ${g.you.hand.filter(o => o.def.isLand).map(o => o.def.name).join(', ')} (${g.phase})`);
     if (process.env.DEBUG_CMD && g.commander && g.commander.zone === 'command') { const info = g.castable(g.commander, 'command'); if (info) g.note(`    [cmd-idle] ${g.commander.def.name} castable for ${info.cost.generic + info.cost.pips.length}, priority ${priority(g, g.commander)}, avail ${g.available()}, phase ${g.phase}`); }
     comboWatch(g);
