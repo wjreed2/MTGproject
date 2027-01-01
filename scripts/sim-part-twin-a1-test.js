@@ -2711,6 +2711,15 @@ row('Mindblaze', () => {
   H.cast('me:Mindblaze');
   check('an opponent reveals and takes 8; we keep our 6', g.you.life === 6 && !H.log(/me reveals/, 8).length && (H.G('op').you.life === 32 || H.G('op2').you.life === 32), [g.you.life, H.log(/Mindblaze|reveals|damage/, 6)]);
 });
+console.log('A "reveal until you reveal a card with that name … lose 1 life for each of the exiled cards" is not cast while the library is our life or more (a997 game 7 l105: Spoils of the Vault at 38 life, 88 cards left: 62 exiled, out)');
+row('Spoils of the Vault', () => {
+  for (const lib of [60, 12]) {
+    const { g, log } = turn(['Spoils of the Vault', 'Hill Giant', 'Swamp x70'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); H.put('me:Spoils of the Vault', 'hand'); g.you.life = 30; while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile'); });
+    const cast = log.some(l => /cast Spoils of the Vault/.test(l));
+    check(`${lib} cards left at 30 life: ${lib === 60 ? 'held' : 'cast'}`, cast === (lib === 12) && !g.eliminated, [cast, g.you.life]);
+  }
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

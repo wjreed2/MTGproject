@@ -2754,6 +2754,10 @@ function makePilot(options) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
     if (cloneDies(g, obj)) return -1;
+    // (twin-a1 a997 game 7 l105: Spoils of the Vault cast at 38 life with 88 cards left, "Reveal cards from the top of your library until you
+    // reveal a card with that name … you lose 1 life for each of the exiled cards": 62 exiled, out): the named card is anywhere in the
+    // library, half of it lost on average: not cast while that half is half our life or more
+    if (!d.isPermanent && !lossMoot(g) && /\breveal cards from the top of your library until you reveal a card with (?:that|the chosen) name\b[^]*\byou lose 1 life for each of the exiled cards\b/i.test(String(d.text || '')) && g.you.library.length - 1 >= g.you.life) return -1;
     // (twin-a1 a987 game 34 l217: Q, Stacking the Deck recast from the command zone with only lands left in a 78-card library, "When Q enters,
     // shuffle your library, then exile cards from the top of your library until you exile a nonland card": all of it exiled, out at
     // the next draw): an enters trigger of its own that exiles our library until a nonland card, with none left in it, is not cast
