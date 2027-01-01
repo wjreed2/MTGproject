@@ -3536,5 +3536,16 @@ row('Glitterfang', () => {
   check('end step: Glitterfang back in hand', !H.bf('me').includes('Glitterfang') && H.z('me', 'hand').includes('Glitterfang') && !H.skips().length, [H.bf('me'), H.z('me', 'hand'), H.skips()]);
 });
 
+console.log('"Target creature defending player controls blocks it this combat if able" finds its target without a gap (a2105 game 24: Avalanche Tusker, "filter: defending player controls; blocks it")');
+row('Avalanche Tusker', () => {
+  const H = table(['Avalanche Tusker', 'Mountain x20'], ['Plains x8', 'Hill Giant', 'Savannah Lions']);
+  for (const s of ['me', 'op']) { const x = H.G(s); x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'library')); }
+  H.put('me:Avalanche Tusker'); H.put('op:Savannah Lions'); H.put('op:Hill Giant');
+  const t = H.ref('me:Avalanche Tusker').o, hg = H.ref('op:Hill Giant').o, f = t.def.triggers[0].a.effects[0].target.object;
+  check('the target\'s words fit the defending player\'s creature (as the trigger\'s target is looked for), no gap', (() => { const g = H.G('me'); g._runDef = H.G('op'); try { return require('../engine2/sim/filter').matches(g, f, hg, t) === true; } finally { delete g._runDef; } })() && !H.skips().length, H.skips());
+  H.turn('me', { attack: [['me:Avalanche Tusker', 'op']] });
+  check('an opponent\'s creature is made to block it, no gap', H.log(/must block Avalanche Tusker/, 9).length > 0 && !H.skips().length, [H.log(/Tusker|block/, 9), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
