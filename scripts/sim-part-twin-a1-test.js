@@ -3472,5 +3472,17 @@ row("Nashi, Moon Sage's Scion", () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A destroy capped by its target\'s controller\'s graveyard is not cast when only our own creatures are that low (a416 game 26: Drown in the Loch cast at one card in the opponent\'s graveyard, resolved as nothing)');
+row('Drown in the Loch', () => {
+  for (const gy of [1, 4]) {
+    const { H, log } = turn(['Drown in the Loch', 'Grizzly Bears', 'Island x10', 'Swamp x10'], ['Plains x8', 'Hill Giant'], (H, g) => {
+      H.put('me:Island'); H.put('me:Swamp'); H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); const d = H.G('op'); for (let i = 0; i < gy; i++) d.move(d.you.library[0], 'graveyard');
+      for (let i = 0; i < 8; i++) g.move(g.you.library.find(o => o.def.name === 'Island'), 'graveyard');
+      g.move(g.you.library.find(o => o.def.name === 'Drown in the Loch'), 'hand'); });
+    const cast = log.some(s => /cast Drown in the Loch/.test(s));
+    check(gy === 1 ? 'opponent\'s graveyard 1, ours 8: held, Grizzly Bears kept' : 'opponent\'s graveyard 4: cast, Hill Giant destroyed', gy === 1 ? !cast && H.bf('me').some(n => /^Grizzly Bears/.test(n)) : cast && !H.bf('op').includes('Hill Giant'), [log.filter(s => /Drown|destroy|target/.test(s)), H.bf('op')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

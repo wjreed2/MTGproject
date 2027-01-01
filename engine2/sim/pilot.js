@@ -1778,7 +1778,11 @@ function makePilot(options) {
       if (e.op === 'fight' && /^(?:fights (?:target|the chosen) creature an opponent controls|target creature you control and target creature an opponent controls)$/i.test(String(f.text || '').trim())) f.text = null;
       // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
       const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
-      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o) && !(e.op === 'destroy' && (o.def.mv || 0) > mvCap)) best = Math.max(best, threat(g, o));
+      // (a416 game 26: Drown in the Loch's "Destroy target creature or planeswalker with mana value less than or equal to the number of
+      // cards in its controller's graveyard" cast with one card in the opponent's graveyard, our own creatures the only ones that low:
+      // it resolved as nothing): the limit the data dropped (read/destroy.js mvMax 'controller_gy') is the target's controller's graveyard
+      let gyCap = false; if (e.op === 'destroy' && /\bmana value less than or equal to the number of cards in its controller'?s graveyard\b/i.test(String(e.text || ''))) { try { const xr = require('./read/destroy').read(e, null, def); gyCap = !!(xr && xr.mvMax === 'controller_gy'); } catch (_) { gyCap = false; } }
+      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o) && !(e.op === 'destroy' && (o.def.mv || 0) > mvCap) && !(gyCap && (o.def.mv || 0) > (((o.home || g).you || {}).graveyard || []).length)) best = Math.max(best, threat(g, o));
     }
     return best;
   }
