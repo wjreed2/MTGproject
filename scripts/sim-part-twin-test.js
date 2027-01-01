@@ -4081,5 +4081,13 @@ row('Howling Mine on our side, the opponent\'s draw step: only op draws the extr
   check('op draws two, me and op2 none', b.op - lib('op') === 2 && b.me === lib('me') && b.op2 === lib('op2'), [b.me - lib('me'), b.op - lib('op'), b.op2 - lib('op2')]);
 });
 
+console.log('"Nonbasic lands don\'t untap during their controllers\' untap steps" holds only nonbasic lands (mix1044 g002: with Back to Basics out no permanent on the table untapped, every seat idle for 20 rounds)');
+row('Back to Basics: our untap step', () => {
+  const H = table(['Grizzly Bears', 'Mosswort Bridge', 'Forest x20'], ['Back to Basics', 'Island x8']);
+  H.put('op:Back to Basics'); const b = H.put('me:Grizzly Bears'), f = H.put('me:Forest'), m = H.put('me:Mosswort Bridge');
+  const held = H.G('me')._untapLocks();
+  check('Grizzly Bears and Forest untap, Mosswort Bridge stays tapped', !held(b) && !held(f) && held(m), [held(b), held(f), held(m)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -12963,7 +12963,7 @@ class Game {
       const v = c.counter ? ((src.counters || {})[c.counter] || 0) > 0 : F.condition(h, { text: c.branch }, { src }) === true;
       return c.on ? v : !v;
     });
-    const kindOk = (w, o) => { const wo = / without ([a-z]+)$/.exec(w); if (wo && this.hasKw(o, wo[1])) return false; const wi = / with ([a-z]+)$/.exec(w); if (wi && !this.hasKw(o, wi[1])) return false; w = w.replace(/ with(?:out)? [a-z]+$/, ''); return w.split(' and ').some(k => { const neg = /^non/.test(k); const t = k.replace(/^non/, ''); const is = t === 'permanents' || (t === 'creatures' && this.isCreature(o)) || (t === 'artifacts' && o.def.types.has('artifact')) || (t === 'lands' && o.def.isLand); return neg ? !is : is; }); };   // (e2: "creatures without flying", Mudslide)
+    const kindOk = (w, o) => { const wo = / without ([a-z]+)$/.exec(w); if (wo && this.hasKw(o, wo[1])) return false; const wi = / with ([a-z]+)$/.exec(w); if (wi && !this.hasKw(o, wi[1])) return false; w = w.replace(/ with(?:out)? [a-z]+$/, ''); return w.split(' and ').some(k => { const sp = k.indexOf(' '), adj = sp > 0 && k.startsWith('non') ? k.slice(3, sp) : null, t = adj ? k.slice(sp + 1) : k; const is = t === 'permanents' || (t === 'creatures' && this.isCreature(o)) || (t === 'artifacts' && o.def.types.has('artifact')) || (t === 'lands' && o.def.isLand); return is && !(adj && (adj === 'creature' ? this.isCreature(o) : o.def.types.has(adj) || (o.def.supertypes && o.def.supertypes.has(adj)))); }); };   // (mix1044 g002, Back to Basics: "nonbasic lands" is lands that aren't basic; it read as every permanent but basic lands' kind, so nothing on the table untapped)   // (e2: "creatures without flying", Mudslide)
     return o => {
       const d = o.def;
       if (cardHeld(o)) return true;
