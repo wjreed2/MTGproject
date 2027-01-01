@@ -2912,6 +2912,18 @@ row('Codie, Ravenous Codex', () => {
   check('at 6 life, Codie out, the Recollector prepared: alive after Ancestral Craving and its copy', g.you.life > 0 && !log.some(l => /me is out/.test(l)), [g.you.life, log.filter(x => /cast|copy|out|target/.test(x))]);
 });
 
+console.log('A spell that first takes a card of a kind from our graveyard, the rest about "it", is not cast with none there (a1055 g37: Mordor on the March on turn 5, graveyard empty: "nothing to copy")');
+row('Mordor on the March', () => {
+  for (const gy of [0, 1]) {
+    const { log } = turn(['Mordor on the March', 'Craw Wurm x30'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 4); puts(H, 'me', 'Mountain', 2); H.put('me:Mordor on the March', 'hand'); if (gy) H.put('me:Craw Wurm', 'graveyard');
+      for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+    });
+    const cast = log.some(l => /\] cast Mordor on the March/.test(l));
+    check(`${gy ? 'a Craw Wurm' : 'nothing'} in the graveyard: Mordor on the March ${gy ? 'cast' : 'held'}`, cast === !!gy, log.filter(x => /cast|copy|token/.test(x)));
+  }
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

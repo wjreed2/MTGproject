@@ -2939,6 +2939,15 @@ function makePilot(options) {
       } }
     // house C68: a spell that only searches our library for lands, with no such land left in it, finds nothing
     if (!d.isPermanent) { const ss = spellEffects(d).filter(e => e && e.op === 'search_library'); if (ss.length && ss.every(searchFindsLand) && spellEffects(d).every(e => e.op === 'search_library' || e.op === 'shuffle') && !ss.some(e => landLeftFor(g, e, obj))) return -1; }
+    // (a1055 g37, Mordor on the March on turn 5 with an empty graveyard: "Exile a creature card from your graveyard. Create a token that's
+    // a copy of it …": "nothing to copy"): a spell that first takes a card of a kind from our graveyard, the rest of it about "it",
+    // with no such card there, does nothing
+    if (!d.isPermanent) { const es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction'), e0 = es[0], f = e0 && e0.target && e0.target.object;
+      if (e0 && /^(?:exile|return|reanimate)$/.test(e0.op) && e0.target.who === 'you' && f && f.zone === 'graveyard' && f.controller === 'you' && !f.all && (f.types || []).length && es.length > 1
+        && es.slice(1).every(e => /\b(?:it|that card|the exiled card)\b/i.test(String(e.text || '')))) {
+        const f2 = Object.assign({}, f, { zone: null, controller: null }), q0 = g.quietSkips; g.quietSkips = true;
+        let any = true; try { any = g.you.graveyard.some(o => o !== obj && F.matches(g, f2, o, obj) !== false); } catch (_) { any = true; } finally { g.quietSkips = q0; }
+        if (!any) return -1; } }
     // s301 game 15 (Seize the Day: "Untap target creature. After this main phase, there is an additional combat phase followed by an
     // additional main phase"): before combat it only moves the turn's one attack; held for the second main phase, it untaps an attacker
     // for a second one
