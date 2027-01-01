@@ -8135,10 +8135,25 @@ class Game {
    */
   _planSafe(cost, spendOn) {
     const q0 = this._planPay(cost, spendOn), q = this._planStealSafe(this._planPoisonSafe(q0, cost, spendOn), cost, spendOn);
-    if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return q;
+    if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen())) return q;
+    if (this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return this._planPainless(q, cost, spendOn);
     const hurts = s => Game.hurtsSrc(s) || (!!s && !!s.oneShot && this.artDrain(s.obj) > 0) || (!!s && this.auraTapHurt(s.obj) > 0);   // (a801 g19: a Treasure under Disciple of the Vault; a1071 g35: a land under Corrupted Roots)
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
     try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
+  }
+  /** (Feed the Swarm {1}{B} paid with Talisman of Dominance's {B}, 1 damage, and a Treasure for the {1}): an AI payment a source with
+   *  a painless colour (a Talisman's or painland's {C}) hurts in is planned again on the same sources, each such one making only its
+   *  painless colours; kept when that pays with no more sources and less damage. */
+  _planPainless(q, cost, spendOn) {
+    if (!q || !q.tap || q.alt || q.used) return q;
+    const src = this.sourcesFor(spendOn || null), byId = new Map(src.map(s => [s.id, s]));
+    const sub = q.tap.map(id => byId.get(id));
+    if (sub.some(s => !s) || !sub.some(s => s.painOpts && s.freeColours)) return q;
+    const h0 = this.planHurt(q, src); if (!(h0 > 0)) return q;
+    const free = sub.map(s => (s.painOpts && s.freeColours ? Object.assign({}, s, { units: s.units.map(() => s.freeColours), painOpts: null }) : s));
+    let q2 = null; try { q2 = planPayment(cost, this.you.pool, free, this.poolOk(spendOn || null)); } catch (_) { q2 = null; }
+    if (!q2 || !q2.tap || q2.tap.length > q.tap.length || this.planHurt(q2, src) >= h0) return q;
+    return Game.planUsed(q2, src);
   }
   /** house85 game 56 (Birds of Paradise paid for with a Treasure at 8 poison beside an opponent's Bloodroot Apothecary, "Whenever an
    *  opponent sacrifices a noncreature token, that player gets two poison counters"): the poison one sacrificed noncreature token of

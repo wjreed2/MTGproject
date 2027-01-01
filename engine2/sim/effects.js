@@ -24360,7 +24360,10 @@ function stackDmgOn(g, o, skipCtx) {
   let n = 0;
   for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked || (skipCtx && it.ctx === skipCtx)) continue;
     if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
-    for (const e of it.effs || []) if (e && e.op === 'damage' && !e.condition && e.n && e.n.kind === 'fixed' && !(e.target && e.target.object && e.target.object.all)) n += splitDmgOn(it.ctx, e, o) ?? (+e.n.value || 0); }
+    // (a419 game 4: Ureni, the Song Unending's "X damage divided as you choose …, where X is the number of lands you control", two enters
+    // triggers under Panharmonicon at the same two creatures, the second fizzling): a divided amount counted as it was split, fixed or not
+    for (const e of it.effs || []) { if (!e || e.op !== 'damage' || e.condition || !e.n || (e.target && e.target.object && e.target.object.all)) continue;
+      const sd = splitDmgOn(it.ctx, e, o); if (sd != null) n += sd; else if (e.n.kind === 'fixed') n += +e.n.value || 0; } }
   return n;
 }
 /** (a1486 game 23: Inferno Titan's "3 damage divided as you choose among one, two, or three targets") the part of divided damage e
@@ -27815,6 +27818,10 @@ function estimate(g, list, ctx) {
         else if ((w === 'each_opponent' || w === 'target_opponent') && !f && g.livingOpps && (() => { const ps = g.livingOpps(); const s = ctx && ctx.src;
           const kw = k => { try { return !!(s && s.def && s.zone === 'battlefield' && g.hasKw(s, k)); } catch (_) { return false; } };
           return ps.length > 0 && !['infect', 'lifelink', 'toxic'].some(kw) && ps.every(p => p.game && p.game.noLoss && p.game.noLoss()); })()) dmgNone = true;
+        // (a2117 game 13: Lightning Bolt cast at a 4/4 it could not kill, both opponents behind Leyline of Sanctity) a targeted one with
+        // every opponent out of reach (player hexproof) is worth nothing for the player it can't hit
+        else if (w !== 'each_opponent' && (w === 'target_opponent' || w === 'target_player' || w === 'any' || /\bany target\b/i.test((f && f.text) || '')) && g.table && g.livingOpps && (() => { const ps = g.livingOpps();
+          return ps.length > 0 && ps.every(p => p.game && p.game.playerHexproof && p.game.playerHexproof(g)); })()) { /* no player to hit */ }
         else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
       case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
         // (b79 Calming Verse: "then … destroy all enchantments you control" with none of ours: it costs us nothing, and is no sweeper)

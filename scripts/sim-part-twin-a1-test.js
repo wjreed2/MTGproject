@@ -3499,13 +3499,15 @@ row('Reconnaissance', () => {
 
 console.log('A target whose mana value we lose is chosen with the damage the payment deals us counted (a1081 game 25: Feed the Swarm at 3 life on a mana value 2 creature, paid with Talisman of Indulgence\'s 1 damage: out)');
 row('Feed the Swarm', () => {
-  for (const life of [3, 4]) {
+  // (the other source an Island, so the Talisman's {B} and its 1 damage are the only way; beside a Treasure the payment is painless)
+  for (const [life, other] of [[3, 'Island'], [4, 'Island'], [3, 'Treasure']]) {
     const { H, g } = turn(['Feed the Swarm', 'Talisman of Indulgence', 'Swamp x20', 'Hill Giant x10'], ['Plains x8', 'Grizzly Bears', 'Savannah Lions'], (H, g) => {
       H.put('me:Talisman of Indulgence'); g.you.life = life; H.put('op:Grizzly Bears'); H.put('op:Savannah Lions'); H.put('me:Feed the Swarm', 'hand');
-      g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' }));
+      if (other === 'Treasure') g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' })); else H.put('me:Island');
       g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
     });
-    check(`life ${life}: ${life === 3 ? 'Savannah Lions destroyed (1 damage + 1 life)' : 'Grizzly Bears destroyed'}, alive`, !g.eliminated && g.you.life > 0 && !H.bf('op').includes(life === 3 ? 'Savannah Lions' : 'Grizzly Bears'), [H.bf('op'), g.you.life]);
+    const lions = life === 3 && other === 'Island';
+    check(`life ${life} beside ${other}: ${lions ? 'Savannah Lions destroyed (1 damage + 1 life)' : 'Grizzly Bears destroyed'}, alive`, !g.eliminated && g.you.life > 0 && !H.bf('op').includes(lions ? 'Savannah Lions' : 'Grizzly Bears'), [H.bf('op'), g.you.life]);
   }
 });
 
@@ -3662,6 +3664,119 @@ row('Dramatic Reversal', () => {
     const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Dramatic Reversal/.test(s));
     check(art ? 'Ornithopter in the graveyard: cast, Emry used again' : 'no artifact card in the graveyard: held', art ? cast && log.some(s => /cast Ornithopter/.test(s)) : !cast, log.filter(s => /cast|activate/.test(s)));
   }
+});
+
+console.log('A painless payment on the same sources is used over a painful one (brief lead: Feed the Swarm paid with Talisman of Dominance\'s {B}, 1 damage, and a Treasure for the {1})');
+row('Talisman of Dominance', () => {
+  for (const other of ['Treasure', 'Swamp', 'Island']) {
+    const H = table(['Feed the Swarm', 'Talisman of Dominance', 'Swamp x10']); const g = H.G('me');
+    H.put('me:Talisman of Dominance');
+    if (other === 'Treasure') g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' })); else H.put('me:' + other);
+    H.settle();
+    const fs = g.you.library.find(o => o.def.name === 'Feed the Swarm'), q = g.planPay(fs.def.cost, fs);
+    const life0 = g.you.life; g.pay(q); H.settle();
+    const want = other === 'Island' ? life0 - 1 : life0;
+    check(`Talisman + ${other}: paid, ${other === 'Island' ? 'the Talisman\'s {B} (1 damage, no other way)' : 'no damage'}`, !!q && g.you.life === want && (other !== 'Treasure' || !H.bf('me').includes('Treasure')), [g.you.life, want, H.bf('me')]);
+  }
+});
+
+console.log('A "whenever a creature or enchantment you control enters this turn" spell waits for one it can cast after it (a419 game 27: Rite of Harmony cast, then flashed back, with none in hand)');
+row('Rite of Harmony', () => {
+  for (const [lions, zone] of [[false, 'hand'], [true, 'hand'], [false, 'graveyard']]) {
+    const { log } = turn(['Rite of Harmony', 'Savannah Lions', 'Forest x10', 'Plains x10', 'Hill Giant x10'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 3); puts(H, 'me', 'Plains', 3); H.put('me:Rite of Harmony', zone); if (lions) H.put('me:Savannah Lions', 'hand'); H.put('me:Hill Giant', 'hand');
+      g.you.library.filter(o => o.def.isLand || o.def.name === 'Savannah Lions').forEach(o => g.move(o, 'exile'));
+    });
+    const rite = log.findIndex(s => /cast Rite of Harmony/.test(s)), gb = log.findIndex(s => /cast Savannah Lions/.test(s));
+    check(lions ? 'Savannah Lions in hand: Rite first, then the Lions' : `in the ${zone}, only Hill Giant ({R}, no red source) to follow: held`, lions ? rite >= 0 && gb > rite : rite < 0, log.filter(s => /cast/.test(s)));
+  }
+});
+
+console.log('An edict with a "gift was promised" return is held with no opposing creature, or cast with the gift for a creature card of ours (a419 game 48: Consumed by Greed after our Mutilate, no gift, nothing)');
+row('Consumed by Greed', () => {
+  // (an instant: the AI casts it on an opponent's turn, so the gift choice is asked of the pilot directly)
+  for (const gy of [false, true]) {
+    const H = table(['Consumed by Greed', 'Hill Giant', 'Swamp x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    H.put('op:Grizzly Bears'); if (gy) H.put('me:Hill Giant', 'graveyard');
+    const o = H.put('me:Consumed by Greed', 'hand'), gift = makePilot().chooseGift(g, o, {});
+    check(gy ? 'Hill Giant (mana value 4) in our graveyard: the gift promised' : 'no creature card in our graveyard: no gift', gift === gy, gift);
+  }
+  // no creature opposite and none in our graveyard: nothing to do
+  { const { log } = turn(['Consumed by Greed', 'Hill Giant', 'Swamp x20', 'Craw Wurm x10'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Consumed by Greed', 'hand');
+      g.you.library.filter(o => o.def.isLand || o.def.name === 'Hill Giant').forEach(o => g.move(o, 'exile'));
+    });
+    check('no creature anywhere: held', !log.some(s => /cast Consumed by Greed/.test(s)), log.filter(s => /cast|gift/.test(s))); }
+});
+
+console.log('Divided damage of a counted amount on the stack counts for the next trigger\'s targets (a419 game 4: Ureni, the Song Unending\'s two enters triggers under Panharmonicon at the same two creatures, the second fizzling)');
+row('Ureni, the Song Unending', () => {
+  const H = table(['Ureni, the Song Unending', 'Panharmonicon', 'Mountain x20'], ['Grizzly Bears', 'Hill Giant', 'Plains x8'], ['Savannah Lions', 'Craw Wurm', 'Plains x8']);
+  puts(H, 'me', 'Mountain', 6); H.put('me:Panharmonicon'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant'); H.put('op2:Savannah Lions'); H.put('op2:Craw Wurm');
+  H.put('me:Ureni, the Song Unending'); H.settle();
+  check('two triggers of 6: all four creatures dead, none fizzles', !H.bf('op').concat(H.bf('op2')).length && !H.log(/fizzles/, 99).length, [H.bf('op'), H.bf('op2'), H.log(/targeting|fizzles/, 9)]);
+});
+
+console.log('A spell passes over a creature that sacrifices itself for tokens as it is targeted (a2117 game 8: Chaos Warp at Myriad Construct, fizzled, six Constructs made)');
+row('Myriad Construct', () => {
+  for (const giant of [true, false]) {
+    const H = table(['Chaos Warp', 'Mountain x20'], ['Myriad Construct', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Mountain', 3); H.put('op:Myriad Construct'); if (giant) H.put('op:Hill Giant');
+    H.cast('me:Chaos Warp'); H.settle();
+    check(giant ? 'Hill Giant there too: Chaos Warp takes it' : 'Myriad Construct alone: not aimed at', giant ? !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Myriad Construct') : !H.bf('op').some(n => n === 'Construct'), [H.bf('op'), H.log(/targeting|fizzles/, 4)]);
+  }
+});
+
+console.log('A one-target burn spell with every player out of reach takes a creature it kills (a2117 game 13: Lightning Bolt, the opponents behind Leyline of Sanctity, at a 4/4 Valeria Richards, Precocious beside an Axebane Guardian 0/3)');
+row('Lightning Bolt', () => {
+  for (const axe of [true, false]) {
+    const { H, log } = turn(['Lightning Bolt', 'Mountain x20', 'Hill Giant x10'], ['Valeria Richards, Precocious', 'Axebane Guardian', 'Leyline of Sanctity', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Lightning Bolt', 'hand');
+      const v = H.put('op:Valeria Richards, Precocious'); v.counters = Object.assign({}, v.counters, { '+1/+1': 1 }); if (axe) H.put('op:Axebane Guardian'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity'); H.G('op').you.life = 3;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Leyline of Sanctity', 'Plains x8']);
+    const cast = log.some(s => /cast Lightning Bolt/.test(s));
+    check(axe ? 'Axebane Guardian there: the Bolt kills it, not 3 to the 4/4' : 'only the 4/4: the Bolt is held', axe ? cast && !H.bf('op').includes('Axebane Guardian') : !cast, log.filter(s => /Bolt|targeting|damage/.test(s)));
+  }
+});
+
+console.log('A noncreature spell whose cast sets off our damage to each opponent and "draw that many" is held when those draws empty the library (a419 games 18 and 52: Vivi Ornitier beside Niv-Mizzet, Visionary, Mox Opal cast with no library)');
+row('Vivi Ornitier', () => {
+  for (const lib of [3, 10]) {
+    const { g, log } = turn(['Vivi Ornitier', 'Niv-Mizzet, Visionary', 'Sol Ring', 'Island x20', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Vivi Ornitier'); H.put('me:Niv-Mizzet, Visionary'); H.put('me:Sol Ring', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const cast = log.some(s => /cast Sol Ring/.test(s));
+    check(lib === 3 ? 'two cards left after the draw, two draws a cast: Sol Ring held, not decked' : 'nine left: Sol Ring cast', lib === 3 ? !cast && !g.eliminated : cast, [log.filter(s => /cast|empty/.test(s)), g.you.library.length]);
+  }
+});
+
+console.log('The one target a cast was for is not taken again while our own item on the stack already takes it (a2119 game 12: Aether Channeler and its token copy, both bounces at the one Sol Ring, the second fizzling)');
+row('Aether Channeler', () => {
+  const H = table(['Aether Channeler', 'Island x20'], ['Sol Ring', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  const ch = H.put('me:Aether Channeler'), ring = H.put('op:Sol Ring'), giant = H.put('op:Hill Giant');
+  const real = makePilot(), bounce = ch.def.triggers[0].a.effects.find(e => e.op === 'modal').modes.options.flat().find(e => e && e.op === 'bounce') || { op: 'bounce' };
+  g.wantTarget = ring;
+  const pick = () => (real.chooseEnemyTargets(g, [ring, giant], 1, 'bounce', null, false, false, ch) || [])[0];
+  check('nothing on the stack: the Sol Ring in mind', pick() === ring, pick() && pick().def.name);
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: ch, label: 'Aether Channeler', effs: [bounce], ctx: { src: ch, trigger: true, picked: new Map([[bounce, [ring]]]) }, resolve() {} });
+  check('our bounce already at the Sol Ring: the Hill Giant', pick() === giant, pick() && pick().def.name);
+  g.table.stack.pop(); g.wantTarget = null;
+});
+
+console.log('A graveyard card our own item on the stack already targets is passed over (a2119 game 12: Puppeteer Clique and its token copy both at one Llanowar Elves card, the second fizzling)');
+row('Puppeteer Clique', () => {
+  const H = table(['Puppeteer Clique', 'Swamp x20'], ['Llanowar Elves', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  const pc = H.put('me:Puppeteer Clique'), elf = H.put('op:Llanowar Elves', 'graveyard'), giant = H.put('op:Hill Giant', 'graveyard');
+  const real = makePilot(), e = pc.def.triggers[0].a.effects[0];
+  const pick = () => (real.chooseCards(g, [elf, giant], 1, 'battlefield') || [])[0];
+  const first = pick(), other = first === elf ? giant : elf;
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: pc, label: 'Puppeteer Clique', effs: [e], ctx: { src: pc, trigger: true, picked: new Map([[e, [first]]]) }, resolve() {} });
+  check('our trigger already at ' + (first && first.def.name) + ': the other card', pick() === other, pick() && pick().def.name);
+  g.table.stack.pop();
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
