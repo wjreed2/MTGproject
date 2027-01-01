@@ -3856,5 +3856,27 @@ row('Zedruu the Greathearted', () => {
   }
 });
 
+console.log('d20 attack triggers read through every row of their result table (card lock: edhrec-mrhouse-dice never rolled each row): Hoarding Ogre\'s Treasures, Lightfoot Rogue\'s deathtouch / +1/+0 / +3/+0 and first strike');
+row('Hoarding Ogre', () => {
+  for (const [r, want] of [[0, 1], [0.5, 2], [0.99, 3]]) {
+    const H = table(['Hoarding Ogre', 'Hill Giant x20'], ['Hill Giant x20'], ['Hill Giant x20']); const g = H.G('me');
+    const o = H.put('me:Hoarding Ogre'); o.sick = false; g.rng = () => r;
+    H.turn('me', { attack: [['me:Hoarding Ogre', 'op']] });
+    const t = H.bf('me').filter(x => x === 'Treasure').length;
+    check(`a roll of ${1 + Math.floor(r * 20)}: ${want} Treasure(s)`, t === want, [t, H.log(/roll|Treasure/, 20)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+row('Lightfoot Rogue', () => {
+  for (const [r, plus, fs] of [[0, 0, false], [0.5, 1, false], [0.99, 3, true]]) {
+    const H = table(['Lightfoot Rogue', 'Hill Giant x20'], ['Hill Giant x20'], ['Hill Giant x20']); const g = H.G('me'), O = H.G('op');
+    const o = H.put('me:Lightfoot Rogue'); o.sick = false; g.rng = () => r; const base = g.chars(o).power, l0 = O.you.life;
+    const n0 = H.log(/./, 99999).length; H.turn('me', { attack: [['me:Lightfoot Rogue', 'op']] });
+    const log = H.log(/./, 99999).slice(n0);
+    check(`a roll of ${1 + Math.floor(r * 20)}: deathtouch, +${plus}/+0${fs ? ', first strike' : ''}`, log.some(l => /gains deathtouch/.test(l)) && l0 - O.you.life === base + plus && log.some(l => /gains first strike/.test(l)) === fs, [base, l0 - O.you.life, log.filter(l => /Rogue|roll|deathtouch|first strike|damage/.test(l)).slice(0, 10)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
