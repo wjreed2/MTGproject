@@ -3378,6 +3378,16 @@ row("a spell whose own draws make our end-step hand loss lethal is held: Divinat
   }
 });
 
+row("our own end-step loss repeated for each card in our hand counts toward the end-step toll: Demonic Lore (\"you lose 2 life for each card in your hand\") cast with four other cards in hand is held at 8 life, castable at 9 (k, mix1063 g008: Blim 5 -> -5)", () => {
+  for (const [life, held] of [[8, true], [9, false]]) {
+    const H = mk({ me: ['Savannah Lions x4', 'Demonic Lore', 'Swamp x40'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 3, 'Swamp');
+    for (let i = 0; i < 4; i++) H.put('me:Savannah Lions', 'hand');
+    const dl = H.put('me:Demonic Lore', 'hand'); g.table.active = g; g.phase = 'main1'; g.you.life = life;
+    check(`Demonic Lore at ${life} life with 4 other cards: ${held ? 'held' : 'castable'}`, makePilot().freeCastGate(g, dl) === held, [g.you.hand.length, g.you.life]);
+  }
+});
+
 row('doubled enters fight triggers aim at two different creatures: Kogla, the Titan Ape under Panharmonicon (mix184 g37: both fought The Traveler, the second fizzled)', () => {
   const r = turn(['Kogla, the Titan Ape', 'Panharmonicon', 'Forest x30'], ['Grizzly Bears', 'Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Forest'); lands(H, 3, 'Mountain'); H.put('me:Panharmonicon'); H.put('me:Kogla, the Titan Ape', 'hand'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant'); });
   check('Kogla cast; Grizzly Bears and Hill Giant both fought and died, nothing fizzles', did(r.log, /cast Kogla/) && !r.H.bf('op').includes('Grizzly Bears') && !r.H.bf('op').includes('Hill Giant') && !did(r.log, /fizzles/), [r.H.bf('op'), r.log.filter(x => /Kogla|target|fight|fizzle/.test(x))]);

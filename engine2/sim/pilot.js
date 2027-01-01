@@ -4904,6 +4904,17 @@ function makePilot(options) {
           let drew = 0;
           for (let i = 0; i < es.length; i++) { const e = es[i]; if (!e || e.condition || !e.n) continue;
             if (e.op === 'draw' && h === g && (!e.target || e.target.who === 'you') && e.n.kind === 'fixed') { drew += +e.n.value || 0; continue; }
+            // (k, mix1063 g008: Demonic Lore, "At the beginning of your end step, you lose 2 life for each card in your hand", a repeat
+            // over a count of our hand; Blim died 5 -> -5 at that end step): a repeat of our own fixed loss, times the count (our hand then,
+            // less the card being cast from it, when the count is our hand; otherwise the count as the quantity reader reads it now)
+            if (e.op === 'repeat_for_each' && h === g && Array.isArray(e.sub)) {
+              const per = e.sub.reduce((a, x) => a + (x && !x.condition && (x.op === 'lose_life' || x.op === 'damage') && (!x.target || x.target.who === 'you') && !(x.target && x.target.object) && x.n && x.n.kind === 'fixed' ? (+x.n.value || 0) : 0), 0);
+              if (per > 0 && !o.perLost) { const of = e.n.of || {};
+                const cnt = e.n.kind === 'count' && of.zone === 'hand' && of.controller === 'you' && !(of.types || []).length
+                  ? (o.hand != null ? o.hand : g.you.hand.length - (o.extra && g.you.hand.includes(o.extra) ? 1 : 0)) + drew
+                  : quietly([g], () => F.quantity(g, e.n, { src: s, announcing: true }, null), null);
+                if (Number.isFinite(cnt) && cnt > 0) n += per * cnt; }
+              continue; }
             if (e.op !== 'damage' && e.op !== 'lose_life') continue;
             const who = String((e.target && e.target.who) || ''), txt = String(e.text || r.a.text || '');
             const that = /\b(?:that|the) player\b/i.test(txt);
