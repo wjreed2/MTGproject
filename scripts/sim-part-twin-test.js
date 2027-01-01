@@ -3936,5 +3936,55 @@ row('Summon: Fenrir chapter III ("Draw a card if you control the creature with t
   }
 });
 
+// t (reading exile returns for the commander-blink lead: Otherworldly Journey and Long Road Home exiled a creature for good): "Exile
+// target creature. At the beginning of the next end step, return that card to the battlefield under its owner's control with a +1/+1
+// counter on it": the return's timing filed as its condition too was delayed again at the end step (Journey); the return with a
+// rider after it was taken for a spell's trailing sentence and run then without its card (Long Road Home)
+row('an exiled card returned at the next end step with a rider comes back with it: Otherworldly Journey and Long Road Home on our Wall of Omens', () => {
+  for (const sp of ['Otherworldly Journey', 'Long Road Home']) {
+    const H = table([sp, 'Wall of Omens', 'Plains x8', 'Island x20']); const g = H.G('me');
+    g.you.command.slice().forEach(o => { g.move(o, 'exile'); o.isCommander = false; });
+    const o = H.put('me:Wall of Omens');
+    H.turn('me', { main1: () => H.cast('me:' + sp, { aim: o, keepTurn: true, pool: ['W', 'W', 'C', 'C'] }) });
+    const w = g.bf.find(x => x.def.name === 'Wall of Omens');
+    check(sp + ': back with a +1/+1 counter', !!w && !!w.counters && w.counters['+1/+1'] === 1, [o.zone, w && w.counters, H.log(/Wall|Journey|Road|return/, 8)]);
+  }
+});
+
+// t (mix871-911: Charming Prince's "Exile another target creature you own. Return it to the battlefield under your control at the
+// beginning of the next end step" sent its own commander to the command zone 9 times): read/exile.js backLater reads a return at the
+// next end step under our control, or with its timing first ("At the beginning of the next end step, return that card …"), so the
+// AI owner leaves the commander in exile to come back (903.9a)
+row('a commander we blink until the next end step stays in exile and comes back: Charming Prince and Otherworldly Journey on our commander Wall of Omens', () => {
+  for (const sp of ['Charming Prince', 'Otherworldly Journey']) {
+    const H = table([sp, 'Wall of Omens', 'Plains x8', 'Island x20']); const g = H.G('me');
+    g.you.command.slice().forEach(o => { g.move(o, 'exile'); o.isCommander = false; });
+    const o = H.put('me:Wall of Omens'); o.isCommander = true; g.commander = o;
+    const cm = g.pilot.chooseModes; g.pilot.chooseModes = function (gg, m) { if (gg === g && m && m.modes && m.modes.options && m.modes.options.length === 3) return [2]; return cm.apply(this, arguments); };
+    H.turn('me', { main1: () => H.cast('me:' + sp, sp === 'Charming Prince' ? { keepTurn: true, pool: ['W', 'W'] } : { aim: o, keepTurn: true, pool: ['W', 'W'] }) });
+    check(sp + ': the commander back on the battlefield, not in the command zone', o.zone === 'battlefield' && !g.you.command.includes(o), [o.zone, H.log(/Wall|Prince|Journey/, 8)]);
+  }
+});
+// t (mix898 g15: Collective Resistance's "Target creature gains hexproof and indestructible until end of turn" at an opponent's
+// Clackbridge Troll gave it hexproof only: the second step checked the target again and found it hexproof): the targets are checked
+// once as the spell starts to resolve (608.2b); one legal then stays legal for the rest of that resolution
+row('a target legal as the spell resolves stays legal for its later steps: Collective Resistance gives an opponent\'s Clackbridge Troll hexproof and indestructible', () => {
+  const H = table(['Collective Resistance', 'Forest x8'], ['Clackbridge Troll', 'Swamp x8']); const g = H.G('me'), op = H.G('op');
+  const tr = H.put('op:Clackbridge Troll');
+  H.cast('me:Collective Resistance', { modes: [2], aim: tr, pool: ['G', 'C', 'C', 'C'] });
+  check('hexproof and indestructible', op.hasKw(tr, 'hexproof') && op.hasKw(tr, 'indestructible'), [op.hasKw(tr, 'hexproof'), op.hasKw(tr, 'indestructible'), H.log(/Collective|gains|Troll/, 6)]);
+});
+
+// t (mix922 g21: Gonti, Night Minister's "Whenever a creature deals combat damage to one of your opponents, its controller looks at the
+// top card of that opponent's library and exiles it face down": each hit exiled the top of Gonti's own library): read/exile.js reads
+// "exiles it" after a look at another player's library as that card, from that player's library
+row('"looks at the top card of that opponent\'s library and exiles it" exiles from that opponent\'s library: Gonti, Night Minister and a Grizzly Bears hit op', () => {
+  const { H, g, log } = turn(['Gonti, Night Minister', 'Grizzly Bears', 'Island x20'], ['Plains x30'], (H, g) => {
+    for (const x of g.table.games) x.you.hand.slice().forEach(o => x.move(o, 'library'));
+    H.put('me:Gonti, Night Minister').enteredTurn = -5; const b = H.put('me:Grizzly Bears'); b.sick = false; b.enteredTurn = -5; });
+  const hits = log.filter(s => /Gonti, Night Minister triggers \(deal_combat_damage\)/.test(s)).length, op = H.G('op');
+  check('op\'s library down by the hits, ours by the draw only', hits > 0 && op.you.library.length === 60 - hits && g.you.library.length === 59, [hits, op.you.library.length, g.you.library.length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
