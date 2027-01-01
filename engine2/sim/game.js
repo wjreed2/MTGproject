@@ -8112,7 +8112,7 @@ class Game {
   _planSafe(cost, spendOn) {
     const q0 = this._planPay(cost, spendOn), q = this._planStealSafe(this._planPoisonSafe(q0, cost, spendOn), cost, spendOn);
     if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return q;
-    const hurts = s => Game.hurtsSrc(s) || (!!s && !!s.oneShot && this.artDrain(s.obj) > 0);   // (a801 g19: a Treasure under Disciple of the Vault)
+    const hurts = s => Game.hurtsSrc(s) || (!!s && !!s.oneShot && this.artDrain(s.obj) > 0) || (!!s && this.auraTapHurt(s.obj) > 0);   // (a801 g19: a Treasure under Disciple of the Vault; a1071 g35: a land under Corrupted Roots)
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
     try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
   }
@@ -8171,6 +8171,18 @@ class Game {
       for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you') n += +e.n.value || 0; }
     return n;
   }
+  /** (a1071 g35, Eriette of the Charmed Apple at 2 life tapping the Plains an opponent's Corrupted Roots enchants, "Whenever enchanted
+   *  land becomes tapped, its controller loses 2 life", for Dawn of Hope's ability: out): the fixed life an Aura on the source (any
+   *  player's) takes from us as it becomes tapped */
+  auraTapHurt(obj) {
+    if (!obj || !obj.def || obj.tapped) return 0;
+    let n = 0;
+    for (const h of this.table ? this.table.games : [this]) { if (!h || h.eliminated) continue;
+      for (const x of h.bf || []) { if (!x || x.attachedTo !== obj || x.neutered || x.phasedOut || !x.def) continue;
+        for (const r of x.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'becomes_tapped' || t.condition || !t.subject || !/^enchanted (?:land|permanent|creature|artifact)$/i.test(String(t.subject.text || '').trim())) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && (e.target.who === 'controller' || (e.target.who === 'you' && h === this))) n += +e.n.value || 0; } } }
+    return n;
+  }
   /** (a801 g19, Willie Lumpkin, Postman at 1 life equipping Blackblade Reforged off three Treasures under an opponent's Disciple of the
    *  Vault, "Whenever an artifact is put into a graveyard from the battlefield, you may have target opponent lose 1 life"): the fixed
    *  life other players' artifact-to-graveyard triggers can take from us when an artifact of ours sacrificed for mana goes there */
@@ -8215,7 +8227,7 @@ class Game {
     // a source's damage to us, as the damage replacements make it (Game#modDamage)
     const amp = (v, o) => { if (!(v > 0) || !o) return v; let m = v; try { m = this.modDamage(v, o, { to: this }); } catch (_) { m = v; } return m >= 0 ? m : v; };
     for (const id of plan.tap || []) { const s = byId.get(id); if (!s) continue;
-      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj) + Game.riderLoss(s);   // (house46: City of Brass)
+      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj) + Game.riderLoss(s) + this.auraTapHurt(s.obj);   // (house46: City of Brass)
       if (s.oneShot && s.obj) n += this.artDrain(s.obj);
       if (s.painOpts) { const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));

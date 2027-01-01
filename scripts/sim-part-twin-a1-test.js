@@ -2966,6 +2966,16 @@ row('Reanimate', () => {
   check('at -5 life beside an opponent\'s Abyssal Persecutor: Reanimate returns the Craw Wurm', g.bf.some(o => o.def.name === 'Craw Wurm'), log.filter(x => /cast|Reanimate|battlefield/.test(x)));
 });
 
+console.log('A land an opponent\'s Aura makes us lose life on tapping pays last, never for our last life (a1071 g35: Eriette at 2 life tapped the Plains under Corrupted Roots, "its controller loses 2 life": out)');
+row('Corrupted Roots', () => {
+  const { g, log } = turn(['Savannah Lions', 'Craw Wurm x30'], ['Corrupted Roots', 'Plains x8'], (H, g) => {
+    const p1 = H.put('me:Plains'); H.put('me:Plains'); const cr = H.put('op:Corrupted Roots'); cr.attachedTo = p1;
+    H.put('me:Savannah Lions', 'hand'); g.you.life = 2;
+    for (const o of g.you.library.filter(x => x.def.isLand)) g.move(o, 'exile');
+  });
+  check('at 2 life, two Plains, one under Corrupted Roots: Savannah Lions cast from the other, alive', g.bf.some(o => o.def.name === 'Savannah Lions') && g.you.life === 2, [g.you.life, log.filter(x => /cast|life|Roots|out/.test(x))]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
