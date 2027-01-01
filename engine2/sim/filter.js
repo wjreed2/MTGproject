@@ -2501,6 +2501,12 @@ function carried(ctx, g0) {
     const at = ((g.combat.declared || g.combat.attackers) || []).filter(o => o.zone === 'battlefield' && o.attacking && (o.home || g) === g && matches(g, f, o, ctx.src));
     return Math.max(at.length, 1);
   }
+  // tw a903 game 16 (Sawblade Skinripper: "At the beginning of your end step, if you sacrificed one or more permanents this turn, this
+  // creature deals that much damage to any target"): the permanents its controller sacrificed this turn (Game#turnLog 'sac')
+  if (tr && tr.condition && /^if you sacrificed one or more permanents this turn$/i.test(String(tr.condition.text || '').trim()) && /\bthat much\b/i.test(String(rec.a.text || ''))) {
+    const g = (ctx.src && ctx.src.home) || g0; if (!g || !g.turnLog) return null;
+    return g.turnLog('sac').length;
+  }
   // online 24 Dec (Voracious Bibliophile: "Whenever you cast a spell with one or more targets, draw that many cards"): the cast
   // spell's targets, as it was announced (each object or player once)
   if (g0 && ev && ev.obj && tr && tr.event === 'cast_spell' && /\bwith one or more targets\b/i.test(String(rec.a.text || ''))) {
@@ -2694,7 +2700,8 @@ function quantity0(g, n, ctx, dflt) {
     if (of.allGy && of.zone === 'graveyard') { const sub = Object.assign({}, of, { allGy: undefined, controller: null, all: undefined }); return (g.table ? g.table.games : [g]).reduce((s, h) => s + h.you.graveyard.filter(o => matches(h, sub, o, ctx && ctx.src)).length, 0); }
     // trip3 (Lumbering Battlement: "gets +2/+2 for each card exiled with it"): the cards in any exile its own exile marked (or holds
     // until it leaves: src.exileUntil)
-    if (/^cards? exiled with (?:it|this creature|~)$/i.test(String(of.text || '').trim()) && ctx && ctx.src) { const sc = ctx.src;
+    // (a413 game 37, Pinnacle Starcage: "Put each card exiled with this artifact into its owner's graveyard": any permanent's "this <type>")
+    if (/^(?:each )?cards? exiled with (?:it|this (?:creature|artifact|enchantment|land|permanent)|~)$/i.test(String(of.text || '').trim()) && ctx && ctx.src) { const sc = ctx.src;
       return (g.table ? g.table.games : [g]).reduce((n, h) => n + h.you.exile.filter(o => o.exiledWith === sc || (sc.exileUntil || []).some(u => (u.o || u) === o)).length, 0); }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.

@@ -9027,7 +9027,9 @@ const OPS = {
       // tw a29 (Chorus of the Conclave entering itself): "that many additional" is the mana paid as another creature spell's additional cost
       // (Game#_entered, obj.chorusPaid), never this permanent's own entry: none
       if (n == null && e.n && /^that many additional$/i.test(String(e.n.formula || '').trim()) && ctx.src && require('./read/replacement').chorusOf(ctx.src.def)) return false;
-      const nn = n == null && e.n && e.n.kind === 'x' && !e.n.formula ? 0 : n;      // X when it was not cast: 0 (107.3m)
+      // (tw a925 game 31: Wren's Run Hydra returned by Abiding Grace, the data's bare "X": a gap) the same 0 for an "enters with X" not cast
+      const bareX = e.n && e.n.kind === 'x' && (!e.n.formula || (/^x$/i.test(String(e.n.formula).trim()) && ctx.src && !ctx.src.castX && ctx.src.xPaid == null && /\benters with x\b/i.test(String((ctx.src.def && ctx.src.def.text) || ''))));
+      const nn = n == null && bareX ? 0 : n;      // X when it was not cast: 0 (107.3m)
       if (nn == null || !Number.isFinite(nn)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
       const k = rd.choiceKinds && rd.choiceKinds.length ? (g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.choiceKinds) : rd.choiceKinds[0]) : kind;
       if (ctx.entering) { if (nn > 0) ctx.entering[k] = (ctx.entering[k] || 0) + nn; return nn > 0; }
@@ -9231,6 +9233,9 @@ const OPS = {
     if (rd.fewer) { if (ctx.announcing) return false; const ew = ctx.enteredWith && ctx.enteredWith.e === e ? ctx.enteredWith : null; if (ew) ctx.enteredWith = null; return !!ew && ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // X when it was not cast: 0 (107.3m)
+    // (tw a925 game 31: Wren's Run Hydra, "This creature enters with X +1/+1 counters on it", returned by Abiding Grace: a gap) the data's
+    // bare formula "X" of an enters-with replacement on a permanent that was not cast is the same 0
+    if (n == null && e.n && e.n.kind === 'x' && /^x$/i.test(String(e.n.formula || '').trim()) && ctx && ctx.src && !ctx.src.castX && ctx.src.xPaid == null && /\benters with x\b/i.test(String(e.text || (ctx.src.def && ctx.src.def.text) || ''))) n = 0;
     { const sy = !e.n && /^(?:then )?you get ((?:\{(?:tk|e)\})+)$/i.exec(String(e.text || '').trim().replace(/\.$/, '')); if (sy) n = sy[1].split('}').length - 1; }   // T326 (Stiltstrider: "you get {TK}{TK}" with no amount in the data: one per symbol)
     if (rd.perObj && (rd.nPer || /^that creature'?s (?:power|toughness)$/i.test(String((e.n && e.n.formula) || '').trim()))) n = 1;
     // c5c34c (The Motherlode, Excavator: "choose target opponent. You get … equal to the number of nonbasic lands that player controls"): the
@@ -23184,6 +23189,7 @@ function putOf(g, e, ctx, rd, f) {
       const p = g.isHuman ? (g.pilot.chooseCards(g, c, 1, 'battlefield', `${cardName(ctx)}: put a ${rd.one} card onto the battlefield (or none)`, { min: 0 }) || []).filter(o => c.includes(o))[0] : c.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
       if (!p) return false;
       g.move(p, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${p.def.name}`);
+      if (p.zone === 'battlefield') ctx.revived = [p];   // (a880 g9, Anzrag's Rampage: "Return it to your hand at the beginning of the next end step", read/bounce.js of 'revived')
       return p.zone === 'battlefield';
     }
     const picks = (ctx.last || []).filter(o => o.zone === 'exile' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
@@ -24104,7 +24110,9 @@ function dmgSources(g, e, rd, ctx) {
       const key = dmgSrcKey(e), fa = rd.fromAim || {};
       const pw = o => Math.max(0, (o.home || g).chars(o).power);
       const fits = o => (fa.kind ? (fa.kind === 'permanent' || o.def.types.has(fa.kind)) : (o.home || g).isCreature(o)) && (!fa.sub || fa.sub === 'creature' || F.hasSub(o.home || g, o, fa.sub));
-      const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && ((o.home || g) === g || legalTarget(g, o, ctx))).sort((a, b) => pw(b) - pw(a));
+      // (a413 game 52: Chandra's Ignition aimed at our own Thanos, the Mad Titan in Lightning Greaves, and fizzled): ours too must be a
+      // legal target (shroud; legalTarget lets our own hexproof through)
+      const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && legalTarget(g, o, ctx)).sort((a, b) => pw(b) - pw(a));
       const n = fa.n || 1;
       const picks = chosen(g, key, ctx, () => {
         let cs = cands();
