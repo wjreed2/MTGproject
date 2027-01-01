@@ -9785,6 +9785,11 @@ function makePilot(options) {
               // beside Dragonhawk's exile with 34 cards left: decked mid-combat) "that many" is one card for each attacker that fits
               // (the ability's later "then you may put a permanent card …" is not this step's "may")
               if (e && e.op === 'draw' && !e.condition && !/\bmay\b/i.test(String(e.text || '')) && e.n && e.n.kind === 'count' && e.n.of && /^(?:attacking creatures|that attacked)$/i.test(String(e.n.of.text || '').trim()) && (!e.target || e.target.who === 'you')) { k += cards ? 1 : per; continue; }
+              // (tw a915 game 6: Choco, Seeker of Paradise, "Whenever one or more Birds you control attack, look at that many cards from the
+              // top of your library. … the rest into your graveyard", sixteen Birds sent with 25 cards left: decked mid-combat) a look at
+              // "that many" whose rest goes to our graveyard is one card for each attacker that fits
+              if (cards && e && e.op === 'look_at' && e.zone_from === 'library' && !e.condition && e.n && /^that many$/i.test(String(e.n.formula || '').trim()) && (!e.target || e.target.who === 'you')
+                && /^whenever one or more [a-z ]+ you control attack\b/i.test(String(r.a.text || '').trim()) && (r.a.effects || []).some(x => x && x.op === 'mill' && x.zone_to === 'graveyard' && /\bthe rest into your graveyard\b/i.test(String(x.text || '')))) { k += 1; continue; }
               if (!e || e.condition || optional(r, e) || !e.n) continue;
               if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * amt(e);
               else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you') && e.n.kind === 'fixed') k += +e.n.value || 0; }

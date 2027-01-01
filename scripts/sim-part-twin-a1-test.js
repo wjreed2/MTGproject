@@ -2409,6 +2409,15 @@ row('Flourishing Grapple', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"Whenever one or more Birds you control attack, look at that many cards … the rest into your graveyard" counts one card of our library per Bird sent (a915 game 6: Choco, Seeker of Paradise attacked with 16 Birds and 25 cards left: decked mid-combat)');
+row('Choco, Seeker of Paradise', () => {
+  const { H, log } = turn(['Choco, Seeker of Paradise', 'Storm Crow x6', 'Craw Wurm x20'], null, (H, g) => {
+    puts(H, 'me', 'Forest', 3); H.put('me:Choco, Seeker of Paradise'); for (let i = 0; i < 6; i++) H.put('me:Storm Crow');
+    const keep = g.you.library.filter(o => !o.def.isLand).slice(0, 5); g.you.library.filter(o => !keep.includes(o)).forEach(o => g.move(o, 'exile'));
+  });
+  check('five cards before the draw: some library left after the attack', H.G('me').you.library.length > 0, [H.G('me').you.library.length, log.slice(0, 8)]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
