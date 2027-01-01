@@ -1805,7 +1805,16 @@ function chosenPlayer(g, e, ctx, ai) {
   if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && ctx.announcing && (e.op === 'lose_life' || e.op === 'damage') && e.n && e.n.kind !== 'fixed' && !e.condition && /^that much(?: damage| life)?$/i.test(String(e.n.formula || '').trim())) {
     try { tpAmt = e.op === 'damage' ? dmgAmount(g, e, e.rd || {}, ctx, ctx.src) : F.quantity(g, e.n, ctx, null); } catch (_) { tpAmt = null; }
     if (!(tpAmt > 0)) tpAmt = null; }
-  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && ((e.n.kind === 'fixed' && e.n.value > 0) || tpAmt)) {
+  // twin-a3 (a2112 game 20: Ignite Memories, "Target player reveals a card at random from their hand. ~ deals damage to that player equal
+  // to that card's mana value", twelve storm copies at the opponent on 7, eleven fizzling): the reveal that picks the player for the
+  // damage after it counts as 2 a pick (a card's mana value, at a guess: the hand is hidden), and an opponent with an empty hand, who
+  // takes none, is passed over for one with a card
+  const revealHit = !!(pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && ctx.announcing && e.op === 'reveal'
+    && /\breveals? a card at random from their hand\b/i.test(String(e.text || '')) && (() => { const es = ctx.next ? [e, ctx.next] : ((ctx.src.def && ctx.src.def.statics) || []).map(r => (r.a && r.a.effects) || []).find(l => l.includes(e)) || [], nx = es[es.indexOf(e) + 1];
+      return !!(nx && nx.op === 'damage' && nx.n && /^that card'?s mana value$/i.test(String(nx.n.formula || '').trim())); })());
+  if (revealHit) { tpAmt = 2;
+    if (!((pick.opp.game || pick.opp).you.hand || []).length) { const alt = g.livingOpps().find(o => o !== pick.opp && o.game && o.game.you.hand.length && playerLegal(g, { opp: o }, ctx.src)); if (alt) pick = { opp: alt }; } }
+  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage' || revealHit) && (revealHit || (e.n && ((e.n.kind === 'fixed' && e.n.value > 0) || tpAmt)))) {
     // (r, mix853 g16: Tendrils of Agony's six storm copies all aimed at the opponent on 3 life, the four the original and the first
     // copy left fizzling while another opponent lived on 5): a copy of a spell (copyOf) is the same source as the spell and its other copies
     const fam = o => (o && o.isCopy && o.copyOf) || o, me = fam(ctx.src);
@@ -1814,7 +1823,14 @@ function chosenPlayer(g, e, ctx, ai) {
     // deal each opponent counts too)
     const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);
     const each = g.table.stack.reduce((n, it) => it && it.g === g && it.ctx !== ctx && !same(it) ? n + eachOf(it.effs) : n, 0) + (g.queue || []).reduce((n, q) => n + eachOf(q && q.rec && q.rec.a && q.rec.a.effects), 0);
-    const per = it => (e.n.kind === 'fixed' ? e.n.value : it.ctx.tpAmt || 0);
+    // (twin-a3, a2142 game 4: Vengeance Mission, "Target opponent loses 1 life. That player loses 2 life instead if there are seven or more
+    // quest counters on this enchantment", at 20 counters: each counted as 1, five fizzled) a fixed "… instead if …" amount of the same
+    // kind, in a branch after it whose condition holds now, is the amount
+    const instead = it => { const es = (it && it.effs) || []; for (const x of es) { if (!x || x.op !== 'branch' || !x.condition || !(x.sub || []).length) continue;
+        const y = x.sub.find(z => z && z.op === e.op && z.n && z.n.kind === 'fixed' && /\binstead\b/i.test(String(z.text || '')) && (!z.target || /^(?:target_opponent|target_player|that_player)$/.test(String(z.target.who || '')) || !z.target.n_targets));
+        if (!y) continue; let ok = false; try { ok = F.condition(it.g || g, x.condition, it.ctx || { src: it.src }) === true; } catch (_) { ok = false; } if (ok) return +y.n.value || 0; }
+      return null; };
+    const per = it => (e.n && e.n.kind === 'fixed' ? (instead(it) != null ? instead(it) : e.n.value) : it.ctx.tpAmt || (revealHit ? tpAmt : 0));   // (a copy made before its spell's pick was aimed has no tpAmt of its own)
     const aimed = o => each + g.table.stack.filter(same).reduce((n, it) => n + per(it) * [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
     const left = o => { const h = o.game || o; return h && h.you ? h.you.life - aimed(o) : 1; };
     if ((pick.opp.game || pick.opp).you.life > 0 && aimed(pick.opp) > 0 && left(pick.opp) <= 0) {
@@ -2007,6 +2023,11 @@ function pointsBack(e, ctx) {
   // A wordless put_counter does point back when its sentence is "put a <kind> counter on it" (Crimestopper Sprite: "tap target
   // creature. If evidence was collected, put a stun counter on it": the stun counter went on the Sprite)
   if (!t && n === 1 && e.op === 'put_counter') return /(?:^|[.,]\s*)put an? [a-z0-9+\/-]+ counter on it\b/i.test(at);
+  // (twin-a3, a2138 game 22: Flayer of Loyalties, "gain control of target creature … it has base power and toughness 10/10 and gains trample,
+  // annihilator 2, and haste": the data's "annihilator 2" and "and haste." aimed at creatures of our own) a keyword grant whose words are
+  // only its keyword (a piece of the list the clause before began), in an ability of one target, points back too
+  if (t && n === 1 && e.op === 'grant_keyword' && e.keyword) { const w = t.toLowerCase().replace(/^and\s+/, '').replace(/[.,]$/, '').trim(), k = String(e.keyword).toLowerCase();
+    if (w === k || w === k + ' ' + String(e.keyword_param == null ? '' : e.keyword_param).toLowerCase()) return true; }
   return t ? PRIOR_WORDS.test(t) : n === 1 && /^(?:grant_keyword|grant_ability|pump)$/.test(String(e.op || ''));
 }
 function isAnaphor(e) { const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');   /* a mode's name first (Jin Sakai's "Standoff — It …") */
@@ -2524,6 +2545,12 @@ function ownTargets(g, e, ctx, opts) {
   // is "put a <kind> counter on it" (Crimestopper Sprite: the stun counter went on the Sprite): that step's target (pointsBack)
   if (f && !bare && e.op === 'put_counter' && !String(e.text || '').trim() && !(e.target && e.target.n_targets) && !ctx.announcing && pointsBack(e, ctx)) {
     const pa = priorAim(e, Object.assign({}, ctx, { aimed: null })); if (pa) return pa.filter(o => o.zone === 'battlefield'); }   // (the announced pick: ctx.aimed held the Sprite itself here)
+  // (twin-a3, a2138 game 22: Flayer of Loyalties, "gain control of target creature until end of turn. Untap that creature. Until end of turn,
+  // it has base power and toughness 10/10 and gains trample, annihilator 2, and haste": the data gave the grants a bare "creature" object
+  // of our own and no target, and our Hill Giant took trample, annihilator and haste): a step whose object is only a card type and whose
+  // words point back (pointsBack) is the earlier step's target (a keyword grant: a pump's "that creature" is read its own way below)
+  if (f && !bare && e.op === 'grant_keyword' && !(e.target && e.target.n_targets) && !f.all && !f.text && !f.zone && !f.or_self && !f.sub && Array.isArray(f.types) && f.types.length && Object.keys(f).every(k => k === 'types' || k === 'controller') && pointsBack(e, ctx)) {
+    const pa = priorAim(e, ctx); if (pa && pa.length) return pa.filter(o => o.zone === 'battlefield'); }
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
     // (c5c34c Razorfield Ripper: "whenever this creature or equipped creature attacks, … it gets": the data's or_self object, the event's
@@ -13118,7 +13145,7 @@ const OPS = {
       // c5 (Garth One-Eye): a copy of the card with the chosen name (namedChoose: ctx.chosenName), created in exile; cast paying its
       // costs (the person is asked; the AI casts it when it can), else it ceases to exist (707.12)
       if (rd.of === 'named') {
-        const nd = namedDef(ctx.src, ctx.chosenName);
+        const nd = namedDef(ctx.src, ctx.chosenName, ctx.abilityFromDef);   // (twin-a3: an inherited ability, the names of the card it is from)
         if (!nd) { if (ctx.chosenName) skip(g, ctx, 'no card data for ' + ctx.chosenName); return false; }
         const cp = g.newObj(nd, 'exile'); cp.isCopy = false; cp.castCopy = true; cp.playableUntil = Infinity; cp.owner = g;
         const ci = g.castable(cp, 'exile');
@@ -24130,22 +24157,22 @@ function braidsEnd(g, ctx, list) {
 
 const OPT = require('./read/optional');   // P37: optional effects, one field
 // c5 (Garth One-Eye): the named card's def, built once from the snapshot's row and IR (cards.js def.namedEntries); null with no data
-function namedDef(src, name) {
-  const es = (src && src.def && src.def.namedEntries) || [], en = name && es.find(x => String(x.name).toLowerCase() === String(name).toLowerCase());
+function namedDef(src, name, from) {
+  const es = (from && from.namedEntries) || (src && src.def && src.def.namedEntries) || [], en = name && es.find(x => String(x.name).toLowerCase() === String(name).toLowerCase());
   if (!en || !en.ir) return null;
   if (!en._def) Object.defineProperty(en, '_def', { value: require('./cards').buildDef({ name: en.name, qty: 1, row: en.row, ir: en.ir }), enumerable: false, configurable: true, writable: true });
   return en._def;
 }
 // The names this object's ability hasn't chosen (per object, 400.7), each with the copy's def (null: no card data)
-function namedLeft(src, names) {
+function namedLeft(src, names, from) {
   const k = (src.moves || 0), done = src.namesChosen && src.namesChosen.k === k ? src.namesChosen.s : new Set();
-  return names.filter(n => !done.has(n)).map(n => ({ n, d: namedDef(src, n) }));
+  return names.filter(n => !done.has(n)).map(n => ({ n, d: namedDef(src, n, from) }));
 }
 // "Choose a card name that hasn't been chosen …": the person picks; the AI the one whose copy it can cast now and that does the most
 // (a name with no card data is never the AI's pick)
 function namedChoose(g, rd, ctx) {
   const src = ctx.src; if (!src) return false;
-  const left = namedLeft(src, rd.names);
+  const left = namedLeft(src, rd.names, ctx.abilityFromDef);
   if (!left.length) { g.note('    every name has been chosen'); return false; }
   let pick = null;
   if (g.isHuman && g.pilot.pickOne) { const v = g.pilot.pickOne({ what: 'card_name', text: 'Choose a card name', options: left.map(x => x.n), dflt: 0 }); pick = left.find(x => x.n === v) || left[typeof v === 'number' ? v : 0]; }
@@ -27423,6 +27450,9 @@ function ownCreatures(g, list) {
    it enters no battlefield, so it has no enters-trigger), another permanent its cost */
 function gyCopyWorth(o) { if (!o || !o.def || o.def.isLand) return 0; if (o.def.isCreature) return (o.def.basePower || 0) > 0 ? 5 + (o.def.mv || 0) : 0; return 1 + (o.def.mv || 0); }
 let EST_DISC_IN = false;   // (estimate: a discard-up-to pick of the AI's is under way)
+const LIB_EMPTY_IF = /^if (?:your library has no cards in it|there are no cards in your library)$/i;
+/** a2158 game 25 (Doctor Doom, Unrivaled): a branch after `e` in the list that wins the game on an empty library */
+function libWinAfter(list, e) { const L = list || [], i = L.indexOf(e); return i >= 0 && L.slice(i + 1).some(x => x && x.op === 'branch' && x.condition && LIB_EMPTY_IF.test(String(x.condition.text || '').trim()) && (x.sub || []).some(y => y && y.op === 'win_game')); }
 function estimate(g, list, ctx) {
   let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false, discNone = false;
   // s301 games 1 and 2 (Cathartic Pyre's "Discard up to two cards, then draw that many cards", Steal the Show's "Target player discards
@@ -27541,7 +27571,9 @@ function estimate(g, list, ctx) {
     // mix57 g14 (Federation Field Medic's "Draw a card if you control a permanent with a counter on it" chosen over "Put a +1/+1 counter on
     // target creature" with no counter anywhere of ours): a step that only happens "if you control <X>" (read/branch.js k 'control') is
     // worth nothing while that does not hold
-    if (e.condition && e.condition.rd && e.condition.rd.k === 'control' && !e.condition.rd.instead && g.you) { let ok = null; try { ok = F.condition(g, e.condition, Object.assign(Object.create(ctx || {}), { announcing: true })); } catch (_) { ok = null; } if (ok === false) continue; }
+    // (a2144 game 22: Coalition Victory cast for eight with a land of each basic type and no creature: "You win the game if you control …
+    // a creature of each color" read as a win; read/branch.js k 'coalition', decided now the same way)
+    if (e.condition && e.condition.rd && (e.condition.rd.k === 'control' || e.condition.rd.k === 'coalition') && !e.condition.rd.instead && g.you) { let ok = null; try { ok = F.condition(g, e.condition, Object.assign(Object.create(ctx || {}), { announcing: true })); } catch (_) { ok = null; } if (ok === false) continue; }
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
     const hid = ctx && ctx.src && ctx.src.hidden;
     const hidPlay = x => x && x.op === 'play_from_zone' && RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src.def).by === 'hideaway';
@@ -27701,7 +27733,10 @@ function estimate(g, list, ctx) {
         // Gathering's "draw cards equal to the greatest power" with Ygra at 132)
         let n = null; if (g.you && g.you.library) try { n = F.quantity(g, e.n || { kind: 'fixed', value: 1 }, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
         const lib = g.you && g.you.library;
-        if (lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length) { v -= 100; break; }
+        // (a2158 game 25: Doctor Doom, Unrivaled's "{T}: You draw a card and lose 1 life. Then if your library has no cards in it, you win
+        // the game" never activated on an empty library, Doom sent to attack instead and the seat decked at its next draw): a draw that
+        // empties the library is the win when a later step of the same list wins the game on an empty library (the branch below)
+        if (lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length && !libWinAfter(list, e)) { v -= 100; break; }
         // (u mix322 g13: a Clue cracked for {2} under an opponent's Narset, Parter of Veils, "Each opponent can't draw more than one card
         // each turn", with the turn's card drawn): a draw for us while we can't draw (Table lock no_draw), or one_draw with a card drawn
         // this turn, draws nothing (Game#draw)
@@ -27799,7 +27834,10 @@ function estimate(g, list, ctx) {
           // (twin-a1 a1023 game 24: Behold the Sinister Six!'s "up to six target creature cards with different names", weighed for casualty:
           // the words are a rule of the pick across the targets, not of any one card, logged as a gap): left out here, as reanimate's pick does
           const fText = f.text ? String(f.text).replace(/,?\s*(?:with )?different names\b/i, '').trim() || null : f.text;
-          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && F.matches(g, Object.assign({}, f, { zone: null, controller: null, text: fText }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          // (twin-a3, a2122 game 27: Rogues' Gallery, "For each color, return up to one target creature card of that color …", cast with a colorless
+          // Bloodline Pretender alone in the graveyard): a card "of that color" has a color (reanimate's perColor pick)
+          const colorOnly = /\bcards? of that colou?r\b/i.test(String(e.text || ''));
+          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && (!colorOnly || (o.def.colors || []).length > 0) && F.matches(g, Object.assign({}, f, { zone: null, controller: null, text: fText }), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
         v += 3; break; }
@@ -28061,6 +28099,11 @@ function estimate(g, list, ctx) {
         if (e.op === 'repeat_for_each' && list && list[0] === e && e.n && e.n.kind === 'count' && g.you && rfeOf(e, ctx).form === 'count') {
           let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; }
           if (q === 0) break; }
+        // (a2158 game 25, Doctor Doom, Unrivaled): "Then if your library has no cards in it, you win the game" holds only when the
+        // library, less the draws of ours before it in the list, is empty now
+        if (e.op === 'branch' && e.condition && LIB_EMPTY_IF.test(String(e.condition.text || '').trim()) && g.you && g.you.library) {
+          const before = (list || []).slice(0, Math.max(0, (list || []).indexOf(e))).reduce((k, x) => k + (x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
+          if (g.you.library.length - before > 0) break; }
         v += estimate(g, e.sub, ctx); break; }
       default: break;
     }

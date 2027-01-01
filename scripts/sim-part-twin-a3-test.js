@@ -2568,5 +2568,190 @@ row('Ghalta, Stampede Tyrant', () => {
   check('all three Behemoths put in', H.bf('me').filter(x => /^Regal Behemoth/.test(x)).length === 3, [H.bf('me'), H.log(/put/, 6)]);
 });
 
+console.log('A creature that has another\'s "choose a card name … create a copy of the card with the chosen name" copies from that card\'s names (a418 game 27: Marvin, Murderous Mimic with Garth One-Eye\'s ability: "no card data for Disenchant")');
+row('Marvin, Murderous Mimic', () => {
+  const H = table(['Marvin, Murderous Mimic', 'Garth One-Eye', 'Swamp x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const M = H.put('me:Marvin, Murderous Mimic'); M.sick = false; H.put('me:Garth One-Eye'); puts(H, 'me', 'Swamp', 2); const hg = H.put('op:Hill Giant');
+  const rec = g.grantedAbilities(M).find(r => r.from === 'Garth One-Eye'), info = rec && g.activatable(M, rec);
+  check('Marvin has Garth\'s ability, activatable', !!info, [!!rec, info]);
+  if (info) { g.activate(M, rec, info); H.settle(); }
+  check('a name chosen, its copy cast: Terror destroys Hill Giant', hg.zone === 'graveyard' && M.namesChosen && M.namesChosen.s.has('Terror'), [hg.zone, H.log(/Marvin|Terror|copy|name/, 8)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A 0/0 that "enters with X +1/+1 counters" is not cast without paying its mana cost (X is 0) (a418 game 10: Primordial Hydra cast free off Maralen, Fae Ascendant, died at once)');
+row('Primordial Hydra', () => {
+  { const H = table(['Primordial Hydra', 'Grizzly Bears', 'Forest x20']); const g = H.G('me');
+    const P = makePilot(), hy = H.put('me:Primordial Hydra', 'exile'), gb = H.put('me:Grizzly Bears', 'exile');
+    check('a free cast (cascade, suspend): the Hydra is gated, the Bears not', P.freeCastGate(g, hy) === true && P.freeCastGate(g, gb) === false, [P.freeCastGate(g, hy), P.freeCastGate(g, gb)]); }
+  for (const from of ['exile', 'hand']) {
+    const { log } = turn(['Primordial Hydra', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 6); g.you.library.forEach(o => { if (!o.def.isLand) g.move(o, 'exile'); });
+      const hy = H.put('me:Primordial Hydra', from);
+      if (from === 'exile') { hy.playFree = true; const c0 = g.castFromOptions.bind(g); g.castFromOptions = () => c0().concat(hy.zone === 'exile' ? [{ obj: hy, info: g.castable(hy, 'exile') }] : []); }
+    });
+    const c = log.find(s => /cast Primordial Hydra/.test(s));
+    check(from === 'exile' ? 'free from exile: not cast (a 0/0)' : 'from hand with six lands: cast with X', from === 'exile' ? !c : !!c, log.slice(0, 8));
+  }
+});
+
+console.log('"Sacrifice a creature rather than pay this spell\'s mana cost. Counter target spell" is not paid with the creature that spell aims at (a2114 game 6: Baral sacrificed to Flare of Denial to counter the Assassin\'s Trophy aimed at Baral)');
+row('Flare of Denial', () => {
+  for (const two of [false, true]) {
+    const H = table(['Flare of Denial', 'Baral, Chief of Compliance', 'Merfolk Looter', 'Island x8'], ['Assassin\'s Trophy', 'Forest x8', 'Swamp x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const B = H.put('me:Baral, Chief of Compliance'); if (two) H.put('me:Merfolk Looter');
+    H.put('op:Forest'); H.put('op:Swamp'); const fl = H.put('me:Flare of Denial', 'hand');
+    H.t.running = true; H.cast('op:Assassin\'s Trophy', { hold: true, keepTurn: true });
+    const it = H.t.stack.find(x => x.obj && x.obj.def.name === 'Assassin\'s Trophy'), aimed = it && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].flat().includes(B);
+    const info = require('../engine2/sim/pilot').pitchCast(g, fl); H.t.running = false;
+    const pays = info && info.substPay.flatMap(p => p.objs.map(x => x.def.name));
+    check(two ? 'Baral aimed at, a Looter beside it: the Looter pays' : 'Baral aimed at, alone: not paid with Baral', !!aimed && (two ? !!pays && pays.join() === 'Merfolk Looter' : !info), [aimed, pays]);
+  }
+});
+
+console.log('Storm copies of "Target player reveals a card at random from their hand. ~ deals damage to that player equal to that card\'s mana value" spread past an opponent the others already cover (a2112 game 20: 12 Ignite Memories at the opponent on 7, 11 fizzled)');
+row('Ignite Memories', () => {
+  const H = table(['Ignite Memories', 'Mountain x20'], ['Hill Giant x8', 'Plains x8'], ['Hill Giant x8', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Mountain', 3); for (const s of ['op', 'op2']) { H.G(s).you.hand.slice().forEach(o => H.G(s).move(o, 'library')); puts(H, s, 'Hill Giant', 0); for (let i = 0; i < 4; i++) H.put(s + ':Hill Giant', 'hand'); }
+  H.G('op').you.life = 3; H.G('op2').you.life = 30;
+  g.you.spellsThisTurn = 5; H.cast('me:Ignite Memories');
+  const fz = H.log(/Ignite Memories fizzles/, 99).length;
+  check('storm copies made', H.log(/copy Ignite Memories/, 9).length > 0, H.log(/Ignite/, 9));
+  check('the opponent on 3 out, the other hit; at most one fizzles', H.G('op').eliminated && H.G('op2').you.life < 30 && fz <= 1, [fz, H.life(), H.log(/Ignite|damage/, 14)]);
+});
+
+console.log('"You may cast target instant or sorcery card from an opponent\'s graveyard" is not cast with no such card there (a2116 game 5: Arcane Heist cast on turn 2, nothing in any graveyard)');
+row('Arcane Heist', () => {
+  for (const bolt of ['none', 'mine', 'op']) {
+    const { log } = turn(['Arcane Heist', 'Lightning Bolt', 'Island x20'], ['Lightning Bolt', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 4); H.put('me:Arcane Heist', 'hand'); g.you.library.forEach(o => { if (!o.def.isLand) g.move(o, 'exile'); });
+      if (bolt !== 'none') H.put(bolt === 'op' ? 'op:Lightning Bolt' : 'me:Lightning Bolt', 'graveyard');
+    });
+    const c = log.some(s => /cast Arcane Heist/.test(s));
+    check(bolt === 'op' ? 'a Lightning Bolt in an opponent\'s graveyard: cast' : 'no instant or sorcery in an opponent\'s graveyard (' + bolt + '): not cast', bolt === 'op' ? c : !c, log.slice(0, 8));
+  }
+});
+
+console.log('A mode whose one target a destroy of ours on the stack already takes is not chosen again (a2118 game 29: two Silverback Elder triggers at the one Demonic Ruckus left, the second fizzled)');
+row('Silverback Elder', () => {
+  const H = table(['Silverback Elder x2', 'Grizzly Bears', 'Forest x20'], ['Glorious Anthem', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  H.put('me:Silverback Elder'); H.put('me:Silverback Elder'); puts(H, 'me', 'Forest', 2); H.put('op:Glorious Anthem');
+  H.cast('me:Grizzly Bears');
+  const fz = H.log(/fizzles|no legal target/, 99).length;
+  check('the Anthem destroyed once; the other trigger takes another mode, nothing fizzles', fz === 0 && !H.bf('op').some(x => /Glorious Anthem/.test(x)) && H.log(/choosing mode [23]/, 9).length === 1, [fz, H.bf('op'), H.log(/Silverback|Anthem|mode|target|life|look/, 12)]);
+});
+
+console.log('"Tap target creature. Metalcraft — If you control three or more artifacts, exile that creature" is not cast only to tap, with nothing of ours to attack (a2116 game 7: Dispatch cast on turn 2 at Vnwxt, no artifact, no creature of ours)');
+row('Dispatch', () => {
+  for (const arts of [0, 3]) {
+    const { log, H } = turn(['Dispatch', 'Ornithopter x3', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 2); H.put('me:Dispatch', 'hand'); g.you.library.forEach(o => { if (!o.def.isLand) g.move(o, 'exile'); });
+      for (let i = 0; i < arts; i++) H.put('me:Ornithopter');
+      H.put('op:Hill Giant');
+    });
+    const c = log.some(s => /cast Dispatch/.test(s));
+    check(arts ? 'metalcraft: cast, the Giant exiled' : 'no metalcraft, nothing to attack with: not cast', arts ? c && !H.bf('op').some(x => /Hill Giant/.test(x)) : !c, log.slice(0, 8));
+  }
+});
+
+console.log('"For each color, return up to one target creature card of that color from your graveyard" is worth nothing with only colorless creature cards there (a2122 game 27: Rogues\' Gallery cast with Bloodline Pretender alone in the graveyard)');
+row('Rogues\' Gallery', () => {
+  for (const gy of ['Ornithopter', 'Hill Giant']) {
+    const H = table(['Rogues\' Gallery', 'Grizzly Bears', 'Ornithopter', 'Hill Giant', 'Swamp x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Swamp', 3); H.put('me:' + gy, 'graveyard');
+    const pr = makePilot().priority(g, H.put('me:Rogues\' Gallery', 'hand'));
+    check(gy + ' in the graveyard: ' + (gy === 'Ornithopter' ? 'not worth casting' : 'worth casting'), gy === 'Ornithopter' ? pr <= 0 : pr > 0, pr);
+  }
+});
+
+console.log('Demonic Consultation is not cast to empty the library for Thassa\'s Oracle while the Oracle\'s own cost can\'t be paid (a2116 game 17: turn 3, Overgrown Tomb, Swamp and Reliquary Tower, no blue: the library exiled, decked)');
+row('Demonic Consultation', () => {
+  for (const blue of [false, true]) {
+    const { log, H, g } = turn(['Demonic Consultation', 'Thassa\'s Oracle', 'Swamp x10', 'Forest x10', 'Island x10'], null, (H, g) => {
+      H.put('me:Swamp'); if (blue) { H.put('me:Island'); H.put('me:Island'); } else { H.put('me:Forest'); H.put('me:Forest'); }
+      H.put('me:Demonic Consultation', 'hand'); H.put('me:Thassa\'s Oracle', 'hand');
+      g.you.library.filter(o => o.def.isLand).slice(0, 20).forEach(o => g.move(o, 'exile'));
+      g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const c = log.some(s => /cast Demonic Consultation/.test(s));
+    check(blue ? 'two Islands: Consultation cast (then the Oracle)' : 'no blue source: Consultation not cast, the library kept', blue ? c : !c && g.you.library.length > 0, [g.you.library.length, log.slice(0, 10)]);
+  }
+});
+
+console.log('The creature we meant to tap this turn is not aimed at again by a tap of ours once one on the stack takes it (a2130 game 22: thirteen Derevi, Empyrial Tactician triggers all at Zimone, Infinite Analyst)');
+row('Derevi, Empyrial Tactician', () => {
+  const H = table(['Derevi, Empyrial Tactician', 'Forest x20'], ['Hill Giant x2', 'Plains x8']); const g = H.G('me');
+  const D = H.put('me:Derevi, Empyrial Tactician'), A = H.put('op:Hill Giant'), B = H.put('op:Hill Giant');
+  const tapE = D.def.triggers[0].a.effects[0].modes.options[0][0];
+  g.tapWant = { o: A, key: H.t.turnId(), any: true };
+  const P = makePilot(), first = P.chooseEnemyTargets.call(g.pilot, g, [A, B], 1, 'tap', () => [A, B], false, false, D);
+  H.t.stack.push({ g, kind: 'ability', src: D, effs: [tapE], ctx: { src: D, picked: new Map([[tapE, [A]]]) } });
+  const second = P.chooseEnemyTargets.call(g.pilot, g, [A, B], 1, 'tap', () => [A, B], false, false, D);
+  H.t.stack.pop();
+  check('the first at the one we meant, the second at the other', first[0] === A && second[0] === B, [first.map(o => o.id), second.map(o => o.id), A.id, B.id]);
+});
+
+console.log('A stacked "target opponent loses 1 life … loses 2 life instead if …" counts the 2 once its condition holds (a2142 game 4: Vengeance Mission at 20+ quest counters, its triggers and Blood Artist\'s at the opponent on 5, five fizzled)');
+row('Vengeance Mission', () => {
+  const H = table(['Vengeance Mission', 'Pyroclasm', 'Mountain x20'], ['Llanowar Elves x3', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const V = H.put('me:Vengeance Mission'); V.counters = Object.assign({}, V.counters, { quest: 10 }); puts(H, 'op', 'Llanowar Elves', 3);
+  H.G('op').you.life = 3; H.G('op2').you.life = 30;
+  H.cast('me:Pyroclasm');
+  const fz = H.log(/fizzles|no legal target/, 99).length;
+  check('two at the opponent on 3 (out), the third at the other; none fizzles', H.G('op').eliminated && H.G('op2').you.life === 28 && fz === 0, [fz, H.life(), H.log(/Vengeance|life|fizzles/, 12)]);
+});
+
+console.log('"Gain control of target creature … Until end of turn, it has base power and toughness 10/10 and gains trample, annihilator 2, and haste" gives all of it to that creature (a2138 game 22: Flayer of Loyalties, the keywords went to creatures of our own)');
+row('Flayer of Loyalties', () => {
+  const H = table(['Flayer of Loyalties', 'Hill Giant', 'Wastes x20'], ['Llanowar Elves', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const hg = H.put('me:Hill Giant'), el = H.put('op:Llanowar Elves'); puts(H, 'me', 'Wastes', 10);
+  H.cast('me:Flayer of Loyalties');
+  const kw = o => o ? ['trample', 'haste', 'annihilator'].filter(k => g.hasKw(o, k)) : [], mine = g.bf.find(o => o.def.name === 'Llanowar Elves');
+  check('the Elves ours, 10/10, with trample, haste and annihilator; Hill Giant with none', !!mine && g.chars(mine).power === 10 && kw(mine).length === 3 && kw(hg).length === 0, [!!mine, kw(mine), kw(hg), H.log(/Flayer|gains|control/, 8)]);
+});
+
+console.log('Coalition Victory is not cast while we control no creature of each color (a2144 game 22: cast for eight with a land of each basic type and no creature)');
+row('Coalition Victory', () => {
+  for (const all of [false, true]) {
+    const { log, H } = turn(['Coalition Victory', 'Savannah Lions', 'Merfolk Looter', 'Blood Artist', 'Hill Giant', 'Llanowar Elves', 'Mountain x20', 'Plains x3', 'Island x3', 'Swamp x3', 'Forest x3'], null, (H, g) => {
+      for (const l of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Island', 'Forest', 'Plains']) H.put('me:' + l);
+      if (all) for (const c of ['Savannah Lions', 'Merfolk Looter', 'Blood Artist', 'Hill Giant', 'Llanowar Elves']) H.put('me:' + c);
+      H.put('me:Coalition Victory', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const c = log.some(s => /cast Coalition Victory/.test(s));
+    check(all ? 'a creature of each color: cast' : 'no creature: not cast', all ? c : !c, log.slice(0, 8));
+  }
+});
+
+console.log('A second trigger of ours does not airbend the permanent the first already exiles (a2148 game 3: Appa, Loyal Sky Bison\'s enters trigger made twice by Katara, the Fearless, both at Earth King\'s Lieutenant, the second fizzled)');
+row('Appa, Loyal Sky Bison', () => {
+  const { log } = turn(['Appa, Loyal Sky Bison', 'Katara, the Fearless', 'Earth King\'s Lieutenant', 'Hill Giant', 'Plains x20'], null, (H, g) => {
+    for (let i = 0; i < 7; i++) H.put('me:Plains');
+    H.put('me:Katara, the Fearless'); H.put('me:Earth King\'s Lieutenant'); H.put('me:Hill Giant'); H.put('me:Appa, Loyal Sky Bison', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('one airbends the Lieutenant, the other gives flying; nothing fizzles', log.filter(s => /^\[1\] +exile Earth King's Lieutenant/.test(s)).length === 1 && log.some(s => /gains flying/.test(s)) && !log.some(s => /fizzles/.test(s)), log.slice(0, 14));
+});
+
+console.log('Doctor Doom, Unrivaled\'s "{T}: draw a card … if your library has no cards in it, you win the game" is activated on an empty library (a2158 game 25: Demonic Consultation emptied it, Doom attacked instead, decked at the next draw)');
+row('Doctor Doom, Unrivaled', () => {
+  for (const left of [1, 5]) {
+    const { log, g } = turn(['Doctor Doom, Unrivaled', 'Swamp x20'], null, (H, g) => {
+      for (let i = 0; i < 4; i++) H.put('me:Swamp'); const D = H.put('me:Doctor Doom, Unrivaled'); D.sick = false;
+      g.you.library.slice(left).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Doctor Doom, Unrivaled/.test(s));
+    check(left === 1 ? 'library empty after the draw step: activated, the game won' : 'four cards left: not activated', left === 1 ? act && g.won === true : !act && !g.won, log.slice(0, 6));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
