@@ -3547,5 +3547,15 @@ row('Avalanche Tusker', () => {
   check('an opponent\'s creature is made to block it, no gap', H.log(/must block Avalanche Tusker/, 9).length > 0 && !H.skips().length, [H.log(/Tusker|block/, 9), H.skips()]);
 });
 
+console.log('A "for each <kind> card in target opponent\'s graveyard" with no such card in any is not cast (a2105 game 39: Spoils of Evil cast with only lands there)');
+row('Spoils of Evil', () => {
+  for (const gy of ['Plains', 'Hill Giant']) {
+    const { g, log } = turn(['Spoils of Evil', 'Swamp x20', 'Craw Wurm x10'], ['Plains x8', 'Hill Giant'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Spoils of Evil', 'hand'); H.put('op:' + gy, 'graveyard'); });
+    const cast = log.some(s => /cast Spoils of Evil/.test(s));
+    check(gy === 'Plains' ? 'only a land there: held' : 'Hill Giant there: cast, 1 life', gy === 'Plains' ? !cast : cast && g.you.life === 41, [log.slice(0, 5), g.you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

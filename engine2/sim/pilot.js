@@ -2417,6 +2417,14 @@ function makePilot(options) {
     // all of them
     if (e.n && e.n.kind === 'variable' && e.target && e.target.who === 'target_opponent' && /\bthose opponents\b/i.test(String(e.n.formula || ''))
       && zero(Object.assign({}, e.n, { formula: String(e.n.formula).replace(/\bthose opponents\b/gi, 'your opponents') }))) return true;
+    // (a2105 game 39: Spoils of Evil, "For each artifact or creature card in target opponent's graveyard, add {C} and you gain 1 life",
+    // cast with only lands in the opponents' graveyards; the count, before its opponent is chosen, read as nothing): a count of the cards
+    // of a kind in target opponent's zone is the most any opponent has
+    if (e.op === 'repeat_for_each' && e.n && e.n.kind === 'count' && e.n.of && typeof e.n.of === 'object' && e.n.of.controller === 'opp' && /^(?:graveyard|hand|exile)$/.test(String(e.n.of.zone || '')) && !e.n.of.text
+      && e.target && e.target.who === 'target_opponent' && g.table) {
+      const of = e.n.of, ff = Object.assign({}, of, { zone: null, controller: null });
+      let most = 1; try { most = Math.max(0, ...g.livingOpps().map(p => (p.game.you[of.zone] || []).filter(c => F.matches(p.game, ff, c, ctx && ctx.src) !== false).length)); } catch (_) { most = 1; }
+      if (most === 0) return true; }
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
     // tw a3670 game 92 (Lifestream's Blessing cast for six mana after Time Wipe left no creature: "Draw X cards, where X is the greatest
     // power among creatures you controlled as you cast this spell"): an X the words define (no X in the cost) counted now that is 0
