@@ -42,6 +42,11 @@ function headOf(text) {
  */
 function selector(phrase, def, role) {
   let p = phrase.trim().replace(/^the /, '');
+  // tw a929 game 100 (Chandra's Phoenix: "Whenever an opponent is dealt damage by a red instant or sorcery spell you control or by a red
+  // planeswalker you control"): "<source> or by <source>" is either of them
+  if (role === 'from') { const ob = /^(.+?) or by (an? .+)$/.exec(p);
+    if (ob) { const x = selector(ob[1], def, role), y = selector(ob[2], def, role);
+      if (x && y && !x.player && !y.player) return { plural: false, test: (g, src, sd) => !!(x.test(g, src, sd) || y.test(g, src, sd)) }; } }
   let plural = false;
   const om = /^(one or more|(\w+) or more)(?: of)? (.+)$/.exec(p);
   if (om) { if (om[1] !== 'one or more') return null; plural = true; p = om[3]; }

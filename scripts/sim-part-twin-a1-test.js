@@ -2486,6 +2486,19 @@ row('Abiding Grace', () => {
   check('uncast: enters with no counters and dies, no gap', H2.skips().length === 0 && H2.z('me', 'graveyard').includes("Wren's Run Hydra"), [H2.skips(), H2.bf('me')]);
 });
 
+console.log('"Whenever an opponent is dealt damage by a red instant or sorcery spell you control or by a red planeswalker you control" reads both sources (a929 game 100: Chandra\'s Phoenix a gap, "filter: by a")');
+row("Chandra's Phoenix", () => {
+  const H = table(["Chandra's Phoenix", 'Lightning Bolt', 'Mountain x10']);
+  H.put("me:Chandra's Phoenix", 'graveyard');
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op' });
+  check('Lightning Bolt to an opponent: the Phoenix back in hand, no gap', H.z('me', 'hand').includes("Chandra's Phoenix") && H.skips().length === 0, [H.z('me', 'hand'), H.z('me', 'graveyard'), H.skips()]);
+  // (the game's own: Chandra, a red planeswalker, dealt the damage)
+  const H3 = table(["Chandra's Phoenix", 'Chandra, Pyromaster', 'Mountain x10']);
+  H3.put("me:Chandra's Phoenix", 'graveyard'); const c = H3.put('me:Chandra, Pyromaster'); c.counters = { loyalty: 4 };
+  H3.activate('me:Chandra, Pyromaster', 0, { loyalty: true, aim: 'player:op' });
+  check('Chandra, Pyromaster\'s +1 to an opponent: the Phoenix back in hand, no gap', H3.z('me', 'hand').includes("Chandra's Phoenix") && H3.skips().length === 0, [H3.z('me', 'hand'), H3.skips()]);
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
