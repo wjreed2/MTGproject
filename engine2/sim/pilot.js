@@ -9791,7 +9791,10 @@ function makePilot(options) {
     },
     chooseFlip(g, cands) {
       const v = o => { const d = o.faceDown.def; return (d.isCreature ? 20 + (d.basePower || 0) + (d.baseToughness || 0) : 0) + (flipValue(d) ? 8 : 0) + d.mv; };
-      return cands.slice().sort((a, b) => v(b) - v(a))[0] || null;
+      // (twin-a1 a420 game 91: Zimone, Mystery Unraveler's "you may turn a permanent you control face up" picked a manifested instant
+      // six times, "it can't be turned face up"): a face-down instant or sorcery card of ours stays face down (701.40g), no pick
+      const up = cands.filter(o => !(o.faceDown && o.faceDown.def && o.faceDown.def.types && (o.faceDown.def.types.has('instant') || o.faceDown.def.types.has('sorcery'))));
+      return up.sort((a, b) => v(b) - v(a))[0] || null;
     },
     /** Which card to manifest: a creature card that is cheap to turn face up; from hand, the card the hand needs least. */
     chooseManifest(g, cands, fromHand) {

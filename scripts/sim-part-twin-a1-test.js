@@ -3816,5 +3816,15 @@ row('Mission Briefing', () => {
   }
 });
 
+console.log('"You may turn a permanent you control face up" passes over a face-down instant or sorcery card, which can\'t be turned face up (a420 game 91: Zimone, Mystery Unraveler picked a manifested instant six times)');
+row('Zimone, Mystery Unraveler', () => {
+  const H = table(['Counterspell', 'Island x20']); const g = H.G('me');
+  const fd = nm => { const c = g.you.library.find(x => x.def.name === nm); return g.manifest(c); };
+  const cs = fd('Counterspell'), isl = fd('Island'); H.settle();
+  const P = makePilot();
+  check('a face-down Counterspell and a face-down Island: the Island', P.chooseFlip(g, [cs, isl]) === isl, [cs && cs.faceDown && cs.faceDown.def.name, isl && isl.faceDown && isl.faceDown.def.name]);
+  check('only the face-down Counterspell: no pick', P.chooseFlip(g, [cs]) === null, P.chooseFlip(g, [cs]) && 'picked');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
