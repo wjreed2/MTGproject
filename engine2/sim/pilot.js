@@ -4870,6 +4870,22 @@ function makePilot(options) {
     costD = Math.min(costD, held);
     return per * (costD + (obj.def.isPermanent ? 0 : ownDiscards(g, spellEffects(obj.def), held - costD)));
   };
+  // (k, mix982 g008: Bandit's Talent cast at 1 life, "When this Class enters, each opponent discards two cards unless …", beside our own
+  // Tinybones, Trinket Thief, "At the beginning of each end step, if an opponent discarded a card this turn, you draw a card and you lose
+  // 1 life": out at that end step): a spell, or a permanent's own enters trigger, that makes an opponent discard turns on the "if an
+  // opponent (a player) discarded a card this turn" end-step losses: this turn's end tolls judged with an opponent's discard on the
+  // table's record (Table#markDiscard), less what they take now
+  const oppDiscards = effs => (effs || []).some(e => e && ((e.op === 'discard' && !e.condition && e.target && /^(?:each_opponent|target_opponent|target_player|each_player)$/.test(String(e.target.who || '')))
+    || (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => oppDiscards([].concat(o))))));
+  const discardEndToll = (g, obj) => {
+    const T = g.table; if (!T || typeof T.markDiscard !== 'function' || !obj || !obj.def || !(g.livingOpps && g.livingOpps().length)) return 0;
+    const effs = obj.def.isPermanent ? (obj.def.triggers || []).filter(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !r.a.trigger.condition).flatMap(r => r.a.effects || []) : spellEffects(obj.def);
+    if (!oppDiscards(effs)) return 0;
+    const opp = g.livingOpps()[0].game; if (!opp || T.discardedThisTurn(g, true)) return 0;
+    const e0 = endToll(g, { idle: 0, extra: obj.def.isPermanent ? obj : undefined }), k0 = T.discardKey, s0 = T.discarders;
+    let e1 = e0; try { T.discardKey = T.turnId(); T.discarders = new Set(k0 === T.discardKey && s0 ? s0 : []); T.discarders.add(opp.seat); e1 = endToll(g, { idle: 0, extra: obj.def.isPermanent ? obj : undefined }); } catch (_) { e1 = e0; } finally { T.discardKey = k0; T.discarders = s0; }
+    return Math.max(0, e1 - e0);
+  };
   const tollBlocks0 = (g, obj) => {
     if (!g.table || !obj || !obj.def || lossMoot(g)) return false;
     const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
@@ -4883,7 +4899,7 @@ function makePilot(options) {
       const live = g.bf.filter(o => !o.phasedOut && o.zone === 'battlefield' && g.isCreature(o)).length;
       return (a && live ? Math.max(1, +a.n || 1) : 0) + (fbN && live >= fbN ? fbN : 0); })();
     const tap = per * taps, toll = (sacK ? sacK * (deathToll(g, null) + ownDeathToll(g)) : 0) + castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : etbKills(g, obj.def) ? deathToll(g, null) : 0) + (etbSacOurs(g, obj.def) ? ownDiesLoss(g) + ownDeathToll(g) : 0) + (() => { const w = enterShrink(g, obj); return w ? deathToll(g, w) : 0; })() + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0) + spellToks(g, obj)   // (an instant or sorcery goes to our graveyard: gyToll)
-      + spellDiscToll(g, obj);
+      + spellDiscToll(g, obj) + discardEndToll(g, obj);
     // (a305 seed-77405 g86, Night's Whisper at 3 life into an opponent's The Frightful Four: "You draw two cards and you lose 2 life"
     // beside the 2 its cast takes): a toll adds to the spell's own fixed loss of ours
     // (a315 game 34, Sign in Blood at 4 life into an opponent's Bloodchief Ascension: "Target player draws two cards and loses 2 life",

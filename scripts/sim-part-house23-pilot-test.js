@@ -6193,6 +6193,15 @@ row("a mass protection grant with a rider that only gives us more answers a swee
   const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), left = g.bf.map(o => o.def.name);
   check('Boromir answers the Wrath: Craw Wurm and Hill Giant live', did(log, /^\[1\] activate Boromir/) && left.includes('Craw Wurm') && left.includes('Hill Giant'), log.filter(x => /activate|indestructible|destroy/.test(x)).slice(0, 4));
 });
+// k-5 (mix982 g008: Bandit's Talent cast at 1 life beside our own Tinybones, Trinket Thief: out at the end step)
+row("a spell or enters trigger that makes an opponent discard turns on our own \"if an opponent discarded a card this turn\" end-step loss: beside Tinybones, Trinket Thief at 1 life Mind Rot and Burglar Rat are held, at 5 life cast (mix982 g008)", () => {
+  const go = (card, life) => turn([card, 'Tinybones, Trinket Thief', 'Swamp x30'], ['Hill Giant x4', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('me:Tinybones, Trinket Thief'); for (let i = 0; i < 3; i++) H.put('op:Hill Giant', 'hand'); H.put('me:' + card, 'hand'); g.you.life = life; });
+  for (const card of ['Mind Rot', 'Burglar Rat']) {
+    const a = go(card, 1), b = go(card, 5), re = new RegExp('cast ' + card);
+    check(card + ': at 1 life not cast and alive; at 5 cast', !did(a.log, re) && a.g.you.life > 0 && !a.g.eliminated && did(b.log, re), [a.log.filter(s => /cast|discard|Tinybones|life/.test(s)).slice(0, 6), b.log.filter(s => re.test(s))]);
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
