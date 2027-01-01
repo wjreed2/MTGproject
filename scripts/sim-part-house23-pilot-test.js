@@ -5951,6 +5951,14 @@ row("a proliferate paid with a discard is worth the counters it adds: Yawgmoth's
     check(`Yawgmoth ${ctr ? 'proliferates with counters out' : 'holds with no counters'}`, ctr ? act && did(r.log, /proliferates: .*Chandra/) : !act, r.log.filter(x => /activate|discard|prolif/.test(x)).slice(0, 4));
   }
 });
+row('a discard that regrows a better card from our graveyard trades up: Tortured Existence discards a Savannah Lions (no white mana) for the Bloodgift Demon in the graveyard and casts it; with the Demon in hand and the Lions in the graveyard it holds (z: a regrowth paid with a discard was never weighed)', () => {
+  for (const [hand, gy, want] of [['Savannah Lions', 'Bloodgift Demon', true], ['Bloodgift Demon', 'Savannah Lions', false]]) {
+    const r = turn(['Tortured Existence', 'Savannah Lions', 'Bloodgift Demon', 'Swamp x40'], ['Island x8'], (H, g) => { lands(H, 8, 'Swamp'); H.put('me:Tortured Existence').enteredTurn = -5;
+      g.move(g.you.library.find(o => o.def.name === hand), 'hand'); g.move(g.you.library.find(o => o.def.name === gy), 'graveyard'); });
+    const act = did(r.log, /^\[1\] activate Tortured Existence/);
+    check(`${hand} in hand, ${gy} in the graveyard: ${want ? 'traded up' : 'held'}`, want ? act && did(r.log, /return Bloodgift Demon/) && did(r.log, /^\[1\] cast Bloodgift Demon/) : !act, r.log.filter(x => /activate|discard|return|cast/.test(x)).slice(0, 5));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

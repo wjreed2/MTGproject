@@ -5745,7 +5745,20 @@ function makePilot(options) {
         // attacker past every opponent's blockers (evadeWorth), worth more than the cards (1.5 a card)
         const discEvade = typeof c.discard === 'number' && c.discard >= 1 && c.discard <= 2 && !c.sacrifice && !c.exile && !randDisc && g.phase === 'main1' && g.table && g.table.active === g && cheapDiscard(g, obj, c.discard)
           && (() => { const ev = evadeWorth(g, effs, obj, c, a.text); return !!ev && ev.v >= 1.5 * c.discard; })();
-        if (c.discard && !comboDisc && !randDisc && !discCash && !discEvade && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
+        // (z, y's open item: Tortured Existence's "{B}, Discard a creature card: Return target creature card from your graveyard to your
+        // hand" never used, the 1-drop cast instead): a discard of one card that regrows a card from our graveyard trades up when the
+        // best card it may return is worth 5 or more over the least the cost may discard (keepValue), on our turn in a main phase
+        const discTrade = c.discard === 1 && !c.sacrifice && !c.exile && !randDisc && effs.length === 1 && g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && (() => {
+          const e = effs[0], t = e && e.target, f = t && t.object;
+          if (!e || e.op !== 'return_from_gy' || e.zone_to !== 'hand' || (e.zone_from && e.zone_from !== 'graveyard') || e.condition || !t || t.n_targets !== 1 || (t.who && t.who !== 'you') || !f || f.all) return false;
+          let info = null; try { info = g.activatable(obj, rec); } catch (_) { info = null; } if (!info) return false;
+          const only = info.extra && typeof info.extra.discardOnly === 'function' ? info.extra.discardOnly : null;
+          const pay = g.you.hand.filter(o => o !== obj && (!only || quietly([g], () => only(o), false))); if (!pay.length) return false;
+          const worst = Math.min(...pay.map(o => keepValue(g, o)));
+          const ff = Object.assign({}, f, { controller: null });
+          const back = g.you.graveyard.filter(o => quietly([g], () => F.matches(g, ff, o, obj), false)); if (!back.length) return false;
+          return Math.max(...back.map(o => keepValue(g, o))) - worst >= 5; })();
+        if (c.discard && !comboDisc && !randDisc && !discCash && !discEvade && !discTrade && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
         // (s, mix800-894: Aetherflux Reservoir's "Pay 50 life: This artifact deals 50 damage to any target" 28 games on the battlefield,
         // left at 115 life beside an opponent at 16; Phyrexian Reclamation 11, Lunar Convocation 8, Mystic Forge 8, Greed 7, Necropotence 7,
         // Erebos 5, never activated): a fixed life cost is paid from the life over 20 (woundLife), once per ability a turn; a payment
@@ -5911,6 +5924,7 @@ function makePilot(options) {
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
         if (prolif > v && v > 0) v = prolif;
+        if (discTrade && v < 2) v = 2;
         // (s, mix800-894: Mutavault 11 games on the battlefield, Lair of the Hydra 11, Faerie Conclave 9, Restless Vinestalk 7, Mishra's
         // Factory 5, Lumbering Falls 5 and 25 more creature lands, never animated: a land made a creature until end of turn is estimated
         // as nothing): a permanent that makes itself a fixed-size creature until end of turn is worth it when some opponent has no
