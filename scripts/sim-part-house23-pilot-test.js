@@ -6343,6 +6343,14 @@ row("an ability that bars our opponents' spells this turn goes once blocks leave
     check(`Ranger-Captain, two Craw Wurms at ${life} life: ${want ? 'sacrificed, the opponent out' : 'held'}`, want ? act && op.you.life <= 0 : !act, log.filter(s => /activate|cast|out/.test(s)).slice(0, 4));
   }
 });
+row('a discard toll worded "they lose" is paid by our own discards: Merfolk Looter not looted at 3 life under an opponent\'s Entropic Battlecruiser (1 charge counter), looted at 20 (mix1010 g019: Matzalantli, the Great Door\'s loot)', () => {
+  for (const life of [3, 20]) {
+    const r = turn(['Merfolk Looter', 'Island x30'], ['Entropic Battlecruiser', 'Plains x8'], (H, g) => { lands(H, 2, 'Island'); const m = H.put('me:Merfolk Looter'); m.sick = false; const b = H.put('op:Entropic Battlecruiser'); b.counters = Object.assign({}, b.counters, { charge: 1 }); H.put('me:Island', 'hand'); g.you.life = life; });
+    const used = did(r.log, /activate Merfolk Looter/);
+    check(`at ${life} life: ${life > 3 ? 'looted' : 'not looted'}, alive`, used === life > 3 && r.g.you.life > 0 && !r.g.you.lost, [r.g.you.life, r.log.filter(s => /Looter|discard|Battlecruiser|life/.test(s)).slice(0, 8)]);
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

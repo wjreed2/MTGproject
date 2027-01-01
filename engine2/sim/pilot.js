@@ -4737,7 +4737,9 @@ function makePilot(options) {
           // opponent discards a card, you may gain 3 life", beside its Enduring Tenacity, "Whenever you gain life, target opponent loses
           // that much life"): their gain from our discard comes back at us (gainBack)
           for (const e of r.a.effects || []) if (e && e.op === 'gain_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you')) { const gb = gainBack(h); n += (+e.n.value || 0) * gb.per + gb.fixed; }
-          if (!/\bthat player\b/i.test(String(r.a.text || ''))) continue;
+          // (mix1010 g019, Matzalantli, the Great Door's loot at 3 life under an opponent's Entropic Battlecruiser, "Whenever an opponent
+          // discards a card, they lose 3 life": out) the discarding player named "they" too
+          if (!/\b(?:that player|they)\b/i.test(String(r.a.text || ''))) continue;
           for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed') n += (+e.n.value || 0) + (e.op === 'damage' ? dmgAmp(h, e, o, g) : 0); } } }
     return n;
   };
