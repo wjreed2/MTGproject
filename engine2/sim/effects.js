@@ -18544,11 +18544,15 @@ function exileBy(g, e, ctx, rd) {
     case 'evt_spell': {
       // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
       if (ctx.announcing) return false;
-      const T = g.table, ev = ctx.evt && ctx.evt.obj, item = T && ev ? T.stack.find(x => x.kind === 'spell' && x.obj === ev && !x.copy) : null;
+      const T = g.table, ev = ctx.evt && ctx.evt.obj; let item = T && ev ? T.stack.find(x => x.kind === 'spell' && x.obj === ev && !x.copy) : null;
       if (!item || !item.obj || item.obj.zone !== 'stack') { g.note('    the spell is no longer on the stack: nothing exiled'); return false; }
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
-      h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
+            h.move(item.obj, 'exile', { commanderExile: true });
+      // (a969 g14: a card cast from another player's exile, Court of Locthwain's Aura Gnarlid: the stand-in is gone, the card itself is in its
+      // owner's exile and is "the spell" for the time counters and suspend after it)
+      { const oc = item.obj.zone !== 'exile' && item.obj.ownerCard; if (oc && oc.card && oc.card.zone === 'exile') item = Object.assign(Object.create(item), { obj: oc.card }); }
+      ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
       ctx.evtCaster = h;   // (trip3 Knowledge Pool: "the player" who cast it, read/play_from_zone.js pool 'xw_evt')
       if (rd.marks && ctx.src && item.obj.zone === 'exile') item.obj.exiledWith = ctx.src;   // (trip3: "cards exiled with this artifact" include it)
       // trip3 (Possibility Storm, read/exile.js storm): the caster exiles from the top of their library until a card that shares a card type
@@ -18587,9 +18591,11 @@ function exileBy(g, e, ctx, rd) {
       T.stack.splice(T.stack.indexOf(item), 1);
       const h = item.g || g;
       if (item.copy || item.obj.isCopy) { g.note(`    ${item.obj.def.name} (a copy) is exiled and ceases to exist`); return true; }
-      h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; ctx.removed = item.obj; ctx.thatController = h;
+      h.move(item.obj, 'exile', { commanderExile: true });
+      const exo = item.obj.zone !== 'exile' && item.obj.ownerCard && item.obj.ownerCard.card && item.obj.ownerCard.card.zone === 'exile' ? item.obj.ownerCard.card : item.obj;   // (as evt_spell: a card cast from another player's exile is in its owner's exile now)
+      ctx.last = [exo]; ctx.removed = exo; ctx.thatController = h;
       g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
-      if (rd.plot && item.obj.zone === 'exile') (item.obj.home || h).plot(item.obj, ctx.src && ctx.src.def.name);   // T190: "It becomes plotted." (Aven Interrupter)
+      if (rd.plot && exo.zone === 'exile') (exo.home || h).plot(exo, ctx.src && ctx.src.def.name);   // T190: "It becomes plotted." (Aven Interrupter)
       return true;
     }
     case 'among': {   // T326 (read/exile.js 'among', Durnan): one of the cards just looked at that fits the filter, chosen

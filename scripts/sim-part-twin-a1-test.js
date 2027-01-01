@@ -2628,6 +2628,16 @@ row('Cursed Mirror', () => {
     check(`life ${life}: Cursed Mirror ${life === 6 ? 'copies Hill Giant, alive' : 'copies Titan Hunter'}`, life === 6 ? copied === 'Hill Giant' && !g.eliminated : copied === 'Titan Hunter', [copied, g.you.life, H.log(/copy|Titan Hunter/i, 6)]);
   }
 });
+console.log('"Exile the spell you cast" of a card cast from another player\'s exile is that card, in its owner\'s exile (a969 game 14: Taigam copied an opponent\'s Aura Gnarlid cast through Court of Locthwain; the time counters went on Rassilon and "if it doesn\'t have suspend" was a gap)');
+row('Taigam, Master Opportunist', () => {
+  const H = table(['Taigam, Master Opportunist', 'Lightning Bolt', 'Island x20'], ['Divination', 'Plains x8']), g = H.G('me'), o = H.G('op');
+  H.put('me:Taigam, Master Opportunist'); H.t.active = g; g.you.spellsThisTurn = 0;
+  H.cast('me:Lightning Bolt', { keepTurn: true, aim: 'op' });
+  const dv = H.find('op:Divination', ['library', 'hand']); const n = g.borrow(o, dv); H.settle();
+  for (const m of 'UUUCC') g.you.pool.push(m);
+  const info = g.castable(n, 'exile'); if (info) { g.cast(n, info); H.settle(); }
+  check('the borrowed Divination: in its owner\'s exile with four time counters and suspend, no gap', !!info && dv.zone === 'exile' && (dv.counters || {}).time === 4 && !!dv.gainedSuspend && !H.skips().some(x => /Taigam/.test(x)), [dv.zone, dv.counters, !!dv.gainedSuspend, H.skips()]);
+});
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');
