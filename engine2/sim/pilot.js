@@ -2601,7 +2601,10 @@ function makePilot(options) {
           // (a968 game 36: Vitalize cast beside two Elf Druid tokens, one made that turn: it can't be tapped to pay, so untaps nothing worth it)
           const sickNow = o => !o.tapped && !!o.sick && g.isCreature(o) && !g.hasKw(o, 'haste');
           const hit = mine.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !(nonland && g.isLandObj(o)) && (tapUse(o) || g.isLandObj(o)) && !sickNow(o) && quietMatch(g, Object.assign({}, f, { all: null }), o, sp)));
-          const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
+          // (a2115 game 35: Dramatic Reversal cast after Emry, Lurker of the Loch's "{T}: Choose target artifact card in your graveyard"
+          // had taken the only one there; untapped, nothing came of it): a tapped {T} ability with a target only while it has one
+          const tapOk = (o, r) => { if (!g.targetsAvailable) return true; try { return g.targetsAvailable((r.a.effects || []), o) !== false; } catch (_) { return true; } };
+          const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap && tapOk(o, r)));
           // each tapped to pay for it, then untapped: what they make again (Sol Ring two) at least its mana value (house23 Vitalize beside one Elf, break-even)
           const makes = o => Math.max(g.isLandObj(o) ? 1 : 0, ...(o.def.manaAbilities || []).map(r => { const e = r.a && r.a.effects && r.a.effects[0], n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
             // (tw a37 game 9: Talisman of Progress's "Add {W} or {U}" is one mana, not two: the unbroken run of symbols after "Add")

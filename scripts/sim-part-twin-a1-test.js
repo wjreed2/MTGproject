@@ -3647,5 +3647,22 @@ row('Orcish Bowmasters', () => {
   g.table.stack.pop();
 });
 
+console.log('An untap-all spell is not cast for a tapped {T} ability with nothing to target (a2115 game 35: Dramatic Reversal untapped Emry, Lurker of the Loch with no artifact card left in the graveyard)');
+row('Dramatic Reversal', () => {
+  for (const art of [false, true]) {
+    const H = table(['Dramatic Reversal', 'Emry, Lurker of the Loch', 'Ornithopter', 'Island x10', 'Craw Wurm x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 5); const em = H.put('me:Emry, Lurker of the Loch');
+    g.move(g.you.library.find(o => o.def.name === 'Ornithopter'), art ? 'graveyard' : 'exile');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    H.put('me:Dramatic Reversal', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { em.tapped = true; real.mainPhase(g); }, main2: () => {} });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Dramatic Reversal/.test(s));
+    check(art ? 'Ornithopter in the graveyard: cast, Emry used again' : 'no artifact card in the graveyard: held', art ? cast && log.some(s => /cast Ornithopter/.test(s)) : !cast, log.filter(s => /cast|activate/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
