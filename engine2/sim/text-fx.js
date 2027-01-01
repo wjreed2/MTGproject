@@ -176,7 +176,8 @@ function boxSwap(g, a, b, src, perm) {
   const fa = faceOf(ea, a.def), fb = faceOf(eb, b.def);
   // house5 (Deadpool, Trading Card and Harold and Bob, First Numens): the text names its own object (201.4b: "Harold and Bob" in the
   // text box means the creature that has it), so the moved words name the other one: its full name and its short name (before the comma)
-  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = n => { const t = String(n || '').split(',')[0].trim(); const m = t === String(n || '').trim() && /^(.+?) (?:of )?the [A-Z]/.exec(t); return m ? m[1] : t; };   // (tw a104: "Carth the Lion" is "Carth" in its own text; a305 seed-88305 g6: "Loran of the Third Path" is "Loran")
+  const leg = new Set([a.def, b.def].filter(d => d && d.isLegendary).map(d => String(d.name || '').trim()));
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = n => { const t = String(n || '').split(',')[0].trim(); const m = t === String(n || '').trim() && (/^(.+?) (?:of )?the [A-Z]/.exec(t) || (leg.has(t) && /^([A-Z][\w'-]+) of [A-Z]/.exec(t))); return m ? m[1] : t; };   // (tw a104: "Carth the Lion" is "Carth" in its own text; a305 seed-88305 g6: "Loran of the Third Path" is "Loran"; tw a1072 g7: a legend's "Sharae of Numbing Depths" is "Sharae")
   const rename = (str, from, to) => { let t = String(str); if (from && to && from !== to) { t = t.split(from).join(to); const sf = short(from), st = short(to); if (sf && sf !== from) t = t.replace(new RegExp('\\b' + esc(sf) + '\\b', 'g'), st); } return t; };
   // (tw a97 game 4, Henzie "Toolbox" Torre: a name with quotes goes into JSON text escaped, or the clone can't be parsed)
   const jq = n => (n == null ? n : JSON.stringify(String(n)).slice(1, -1));

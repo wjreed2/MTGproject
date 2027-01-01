@@ -1760,6 +1760,9 @@ class Game {
       if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
       if (card.zone === 'exile' && to === 'exile') { this.dirty(); return false; }
       const ck0 = from === 'battlefield' && to === 'graveyard' ? this._comebackKind(obj) : null;   // K1: persist / undying of a stolen creature
+      // (tw a1090 g6: a transformed Sephiroth, One-Winged Angel stolen and sacrificed went to the command zone as its back face, never cast
+      // again): its card leaves the battlefield as its front face, as one under its owner does (a double-faced card is its front face off the battlefield)
+      if (from === 'battlefield' && card.frontDef) { card.def = card.frontDef; card.frontDef = null; }
       if (!h.eliminated && !card.isToken) { card.zone = 'limbo'; card.ctlWas = this; try { h.move(card, to, opts); } finally { card.ctlWas = null; } }   // (T283: who controlled it last, for "a card you didn't control")
       if (ck0 && card.zone === 'graveyard') this._queueComeback(obj, ck0, h, card);
       this.dirty();
