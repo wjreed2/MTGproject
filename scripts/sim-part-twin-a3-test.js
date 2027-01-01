@@ -2400,5 +2400,14 @@ row('Akroma, Angel of Fury', () => {
   check('no more than twice the 60 blocker-attacker pairs asked', calls <= 120, [calls, log.filter(s => /attack/.test(s)).slice(0, 3)]);
 });
 
+console.log('Two "target opponent loses that much life" triggers from one life gain: the second passes over the opponent the first already takes to 0 (a1406 game 22: Sanguine Bond and Enduring Tenacity both at Sephiroth\'s player at 1 life, Tenacity fizzled)');
+row('Enduring Tenacity', () => {
+  const H = table(['Sanguine Bond', 'Enduring Tenacity', 'Island x12']); const g = H.G('me');
+  H.put('me:Sanguine Bond'); H.put('me:Enduring Tenacity'); H.settle();
+  H.G('op').you.life = 2; const l2 = H.G('op2').you.life;
+  g.gainLife(3, { src: g.bf.find(o => o.def.name === 'Sanguine Bond') }); H.settle();
+  check('one trigger takes op, the other op2; no fizzle', H.G('op').eliminated && H.G('op2').you.life === l2 - 3 && !H.log(/fizzles/, 5).length, [H.G('op').you.life, !!H.G('op').eliminated, l2, H.G('op2').you.life, H.log(/Sanguine|Tenacity|fizzle|life/, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
