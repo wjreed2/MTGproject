@@ -2754,6 +2754,23 @@ row("Conjurer's Closet", () => {
   }
 });
 
+console.log('Immortal Coil is not cast while the opposing creatures\' power could empty our graveyard through its prevention (a1007 game 26: cast with 2 cards there against 7 power, a 2-damage ping emptied it, Phage lost)');
+row('Immortal Coil', () => {
+  for (const gy of [2, 6]) {
+    const { g, log } = turn(['Immortal Coil', 'Craw Wurm x40'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.put('me:Immortal Coil', 'hand'); H.put('op:Hill Giant'); H.put('op:Hill Giant');
+      for (let i = 0; i < gy; i++) H.put('me:Craw Wurm', 'graveyard');
+    });
+    const cast = log.some(l => /\] cast Immortal Coil/.test(l));
+    check(`graveyard of ${gy} against two Hill Giants (6 power): Coil ${gy > 6 ? 'cast' : 'held'}`, gy > 6 ? cast : !cast, log.filter(x => /cast|lose/.test(x)));
+  }
+  const { log } = turn(['Immortal Coil', 'Craw Wurm x40'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 4); H.put('me:Immortal Coil', 'hand'); H.put('op:Hill Giant'); H.put('op:Hill Giant');
+    for (let i = 0; i < 7; i++) H.put('me:Craw Wurm', 'graveyard');
+  });
+  check('graveyard of 7 against 6 power: Coil cast', log.some(l => /\] cast Immortal Coil/.test(l)), log.filter(x => /cast|lose/.test(x)));
+});
+
 console.log('"Deals that much damage" after "if you sacrificed one or more permanents this turn" is the permanents sacrificed (a903: Sawblade Skinripper\'s end-step trigger was a gap)');
 row('Sawblade Skinripper', () => {
   const H = table(['Sawblade Skinripper', 'Grizzly Bears', 'Hill Giant', 'Swamp x20'], ['Plains x8']); const g = H.G('me');

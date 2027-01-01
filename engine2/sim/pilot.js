@@ -4738,7 +4738,13 @@ function makePilot(options) {
     // (a306 seed-55306 g58, Jodah: Immortal Coil, "When there are no cards in your graveyard, you lose the game", cast with an empty
     // graveyard and lost at once): a permanent whose own state trigger loses the game on an empty graveyard, while ours is empty
     // (the spell itself goes to the battlefield, not the graveyard)
-    if (d.isPermanent && !g.you.graveyard.length && (d.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'state_trigger' && t.condition && /^(?:when )?there are no cards in your graveyard$/i.test(String(t.condition.text || '').trim()) && (r.a.effects || []).some(e => e && e.op === 'lose_game' && (!e.target || !e.target.who || e.target.who === 'you')); })) return true;
+    // (twin-a1 a1007 game 26: Immortal Coil, whose "exile a card from your graveyard for each 1 damage prevented this way" empties it,
+    // cast with 2 cards there against 7 power of opposing creatures; a 2-damage ping emptied it and Phage lost): a graveyard no larger
+    // than the opposing creatures' power counts as empty when the card turns damage to us into cards exiled from it
+    const gyLeft = /\bexile a card from your graveyard for each 1 damage prevented this way\b/i.test(String(d.text || '')) && g.table && g.foreignBf
+      ? (() => { let pw = 0; try { pw = g.foreignBf().filter(o => o.home && o.home.isCreature(o)).reduce((t, o) => t + Math.max(0, o.home.chars(o).power), 0); } catch (_) { pw = 0; } return g.you.graveyard.length > pw ? g.you.graveyard.length : 0; })()
+      : g.you.graveyard.length;
+    if (d.isPermanent && !gyLeft && (d.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'state_trigger' && t.condition && /^(?:when )?there are no cards in your graveyard$/i.test(String(t.condition.text || '').trim()) && (r.a.effects || []).some(e => e && e.op === 'lose_game' && (!e.target || !e.target.who || e.target.who === 'you')); })) return true;
     // (tw a155 g6, Leveler: "When this creature enters, exile all cards from your library", cast into 51 cards and decked at the next
     // draw): our whole library exiled or milled is a draw past its end
     const n = (e, src) => { if (e && (e.op === 'exile' || e.op === 'mill') && !e.condition && e.target && (!e.target.who || e.target.who === 'you') && e.target.object && e.target.object.zone === 'library' && e.target.object.all && (!e.target.object.controller || e.target.object.controller === 'you') && !optional(src, e)) return g.you.library.length + 1;
