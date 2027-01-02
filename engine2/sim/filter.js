@@ -2515,7 +2515,7 @@ function carried(ctx, g0) {
   if (ev && ev.obj && tr && (tr.event === 'etb' || tr.event === 'mill' || gyEv(tr.event)) && /^whenever one or more\b/i.test(String(rec.a.text || ''))) {
     const sub = tr.subject || {}, g = ev.obj.home || (ctx.src && ctx.src.home);
     const f = Object.assign({}, sub, { text: null, controller: null, all: null }), non = /\bnon(land|creature|artifact)\b/i.exec(String(sub.text || ''));
-    const evs = ev.batch && Array.isArray(ev.batch.events) ? (gyEv(tr.event) ? [...new Set(ev.batch.events.filter(x => x && x.obj && x.obj.zone === 'graveyard').map(x => x.obj))].map(o => ({ obj: o })) : ev.batch.events.filter(x => x && x.event === tr.event && x.obj)) : [{ obj: ev.obj }];   // (a graveyard batch: each card of it now there, whatever put it there: a mill's cards too)
+    const evs = ev.batch && Array.isArray(ev.batch.events) ? (gyEv(tr.event) ? [...new Set(ev.batch.events.filter(x => x && x.obj && x.obj.zone === 'graveyard').map(x => x.obj))].map(o => ({ obj: o })) : ev.batch.events.filter(x => x && x.event === tr.event && x.obj)) : tr.event === 'etb' && ev.obj.etbGroup != null ? (g && g.table ? g.table.games : g ? [g] : []).flatMap(h => h.bf).filter(o => o.etbGroup === ev.obj.etbGroup).map(o => ({ obj: o }))   /* (tw a2160 g4: Ingenious Artillerist, 12 Treasures made together: the permanents that entered with it, Game#enterTogether) */ : [{ obj: ev.obj }];   // (a graveyard batch: each card of it now there, whatever put it there: a mill's cards too)
     const fit = evs.filter(x => (!g || matches(x.obj.home || g, f, x.obj, ctx.src)) && !(non && (non[1] === 'land' ? x.obj.def.isLand : x.obj.def.types.has(non[1].toLowerCase()))));
     return Math.max(fit.length, 1);
   }

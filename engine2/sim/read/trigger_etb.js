@@ -305,7 +305,7 @@ function read(rec, def) {
     // queues it when the keyword exiles a card of that kind (rd.championed: never on the plain enters event)
     { const cm = /^when an? ([a-z]+) is championed with (?:this creature|~)$/i.exec(String((tr.condition && tr.condition.text) || '').trim()); if (cm && rd.self) { rd.championed = cm[1].toLowerCase(); rd.condRead = true; } }
     // "whenever one or more … enter, … that many / those": the effect counts the permanents; one instance each.
-    if (rd.n === 'some' && /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i.test(String(rec.a.text || '').replace(/^[^,]*,/, ''))) rd.perObject = true;
+    if (rd.n === 'some' && /\b(?:that many|those|them|they|each of them|for each|the number)\b/i.test(String(rec.a.text || '').replace(/^[^,]*,/, ''))) rd.perObject = true;
   }
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
   Object.defineProperty(tr, 'rdEtb', { value: rd, enumerable: false, configurable: true, writable: true });

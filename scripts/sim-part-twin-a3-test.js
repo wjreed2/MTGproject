@@ -2832,5 +2832,15 @@ row('Balefang the Unslayable', () => {
   check('the token made, protected from the Dragon, not from the Giant; no gap', !!tok && TB.protectedFrom(tok.home, tok, sd) && !TB.protectedFrom(tok.home, tok, hg) && !H.skips().length, [!!tok, H.skips()]);
 });
 
+console.log('"Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent" triggers once for artifacts entering together (a2160 game 4: Ingenious Artillerist triggered once per Treasure of 12, 1 damage each)');
+row('Ingenious Artillerist', () => {
+  const H = table(['Ingenious Artillerist', 'Brass\'s Bounty', 'Sol Ring', 'Mountain x20']);
+  for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.put('me:Ingenious Artillerist');
+  H.cast('me:Brass\'s Bounty');
+  check('four Treasures together: one trigger, 4 to each opponent', H.log(/Ingenious Artillerist triggers/, 9).length === 1 && H.G('op').you.life === 36 && H.G('op2').you.life === 36, [H.life(), H.log(/Artillerist|Treasure/, 8)]);
+  H.cast('me:Sol Ring');
+  check('then Sol Ring alone: 1 more each', H.G('op').you.life === 35 && H.G('op2').you.life === 35, H.life());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
