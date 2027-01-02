@@ -1887,7 +1887,7 @@ function makePilot(options) {
       // (mix539 g10, Role Reversal, "Exchange control of two target permanents that share a permanent type", held twelve turns with
       // Kharn the Betrayer of ours and the opponent's 7/7: the words matched no permanent, so it was worth nothing): an exchange of two
       // targets (read/gain_control.js rd.two) is worth what the pair the resolution picks (effects.js) takes over what it gives
-      if (e.op === 'gain_control' && ex('swaptwo')) { let rd = null; try { rd = RGC.of(e, {}); } catch (_) { rd = null; }
+      if (e.op === 'gain_control' && ex('swaptwo')) { let rd = null; try { rd = RGC.of(e, { src: { def } }); }   /* (n425 g85, Cultural Exchange: read with no card, its "those players exchange control …" was kept unread, a gap as it resolved) */ catch (_) { rd = null; }
         if (rd && rd.form === 'exchange' && rd.two) { best = Math.max(best, swapTwoGain(g, rd)); continue; } }
       if (!effects.isPhantom(e) || e.op === 'counter_spell' || (e.op === 'tap' && !lock)) continue;
       if (e.op === 'fight'&& !g.bf.some(o => g.isCreature(o))) continue;

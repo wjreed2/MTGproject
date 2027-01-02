@@ -4336,5 +4336,12 @@ row('Reenact the Crime needs its target', () => {
   }
 });
 
+console.log('An exchange of control the AI weighs before casting keeps its reading of the card (n425 game 85: Cultural Exchange, weighed with no card, then "those players exchange control of those creatures" a gap as it resolved)');
+row('Cultural Exchange, weighed then cast', () => {
+  const { H, g, log } = turn(['Cultural Exchange', 'Ornithopter', 'Island x20'], ['Wurmcoil Engine', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 6); H.put('me:Ornithopter'); H.put('op:Wurmcoil Engine'); H.put('me:Cultural Exchange', 'hand'); g.you.landsPlayed = 1; });
+  check('cast: Ornithopter for Wurmcoil Engine, no gap', log.some(s => /cast Cultural Exchange/.test(s)) && H.bf('me').includes('Wurmcoil Engine') && H.skips().length === 0, [log.filter(s => /Cultural|gives/.test(s)), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
