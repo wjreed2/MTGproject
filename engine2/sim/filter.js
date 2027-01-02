@@ -5044,7 +5044,7 @@ function condition(g, cond, ctx) {
   { const gy = W(158); if (gy) { if (!src || src.zone !== 'graveyard') return false; return gy[1] ? condition(g, { text: 'as long as ' + gy[1] }, ctx) : true; } }
   { const yt = W(159); if (yt) { if (!myTurn(g)) return false; return condition(g, { text: 'as long as ' + yt[1] }, ctx); } }
   // "Whenever an Aura you control enters, if you cast it" (Light-Paws): "it" is what entered, not the source.
-  if (!!W(160)) { const it = ctx && ctx.evt && ctx.evt.obj && ctx.evt.event === 'etb' ? ctx.evt.obj : src; return !!(it && it.wasCast && (!!!W(161) || it.castFrom === 'hand')); }
+  if (!!W(160)) { const it = ctx && ctx.evt && ctx.evt.obj && ctx.evt.event === 'etb' ? ctx.evt.obj : src; return !!(it && it.wasCast && (!!!W(161) || it.castFrom === 'hand') && (!it.def || (it.home || g) === g)); }   // (tw a2234 g31: Wild Pair, "Whenever a creature enters, if you cast it from your hand": a creature an opponent cast is not one you cast)
   { const pa = W(162); if (pa) return !!(ctx && ctx.evt && (ctx.evt.amount || 0) >= (WORD_NUM[pa[1]] || +pa[1] || 99)); }
   if (!!W(163)) return !(ctx && ctx.evt && ctx.evt.obj && ((ctx.evt.obj.lastKw && ctx.evt.obj.lastKw.has('decayed')) || ctx.evt.obj.def.keywords.has('decayed')));
   if (!!W(164)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn

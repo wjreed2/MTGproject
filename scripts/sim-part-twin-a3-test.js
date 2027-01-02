@@ -2864,5 +2864,15 @@ row('Niv-Mizzet, Parun', () => {
   }
 });
 
+console.log('"Whenever a creature enters, if you cast it from your hand" is only a creature its controller cast (a2234 game 31: Wild Pair triggered on opponents\' creatures and fetched a creature for them)');
+row('Wild Pair', () => {
+  const H = table(['Wild Pair', 'Hill Giant x2', 'Forest x20'], ['Hill Giant', 'Plains x8']);
+  H.put('me:Wild Pair');
+  H.cast('op:Hill Giant');
+  check('an opponent casts Hill Giant: no trigger, no search', !H.log(/Wild Pair triggers|searches/, 9).length && !H.bf('me').includes('Hill Giant'), [H.log(/Wild Pair|search/, 4), H.bf('me')]);
+  H.cast('me:Hill Giant');
+  check('we cast Hill Giant: the other one fetched', H.bf('me').filter(n => n === 'Hill Giant').length === 2, [H.log(/Wild Pair|search/, 4), H.bf('me')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
