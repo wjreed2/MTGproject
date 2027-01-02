@@ -1090,6 +1090,9 @@ function makePilot(options) {
   // tw r14 game 72 (Flicker of Fate at the end of a turn on an opponent's just-cast Pharika, God of Affliction: "Exile target creature or
   // enchantment, then return it to the battlefield under its owner's control"): an exile its own next step returns is a blink, removal
   // only for a token (or an attacker, which comes back out of combat)
+  // (a2305 game 42: Galvanic Iteration, "When you next cast an instant or sorcery spell this turn, copy that spell", cast in answer to
+  // an opponent's Skyshroud Claim with nothing of ours to follow): a copy of the next spell we cast is no copy of one on the stack
+  const copiesOnStack = d => spellEffects(d).some(e => e && e.op === 'copy_spell' && !(e.condition && /^when(?:ever)? you (?:next )?cast\b/i.test(String(e.condition.text || '').trim())));
   const blinkSpell = d => { const es = spellEffects(d); return es.some((e, i) => e.op === 'exile' && es[i + 1] && es[i + 1].op === 'reanimate' && es[i + 1].zone_from === 'exile' && /^then return (?:it|that card|the exiled card)\b/i.test(String(es[i + 1].text || '').trim())); };
   // a209 game 21 (Path to Exile and Swords to Plowshares cast at Norin the Wary, "When a player casts a spell or a creature attacks, exile
   // Norin. Return it … at the beginning of the next end step"; both fizzled): a permanent that exiles itself as any player casts a spell is
@@ -12069,7 +12072,7 @@ function makePilot(options) {
           const IDEM = new Set(['goad', 'restriction', 'grant_keyword', 'tap']), effT = spellEffects(top.obj.def);
           if (effT.length && effT.every(e => e && IDEM.has(e.op) && !e.condition && e.target && e.target.object && e.target.object.all && !e.target.n_targets)) return null;
           if (st >= 4 && !sweepOnly) for (const o of g.you.hand) {
-            if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
+            if (o.def.isPermanent || !isInstant(o.def) || !copiesOnStack(o.def)) continue;
             const info = handCast(g, o);
             if (info) return { obj: o, info };
           }
@@ -12105,7 +12108,7 @@ function makePilot(options) {
           const worth = effs.length && !effs.some(e => e.op === 'counter_spell' || (e.target && e.target.object && e.target.object.all))
             && effs.some(e => GOOD.has(e.op) || AIMED.has(e.op)) && effs.every(e => GOOD.has(e.op) || AIMED.has(e.op) || e.op === 'lose_life' || e.op === 'scry' || e.op === 'surveil' || e.op === 'branch');
           if (worth) for (const o of g.you.hand) {
-            if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
+            if (o.def.isPermanent || !isInstant(o.def) || !copiesOnStack(o.def)) continue;
             const info = handCast(g, o);
             if (info) return { obj: o, info, aim: top };
           }

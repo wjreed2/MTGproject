@@ -4110,5 +4110,19 @@ row('Fossil Find', () => {
   }
 });
 
+console.log('An instant whose copy is of the next spell we cast is no copy of a spell on the stack (a2305 game 42: Galvanic Iteration cast in answer to an opponent\'s Skyshroud Claim, nothing of ours to copy)');
+row('Galvanic Iteration', () => {
+  for (const copier of ['Galvanic Iteration', 'Twincast']) {
+    const H = table([copier, 'Island x10', 'Mountain x10'], ['Divination', 'Island x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 2); H.put('me:Mountain'); H.put('me:' + copier, 'hand');
+    g.pilot.respond = makePilot().respond;
+    const n0 = H.log(/./, 99999).length; H.cast('op:Divination'); const log = H.log(/./, 99999).slice(n0);
+    const cast = log.some(s => s.includes('cast ' + copier));
+    if (copier === 'Twincast') check('Twincast: cast on the opponent\'s Divination, we draw two', cast && g.you.hand.length === 2, [log.filter(s => /cast|draw/.test(s)), g.you.hand.length]);
+    else check('Galvanic Iteration: kept in hand', !cast && H.z('me', 'hand').includes(copier), log.filter(s => /cast|copied/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
