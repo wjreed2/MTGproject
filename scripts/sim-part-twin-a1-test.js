@@ -4217,5 +4217,12 @@ row('Voracious Bibliophile, spell gone', () => {
   check('one target: one card, no gap', g.you.hand.length === 1 && !H.skips().length, [g.you.hand.length, H.skips()]);
 });
 
+console.log('Mardu Siegebreaker exiles a creature of ours whose copies it sends at each opponent (a425 game 65: it exiled nothing, then "nothing to copy" on every attack)');
+row('Mardu Siegebreaker', () => {
+  const { log } = turn(['Mardu Siegebreaker', 'Serra Angel', 'Mountain x20', 'Plains x2', 'Swamp x2'], null, (H, g) => {
+    H.put('me:Mountain'); H.put('me:Mountain'); H.put('me:Plains'); H.put('me:Swamp'); H.put('me:Serra Angel'); H.put('me:Mardu Siegebreaker', 'hand'); });
+  check('Serra Angel exiled, a copy made for each opponent', log.some(s => /exile Serra Angel/.test(s)) && log.some(s => /create 2 token copies of Serra Angel/.test(s)) && !log.some(s => /nothing to copy/.test(s)), log.filter(s => /cast|exile|copy|copies/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

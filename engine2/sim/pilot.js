@@ -9355,7 +9355,15 @@ function makePilot(options) {
         // the loop drew the game): an Aura or Equipment on the source whose leaving sacrifices the source is not taken, nor, for "any
         // number of", made up as the one pick
         const holdsSrc = o => info.op === 'exile' && !!info.src && o.attachedTo === info.src && /\bwhen [^.]*\bleaves the battlefield, [^.]*\bsacrifices? (?:it|that creature|the creature)\b/i.test(String(o.def.text || ''));
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) || holdsSrc(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
+        // (a425 game 65: Mardu Siegebreaker's "exile up to one other target creature you control until this creature leaves the battlefield"
+        // took nothing beside Prophetic Flamespeaker and Zahur, so "Whenever this creature attacks, for each opponent, create a tapped token
+        // that's a copy of the exiled card attacking that opponent" found nothing to copy): an optional exile whose card the source copies
+        // into the attack is worth the creature's power once per opponent; a commander, a token (no card), a legendary one (the copies
+        // meet the legend rule) or one that makes mana or taps for an ability stays
+        const copyAtk = info.op === 'exile' && info.src && info.src.def && /\bexile up to one other target creature you control until\b[^.]*\bleaves the battlefield\b/i.test(String(info.src.def.text || '')) && /\bwhenever [^.]*\battacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent\b/i.test(String(info.src.def.text || ''));
+        const copyBack = o => { if (!copyAtk || o === info.src || o.isToken || o.isCommander || o.def.isLegendary || !g.isCreature(o) || (o.def.manaAbilities || []).length || (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap)) return 0;
+          const p = Math.max(0, g.chars(o).power || 0); return p > 0 ? p * Math.max(1, g.table ? g.livingOpps().length : 1) : 0; };
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : decks(o) || killsBack(o) || holdsSrc(o) ? -50 : etbValue(g, o) + fed(o) + joins(o) + resetBack(o) + copyBack(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {
