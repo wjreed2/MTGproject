@@ -4343,5 +4343,14 @@ row('Cultural Exchange, weighed then cast', () => {
   check('cast: Ornithopter for Wurmcoil Engine, no gap', log.some(s => /cast Cultural Exchange/.test(s)) && H.bf('me').includes('Wurmcoil Engine') && H.skips().length === 0, [log.filter(s => /Cultural|gives/.test(s)), H.skips()]);
 });
 
+console.log('Yusri, Fortune\'s Flame flips no more coins than cards left to draw (n425 game 13: five chosen beside a library of one after Enter the Infinite, two won: decked)');
+row('Yusri beside a short library', () => {
+  const H = mk({ me: ["Yusri, Fortune's Flame", 'Hill Giant x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'), y = H.put("me:Yusri, Fortune's Flame"); y.sick = false;
+  g.you.library.slice(2).forEach(o => g.move(o, 'exile')); g.rng = () => 0.01;
+  H.turn('me', { attack: [["me:Yusri, Fortune's Flame", 'op']], main1: () => {}, main2: () => {} });
+  check('one flip chosen, still in the game', H.log(/chooses 1\b/).length === 1 && !g.eliminated && !g.you.lost, [H.log(/chooses|flips|empty library/, 4), g.you.library.length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -16979,7 +16979,9 @@ const OPS = {
       const perFlip = !g.isHuman && /\bflip that many coins\. for each flip you win, draw a card\b/i.test(String(ctx.abilityText || (src && src.def.text) || ''));
       // e3e415 (Mindblaze): "exactly the chosen number of cards with the chosen name" in a Commander library (singleton): 1
       if (!g.isHuman && /\bif that library contains exactly the chosen number of cards with the chosen name\b/i.test(String(ctx.abilityText || (src && src.def.text) || ''))) { keep('chosenNumber', Math.max(rd.lo, 1)); g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenNumber}`); return true; }
-      if (perFlip) keep('chosenNumber', Math.max(rd.lo, Math.min(hi, g.you.life >= 20 ? 5 : g.you.life >= 12 ? 3 : 1))); else
+      // (twin-a1 n425 g13: Yusri choosing 5 beside a library of one card after Enter the Infinite, two flips won: decked) no more flips
+      // than cards left to draw
+      if (perFlip) keep('chosenNumber', Math.max(rd.lo, Math.min(hi, g.you.life >= 20 ? 5 : g.you.life >= 12 ? 3 : 1, g.you.library.length))); else
       keep('chosenNumber', forFlips ? Math.max(rd.lo, Math.min(hi, 2)) : g.pilot.chooseNumber ? g.pilot.chooseNumber(g, src, rd.lo, hi, ctx) : rd.lo);
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenNumber}`);
       return true;
