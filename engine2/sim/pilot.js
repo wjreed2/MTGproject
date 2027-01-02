@@ -11118,13 +11118,16 @@ function makePilot(options) {
      * itself (energy, experience), else an opponent with poison. With orRemove (Quarry Hauler, Clockspinning) an opponent's
      * permanent with good counters will do too (one is removed). Returns a permanent or a Game (a player).
      */
-    chooseCounterTarget(g, perms, players, src, orRemove) {
+    chooseCounterTarget(g, perms, players, src, orRemove, blank) {
       const score = o => { if (o.zone === 'exile') return 1; const mine = (o.home || g) === g; let v = 0;   // (a suspended card: off its owner's, on an opponent's)
  for (const [k, c] of Object.entries(o.counters || {})) if (c > 0) v += (mine ? !COUNTERS_BAD.has(k) : COUNTERS_BAD.has(k) || !!orRemove) ? 1 : -1; return v; };
       const best = perms.slice().sort((a, b) => score(b) - score(a))[0];
       if (best && score(best) > 0) return best;
       if (players.includes(g) && Object.entries(g.you.pcounters || {}).some(([k, v]) => v > 0 && k !== 'rad')) return g;
       const foe = players.find(h => h !== g && h.you.poison > 0);
+      // (a2305 game 23, Ichormoon Gauntlet: every counter out there one we would rather not add): a permanent with none (Game's
+      // anotherKind `blank`: "target permanent" asks for no counter), one of our lands first
+      if (!foe && blank && blank.length && !(best && score(best) >= 0)) return blank.find(o => (o.home || g) === g && g.isLandObj(o)) || blank.find(o => (o.home || g) === g) || blank[0];
       return foe || best || players[0] || null;
     },
     /** "Put another counter of that kind on it or remove one from it" (Quarry Hauler): add good kinds on its own permanents and harmful ones on an opponent's. */

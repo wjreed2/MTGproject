@@ -4238,5 +4238,21 @@ row('Kellan, Daring Traveler', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('Ichormoon Gauntlet\'s "choose a counter on target permanent" with only counters we would rather not add aims at a permanent with none (a2305 game 23: a third -1/-1 counter on our own Nicol Bolas, the Ravager)');
+row('Ichormoon Gauntlet', () => {
+  for (const good of [false, true]) {
+    const H = table(['Ichormoon Gauntlet', 'Hill Giant', 'Divination', 'Island x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Island'); H.put('me:Island'); H.put('me:Island'); H.put('me:Ichormoon Gauntlet');
+    const mine = H.put('me:Hill Giant'); mine.counters = { [good ? '+1/+1' : '-1/-1']: 1 };
+    const theirs = H.put('op:Hill Giant'); theirs.counters = { '+1/+1': 1 };
+    H.cast('me:Divination'); H.settle();
+    const c = mine.counters || {};
+    check(good ? 'our +1/+1 counter: another one on it' : 'our -1/-1 counter: none added, none on the opponent\'s +1/+1 giant either',
+      good ? c['+1/+1'] === 2 && theirs.counters['+1/+1'] === 1 : c['-1/-1'] === 1 && theirs.counters['+1/+1'] === 1, [mine.counters, theirs.counters, H.log(/targeting|counter/, 4)]);
+    check(`${good}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

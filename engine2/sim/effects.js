@@ -2383,7 +2383,12 @@ function anotherKind(g, e, ctx, rd, by) {
     if (ctx.announcing) {
       const ps = perms(), pl = rd.players && g.table ? g.table.games.filter(h => !h.eliminated && pKinds(h).length) : [];
       if (!ps.length && !pl.length) return false;
-      const pick = g.pilot.chooseCounterTarget ? g.pilot.chooseCounterTarget(g, ps, pl, ctx.src, rd.orRemove) : ps[0] || pl[0];
+      // (a2305 game 23: Ichormoon Gauntlet's "choose a counter on target permanent" put a third -1/-1 counter on our own Nicol Bolas,
+      // the Ravager, the only other one an opponent's +1/+1): "target <kind>" asks no counter of it, so a permanent with none is a
+      // legal target too (nothing is put), offered to the pilot
+      const blank = !f.orSusp && /\bchoose a counter on target (?:permanent|creature|artifact|enchantment|land|planeswalker)\b(?! or player)(?! with)/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))
+        ? g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (!f.types || F.matches(o.home || g, any, o, ctx.src)) && (f.controller !== 'you' || !g.isForeign(o)) && legalTarget(g, o, ctx) && !kindsOn(o).length) : null;
+      const pick = g.pilot.chooseCounterTarget ? g.pilot.chooseCounterTarget(g, ps, pl, ctx.src, rd.orRemove, blank) : ps[0] || pl[0];
       if (pick && pick.you) (ctx.ckPlayer = ctx.ckPlayer || new Map()).set(e, pick);
       else if (pick) chosen(g, e, ctx, () => [pick]);
       return false;
