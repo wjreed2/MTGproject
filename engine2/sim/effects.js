@@ -23479,7 +23479,9 @@ function lifeSeats(g, e, ctx, rd, aimDefault) {
     case 'you': return [g];
     case 'opps': return g.livingOpps();
     case 'all': return [g].concat(g.livingOpps());
-    case 'aim': return aimDefault === 'you' ? [g] : oppsFor(g, 'opp1');
+    // (a2307 game 4: Phelddagrif's "{W}: … Target opponent gains 2 life.": its controller gained the 2, eighty times): a target
+    // opponent is an opponent, whatever the op would default to for a target player
+    case 'aim': return aimDefault === 'you' && dw !== 'target_opponent' ? [g] : oppsFor(g, 'opp1');
     // T71: "any number of target players each lose 2 life" (Priest of Forgotten Gods): the players chosen as it went on the stack
     case 'target_players': if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, rd); return (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp));
     case 'that': { const t = thatSeat(g, e, ctx, rd); return t ? [t] : []; }
@@ -28147,6 +28149,10 @@ function estimate(g, list, ctx) {
         // (u mix309 g24: Kenrith, the Returned King's "{2}{W}: Target player gains 5 life" activated under an opponent's Quakebringer,
         // "Your opponents can't gain life"): life for us is worth nothing while we can't gain life (Game#noGain)
         if ((s == null || s === 'you' || (e.target && e.target.who === 'target_player')) && g.noGain && (() => { try { return g.noGain(); } catch (_) { return false; } })()) break;
+        // (a2307 game 4: Phelddagrif's "{W}: Phelddagrif gains flying until end of turn. Target opponent gains 2 life." activated with
+        // all our mana, flying already had): life an opponent gains is a cost to us, not a gain
+        // (a target player is the AI's own pick: itself)
+        if (e.target && (e.target.who === 'target_opponent' || e.target.who === 'each_opponent')) { v -= 0.25; break; }
         if (exNone && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r && r.count === 'step' && r.step === 'exiled'; } catch (_) { return false; } })()) break;   // (mix23 Crypt Incursion: nothing exiled this way)
         // a208 game 10 (Reverse the Sands cast for eight at 73 life, the highest at the table): a redistribution gives us nothing while
         // no opponent has more life than we do (pilot chooseRedistribute trades only for a higher total)

@@ -4137,5 +4137,14 @@ row('Thorn Mammoth', () => {
   }
 });
 
+console.log('"Target opponent gains 2 life" is an opponent\'s gain, not ours (a2307 game 4: Phelddagrif\'s {W} ability gained its controller 2 life, eighty times a turn)');
+row('Phelddagrif', () => {
+  { const H = table(['Phelddagrif', 'Plains x20']); H.put('me:Phelddagrif'); H.activate('me:Phelddagrif', 1, { pool: ['W'] });
+    check('the opponent gains 2, we gain none; Phelddagrif flies', H.G('me').you.life === 40 && H.G('op').you.life + H.G('op2').you.life === 82 && H.kws('me:Phelddagrif').includes('flying'), [H.life(), H.kws('me:Phelddagrif')]); }
+  const { H, log } = turn(['Phelddagrif', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 6); H.put('me:Phelddagrif'); });
+  const n = log.filter(s => /activate Phelddagrif: \{W\}/.test(s)).length;
+  check('the pilot does not pump life into the opponents: at most one {W} activation', n <= 1 && H.G('me').you.life === 40, [n, H.life()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
