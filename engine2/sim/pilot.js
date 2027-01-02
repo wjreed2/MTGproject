@@ -4756,8 +4756,13 @@ function makePilot(options) {
       if (obj.def.isPermanent && g.table.active === g && g.phase === 'main1' && (obj.def.triggers || []).some(rec => (rec.a.effects || []).some(e => e && e.op === 'extra_turn' && /\badditional beginning phase\b/i.test(String(e.text || ''))) && /^at the beginning of each of your postcombat main phases?\b/i.test(String(rec.a.text || '').trim()))) draws += 1;
       // (mix73, Guardian Project cast at 1 life as the turn's second spell beside its own Rammas Echor, "Whenever you cast your second
       // spell each turn, draw a card", under an opponent's Underworld Dreams): a trigger whose condition only restates an nth counts too
+      // (a425 game 63: Lyse Hext cast at 1 life as the turn's second spell beside its own Shiko and Narset, Unified, "copy that spell if it
+      // targets a permanent or player … If you don't copy a spell this way, draw a card", under an opponent's Razorkin Needlehead: out) that
+      // "if you don't copy" draw is a draw when the spell has no target (a permanent spell not an Aura, or no targeted step)
+      const noTgt = (obj.def.isPermanent && !(obj.def.subLc || []).includes('aura')) || (!obj.def.isPermanent && !spellEffects(obj.def).some(e => e && e.target && e.target.n_targets));
+      const noCopyDraw = rec => !noTgt ? [] : (rec.a.effects || []).filter(e => e && e.op === 'branch' && /^if you don't copy (?:a|the|that) spell this way$/i.test(String((e.condition && e.condition.text) || '').trim())).flatMap(e => (e.sub || []).filter(x => x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed'));
       for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent') continue;
-        const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed'); if (!dr.length) continue;
+        const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed').concat(noCopyDraw(rec)); if (!dr.length) continue;
         let fit = false;
         if (t.condition) { let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; } if (!(rc && rc.condRead)) continue; fit = ownCastFits(g, rec, src, obj); }
         else { let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }

@@ -4267,5 +4267,17 @@ row('Withered Wretch answers Reanimate', () => {
   check('the targeted card exiled, by one activation; the opponent\'s graveyard untouched', !!aim && H.z('me', 'exile').includes(aim) && log.filter(s => /activate Withered Wretch/.test(s)).length === 1 && H.z('op', 'graveyard').includes('Serra Angel') && H.z('op', 'graveyard').includes('Lightning Bolt'), [aim, log.filter(s => /Wretch|exile|Reanimate/.test(s)), H.z('op', 'graveyard')]);
 });
 
+console.log('Shiko and Narset\'s "If you don\'t copy a spell this way, draw a card" counts as a draw for a second spell with no target (a425 game 63: Lyse Hext cast at 1 life under an opponent\'s Razorkin Needlehead: out)');
+row('Shiko and Narset, Unified', () => {
+  for (const life of [2, 10]) {
+    const { g, log } = turn(['Shiko and Narset, Unified', 'Llanowar Elves', 'Forest x20'], ['Razorkin Needlehead', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 6); H.put('me:Shiko and Narset, Unified'); H.put('op:Razorkin Needlehead');
+      H.put('me:Llanowar Elves', 'hand'); H.put('me:Grizzly Bears', 'hand'); g.you.life = life; });
+    const casts = log.filter(s => /\] cast /.test(s)).length;
+    check(life === 2 ? 'at 2 life (1 after the draw step): one spell, no second one to draw into the Needlehead' : 'at 10 life: both cast',
+      life === 2 ? casts === 1 && !g.eliminated : casts === 2, [casts, g.you.life, log.filter(s => /cast|draw|out/.test(s))]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
