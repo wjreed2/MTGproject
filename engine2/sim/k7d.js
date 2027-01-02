@@ -39,7 +39,11 @@ function stationParse(def) {
   const r = RK.kw(def, 'station');
   // the data's own Station records go; the rules' one is added
   const recN = r ? r.recN : new Map();
-  for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) def[k] = (def[k] || []).filter(x => !/^\s*station\b/i.test(String((x.a && x.a.text) || '')));
+  // (twin-a1 a2303 game 14: Borg Scout Sphere's data kept Station's reminder words, "Tap another creature you control: Put charge counters
+  // equal to its power on this Spacecraft.", as an ability of its own: the AI tapped creatures into it 40 times, past its 6+, with no
+  // station limits) that record is the keyword's reminder, not another ability (702.184a)
+  const REMIND = /^tap another (?:untapped )?creature you control: put (?:a number of )?charge counters (?:equal to its power )?on this (?:spacecraft|planet|permanent|artifact)(?: equal to (?:its|the tapped creature's) power)?\.?(?:\s*station only as a sorcery\.?)?$/i;
+  for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) def[k] = (def[k] || []).filter(x => { const t = String((x.a && x.a.text) || '').trim(); return !/^\s*station\b/i.test(t) && !(k === 'activated' && REMIND.test(t)); });
   if (!r) { def.k7dUnread = (def.k7dUnread || []).concat('station: not read: ' + String(((def.rdKw || {}).station || {}).unread || '').slice(0, 80)); def.activated.push(stationRec()); return; }
   def.stationCreatureAt = r.creatureAt;
   def.activated.push(stationRec());

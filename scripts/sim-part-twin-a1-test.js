@@ -4063,5 +4063,18 @@ row('The Unluckiest Planeswalker', () => {
   }
 });
 
+console.log('Station\'s reminder words the data kept as an ability of their own are the keyword, not a second ability (a2303 game 14: Borg Scout Sphere, 40 creatures tapped into it past its 6+)');
+row('Borg Scout Sphere', () => {
+  const H = table(['Borg Scout Sphere', 'Hill Giant x4', 'Forest x20'], ['Craw Wurm x4', 'Plains x8'], ['Craw Wurm x4', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const b = H.put('me:Borg Scout Sphere'); for (let i = 0; i < 4; i++) { H.put('me:Hill Giant'); H.put('op:Craw Wurm'); H.put('op2:Craw Wurm'); }
+  g.bf.forEach(o => { o.sick = false; });
+  check('one activated ability, the Station keyword', b.def.activated.length === 1 && /^Station \(/.test(b.def.activated[0].a.text), b.def.activated.map(r => r.a.text));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  for (let t = 0; t < 3; t++) H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('stationed once a turn, not past 6', ((b.counters || {}).charge || 0) === 6, b.counters);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
