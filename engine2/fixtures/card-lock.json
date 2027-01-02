@@ -448,6 +448,7 @@
      "the deck check never saw this work: • 6 — indestructible"
     ],
     "Chaos Channeler": [
+     "the deck check never saw this work: 10—19 | Exile the top two cards of your library.",
      "the deck check never saw this work: You may play them this turn."
     ],
     "Chaos Dragon": [
@@ -544,9 +545,6 @@
      "the deck check never saw this work: Delayed Blast Fireball deals 2 damage to each opponent and each creature they control.",
      "the deck check never saw this work: If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead."
     ],
-    "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
-    ],
     "Spinerock Knoll": [
      "the deck check never saw this work: {R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
     ]
@@ -629,7 +627,8 @@
    "problems": {
     "Deadpool, Trading Card": [
      "the deck check never saw this work: At the beginning of your upkeep, you lose 3 life.",
-     "the deck check never saw this work: {3}, Sacrifice this creature: Each other player draws a card."
+     "the deck check never saw this work: {3}, Sacrifice this creature: Each other player draws a card.",
+     "the engine can't yet do: As Deadpool enters, you may exchange his text box and another creature's. At the beginning of your upkeep, you lose 3 life. {3}, Sacrifice this creature: Each other player draws a card."
     ],
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
@@ -1763,9 +1762,6 @@
    "problems": {
     "Brainstealer Dragon": [
      "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it."
-    ],
-    "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Nether Traitor": [
      "the deck check never saw this work: Whenever another creature is put into your graveyard from the battlefield, you may pay {B}."
