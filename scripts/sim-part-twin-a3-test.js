@@ -3008,5 +3008,18 @@ row('Elusen, the Giving (donates)', () => {
 });
 
 
+console.log('Death or Glory is not cast with fewer than two creature cards in our graveyard (a426 game 48: cast on turn 3 with only Vampiric Tutor there)');
+row('Death or Glory', () => {
+  for (const [k, gyN] of [['no card', 0], ['a land', -1], ['one creature', 1], ['two creatures', 2]]) {
+    const { log } = turn(['Death or Glory', 'Hill Giant x2', 'Plains x20'], null, (H, g) => {
+      puts(H, 'me', 'Plains', 6); H.put('me:Death or Glory', 'hand');
+      if (gyN < 0) H.put('me:Plains', 'graveyard');
+      g.you.library.filter(o => o.def.name === 'Hill Giant').slice(0, Math.max(0, gyN)).forEach(o => g.move(o, 'graveyard'));
+    });
+    const cast = log.some(s => /cast Death or Glory/.test(s));
+    check(`${k} in the graveyard: ${gyN === 2 ? 'cast' : 'not cast'}`, cast === (gyN === 2), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

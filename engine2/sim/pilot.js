@@ -2652,6 +2652,14 @@ function makePilot(options) {
     if (e.op === 'goad' && f && f.all && g.table && (f.controller === 'opp' || /\byou don'?t control\b/i.test(String(f.text || '')))) {
       let any = true; try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o)); } catch (_) { any = true; }
       if (!any) return true; }
+    // (a426 game 48: Death or Glory, "Separate all creature cards in your graveyard into two piles. Exile the pile of an opponent's
+    // choice and return the other to the battlefield.", cast with only Vampiric Tutor there): the exile is the return's other half
+    // (read/exile.js 'by'), dead as the return is; the return of the pile the opponent leaves brings back nothing with fewer than
+    // two creature cards (one card: they exile its pile)
+    if (e.op === 'exile' && e.rd && e.rd.form === 'by' && e.rd.by === 'reanimate' && ctx && ctx.src && ctx.src.def && spellEffects(ctx.src.def).some(x => x && x.op === 'reanimate' && x.rd && x.rd.form === 'gy_piles')) return !!prevDead;
+    if (e.op === 'reanimate' && e.rd && e.rd.form === 'gy_piles' && g.you && g.you.graveyard) {
+      let n = 2; try { n = g.you.graveyard.filter(o => o.def && (o.def.types || new Set()).has('creature')).length; } catch (_) { n = 2; }
+      if (n < 2) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
       // tw r8 game 292 (Corpse Dance, "Return the top creature card of your graveyard", cast with only lands there): those words are
