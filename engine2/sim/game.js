@@ -11822,6 +11822,11 @@ class Game {
       if (ce && !this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(o.home || this, Object.assign({}, ce.target.object, { controller: null }), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
     if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second) && !this.targetsAvailable(a.effects, obj)) return null;   // (v, mix621 g2: any become_target's two targets, Shuri, Wakandan Inventor)
+    // (tw a422 g38: Yenna, Redtooth Regent's "{2}, {T}: Choose target enchantment you control that doesn't have the same name as another
+    // permanent you control. Create a token that's a copy of it", activated six times while Sterling Grove gave every such enchantment
+    // shroud: "nothing to copy"): a token copy of one target permanent, with no legal target, is no activation (601.2c, 602.2b)
+    { const cp = (a.effects || []).filter(e => e && e.op === 'copy_permanent' && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.zone && e.rd && e.rd.form === 'token' && e.rd.copy && e.rd.copy.of === 'target' && /\btarget\b/i.test(String(e.text || '')));
+      if (cp.length && this.table && !this.targetsAvailable(cp, obj, { words: a.text || '' })) return null; }
     if (this.actTimingWhy(obj, rec, rd)) return null;
     let tapOther = null, extra = null, tapCands = null;
     const X = o => { extra = Object.assign(extra || {}, o); };

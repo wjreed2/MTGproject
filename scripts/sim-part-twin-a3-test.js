@@ -2809,5 +2809,18 @@ row('Ainok Strike Leader', () => {
     check('Pongify at Adeline: Ainok Strike Leader is not sacrificed', H.bf('me').includes('Ainok Strike Leader') && !H.log(/sacrifice Ainok/, 9).length, H.log(/./, 8)); }
 });
 
+console.log('A "create a token that\'s a copy of target enchantment you control" ability is not activated with no legal target (a422 game 38: Yenna, Redtooth Regent activated six times while Sterling Grove gave every enchantment shroud, "nothing to copy")');
+row('Yenna, Redtooth Regent', () => {
+  for (const grove of [true, false]) {
+    const { log, H } = turn(['Yenna, Redtooth Regent', 'Sterling Grove', 'Land Tax', 'Forest x20'], null, (H, g) => {
+      for (let i = 0; i < 6; i++) H.put('me:Forest'); H.put('me:Yenna, Redtooth Regent'); H.put('me:Land Tax');
+      if (grove) { H.put('me:Sterling Grove'); const C = require('../engine2/sim/cards'); g.createToken(C.copyFace(g.bf.find(o => o.def.name === 'Sterling Grove').def), {}); H.settle(); }
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Yenna/.test(s)), taxes = H.bf('me').filter(n => n === 'Land Tax').length;
+    check(grove ? 'every enchantment shrouded: Yenna not activated' : 'no Sterling Grove: Land Tax copied', grove ? !act && !log.some(s => /nothing to copy/.test(s)) : act && taxes === 2, log.slice(0, 6));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
