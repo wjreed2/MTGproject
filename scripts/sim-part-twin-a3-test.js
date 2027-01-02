@@ -2874,5 +2874,18 @@ row('Wild Pair', () => {
   check('we cast Hill Giant: the other one fetched', H.bf('me').filter(n => n === 'Hill Giant').length === 2, [H.log(/Wild Pair|search/, 4), H.bf('me')]);
 });
 
+console.log('"Destroy all Islands" is weighed by the Islands it destroys, not as a creature sweeper (a2220 game 25: Boil cast with no Island anywhere, the opponents\' boards bigger than ours)');
+row('Boil', () => {
+  for (const isl of [0, 3]) {
+    const { log } = turn(['Boil', 'Mountain x20'], ['Hill Giant x3', 'Island x8', 'Plains x8'], (H, g) => {
+      for (let i = 0; i < 5; i++) H.put('me:Mountain'); H.put('me:Boil', 'hand');
+      for (let i = 0; i < 3; i++) { H.put('op:Hill Giant'); H.put('op2:Hill Giant'); } for (let i = 0; i < isl; i++) H.put('op:Island'); H.put('op:Plains');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Hill Giant x3', 'Plains x8']);
+    const cast = log.some(s => /cast Boil/.test(s));
+    check(isl ? 'three opposing Islands: cast' : 'no Island anywhere: not cast', isl ? cast : !cast, log.slice(0, 5));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

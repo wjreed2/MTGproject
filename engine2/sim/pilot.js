@@ -3202,6 +3202,13 @@ function makePilot(options) {
         if (!ts.some(t => t > 0 && t <= cap)) return -1; }
       // Count what the sweeper would actually kill on each side: a one-sided one (everything that isn't
       // enchanted, everything with toughness 3 or less) costs us little and is cast much sooner.
+      // (tw a2220 g25: Boil, "Destroy all Islands", cast with no Island anywhere: the opponents' creatures were weighed against ours, as if
+      // it were a creature sweeper) a mass destroy of lands only counts the lands it names: none of theirs, no cast; else far more of theirs
+      { const es = spellEffects(d), mass = es.filter(e => e && e.op === 'destroy' && e.target && e.target.object && e.target.object.all);
+        if (!d.isPermanent && mass.length && mass.length === es.filter(e => e && e.op !== 'shuffle').length && mass.every(e => (e.target.object.types || []).length && e.target.object.types.every(t => t === 'land'))) {
+          const n = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && mass.some(e => { try { return F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null }), o, obj) !== false; } catch (_) { return false; } })).length;
+          const mine = n(g), theirs = g.livingOpps().reduce((t, x) => t + (x.game ? n(x.game) : 0), 0);
+          return theirs > 0 && theirs >= 2 * mine + 3 ? 60 : -1; } }
       const toll = ex('sweep') ? sweepToll(g, d) : null;
       const mine = toll ? toll.mine : boardPower(g), theirs = toll ? toll.theirs : g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
       return sweepNow(g, mine, theirs);
