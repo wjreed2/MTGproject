@@ -6962,6 +6962,151 @@ row("a creature's {T} fixed -N/-N is spent in our main phase on a creature of th
     check(`${src} against ${op}: ${want ? 'killed it' : 'kept'}`, want ? t.zone !== 'battlefield' && did(log, new RegExp('activate ' + src)) : !did(log, new RegExp('activate ' + src)), log.filter(s => /activate|targeting/.test(s)).slice(0, 3));
   }
 });
+// q2-33 (Twinning Staff's "{7}, {T}: Copy target instant or sorcery spell you control" 12 games on the battlefield, never used: only a
+// copy spell in hand was asked when our own spell was on the stack)
+row("an ability of ours that copies our own spell copies it on the stack as a copy spell in hand would: Twinning Staff on Divination, six cards (q2-33)", () => {
+  const H = mk({ me: ['Twinning Staff', 'Divination', 'Island x40'], op: ['Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+  lands(H, 10, 'Island'); H.put('me:Twinning Staff').enteredTurn = -5; H.put('me:Divination', 'hand');
+  for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+  const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('Divination cast, Twinning Staff copied it (two copies), six cards', did(log, /cast Divination/) && did(log, /activate Twinning Staff/) && log.filter(s => /me draws 2/.test(s)).length === 3, log.filter(s => /cast|activate|draws/.test(s)).slice(0, 5));
+});
+// q2-34 (est-all: Nico Minoru, Runaway's "{2}{R}, {T}, Discard a card: Exile cards from the top of your library until you exile a nonland
+// card. You may cast that card without paying its mana cost" 12 games, Faldorn, Dread Wolf Herald 10, never used: estimated at a card)
+row("a discard for our own top card to play is a card, a free cast three, one more for a source that triggers on it: Nico Minoru, Runaway casts the Serra Angel free; Faldorn, Dread Wolf Herald goes (q2-34)", () => {
+  for (const [src, land] of [['Nico Minoru, Runaway', 'Mountain'], ['Faldorn, Dread Wolf Herald', 'Forest']]) {
+    const H = mk({ me: [src, land + ' x30', 'Plains x3', 'Serra Angel'], op: ['Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 5, land); H.put('me:' + src).enteredTurn = -5; for (let i = 0; i < 3; i++) H.put('me:Plains', 'hand');
+    if (src.startsWith('Nico')) { const sa = g.you.library.find(o => o.def.name === 'Serra Angel'); g.you.library.splice(g.you.library.indexOf(sa), 1); g.you.library.splice(Math.max(0, g.you.library.length - 3), 0, sa); }
+    for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(`${src}: activated${src.startsWith('Nico') ? ', Serra Angel cast free' : ''}`, did(log, new RegExp('activate ' + src.split(',')[0])) && (!src.startsWith('Nico') || did(log, /cast Serra Angel without paying/)), log.filter(s => /activate|cast|discard/.test(s)).slice(0, 4));
+  }
+});
+// q2-35 (Pact Weapon's "Equip—Discard a card" 18 games on the battlefield, never attached: a discard cost passed only a loot, a cash-in,
+// an evasion grant or a regrowth)
+row("an equip paid with a card is paid with a card the hand can spare: Pact Weapon onto a Grizzly Bears for a spare Plains beside 8 lands, not beside 3 (q2-35)", () => {
+  const hand = ['Plains', 'Plains', 'Gray Ogre'];
+  for (const [n, want] of [[8, true], [3, false]]) {
+    const H = mk({ me: ['Pact Weapon', 'Grizzly Bears', 'Forest x30'].concat(hand), op: ['Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, n, 'Forest'); const w = H.put('me:Pact Weapon'); w.enteredTurn = -5; const b = H.put('me:Grizzly Bears'); b.enteredTurn = -5; for (const h of hand) H.put('me:' + h, 'hand');
+    for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(`${n} Forests, hand ${hand.join(', ')}: ${want ? 'equipped, a Plains discarded' : 'not equipped'}`, want ? w.attachedTo === b && did(log, /discard Plains/) : !did(log, /activate Pact Weapon/), log.filter(s => /activate|discard|cast/.test(s)).slice(0, 4));
+  }
+});
+// q2-36 (Grim Hireling's "{B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn" 27 games on the battlefield, never
+// used: a cost sacrificing other permanents was no removal to actRemovalFor, and the -X/-X's X sat in rd.n)
+row("a -X/-X whose X is permanents of ours sacrificed kills a creature of theirs worth it, with the X that kills: Grim Hireling with five Treasures on a Serra Angel (four paid), not on a Llanowar Elves (q2-36)", () => {
+  for (const [op, want] of [['Serra Angel', true], ['Llanowar Elves', false]]) {
+    const H = mk({ me: ['Grim Hireling', 'Swamp x30'], op: [op, 'Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 4, 'Swamp'); const gh = H.put('me:Grim Hireling'); gh.enteredTurn = -5; const t = H.put('op:' + op); t.enteredTurn = -5;
+    require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 5 }, token: { name: 'Treasure', types: 'Artifact — Treasure' }, text: 'Create five Treasure tokens.' }], { src: gh }); H.settle();
+    for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), tr = g.bf.filter(o => o.def.name === 'Treasure').length;
+    check(`${op}: ${want ? 'dead, one Treasure left' : 'kept, five Treasures'}`, want ? t.zone !== 'battlefield' && tr === 1 : t.zone === 'battlefield' && !did(log, /activate Grim Hireling/) && tr === 5, [tr].concat(log.filter(s => /activate|sacrifices|gets/.test(s)).slice(0, 3)));
+  }
+});
+// q2-37 (mix1173 g14: Tetsuko Umezawa in Lightning Greaves aimed at by equip after equip, 22 times "fizzles (no legal target)"; a Chasm
+// Skulker with 23 counters shown 1/1: Tetsuko's "with power or toughness 1 or less" asked a creature's size while its statics were being
+// applied, and Game#chars kept another seat's grants on that partial copy for the epoch)
+row("a creature's characteristics asked again while its own are worked out are not kept half-made: Tetsuko Umezawa keeps Lightning Greaves' shroud and a Chasm Skulker with five counters is a 6/6 and blockable, beside an opponent's Concordant Crossroads, either asked first (q2-37)", () => {
+  for (const first of ['Chasm Skulker', 'Tetsuko Umezawa, Fugitive']) {
+    const H = mk({ me: ['Tetsuko Umezawa, Fugitive', 'Lightning Greaves', 'Chasm Skulker', 'Island x30'], op: ['Concordant Crossroads', 'Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const t = H.put('me:Tetsuko Umezawa, Fugitive'); const lg = H.put('me:Lightning Greaves'); lg.attachedTo = t; const sk = H.put('me:Chasm Skulker'); sk.counters = { '+1/+1': 5 };
+    H.put('op:Concordant Crossroads'); g.dirty();
+    const ask = first === 'Chasm Skulker' ? [sk, t] : [t, sk]; for (const o of ask) g.chars(o);
+    const cs = g.chars(sk), ct = g.chars(t);
+    check(`${first} asked first: Tetsuko shroud and haste, Chasm Skulker 6/6 with haste, not unblockable`, g.hasKw(t, 'shroud') && ct.keywords.has('haste') && cs.power === 6 && cs.toughness === 6 && cs.keywords.has('haste') && !cs.keywords.has('unblockable'), [[...ct.keywords], cs.power + '/' + cs.toughness, [...cs.keywords]]);
+  }
+});
+// q2-38 (mix1123 g5: Gollum, Patient Plotter's "{B}, Sacrifice a creature: Return this card from your graveyard to your hand" paid with
+// Frodo, our commander, recast for four; mix1140 g1: Savvy Hunter's "Sacrifice two Foods: Draw a card" paid with Greta, our commander,
+// a Food under Ygra, Eater of All)
+row("a sacrifice cost is never paid with our commander for a card's worth: Gollum stays in the graveyard beside only our commander, comes back for a Soldier token; Savvy Hunter keeps a commander that is a Food under Ygra (q2-38)", () => {
+  for (const tok of [false, true]) {
+    const H = mk({ me: ['Gollum, Patient Plotter', 'Savannah Lions', 'Swamp x30'], op: ['Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 4, 'Swamp'); H.put('me:Gollum, Patient Plotter', 'graveyard'); const cm = H.put('me:Savannah Lions'); cm.enteredTurn = -5;
+    for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+    cm.isCommander = true; g.commander = cm;
+    if (tok) { require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Soldier', types: 'Creature — Soldier', colors: ['W'], pt: '1/1' }, target: { who: 'you' }, text: 'Create a 1/1 white Soldier creature token.' }], { src: cm }); H.settle(); }
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(tok ? 'a Soldier token there: Gollum returned, the token sacrificed, the commander kept' : 'only our commander: Gollum stays, the commander kept', cm.zone === 'battlefield' && (tok ? did(log, /activate Gollum/) && did(log, /sacrifice Soldier/) : !did(log, /activate Gollum/)), log.filter(s => /activate|sacrifice|cast/.test(s)).slice(0, 4));
+  }
+  const H = mk({ me: ['Savvy Hunter', 'Ygra, Eater of All', 'Forest x30'], op: ['Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+  lands(H, 4, 'Forest'); const sh = H.put('me:Savvy Hunter'); sh.enteredTurn = -5; const yg = H.put('me:Ygra, Eater of All'); yg.enteredTurn = -5;
+  for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+  sh.isCommander = true; g.commander = sh;
+  require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Food', types: 'Artifact — Food', predefined: true }, text: 'Create a Food token.' }], { src: sh }); H.settle();
+  const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('Savvy Hunter, our commander, a Food under Ygra, beside one Food token: no "Sacrifice two Foods", the commander kept', sh.zone === 'battlefield' && !did(log, /activate Savvy Hunter: Sacrifice two Foods/), log.filter(s => /activate|sacrifice/.test(s)).slice(0, 4));
+});
+// q2-39 (Vito, Thorn of the Dusk Rose's "{3}{B}{B}: Creatures you control gain lifelink until end of turn" 7 games on the battlefield,
+// never used beside its own "Whenever you gain life, target opponent loses that much life": the life gained was 0.4 a point, no drain)
+row("a team lifelink after blocks counts the drain a gain of ours makes: Vito, Thorn of the Dusk Rose gives it with a Craw Wurm unblocked (7 more from the opponent), not for a Grizzly Bears (q2-39)", () => {
+  for (const [c, want] of [['Craw Wurm', true], ['Grizzly Bears', false]]) {
+    const H = mk({ me: [c, 'Vito, Thorn of the Dusk Rose', 'Swamp x30'], op: ['Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+    lands(H, 6, 'Swamp'); const a = H.put('me:' + c); a.enteredTurn = -5; H.put('me:Vito, Thorn of the Dusk Rose').enteredTurn = -5;
+    for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+    const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(`${c} attacking: ${want ? 'lifelink given, the opponent drained' : 'no lifelink'}`, want ? did(log, /activate Vito/) && H.G('op').you.life <= 26 : !did(log, /activate Vito/), [H.G('op').you.life].concat(log.filter(s => /activate|attack|lifelink/.test(s)).slice(0, 3)));
+  }
+});
+// q2-40 (mix1171 g14: Melira, Sylvok Outcast beside Aerie Ouphes and Ashnod's Altar, the Altar fed 400 times a turn, 2,800 activations
+// in one game, the mana never spent: Pattern of Rebirth's "When enchanted creature dies" on another creature counted as a death payoff)
+row("a sacrifice loop for mana alone stops: Ashnod's Altar feeds a persist Aerie Ouphes under Melira, Sylvok Outcast at most about ten times a turn beside Pattern of Rebirth on a Grizzly Bears (q2-40)", () => {
+  const H = mk({ me: ['Melira, Sylvok Outcast', 'Aerie Ouphes', "Ashnod's Altar", 'Pattern of Rebirth', 'Grizzly Bears', 'Forest x30'], op: ['Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+  lands(H, 4, 'Forest'); for (const n of ['Melira, Sylvok Outcast', 'Aerie Ouphes', "Ashnod's Altar"]) H.put('me:' + n).enteredTurn = -5;
+  const gb = H.put('me:Grizzly Bears'); gb.enteredTurn = -5; const pr = H.put('me:Pattern of Rebirth'); pr.attachedTo = gb;
+  for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+  const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), k = log.filter(s => /activate Ashnod's Altar/.test(s)).length;
+  check(`Altar activations this turn: ${k} (at most 24)`, k <= 24 && gb.zone === 'battlefield', [k]);
+});
+// q2-41 (main's check of q2-40: an "enchanted/equipped creature dies" payoff pays for the death of the creature it is attached to)
+row("a sacrifice loop's fodder is first the creature whose own death an attached permanent pays for: Ashnod's Altar under Melira feeds the Aerie Ouphes wearing Pattern of Rebirth before a Kitchen Finks (q2-41)", () => {
+  const H = mk({ me: ['Melira, Sylvok Outcast', 'Kitchen Finks', 'Aerie Ouphes', "Ashnod's Altar", 'Pattern of Rebirth', 'Craw Wurm', 'Forest x30'], op: ['Plains x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of g.table.games) { s.you.hand.slice().forEach(o => s.move(o, 'library')); s.you.command.slice().forEach(o => s.move(o, 'exile')); }
+  lands(H, 4, 'Forest'); for (const n of ['Melira, Sylvok Outcast', 'Kitchen Finks', "Ashnod's Altar"]) H.put('me:' + n).enteredTurn = -5;
+  const ou = H.put('me:Aerie Ouphes'); ou.enteredTurn = -5; const pr = H.put('me:Pattern of Rebirth'); pr.attachedTo = ou;
+  for (const s of g.table.games) for (const o of s.bf) o.isCommander = false;
+  const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && !/^(?:mainPhase|chooseAttackers|chooseBlocks|chooseDefender)$/.test(x)) g.pilot[x] = real[x];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g), attack: [] });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), first = log.find(s => /activate Ashnod's Altar, sacrificing/.test(s)) || '';
+  check('the first fed is the Aerie Ouphes, Pattern of Rebirth triggers', /sacrificing Aerie Ouphes/.test(first) && did(log, /Pattern of Rebirth triggers/), [first].concat(log.filter(s => /Pattern/.test(s)).slice(0, 2)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
@@ -7369,6 +7514,184 @@ row('an attacker\'s own attack trigger tokens pay the enter tolls: Redoubled Sto
     const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
     const att = log.find(x => /^\[1\] attack with /.test(x)) || '';
     check(`at ${life} life: ${two ? 'both Stormsingers attack' : 'no Stormsinger attacks'}, alive`, (two ? /2× Redoubled Stormsinger/.test(att) : !/Stormsinger/.test(att)) && g.you.life > 0, [g.you.life, att]);
+  }
+});
+row('a spell\'s land search of a counted number pays the landfall tolls for each land: Traverse the Outlands ("up to X basic land cards, where X is the greatest power among creatures you control … onto the battlefield") beside our Craw Wurm held at 20 life into an opponent\'s Zo-Zu the Punisher beside its Furnace of Rath, cast at 40 (mix1172 g009)', () => {
+  for (const [life, cast] of [[20, false], [40, true]]) {
+    const H = mk({ me: ['Traverse the Outlands', 'Craw Wurm', 'Savannah Lions x20', 'Forest x30'], op: ['Zo-Zu the Punisher', 'Furnace of Rath', 'Mountain x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Forest'); H.put('me:Craw Wurm'); H.put('me:Traverse the Outlands', 'hand');
+    H.put('op:Zo-Zu the Punisher'); H.put('op:Furnace of Rath'); H.G('op2').eliminated = true;
+    g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Traverse the Outlands ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Traverse the Outlands/) === cast && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /cast|search|out/.test(x))]);
+  }
+});
+row('an end-step damage counted on "that player\'s" permanents is ours at our end step, doubled as our damage replacements double it: Citadel of Pain ("X damage to that player, where X is the number of untapped lands they control") held at 8 life with seven Mountains beside our own Furnace of Rath, cast at 30 (mix1172 g009)', () => {
+  for (const [life, cast] of [[8, false], [30, true]]) {
+    const H = mk({ me: ['Citadel of Pain', 'Furnace of Rath', 'Savannah Lions x20', 'Mountain x30'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 7, 'Mountain'); H.put('me:Furnace of Rath'); H.put('me:Citadel of Pain', 'hand'); H.G('op2').eliminated = true;
+    g.you.library.concat(g.you.hand).filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Citadel of Pain ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Citadel of Pain/) === cast && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /cast|Citadel|out/.test(x))]);
+  }
+});
+row('a wipe mode that pays the death tolls up to all our life is left: Austere Command at 3 life does not take "Destroy all creatures with mana value 3 or less" into an opponent\'s Zulaport Cutthroat beside two Savannah Lions; takes it at 20 (mix1173 g004)', () => {
+  for (const [life, m3] of [[3, false], [20, true]]) {
+    const H = mk({ me: ['Austere Command', 'Savannah Lions x20', 'Plains x30'], op: ['Zulaport Cutthroat', 'Savannah Lions x2', 'Hill Giant', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 6, 'Plains'); H.put('me:Austere Command', 'hand');
+    for (const n of ['Zulaport Cutthroat', 'Savannah Lions', 'Savannah Lions', 'Hill Giant']) H.put('op:' + n); H.G('op2').eliminated = true;
+    g.you.library.concat(g.you.hand).filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    const modes = log.find(x => /choosing modes/.test(x)) || '';
+    check(`at ${life} life: mode 3 ${m3 ? 'taken' : 'left'}, alive`, /choosing modes/.test(modes) && /\b3\b(?= of| and)/.test(modes.replace(/ of 4$/, ' of')) === m3 && !g.you.lost && g.you.life > 0, [g.you.life, modes]);
+  }
+});
+row('a painful payment weighs every cast toll with it, the exile toll too: Swords to Plowshares paid with Talisman of Progress\'s 1 damage held at 2 life beside our own Ketramose, the New Dawn ("cards are put into exile … you draw a card and lose 1 life"), cast at 3 (mix1175 g024)', () => {
+  for (const [life, cast] of [[2, false], [3, true]]) {
+    const H = mk({ me: ['Swords to Plowshares', 'Ketramose, the New Dawn', 'Talisman of Progress', 'Savannah Lions x20', 'Island x30'], op: ['Craw Wurm', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Talisman of Progress'); H.put('me:Island'); H.put('me:Ketramose, the New Dawn'); H.put('me:Swords to Plowshares', 'hand'); H.put('op:Craw Wurm'); H.G('op2').eliminated = true;
+    g.you.exile.slice().forEach(o => g.move(o, 'graveyard')); g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'graveyard')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Swords to Plowshares ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Swords to Plowshares/) === cast && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /cast|damage|Ketramose|out/.test(x))]);
+  }
+});
+row('a defender\'s trigger on two or more attackers at it is paid once, and with it all our life one attacker goes: three Craw Wurms at 3 life into an opponent\'s Tomik, Wielder of Law ("if two or more of those creatures are attacking you …, that opponent loses 3 life"), all three at 20 (mix1184 g018)', () => {
+  for (const [life, n] of [[3, 1], [20, 3]]) {
+    const H = mk({ me: ['Craw Wurm x3', 'Savannah Lions x20', 'Forest x30'], op: ['Tomik, Wielder of Law', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 3; i++) H.put('me:Craw Wurm'); H.put('op:Tomik, Wielder of Law'); H.G('op2').eliminated = true; H.G('op').you.life = 30; g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    const att = log.find(x => /^\[1\] attack with /.test(x)) || '';
+    check(`at ${life} life: ${n} Craw Wurm${n > 1 ? 's' : ''} attack, alive`, (n === 1 ? /attack with Craw Wurm$/.test(att) : /3× Craw Wurm/.test(att)) && g.you.life > 0, [g.you.life, att]);
+  }
+});
+row('"each player sacrifices all creatures" is a wipe for the death tolls: Living Death held at 4 life into an opponent\'s Syr Konrad, the Grim beside four Craw Wurms, cast at 20 (mix1186 g009)', () => {
+  for (const [life, cast] of [[4, false], [20, true]]) {
+    const H = mk({ me: ['Living Death', 'Hill Giant', 'Savannah Lions x20', 'Swamp x30'], op: ['Syr Konrad, the Grim', 'Craw Wurm x4', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Swamp'); H.put('me:Living Death', 'hand'); H.put('me:Hill Giant', 'graveyard');
+    H.put('op:Syr Konrad, the Grim'); for (let i = 0; i < 4; i++) H.put('op:Craw Wurm'); H.G('op2').eliminated = true;
+    g.you.library.concat(g.you.hand).filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Living Death ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Living Death/) === cast && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /cast|out/.test(x))]);
+  }
+});
+row('a permanent\'s own enters draw counted off our permanents pays the draw toll: Regal Force ("draw a card for each green creature you control") beside two Llanowar Elves held at 4 life under an opponent\'s Curse of Fool\'s Wisdom, cast at 20 (mix1190 g001)', () => {
+  for (const [life, cast] of [[4, false], [20, true]]) {
+    const H = mk({ me: ['Regal Force', 'Llanowar Elves x2', 'Savannah Lions x20', 'Forest x30'], op: ["Curse of Fool's Wisdom", 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 7, 'Forest'); H.put('me:Regal Force', 'hand'); H.put('me:Llanowar Elves'); H.put('me:Llanowar Elves');
+    const c = H.put("op:Curse of Fool's Wisdom"); c.enchantsPlayer = g; H.G('op2').eliminated = true;
+    g.you.library.concat(g.you.hand).filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Regal Force ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Regal Force/) === cast && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /cast|draws|out/.test(x))]);
+  }
+});
+row('a spell\'s draw counted off the battlefield pays the draw toll: Airborne Aid ("Draw a card for each Bird on the battlefield") with four Birds out held at 20 life under an opponent\'s Razorkin Needlehead, Gisela and City on Fire (6 a draw), cast at 40 (mix1193 g005)', () => {
+  for (const [life, cast] of [[20, false], [40, true]]) {
+    const H = mk({ me: ['Airborne Aid', 'Birds of Paradise x3', 'Savannah Lions x20', 'Island x30'], op: ['Razorkin Needlehead', 'Gisela, Blade of Goldnight', 'City on Fire', 'Birds of Paradise', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Island'); H.put('me:Airborne Aid', 'hand'); H.put('me:Birds of Paradise'); H.put('me:Birds of Paradise');
+    H.put('op:Razorkin Needlehead'); H.put('op:Gisela, Blade of Goldnight'); H.put('op:City on Fire'); H.put('op:Birds of Paradise'); H.G('op2').eliminated = true;
+    g.you.library.concat(g.you.hand).filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Airborne Aid ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Airborne Aid/) === cast && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /cast|draws|out/.test(x))]);
+  }
+});
+row('under our own "Whenever you lose life, discard that many cards. Then if you have no cards in hand, you lose the game" the cards in hand are the life a payment can take: Arguel\'s Blood Fast\'s "Pay 2 life: Draw a card" left at 37 life with an empty hand beside Marina Vendrell\'s Grimoire, paid without it (mix1194 g009)', () => {
+  for (const [grim, act] of [[true, false], [false, true]]) {
+    const H = mk({ me: ["Marina Vendrell's Grimoire", "Arguel's Blood Fast", 'Savannah Lions x40', 'Swamp x30'], op: ['Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    lands(H, 4, 'Swamp'); if (grim) H.put("me:Marina Vendrell's Grimoire"); H.put("me:Arguel's Blood Fast"); H.G('op2').eliminated = true;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = 37;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.hand.slice().forEach(o => g.move(o, 'exile')); return real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`${grim ? 'with' : 'without'} the Grimoire: Blood Fast ${act ? 'activated' : 'left'}, alive`, did(log, /activate Arguel's Blood Fast/) === act && !g.you.lost, [g.you.life, log.filter(x => /activate|loses|out/.test(x))]);
+  }
+});
+row('a creature of theirs dying whose own dies trigger gains them life pays what their gain triggers take: Craw Wurm held at 1 life from a Savannah Lions block beside an opponent\'s South Wind Avatar ("you gain life equal to its toughness", "Whenever you gain life, each opponent loses 1 life"), sent at 20 (mix1199 g002)', () => {
+  for (const [life, att] of [[1, false], [20, true]]) {
+    const H = mk({ me: ['Craw Wurm', 'Savannah Lions x20', 'Mountain x30'], op: ['South Wind Avatar', 'Savannah Lions', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 1, 'Mountain'); const a = H.put('me:Craw Wurm'); a.sick = false; a.enteredTurn = -5;
+    const av = H.put('op:South Wind Avatar'); av.tapped = true; H.put('op:Savannah Lions'); H.G('op2').eliminated = true; H.G('op').you.life = 6;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Craw Wurm ${att ? 'sent' : 'held'}, alive`, did(log, /attack with Craw Wurm/) === att && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /attack|block|out/.test(x))]);
+  }
+});
+row('our own begin-combat creature tokens pay their enter tolls before combat: Hill Giant held at 2 life beside our Howlsquad Heavy ("At the beginning of combat on your turn, create a 1/1 red Goblin creature token") under an opponent\'s Rampaging Ferocidon, cast at 3 (mix1210 g016)', () => {
+  for (const [life, cast] of [[2, false], [3, true]]) {
+    const H = mk({ me: ['Howlsquad Heavy', 'Hill Giant', 'Savannah Lions x20', 'Mountain x30'], op: ['Rampaging Ferocidon', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Mountain'); H.put('me:Howlsquad Heavy'); H.put('me:Hill Giant', 'hand');
+    const f = H.put('op:Rampaging Ferocidon'); f.tapped = true; H.G('op2').eliminated = true;
+    g.you.library.concat(g.you.hand).filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Hill Giant ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Hill Giant/) === cast && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /cast|Goblin|out/.test(x))]);
+  }
+});
+row('a search by a target player we aim at ourselves pays the search toll: Restorative Technique ("Target player gains 2 life, then searches their library for a basic land card") held at 2 life under an opponent\'s River Song, cast at 20 (mix1213 g003)', () => {
+  for (const [life, cast] of [[2, false], [20, true]]) {
+    const H = mk({ me: ['Restorative Technique', 'Savannah Lions x20', 'Forest x30'], op: ['River Song', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 3, 'Forest'); H.put('me:Restorative Technique', 'hand');
+    const rs = H.put('op:River Song'); rs.counters = { '+1/+1': 2 }; H.G('op2').eliminated = true; g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { g.you.hand.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); return real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Restorative Technique ${cast ? 'cast' : 'held'}, alive`, did(log, /cast Restorative Technique/) === cast && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /cast|search|out/.test(x))]);
+  }
+});
+row('a creature dying pays an opponent\'s may-damage counted by the cards in our hand: Craw Wurm held at 3 life with three cards in hand from a Savannah Lions block beside an opponent\'s Vicious Shadows ("damage to target player equal to the number of cards in that player\'s hand"), sent at 20 (mix1212 g016)', () => {
+  for (const [life, att] of [[3, false], [20, true]]) {
+    const H = mk({ me: ['Craw Wurm', 'Savannah Lions x20', 'Mountain x30'], op: ['Vicious Shadows', 'Savannah Lions', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 1, 'Mountain'); const a = H.put('me:Craw Wurm'); a.sick = false; a.enteredTurn = -5;
+    H.put('op:Vicious Shadows'); for (let i = 0; i < 3; i++) H.put('me:Savannah Lions', 'hand'); H.put('op:Savannah Lions'); H.G('op2').eliminated = true; H.G('op').you.life = 6;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`at ${life} life: Craw Wurm ${att ? 'sent' : 'held'}, alive`, did(log, /attack with Craw Wurm/) === att && !g.you.lost && g.you.life > 0, [g.you.life, log.filter(x => /attack|block|cast|out/.test(x))]);
   }
 });
 console.log(`${passed} passed, ${failed} failed`);

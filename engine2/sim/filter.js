@@ -954,7 +954,10 @@ function interpretText(text) {
     const m = /\bwith (power or toughness|power|toughness) (\d+) or (greater|less)\b/.exec(rest);
     if (m) {
       const n = +m[2], ok = v => (m[3] === 'greater' ? v >= n : v <= n), which = m[1];
-      preds.push((g, o) => { const ch = g.chars(o); return which === 'power' ? ok(ch.power) : which === 'toughness' ? ok(ch.toughness) : ok(ch.power) || ok(ch.toughness); });
+      // (q2, mix1173 g14: Tetsuko Umezawa's "Creatures you control with power or toughness 1 or less can't be blocked" asked about a
+      // Chasm Skulker with 23 counters while its own statics were being applied: Game#_chars's partial copy, _busy) a size still being
+      // worked out is its size so far plus its P/T counters, as the basePT reading counts them
+      preds.push((g, o) => { const c0 = g.chars(o), ct = o.counters || {}, ch = c0 && c0._busy ? { power: c0.power + (ct['+1/+1'] || 0) - (ct['-1/-1'] || 0), toughness: c0.toughness + (ct['+1/+1'] || 0) - (ct['-1/-1'] || 0) } : c0; return which === 'power' ? ok(ch.power) : which === 'toughness' ? ok(ch.toughness) : ok(ch.power) || ok(ch.toughness); });
       rest = rest.replace(m[0], ' ');
     }
   }

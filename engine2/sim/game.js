@@ -605,7 +605,7 @@ class Game {
     LAY.fresh(this);
     if (obj.home && obj.home !== this) return obj.home.chars(obj);            // another player's permanent: as its controller sees it
     const base = this._chars(obj), T = this.table;
-    if (!T || obj.zone !== 'battlefield') return base;
+    if (!T || obj.zone !== 'battlefield' || base._busy) return base;
     // What the other players' permanents do to this one.
     const xs = T.crossEffects(this);
     if (!xs.length) return base;
@@ -665,13 +665,13 @@ class Game {
     // 604.3 / 613.4a: a characteristic-defining ability sets its own power and/or toughness, in every zone (read/set_pt.js).
     if (d.rdCda && !(d.rdCda.yourTurn && (h => (h.table ? h.table.active !== h : h.phase === 'opp'))(obj.home || this))) {   // (c5 Angry Mob: rdCda.yourTurn, only during its controller's turn; otherwise the printed size)
       const cd = d.rdCda, cx = { src: obj, obj };
-      c.chars.set(obj.id, ch);                                   // guards recursion from a count that looks at this object
+      c.chars.set(obj.id, ch); ch._busy = true;                                   // guards recursion from a count that looks at this object
       const vp = cd.p ? F.quantity(this, cd.p, cx, null) : null, vt = cd.t ? (cd.t === cd.p ? vp : F.quantity(this, cd.t, cx, null)) : null;
       // c5c34c (Gaea's Liege): while it attacks, the defending player's permanents of that subtype
       if (cd.atkDefending && obj.attacking && obj.zone === 'battlefield') { const dg = obj.defending && obj.defending.game; const n = dg ? dg.bf.filter(x => !x.phasedOut && F.hasSub(x.home || dg, x, cd.atkDefending.toLowerCase())).length : 0; ch.power = n; ch.toughness = n; }
       else if (cd.p) { if (vp == null || !Number.isFinite(vp)) this.skip(d.frontName || d.name, 'set_pt: amount not read: ' + (cd.p.formula || JSON.stringify(cd.p))); else ch.power = vp + (cd.plus || 0); }
       if (cd.t && !(cd.atkDefending && obj.attacking && obj.zone === 'battlefield')) { if (vt == null || !Number.isFinite(vt)) { if (cd.t !== cd.p) this.skip(d.frontName || d.name, 'set_pt: amount not read: ' + (cd.t.formula || JSON.stringify(cd.t))); } else ch.toughness = vt + (cd.tPlus || 0) + (cd.t === cd.p ? (cd.plus || 0) : (cd.plusT || 0)); }
-      c.chars.delete(obj.id);
+      c.chars.delete(obj.id); delete ch._busy;
       if (COV.COV.on && obj.zone === 'battlefield') COV.staticHit(obj, cd.rec, this);
     }
     if (d.rdImprint && obj.zone === 'battlefield') { const ex = this.lastImprinted(obj); if (ex) { ch.power = ex.def.basePower || 0; ch.toughness = ex.def.baseToughness || 0; } }   // T195: read/set_pt.js (Duplicant)
@@ -682,16 +682,16 @@ class Game {
     if (obj.mods) for (const m of obj.mods) { if (m.setPow != null) ch.power = m.setPow; if (m.setTou != null) ch.toughness = m.setTou; }   // (c5, Amplifire: setTou)   // T326 (effects.js exchangePower, Serene Master): a base power until end of combat (613.4b), in timestamp order
     { const yc = obj.zone === 'battlefield' && F.yourTurnCreature(d); if (yc && this.isCreature(obj)) { ch.power = yc.p; ch.toughness = yc.t; } }   // Kaito: a 3/4 during your turn
     // T326 (Ms. Marvel, Kamala Khan: effects.js base_power_q): a base power counted as it is asked, until end of turn (613.4b)
-    if (obj.basePQ && obj.zone === 'battlefield' && obj.basePQ.until === (this.table ? this.table.turnId() : this.turnKey)) { c.chars.set(obj.id, ch); const v = F.quantity(this, obj.basePQ.q, { src: obj, obj }, null); c.chars.delete(obj.id); if (v != null && Number.isFinite(v)) ch.power = v; }
+    if (obj.basePQ && obj.zone === 'battlefield' && obj.basePQ.until === (this.table ? this.table.turnId() : this.turnKey)) { c.chars.set(obj.id, ch); ch._busy = true; const v = F.quantity(this, obj.basePQ.q, { src: obj, obj }, null); c.chars.delete(obj.id); delete ch._busy; if (v != null && Number.isFinite(v)) ch.power = v; }
     if (obj.basePT && obj.basePT.until === (this.table ? this.table.turnId() : this.turnKey)) { ch.power = obj.basePT.p; ch.toughness = obj.basePT.t; }   // Restless Vinestalk                       // an exchanged toughness (Tree of Redemption)
     if (obj.animated && (!d.isCreature || obj.animated.awaken) && this.landAnimated(obj)) { ch.power = obj.animated.p; ch.toughness = obj.animated.t; for (const k of obj.animated.kw) ch.keywords.add(k); }   // a land that became a creature      // an earthbent land: a 0/0 with haste, plus its counters
     if (obj.neutered) { ch.keywords = new Set(); if (obj.neutered.p != null) { ch.power = obj.neutered.p; ch.toughness = obj.neutered.t; } }
     // 613.4b: a base power and toughness set by an effect (layers.js), over its own and its characteristic-defining ones.
     if (obj.shape && obj.zone === 'battlefield') {
-      c.chars.set(obj.id, ch);
+      c.chars.set(obj.id, ch); ch._busy = true;
       const bp = LAY.basePT(this, obj);
       if (bp) { if (bp.p != null) ch.power = bp.p; if (bp.t != null) ch.toughness = bp.t; }
-      c.chars.delete(obj.id);
+      c.chars.delete(obj.id); delete ch._busy;
       if (COV.COV.on) for (const ef of obj.shape.effs || []) if (ef.ent) COV.staticHit(ef.src, ef.ent.rec, ef.src.home || this);
     }
     if (obj.suspected) ch.keywords.add('menace');                   // suspected: menace (and can't block — Table#canBlock)
@@ -699,6 +699,10 @@ class Game {
     if (obj.zone === 'battlefield' && ROLES.anyMade() && ROLES.rolesOn(this, obj).some(x => x.def.roleBase && !x.neutered)) { ch.power = 1; ch.toughness = 1; }
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
     if (obj.zone !== 'battlefield') return ch;
+    // (q2, mix1173 g14: Tetsuko Umezawa in Lightning Greaves aimed at by three equips, each "fizzles (no legal target)"; Chasm Skulker
+    // shown 1/1 with 23 counters) while its statics are still being applied, a call that reaches this object again gets this partial
+    // copy (the guard above); chars() must not keep what other seats give it on top of that copy for the epoch (_busy)
+    ch._busy = true;
     // A token whose size is "the number of Spirits you control".
     // T326 batch K (Saproling Burst's token: "… each equal to the number of fade counters on Saproling Burst"): a token naming the
     // permanent that made it (createToken madeBySrc) counts that permanent's counters, as it last existed once it has left
@@ -743,6 +747,7 @@ class Game {
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
     if (ch.keywords.has('trample') && this.table && this.livingOpps().some(p => p.game && p.game.bf.some(x => !x.neutered && (x.def._noTrample !== undefined ? x.def._noTrample : (x.def._noTrample = /creatures your opponents control lose trample and can'?t have or gain trample/i.test(x.def.text || '')))))) ch.keywords.delete('trample');
+    delete ch._busy;
     return ch;
   }
   /** T195: the last creature card exiled with `obj` that is still in exile (o.exiledSeq, effects.js), or null. */
