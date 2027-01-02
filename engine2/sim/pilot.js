@@ -3282,6 +3282,13 @@ function makePilot(options) {
         if (!ts.some(t => t > 0 && t <= cap)) return -1; }
       // Count what the sweeper would actually kill on each side: a one-sided one (everything that isn't
       // enchanted, everything with toughness 3 or less) costs us little and is cast much sooner.
+      // (tw a2220 g25: Boil, "Destroy all Islands", cast with no Island anywhere: the opponents' creatures were weighed against ours, as if
+      // it were a creature sweeper) a mass destroy of lands only counts the lands it names: none of theirs, no cast; else far more of theirs
+      { const es = spellEffects(d), mass = es.filter(e => e && e.op === 'destroy' && e.target && e.target.object && e.target.object.all);
+        if (!d.isPermanent && mass.length && mass.length === es.filter(e => e && e.op !== 'shuffle').length && mass.every(e => (e.target.object.types || []).length && e.target.object.types.every(t => t === 'land'))) {
+          const n = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && mass.some(e => { try { return F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null }), o, obj) !== false; } catch (_) { return false; } })).length;
+          const mine = n(g), theirs = g.livingOpps().reduce((t, x) => t + (x.game ? n(x.game) : 0), 0);
+          return theirs > 0 && theirs >= 2 * mine + 3 ? 60 : -1; } }
       const toll = ex('sweep') ? sweepToll(g, d) : null;
       const mine = toll ? toll.mine : boardPower(g), theirs = toll ? toll.theirs : g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
       return sweepNow(g, mine, theirs);
@@ -10917,15 +10924,21 @@ function makePilot(options) {
       // (a831 game 29: Lightning Bolt, tripled by City on Fire, its every opponent and their creatures out of reach, aimed at our own Rose
       // Room Treasurer over an Iron Myr): the minimum is filled from the others' permanents first, then ours that live through it, then
       // ours worth least
-      { const amt = per > 0 ? per : 1, h0 = o => o.home || g;
-        const lives = o => { const h = h0(o); try { return h.isCreature(o) ? (h.hasKw(o, 'indestructible') || h.chars(o).toughness - (o.damage || 0) > amt) : !((o.counters || {}).loyalty > 0 || (o.counters || {}).defense > 0) || ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) > amt; } catch (_) { return false; } };
-        const rank = p => !p.obj ? 0 : h0(p.obj) !== g ? 0 : lives(p.obj) ? 1 : 2;
+      { const amt0 = per > 0 ? per : 1, h0 = o => o.home || g;
+        // (tw a2244 g34: Niv-Mizzet, Parun's "1 damage to any target", both opponents behind Leyline of Sanctity, at our own Niv-Mizzet
+        // and Sheoldred trigger after trigger, at 12+ life, until they died): the damage our other stack items already aim at a permanent of
+        // ours counts (effects.js ctx.anyDmg), and we ourselves take it before a permanent of ours it kills, while our life stays well clear
+        const pend = q => (g.table ? g.table.stack : []).reduce((n, it) => { if (!it || it.g !== g || it.ctx === ctx || !it.ctx || !it.ctx.anyPick || !it.ctx.anyDmg) return n;
+          for (const [k, x] of it.ctx.anyPick) if (x && (q.obj ? x.obj === q.obj : !!x.self)) n += it.ctx.anyDmg.get(k) || 0; return n; }, 0);
+        const lives = o => { const h = h0(o), amt = amt0 + pend({ obj: o }); try { return h.isCreature(o) ? (h.hasKw(o, 'indestructible') || h.chars(o).toughness - (o.damage || 0) > amt) : !((o.counters || {}).loyalty > 0 || (o.counters || {}).defense > 0) || ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) > amt; } catch (_) { return false; } };
+        const selfOk = (g.you.life || 0) - pend({}) - amt0 > Math.max(5, 2 * amt0);
+        const rank = p => (p.self ? (selfOk ? 1.5 : 3) : !p.obj ? 0 : h0(p.obj) !== g ? 0 : lives(p.obj) ? 1 : 2);
         const worth = p => (p.obj && h0(p.obj) === g ? (p.obj.def.isLand ? 4 : threat(g, p.obj)) : 0);
         // (a2117 game 13: Lightning Bolt, both opponents behind Leyline of Sanctity, at Valeria Richards, Precocious 4/4 beside an Axebane
         // Guardian 0/3): among the others' creatures, one a single target's fixed amount (spec.one) kills first
         const one = !spec.divided && spec.n === 1 && +spec.one > 0 ? +spec.one : 0;
         const kills = p => { if (!one || !p.obj || h0(p.obj) === g) return 0; const h = h0(p.obj); try { return h.isCreature(p.obj) && !h.hasKw(p.obj, 'indestructible') && h.chars(p.obj).toughness - (p.obj.damage || 0) <= one ? 0 : 1; } catch (_) { return 1; } };
-        const fill = cs0.filter(p => !p.self).map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || (rank(a.p) ? worth(a.p) - worth(b.p) : kills(a.p) - kills(b.p)) || a.i - b.i).map(x => x.p);
+        const fill = cs0.filter(p => !p.self || selfOk).map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || (rank(a.p) ? worth(a.p) - worth(b.p) : kills(a.p) - kills(b.p)) || a.i - b.i).map(x => x.p);
         for (const p of fill) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p); }
       return out.slice(0, spec.n);
     },

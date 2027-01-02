@@ -2810,5 +2810,83 @@ row('Ainok Strike Leader', () => {
     check('Pongify at Adeline: Ainok Strike Leader is not sacrificed', H.bf('me').includes('Ainok Strike Leader') && !H.log(/sacrifice Ainok/, 9).length, H.log(/./, 8)); }
 });
 
+console.log('A "create a token that\'s a copy of target enchantment you control" ability is not activated with no legal target (a422 game 38: Yenna, Redtooth Regent activated six times while Sterling Grove gave every enchantment shroud, "nothing to copy")');
+row('Yenna, Redtooth Regent', () => {
+  for (const grove of [true, false]) {
+    const { log, H } = turn(['Yenna, Redtooth Regent', 'Sterling Grove', 'Land Tax', 'Forest x20'], null, (H, g) => {
+      for (let i = 0; i < 6; i++) H.put('me:Forest'); H.put('me:Yenna, Redtooth Regent'); H.put('me:Land Tax');
+      if (grove) { H.put('me:Sterling Grove'); const C = require('../engine2/sim/cards'); g.createToken(C.copyFace(g.bf.find(o => o.def.name === 'Sterling Grove').def), {}); H.settle(); }
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Yenna/.test(s)), taxes = H.bf('me').filter(n => n === 'Land Tax').length;
+    check(grove ? 'every enchantment shrouded: Yenna not activated' : 'no Sterling Grove: Land Tax copied', grove ? !act && !log.some(s => /nothing to copy/.test(s)) : act && taxes === 2, log.slice(0, 6));
+  }
+});
+
+console.log('A token\'s "protection from Demons and from Dragons" is a keyword of the token, no gap (a2216 game 8: Balefang the Unslayable\'s Baneslayer Angel token)');
+row('Balefang the Unslayable', () => {
+  const TB = require('../engine2/sim/table');
+  const H = table(['Balefang the Unslayable', 'Shivan Dragon', 'Swamp x20'], ['Hill Giant', 'Plains x8']);
+  const sd = H.put('me:Shivan Dragon'), hg = H.put('op:Hill Giant');
+  H.cast('me:Balefang the Unslayable', { aim: 'player:op' });
+  const tok = [H.G('op'), H.G('op2')].flatMap(h => h.bf).find(o => o.def.name === 'Baneslayer Angel');
+  check('the token made, protected from the Dragon, not from the Giant; no gap', !!tok && TB.protectedFrom(tok.home, tok, sd) && !TB.protectedFrom(tok.home, tok, hg) && !H.skips().length, [!!tok, H.skips()]);
+});
+
+console.log('"Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent" triggers once for artifacts entering together (a2160 game 4: Ingenious Artillerist triggered once per Treasure of 12, 1 damage each)');
+row('Ingenious Artillerist', () => {
+  const H = table(['Ingenious Artillerist', 'Brass\'s Bounty', 'Sol Ring', 'Mountain x20']);
+  for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.put('me:Ingenious Artillerist');
+  H.cast('me:Brass\'s Bounty');
+  check('four Treasures together: one trigger, 4 to each opponent', H.log(/Ingenious Artillerist triggers/, 9).length === 1 && H.G('op').you.life === 36 && H.G('op2').you.life === 36, [H.life(), H.log(/Artillerist|Treasure/, 8)]);
+  H.cast('me:Sol Ring');
+  check('then Sol Ring alone: 1 more each', H.G('op').you.life === 35 && H.G('op2').you.life === 35, H.life());
+});
+
+console.log('"Until end of turn, other Elves you control gain vigilance and get +1/+1 for each +1/+1 counter on Haldir" is every other Elf of ours, no target (a2218 game 6: Haldir, Lórien Lieutenant aimed it at Lathril alone)');
+row('Haldir, Lórien Lieutenant', () => {
+  const H = table(['Haldir, Lórien Lieutenant', 'Llanowar Elves', 'Elvish Mystic', 'Forest x20']); const g = H.G('me');
+  const hd = H.find('me:Haldir, Lórien Lieutenant'); g.move(hd, 'battlefield'); hd.counters = { '+1/+1': 2 }; hd.sick = false; H.settle();
+  H.put('me:Llanowar Elves'); H.put('me:Elvish Mystic');
+  H.activate('me:Haldir, Lórien Lieutenant', 0, { pool: ['G', 'G', 'G', 'G', 'G', 'G'] });
+  check('both Elves 3/3 with vigilance, Haldir unchanged, nothing targeted', H.pt('me:Llanowar Elves') === '3/3' && H.pt('me:Elvish Mystic') === '3/3' && H.kws('me:Elvish Mystic').includes('vigilance') && H.pt('me:Haldir, Lórien Lieutenant') === '2/2' && !H.log(/targeting/, 9).length, [H.pt('me:Llanowar Elves'), H.pt('me:Elvish Mystic'), H.log(/Haldir|Elves|Mystic/, 5)]);
+});
+
+console.log('"1 damage to any target" with every opponent out of reach is not aimed at our own creatures it kills (a2244 game 34: Niv-Mizzet, Parun, both opponents behind Leyline of Sanctity, killed our own Niv-Mizzets and Sheoldred at 12+ life)');
+row('Niv-Mizzet, Parun', () => {
+  for (const hurt of [false, true]) {
+    const H = table(['Niv-Mizzet, Parun', 'Hill Giant', 'Divination', 'Island x20'], ['Leyline of Sanctity', 'Plains x8'], ['Leyline of Sanctity', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const nv = H.put('me:Niv-Mizzet, Parun'), hg = H.put('me:Hill Giant'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity');
+    if (hurt) { nv.damage = 4; hg.damage = 2; }
+    H.cast('me:Divination');
+    const alive = H.bf('me').includes('Niv-Mizzet, Parun') && H.bf('me').includes('Hill Giant'), dmg = H.log(/Niv-Mizzet, Parun triggers \(draw\)/, 9).length;
+    check(hurt ? 'both one damage from dying: the three at us, both live' : 'three triggers: spread over our creatures, both live', dmg === 3 && alive && (hurt ? g.you.life === 37 : g.you.life === 40), [g.you.life, H.log(/targeting|damage to/, 8)]);
+  }
+});
+
+console.log('"Whenever a creature enters, if you cast it from your hand" is only a creature its controller cast (a2234 game 31: Wild Pair triggered on opponents\' creatures and fetched a creature for them)');
+row('Wild Pair', () => {
+  const H = table(['Wild Pair', 'Hill Giant x2', 'Forest x20'], ['Hill Giant', 'Plains x8']);
+  H.put('me:Wild Pair');
+  H.cast('op:Hill Giant');
+  check('an opponent casts Hill Giant: no trigger, no search', !H.log(/Wild Pair triggers|searches/, 9).length && !H.bf('me').includes('Hill Giant'), [H.log(/Wild Pair|search/, 4), H.bf('me')]);
+  H.cast('me:Hill Giant');
+  check('we cast Hill Giant: the other one fetched', H.bf('me').filter(n => n === 'Hill Giant').length === 2, [H.log(/Wild Pair|search/, 4), H.bf('me')]);
+});
+
+console.log('"Destroy all Islands" is weighed by the Islands it destroys, not as a creature sweeper (a2220 game 25: Boil cast with no Island anywhere, the opponents\' boards bigger than ours)');
+row('Boil', () => {
+  for (const isl of [0, 3]) {
+    const { log } = turn(['Boil', 'Mountain x20'], ['Hill Giant x3', 'Island x8', 'Plains x8'], (H, g) => {
+      for (let i = 0; i < 5; i++) H.put('me:Mountain'); H.put('me:Boil', 'hand');
+      for (let i = 0; i < 3; i++) { H.put('op:Hill Giant'); H.put('op2:Hill Giant'); } for (let i = 0; i < isl; i++) H.put('op:Island'); H.put('op:Plains');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Hill Giant x3', 'Plains x8']);
+    const cast = log.some(s => /cast Boil/.test(s));
+    check(isl ? 'three opposing Islands: cast' : 'no Island anywhere: not cast', isl ? cast : !cast, log.slice(0, 5));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

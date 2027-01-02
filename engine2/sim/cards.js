@@ -1731,7 +1731,10 @@ function castOptions(def, entry) {
     // you control that's a token or a Rabbit" the same)
     // (tw a422 g59: Ainok Strike Leader, "Sacrifice this creature: Creature tokens you control gain indestructible until end of turn",
     // gave it to one Goblin token: the data's token object has no "all"): a plural "tokens you control gain / get" with no "target" is each one
-    if (f && !f.all && !e.target.n_targets && f.token && f.controller === 'you' && (e.op === 'grant_keyword' || e.op === 'pump')) { const w = String(e.text || (r.a && r.a.text) || ''); if (/\b(?:creature )?tokens you control (?:each )?(?:gain|get)\b/i.test(w) && !/\btarget\b/i.test(w)) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) }); }
+    // (a2218 g6: Haldir, Lórien Lieutenant's "{5}{G}: Until end of turn, other Elves you control gain vigilance and get +1/+1 …" aimed at one
+    // Elf, fourteen times a turn) the same for a plural creature type of ours, in an activated or triggered ability
+    if (f && !f.all && !e.target.n_targets && !f.or_self && !f.text && f.controller === 'you' && (e.op === 'grant_keyword' || e.op === 'pump') && (f.token || (k !== 'statics' && (f.sub || []).length))) { const w = String(e.text || '') + ' ' + String((r.a && r.a.text) || '');   // (the pump's own words "get +1/+1 for each …" name no subject: the ability's)
+      if (/\b(?:creature tokens|tokens|[A-Z][a-z]+(?:s|ves)) you control (?:each )?(?:gain|get)\b/.test(w.replace(/\b(?:C)reature tokens\b/, 'creature tokens')) && !/\btarget\b/i.test(w)) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) }); }
     if (f && !f.all && !e.target.n_targets && e.op === 'put_counter' && /\bcounters? on each (?!of\b)/i.test(String(e.text || '')) && !/\btarget\b|\bthis way\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
     // (u mix389 g12: Tifa's Limit Break, "Target creature gets +2/+2", cast with no creature on the battlefield: the data's target has
     // no object, so any target, a player too, looked legal (601.2c). One "target <kind>" in the words, not "any target": that kind)
@@ -3854,6 +3857,10 @@ function kwRest(text, def) {
   // (an Aura's / Equipment's "gets +1/+1 and has trample" and a copy's "with vigilance and menace" keep their keywords: whole)
   if (/\b(?:enchanted|equipped) creature\b|^copy of\b/i.test(String(text || '').trim())) return String(text).trim();
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').trim(), prev;
+  // (tw a2216 g8: Balefang the Unslayable's Baneslayer Angel token, "protection from Demons and from Dragons", a gap): protection from
+  // creature types, plural (table.js protectedFrom reads "from Dragons" on the token's text), is a keyword item too
+  const subPl = w => { w = w.toLowerCase(); return /^(?:white|blue|black|red|green|everything|artifacts|creatures)$/.test(w) || [w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ves$/, 'f')].some(x => x !== w && SUBTYPES_LC.has(x)); };
+  t = t.replace(/(^|[.;,\n]\s*|\band\s+)(?:it has |has |with )?protection from ([a-z]+)((?:,? (?:and )?from [a-z]+)*)(?=\s*(?:[.;,\n]|\band\b|$))/gi, (all, pre, w1, rest) => ([w1].concat((rest.match(/from [a-z]+/gi) || []).map(x => x.slice(5))).every(subPl) ? pre : all));
   do { prev = t; t = t.replace(re, '$1'); } while (t !== prev);
   t = t.replace(/^(?:[\s.,;]|and\b)+/i, '').replace(/(?:[\s,;]|\band)+$/i, '').replace(/([.;,])(?:\s*[.;,])+/g, '$1').trim();
   return /^[\s.,;"“”]*$/.test(t) ? '' : t;

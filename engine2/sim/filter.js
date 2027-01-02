@@ -2515,7 +2515,7 @@ function carried(ctx, g0) {
   if (ev && ev.obj && tr && (tr.event === 'etb' || tr.event === 'mill' || gyEv(tr.event)) && /^whenever one or more\b/i.test(String(rec.a.text || ''))) {
     const sub = tr.subject || {}, g = ev.obj.home || (ctx.src && ctx.src.home);
     const f = Object.assign({}, sub, { text: null, controller: null, all: null }), non = /\bnon(land|creature|artifact)\b/i.exec(String(sub.text || ''));
-    const evs = ev.batch && Array.isArray(ev.batch.events) ? (gyEv(tr.event) ? [...new Set(ev.batch.events.filter(x => x && x.obj && x.obj.zone === 'graveyard').map(x => x.obj))].map(o => ({ obj: o })) : ev.batch.events.filter(x => x && x.event === tr.event && x.obj)) : [{ obj: ev.obj }];   // (a graveyard batch: each card of it now there, whatever put it there: a mill's cards too)
+    const evs = ev.batch && Array.isArray(ev.batch.events) ? (gyEv(tr.event) ? [...new Set(ev.batch.events.filter(x => x && x.obj && x.obj.zone === 'graveyard').map(x => x.obj))].map(o => ({ obj: o })) : ev.batch.events.filter(x => x && x.event === tr.event && x.obj)) : tr.event === 'etb' && ev.obj.etbGroup != null ? (g && g.table ? g.table.games : g ? [g] : []).flatMap(h => h.bf).filter(o => o.etbGroup === ev.obj.etbGroup).map(o => ({ obj: o }))   /* (tw a2160 g4: Ingenious Artillerist, 12 Treasures made together: the permanents that entered with it, Game#enterTogether) */ : [{ obj: ev.obj }];   // (a graveyard batch: each card of it now there, whatever put it there: a mill's cards too)
     const fit = evs.filter(x => (!g || matches(x.obj.home || g, f, x.obj, ctx.src)) && !(non && (non[1] === 'land' ? x.obj.def.isLand : x.obj.def.types.has(non[1].toLowerCase()))));
     return Math.max(fit.length, 1);
   }
@@ -5044,7 +5044,7 @@ function condition(g, cond, ctx) {
   { const gy = W(158); if (gy) { if (!src || src.zone !== 'graveyard') return false; return gy[1] ? condition(g, { text: 'as long as ' + gy[1] }, ctx) : true; } }
   { const yt = W(159); if (yt) { if (!myTurn(g)) return false; return condition(g, { text: 'as long as ' + yt[1] }, ctx); } }
   // "Whenever an Aura you control enters, if you cast it" (Light-Paws): "it" is what entered, not the source.
-  if (!!W(160)) { const it = ctx && ctx.evt && ctx.evt.obj && ctx.evt.event === 'etb' ? ctx.evt.obj : src; return !!(it && it.wasCast && (!!!W(161) || it.castFrom === 'hand')); }
+  if (!!W(160)) { const it = ctx && ctx.evt && ctx.evt.obj && ctx.evt.event === 'etb' ? ctx.evt.obj : src; return !!(it && it.wasCast && (!!!W(161) || it.castFrom === 'hand') && (!it.def || (it.home || g) === g)); }   // (tw a2234 g31: Wild Pair, "Whenever a creature enters, if you cast it from your hand": a creature an opponent cast is not one you cast)
   { const pa = W(162); if (pa) return !!(ctx && ctx.evt && (ctx.evt.amount || 0) >= (WORD_NUM[pa[1]] || +pa[1] || 99)); }
   if (!!W(163)) return !(ctx && ctx.evt && ctx.evt.obj && ((ctx.evt.obj.lastKw && ctx.evt.obj.lastKw.has('decayed')) || ctx.evt.obj.def.keywords.has('decayed')));
   if (!!W(164)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
