@@ -4009,5 +4009,19 @@ row('Zopandrel, Hunger Dominus', () => {
   }
 });
 
+console.log('A "change the target of target spell" answer is cast only while the spell has a new target that is not ours (a423 game 37: Misdirection, exiling Stifle, at Into the Flood Maw with no other creature an opponent of its caster controlled)');
+row('Misdirection', () => {
+  for (const other of [false, true]) {
+    const H = table(['Misdirection', 'Stifle', 'Hill Giant', 'Island x8'], ['Into the Flood Maw', 'Island x8'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const hg = H.put('me:Hill Giant'); H.put('me:Misdirection', 'hand'); H.put('me:Stifle', 'hand'); if (other) H.put('op2:Grizzly Bears');
+    H.t.running = true; H.cast('op:Into the Flood Maw', { aim: hg, pool: ['U'], hold: true, keepTurn: true }); H.t.running = false; H.settle();
+    if (!other) check('no other creature of an opponent of the caster: Misdirection and Stifle stay in hand', H.z('me', 'hand').includes('Misdirection') && H.z('me', 'hand').includes('Stifle'), [H.z('me', 'hand'), H.log(/cast|targets/, 6)]);
+    else check('Grizzly Bears out: Misdirection moves Into the Flood Maw to it, Hill Giant stays', hg.zone === 'battlefield' && !H.bf('op2').includes('Grizzly Bears'), [hg.zone, H.bf('op2'), H.log(/cast|targets/, 6)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

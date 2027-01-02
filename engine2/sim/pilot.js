@@ -11833,6 +11833,10 @@ function makePilot(options) {
             if (o.def.isPermanent || !isInstant(o.def) || !/\b(?:change the target of|choose new targets for) target (?:spell|instant or sorcery spell)\b/i.test(o.def.text || '')) continue;
             // Bolt Bend / Redirect Lightning: "… spell or ability with a single target" can't target an item with two or more
             if (/\bwith a single target\b/i.test(o.def.text || '') && effects.targetCount(top) !== 1) continue;
+            // (twin-a1 a423 game 37: Misdirection cast by exiling Stifle at Into the Flood Maw aimed at our Norman Osborn, the only creature
+            // an opponent of its caster controlled: nothing changed, two cards gone) only while the spell has a new target not ours
+            { const ours = effects.retargetAims ? effects.retargetAims(g, top).filter(a => a.was && !a.was.player && (a.was.home || top.g) === g) : [];
+              if (ours.length && !ours.some(a => a.cands.some(x => (x.player ? x.player : (x.home || top.g)) !== g))) continue; }
             // free when its condition holds (Deflecting Swat with a commander out), else paid
             const info = handCast(g, o);
             if (info) return { obj: o, info, aim: top };
