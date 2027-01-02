@@ -2528,7 +2528,7 @@ function ownTargets(g, e, ctx, opts) {
   { const tr = ctx.rec || ctx.triggerRec;
   // (trip3 Gideon, the Oathsworn: "each of those creatures (non-Gideon attackers)")
   if (f && (f.all || /^each of /i.test(String(f.text || '').trim())) && /^(?:each of )?those creatures(?: \([^)]*\))?$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'attack' && ctx.src) {
-    const TA = require('./read/trigger_attack'), rdA = TA.read(tr, ctx.src.def), L = TA.attackersAtOpps(g, rdA, ctx.evt) || TA.attackersYours(g, rdA, ctx.src, F);
+    const TA = require('./read/trigger_attack'), rdA = TA.read(tr, ctx.src.def), L = TA.attackersAtOpps(g, rdA, ctx.evt) || TA.attackersAt(g, rdA, ctx.evt, ctx.src, F) || TA.attackersYours(g, rdA, ctx.src, F);
     if (L) return untargeted(L.filter(o => (o.home || g).isCreature(o))); } }
   // c5c34c (Ajani, Sleeper Agent −3 "Distribute three +1/+1 counters among up to three target creatures. They gain vigilance"): "those
   // targeted creatures" are the ones the step before targeted (ctx.picked), none of its own
@@ -8342,7 +8342,10 @@ const OPS = {
         if (ctx.announcing) return false;
         // "Creatures defending player controls" / "target opponent controls": that one player's.
         const one = rd.onePlayer ? ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp()) : null;
-        const victims = (f.controller === 'opp' ? [] : g.bf.filter(hit)).concat(f.controller === 'you' ? [] : g.foreignBf().filter(o => hit(o) && (!one || o.home === one.game)));
+        // (twin-a3 a2248 game 10, Sabotage Strategist: "Whenever one or more creatures attack you, those creatures get -1/-0"): the
+        // creatures the trigger names (ownTargets), not a filter of the words
+        const trE = ((ctx.rec || ctx.triggerRec || {}).a || {}).trigger, those = ctx.trigger && trE && (trE.event === 'attack' || trE.event === 'deal_combat_damage') && /^(?:each of )?those creatures$/i.test(String(f.text || '').trim()) ? ownTargets(g, e, ctx, { anyController: true }) : null;
+        const victims = those ? those.filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)) : (f.controller === 'opp' ? [] : g.bf.filter(hit)).concat(f.controller === 'you' ? [] : g.foreignBf().filter(o => hit(o) && (!one || o.home === one.game)));
         victims.forEach(put);
         if (victims.length) g.note(`    ${victims.length} creature${victims.length > 1 ? 's' : ''} get ${p}/${t}`);
         g.sba(); g.table.settle();

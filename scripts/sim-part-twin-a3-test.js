@@ -2900,5 +2900,13 @@ row('Bone Shards', () => {
   }
 });
 
+console.log('"Whenever one or more creatures attack you, those creatures get -1/-0" shrinks the creatures attacking you (a2248 game 10: Sabotage Strategist, "filter: those creatures" gap, no attacker shrunk)');
+row('Sabotage Strategist', () => {
+  const H = table(['Sabotage Strategist', 'Island x8'], ['Hill Giant', 'Shivan Dragon', 'Mountain x8'], ['Hill Giant', 'Plains x8']);
+  H.put('me:Sabotage Strategist'); H.put('op:Hill Giant'); H.put('op:Shivan Dragon'); H.put('op2:Hill Giant');
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Shivan Dragon', 'op2']] });
+  check('Hill Giant at us deals 2, Shivan Dragon at the other player still 5, no gap', H.G('me').you.life === 38 && H.G('op2').you.life === 35 && !H.skips().length, [H.G('me').you.life, H.G('op2').you.life, H.skips(), H.log(/Sabotage|get -1/, 4)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
