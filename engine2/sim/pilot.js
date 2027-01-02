@@ -5140,7 +5140,10 @@ function makePilot(options) {
     let mine = 0, theirs = 0;
     for (const es of recs) for (const e of es) { if (!e || e.op !== 'sacrifice_forced' || e.condition || !e.target || e.target.up_to || !e.target.object || e.target.object.all || !(e.target.object.types || []).includes('creature')) continue;
       const k = e.n && e.n.kind === 'fixed' ? Math.max(1, +e.n.value || 1) : 1;
-      if (e.target.who === 'each_player') { mine += k; theirs += k; } else if (e.target.who === 'each_opponent') theirs += k; }
+      if (e.target.who === 'each_player') { mine += k; theirs += k; } else if (e.target.who === 'each_opponent') theirs += k;
+      // (a2311 game 24: Victimize cast at 2 life, "Sacrifice a creature. If you do, return the chosen cards …", into an opponent's Massacre
+      // Wurm, "Whenever a creature an opponent controls dies, that player loses 2 life": out) a spell's own "sacrifice a creature" is ours
+      else if (e.target.who === 'you' && !d.isPermanent) mine += k; }
     if (!mine && !theirs) return null;
     return (h, pred) => { if (pred || h.eliminated) return 0; const k = h === g ? mine : theirs; if (!k) return 0;
       const have = h.bf.filter(o => !o.phasedOut && o.zone === 'battlefield' && h.isCreature(o)).length + (h === g && d.isCreature ? 1 : 0);

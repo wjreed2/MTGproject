@@ -4279,5 +4279,16 @@ row('Shiko and Narset, Unified', () => {
   }
 });
 
+console.log('A spell\'s own "Sacrifice a creature" is a death of ours an opponent\'s Massacre Wurm charges for (a2311 game 24: Victimize cast at 2 life: out)');
+row('Victimize under Massacre Wurm', () => {
+  for (const life of [2, 10]) {
+    const { g, log } = turn(['Victimize', 'Craw Wurm x2', 'Llanowar Elves', 'Swamp x20'], ['Massacre Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.put('op:Massacre Wurm'); H.put('me:Llanowar Elves'); H.put('me:Craw Wurm', 'graveyard'); H.put('me:Craw Wurm', 'graveyard');
+      H.put('me:Victimize', 'hand'); g.you.life = life; });
+    const cast = log.some(s => /cast Victimize/.test(s));
+    check(life === 2 ? 'at 2 life: held' : 'at 10 life: cast, two Craw Wurms back', life === 2 ? !cast && !g.eliminated : cast && g.bf.filter(o => o.def.name === 'Craw Wurm').length === 2, [life, log.filter(s => /cast|sacrifice|out/.test(s)), g.you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
