@@ -9129,6 +9129,16 @@ function makePilot(options) {
       // a creature of ours that is sacrificed as it becomes a target is no target for a copy, pump, counters, attach or protection
       if (/^(?:attach|pump|counters|copy|protect)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && sacOnTarget(o))) { cands = cands.filter(o => g.isForeign(o) || !sacOnTarget(o)); if (!cands.length) return []; }
       if (/^(?:attach|pump|counters)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && targetDoomed(g, o))) { cands = cands.filter(o => g.isForeign(o) || !targetDoomed(g, o)); if (!cands.length) return []; }
+      // (a426 game 82: Szarel, Genesis Shepherd's "put … +1/+1 counters … on up to one other target creature", eight of them, and Innkeeper's
+      // Talent's "put a +1/+1 counter on target creature you control" at our commander, an opponent's Horobi, Death's Wail out: "Whenever a
+      // creature becomes the target of a spell or ability, destroy that creature"): ownTargets' put_counter the same; with every one of
+      // ours doomed, an "up to" target is none, a required one our least valuable
+      if (purpose === 'put_counter' && !g.isHuman && Array.isArray(cands) && cands.some(o => o && o.def && !g.isForeign(o) && (targetDoomed(g, o) || sacOnTarget(o)))) {
+        const lim = arguments[6], doom = o => !g.isForeign(o) && (targetDoomed(g, o) || sacOnTarget(o)), rest = cands.filter(o => !doom(o)), need = lim && lim.min != null ? lim.min : Math.min(n, cands.length);
+        if (rest.length && rest.length >= need) cands = rest;
+        else if (need === 0) return [];
+        else { const val = o => (o.isCommander ? 50 : 0) + (o.def.mv || 0) + Math.max(0, ((o.home || g).chars(o) || {}).power || 0);
+          return rest.concat(cands.filter(doom).sort((a, b) => val(a) - val(b))).slice(0, need); } }
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
       if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
       if (/^stat_(?:power|toughness)$/.test(purpose || '')) { const st = o => (o.home || g).chars(o)[purpose.slice(5)] || 0; return cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0)).slice(0, n); }

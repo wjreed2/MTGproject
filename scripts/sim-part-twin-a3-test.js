@@ -3021,5 +3021,19 @@ row('Death or Glory', () => {
   }
 });
 
+
+console.log('Our +1/+1 counters do not aim at a creature of ours an opponent\'s Horobi destroys as it is targeted (a426 game 82: eight Szarel, Genesis Shepherd triggers at Tireless Provisioner, Innkeeper\'s Talent at the commander)');
+row('Szarel, Genesis Shepherd', () => {
+  { const H = table(['Szarel, Genesis Shepherd', 'Hill Giant', 'Evolving Wilds', 'Forest x20'], ["Horobi, Death's Wail", 'Plains x8']);
+    H.put('me:Szarel, Genesis Shepherd'); H.put('me:Hill Giant'); H.put('me:Evolving Wilds'); H.put("op:Horobi, Death's Wail");
+    H.turn('me', { main1: () => H.activate('me:Evolving Wilds') });
+    check('"up to one other target creature": none, Hill Giant kept', H.bf('me').includes('Hill Giant') && H.log(/Szarel, Genesis Shepherd triggers \(sacrifice\)/, 9).length === 1 && !H.log(/fizzles/, 9).length, [H.bf('me'), H.log(/Szarel|Horobi|destroy|fizzle|targeting/, 9)]); }
+  { const H = table(["Innkeeper's Talent", 'Hill Giant', 'Llanowar Elves', 'Forest x20'], ["Horobi, Death's Wail", 'Plains x8']);
+    H.put("me:Innkeeper's Talent"); H.put('me:Hill Giant'); H.put('me:Llanowar Elves'); H.put("op:Horobi, Death's Wail");
+    H.turn('me', {});
+    check('"target creature you control" (required): the least valuable one, Llanowar Elves; Hill Giant kept', H.bf('me').includes('Hill Giant') && !H.bf('me').includes('Llanowar Elves'), [H.bf('me'), H.log(/Innkeeper|Horobi|destroy|targeting/, 9)]); }
+});
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
