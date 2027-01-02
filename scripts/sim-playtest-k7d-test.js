@@ -45,15 +45,18 @@ console.log('module: K7d');
 console.log('Skrelv, Defector Mite: {W/P} (2 life or {W}), choose a colour, another target creature you control gains toxic 1 and hexproof from it, unblockable by it');
 {
   const prefer = name => ({ chooseEnemyTargets: (g, c, n) => { const h = c.find(o => o.def && o.def.name === name); return h ? [h] : c.slice(0, n); } });
-  const { t, g, put } = pod([['Skrelv, Defector Mite', 'Hill Giant', 'Llanowar Elves', 'Shock'], ['Raging Goblin', 'Llanowar Elves', 'Lightning Bolt', 'Shock']], { pilot: [{}, prefer('Hill Giant')] });
+  const { t, g, put } = pod([['Skrelv, Defector Mite', 'Hill Giant', 'Llanowar Elves', 'Shock', 'Warmaker Gunship'], ['Raging Goblin', 'Llanowar Elves', 'Lightning Bolt', 'Shock']], { pilot: [{}, prefer('Hill Giant')] });
   const me = g[0], op = g[1]; lands(me, put, 'Plains', 1); lands(me, put, 'Mountain', 1);
   const sk = put(me, 'Skrelv, Defector Mite'), hg = put(me, 'Hill Giant'), el = me.bf.find(o => o.def.name === 'Llanowar Elves') || put(me, 'Llanowar Elves');
   const gob = put(op, 'Raging Goblin'), oel = put(op, 'Llanowar Elves');
+  // (twin-a1: an activation's Phyrexian pip at 20+ life is paid with life for the mana it keeps for a card in hand, pilot phyLifeK:
+  // Warmaker Gunship's {2}{R} is that card here)
+  put(me, 'Warmaker Gunship', 'hand');
   const rec = abil(sk, /Choose a color/);
   check('Skrelv: toxic 1 printed, no audit gap', me.toxicTotal(sk) === 1 && !skipsOf(me, 'Skrelv, Defector Mite').length, skipsOf(me, 'Skrelv, Defector Mite'));
   check("Skrelv can't block", !t.canBlock(me, sk, op, gob));
   const info = me.activatable(sk, rec);
-  check('AI at 40 life pays {W/P} with 2 life (no mana in the plan)', info && info.cost.life === 2 && !info.cost.pips.length, info && info.cost);
+  check('AI at 40 life pays {W/P} with 2 life (no mana in the plan: its three mana kept for Warmaker Gunship in hand)', info && info.cost.life === 2 && !info.cost.pips.length, info && info.cost);
   me.activate(sk, rec, info); me.flush();
   check('2 life paid, Skrelv tapped', me.you.life === 38 && sk.tapped, { life: me.you.life, tapped: sk.tapped });
   check('AI chooses red (the opponent\'s creature colour), targets another creature it controls (Hill Giant, not Skrelv)', (hg.mods || []).some(m => m.hexFrom === 'R') && !(sk.mods || []).length && !(el.mods || []).some(m => m.hexFrom), { hg: hg.mods, el: el.mods });
