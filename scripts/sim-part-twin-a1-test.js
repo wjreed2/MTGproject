@@ -3987,5 +3987,14 @@ row('Lightfoot Rogue', () => {
   }
 });
 
+console.log('"You may cast target instant or sorcery card from your graveyard" (paid for) aims at a card it can pay for now (a2125 game 34: Emet-Selch of the Third Seat aimed twice at a Dig Through Time it could not pay for)');
+row('Emet-Selch of the Third Seat', () => {
+  const H = table(['Emet-Selch of the Third Seat', 'Dig Through Time', 'Shock', 'Lightning Bolt', 'Volcanic Island x8']); const O = H.G('op');
+  H.put('me:Emet-Selch of the Third Seat'); H.put('me:Shock', 'graveyard'); H.put('me:Dig Through Time', 'graveyard'); H.put('me:Volcanic Island');
+  const l0 = O.you.life; H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'] });
+  check('one land open: Shock is cast from the graveyard (and exiled), Dig Through Time stays', l0 - O.you.life === 5 && H.z('me', 'exile').includes('Shock') && H.z('me', 'graveyard').includes('Dig Through Time'), [l0 - O.you.life, H.z('me', 'exile'), H.log(/targeting|cast|can't/, 8)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

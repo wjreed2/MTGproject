@@ -22581,7 +22581,10 @@ function castNow(g, e, ctx, rd, ff) {
       return zs.flatMap(h => h.you.graveyard.filter(o => o !== ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src) && (!rd.permOnly || o.def.isPermanent) && (pw() == null || o.def.mv <= pw()) && (xv == null || (o.def.mv || 0) === xv) && (!nm || o.def.name === nm) && (!other || o.def.types.has(other))));
     };
     const pick = chosen(g, e, ctx, () => {
-      const c = cands();
+      let c = cands();
+      // (twin-a1 a2125 game 34: Emet-Selch of the Third Seat's "you may cast target instant or sorcery card from your graveyard",
+      // paid for, aimed twice at a Dig Through Time it could not pay for beside cards it could): a card it can pay for now, if any
+      if (!rd.free && rd.pool === 'gy' && !rd.anyGy && c.length > 1) { const ok = c.filter(o => { try { return !!g.castable(o, 'hand'); } catch (_) { return false; } }); if (ok.length) c = ok; }
       if (g.pilot.chooseAnyTarget && g.table) return g.pilot.chooseCards(g, c, 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card to cast`).slice(0, 1);
       { const ok = c.filter(o => !g.pilot.madnessOk || g.pilot.madnessOk(g, o));   // tw a22 (Gale, Waterdeep Prodigy cast Mana Leak at its own Curse of the Swine): a counterspell with no opponent's spell to counter is no pick ("up to one")
       return ok.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv).slice(0, 1).concat(ok).slice(0, 1); }
