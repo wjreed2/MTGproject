@@ -9891,6 +9891,12 @@ function makePilot(options) {
       const sweeps = q => effsOf(q).some(e => e && (e.op === 'damage' || e.op === 'destroy' || (e.op === 'pump' && e.rd && e.rd.shrink)) && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature'));
       const boosts = q => effsOf(q).some(e => e && (e.op === 'grant_keyword' || e.op === 'pump' || e.op === 'add_counters') && e.target && e.target.n_targets && !(e.target.object || {}).all);
       if (queue.length > 1 && queue.some(sweeps) && queue.some(q => !sweeps(q) && boosts(q))) { const sw = queue.filter(sweeps), rest = queue.filter(q => !sweeps(q)); queue.length = 0; queue.push(...sw, ...rest); }
+      // (twin-a3 a2296 game 14: Belt of Giant Strength, Hammer of Nazahn and Lightning Greaves entering together, three Hammer triggers,
+      // "attach that Equipment to target creature you control", all at Reyav, Master Smith: the Greaves went on first and its shroud made
+      // the other two fizzle) an attach of an Equipment that gives shroud goes on the stack first (resolves last) beside our other aimed triggers
+      const shroudAttach = q => effsOf(q).some(e => e && e.op === 'attach' && e.target && e.target.n_targets) && !!(q.evt && q.evt.obj && q.evt.obj.def) && /\bequipped creature (?:has|gains) [^.]*\bshroud\b/i.test(String(q.evt.obj.def.text || ''));
+      const aimsOne = q => effsOf(q).some(e => e && e.target && e.target.n_targets && !(e.target.object || {}).all);
+      if (queue.length > 1 && queue.some(shroudAttach) && queue.some(q => !shroudAttach(q) && aimsOne(q))) { const sh = queue.filter(shroudAttach), rest = queue.filter(q => !shroudAttach(q)); queue.length = 0; queue.push(...sh, ...rest); }
     },
     chooseColor(g, obj, ctx) {
       // T326 (Selective Obliteration): the colour that keeps the most of its own (nonland, by mana value) of what is only that colour

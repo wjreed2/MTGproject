@@ -2945,5 +2945,16 @@ row('Combat Research', () => {
   }
 });
 
+console.log('Our triggers that attach Equipment to one target put the attach of a shroud-giving Equipment on the stack first (a2296 game 14: Hammer of Nazahn\'s triggers, Lightning Greaves attached first, the others fizzled)');
+row('Hammer of Nazahn', () => {
+  const H = table(['Hill Giant', 'Hammer of Nazahn', 'Lightning Greaves', 'Belt of Giant Strength', 'Plains x20']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const hg = H.put('me:Hill Giant');
+  for (const n of ['Belt of Giant Strength', 'Hammer of Nazahn']) g.move(H.find('me:' + n), 'battlefield');
+  H.put('me:Lightning Greaves');
+  const on = g.bf.filter(o => o.attachedTo === hg).map(o => o.def.name).sort();
+  check('Hammer of Nazahn and Lightning Greaves both on Hill Giant, nothing fizzled', on.join() === 'Hammer of Nazahn,Lightning Greaves' && !H.log(/fizzles/, 6).length, [on, H.log(/attach|fizz/, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
