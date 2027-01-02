@@ -2754,5 +2754,61 @@ row('Doctor Doom, Unrivaled', () => {
   }
 });
 
+console.log('K\'rrik\'s "pay 2 life rather than {B}" is not taken when Vilis, Broker of Blood\'s draws for the life would deck us (a2196 game 14: Vile Entomber paid with life at 126, the draws ran the library out)');
+row('K\'rrik, Son of Yawgmoth', () => {
+  for (const left of [4, 40]) {
+    const { log, g } = turn(['K\'rrik, Son of Yawgmoth', 'Vilis, Broker of Blood', 'Vampire Nighthawk', 'Swamp x20'], null, (H, g) => {
+      for (let i = 0; i < 5; i++) H.put('me:Swamp'); H.put('me:K\'rrik, Son of Yawgmoth'); H.put('me:Vilis, Broker of Blood'); H.put('me:Vampire Nighthawk', 'hand');
+      g.you.library.slice(left).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Vampire Nighthawk/.test(s)), drew = log.some(s => /draws \d/.test(s));
+    check(left === 4 ? 'four cards left: cast with mana, no life paid, not decked' : 'forty left: the life paid, four drawn', left === 4 ? cast && !drew && !g.eliminated : cast && drew && !g.eliminated, log.slice(0, 8));
+  }
+});
+
+console.log('A change of control is no new object: a spell or ability whose target changes hands before it resolves still resolves on it (a2204: Willbreaker took the creature Bounty Board\'s ability targeted, the ability fizzled; CR 400.7, 608.2b)');
+row('Willbreaker', () => {
+  const steal = (H, seat, aim) => H.respondWith(seat, 'Ray of Command', { aim });
+  { const H = table(['Willbreaker', 'Bounty Board', 'Wastes x20'], ['Hill Giant', 'Plains x8']);
+    H.put('me:Willbreaker'); H.put('me:Bounty Board'); const hg = H.put('op:Hill Giant');
+    H.activate('me:Bounty Board', 0, { aim: hg, pool: ['C', 'C'] });
+    const n = H.G('me').bf.find(o => o.def.name === 'Hill Giant');
+    check('Bounty Board: Willbreaker takes the Giant, the bounty counter goes on it', !!n && (n.counters || {}).bounty === 1 && !H.log(/fizzles/, 99).length, [H.bf('me'), H.log(/Bounty|Hill Giant|fizz/, 6)]); }
+  { const H = table(['Murder', 'Swamp x20'], ['Hill Giant', 'Plains x8'], ['Ray of Command', 'Island x8']);
+    const hg = H.put('op:Hill Giant'); steal(H, 'op2', hg); H.cast('me:Murder', { aim: hg });
+    check('Murder: the Giant taken in response is destroyed all the same', !H.bf('op2').includes('Hill Giant') && H.z('op', 'graveyard').includes('Hill Giant'), [H.bf('op2'), H.log(/Murder|Hill Giant|fizz/, 6)]); }
+  { const H = table(['Shock', 'Mountain x20'], ['Hill Giant', 'Plains x8'], ['Ray of Command', 'Island x8']);
+    const hg = H.put('op:Hill Giant'); steal(H, 'op2', hg); H.cast('me:Shock', { aim: hg });
+    const n = H.G('op2').bf.find(o => o.def.name === 'Hill Giant');
+    check('Shock: 2 damage to the Giant under its new controller', !!n && n.damage === 2, [n && n.damage, H.log(/Shock|Hill Giant|fizz/, 6)]); }
+  { const H = table(['Shock', 'Mountain x20'], ['Murder', 'Hill Giant', 'Swamp x8'], ['Willbreaker', 'Bounty Board', 'Wastes x8']);
+    const hg = H.put('op:Hill Giant'); H.put('op2:Willbreaker'); H.put('op2:Bounty Board'); H.activate('op2:Bounty Board', 0, { aim: hg, pool: ['C', 'C'] });
+    const n = H.G('op2').bf.find(o => o.def.name === 'Hill Giant');
+    H.respondWith('op', 'Murder', { aim: H.G('op2').bf.find(o => o.def.name === 'Willbreaker') }); H.cast('me:Shock', { aim: n });
+    const back = H.G('op').bf.find(o => o.def.name === 'Hill Giant');
+    check('Shock at the taken Giant, Willbreaker killed in response: the Giant back with its owner takes the 2', !!n && !!back && back.damage === 2 && !H.bf('op2').includes('Willbreaker'), [back && back.damage, H.log(/Shock|Murder|Hill Giant|fizz|back/, 8)]); }
+  { const H = table(['Ranger\'s Guile', 'Hill Giant', 'Forest x20'], ['Ray of Command', 'Island x8']);
+    const hg = H.put('me:Hill Giant'); steal(H, 'op', hg); H.cast('me:Ranger\'s Guile', { aim: hg });
+    check('"target creature you control" taken in response: Ranger\'s Guile fizzles', H.log(/Ranger's Guile fizzles/, 9).length === 1 && H.pt('op:Hill Giant') === '3/3', [H.pt('op:Hill Giant'), H.log(/Guile|Hill Giant|fizz/, 6)]); }
+  { const H = table(['Willbreaker', 'Ray of Command', 'Island x20'], ['Hill Giant', 'Plains x8']);
+    H.put('me:Willbreaker'); const hg = H.put('op:Hill Giant'); H.cast('me:Ray of Command', { aim: hg });
+    check('"target creature an opponent controls" that Willbreaker takes as it is targeted: Ray of Command fizzles', H.log(/Ray of Command fizzles/, 9).length === 1, H.log(/Ray|Hill Giant|fizz/, 6)); }
+});
+
+console.log('"Creature tokens you control gain indestructible until end of turn" is every token of ours, and is no answer to removal aimed at a nontoken (a422 game 59: Ainok Strike Leader sacrificed for Pongify on Adeline, one Goblin token got it)');
+row('Ainok Strike Leader', () => {
+  const C = require('../engine2/sim/cards'), toks = g => { for (let i = 0; i < 2; i++) g.createToken(C.tokenDef({ name: 'Goblin', types: 'Creature — Goblin', pt: '1/1' })); };
+  { const H = table(['Ainok Strike Leader', 'Adeline, Resplendent Cathar', 'Plains x20']); const g = H.G('me');
+    H.put('me:Ainok Strike Leader'); H.put('me:Adeline, Resplendent Cathar'); toks(g); H.settle();
+    H.activate('me:Ainok Strike Leader', 0);
+    const gs = g.bf.filter(o => o.def.name === 'Goblin'), ad = g.bf.find(o => /^Adeline/.test(o.def.name));
+    check('both Goblin tokens indestructible, Adeline not; nothing targeted', gs.length === 2 && gs.every(o => g.hasKw(o, 'indestructible')) && !g.hasKw(ad, 'indestructible') && !H.log(/targeting Goblin/, 9).length, [gs.map(o => g.hasKw(o, 'indestructible')), H.log(/Ainok|Goblin/, 5)]); }
+  { const H = table(['Ainok Strike Leader', 'Adeline, Resplendent Cathar', 'Plains x20'], ['Pongify', 'Island x8']); const g = H.G('me');
+    H.put('me:Ainok Strike Leader'); const ad = H.put('me:Adeline, Resplendent Cathar'); toks(g); H.settle();
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.cast('op:Pongify', { aim: ad });
+    check('Pongify at Adeline: Ainok Strike Leader is not sacrificed', H.bf('me').includes('Ainok Strike Leader') && !H.log(/sacrifice Ainok/, 9).length, H.log(/./, 8)); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

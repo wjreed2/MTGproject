@@ -1729,6 +1729,9 @@ function castOptions(def, entry) {
     // (u mix224 g37: Agent Phil Coulson "{T}: Put a +1/+1 counter on each other Hero you control." put one counter on one Hero, a target:
     // the data's object (sub Hero, other) has no "all" and no words; the words say each. Finneas, Ace Archer's "on each other creature
     // you control that's a token or a Rabbit" the same)
+    // (tw a422 g59: Ainok Strike Leader, "Sacrifice this creature: Creature tokens you control gain indestructible until end of turn",
+    // gave it to one Goblin token: the data's token object has no "all"): a plural "tokens you control gain / get" with no "target" is each one
+    if (f && !f.all && !e.target.n_targets && f.token && f.controller === 'you' && (e.op === 'grant_keyword' || e.op === 'pump')) { const w = String(e.text || (r.a && r.a.text) || ''); if (/\b(?:creature )?tokens you control (?:each )?(?:gain|get)\b/i.test(w) && !/\btarget\b/i.test(w)) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) }); }
     if (f && !f.all && !e.target.n_targets && e.op === 'put_counter' && /\bcounters? on each (?!of\b)/i.test(String(e.text || '')) && !/\btarget\b|\bthis way\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
     // (u mix389 g12: Tifa's Limit Break, "Target creature gets +2/+2", cast with no creature on the battlefield: the data's target has
     // no object, so any target, a player too, looked legal (601.2c). One "target <kind>" in the words, not "any target": that kind)

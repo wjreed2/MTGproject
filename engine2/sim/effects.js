@@ -1495,9 +1495,42 @@ function fizzles(g, ctx) {
   // of the same resolution (ctx.resLegal, legalTarget), though an earlier step gives it hexproof, shroud or protection (t, mix898
   // g15: Collective Resistance's "target creature gains hexproof and indestructible" on an opponent's creature gave it hexproof only)
   if (ctx) ctx.resLegal = null;
+  if (ctx) followControl(g, ctx);
   const r = fizzles0(g, ctx);
   if (!r && ctx && ctx.picked) { const m = new Map(); for (const xs of ctx.picked.values()) for (const x of xs || []) if (x && !x.kind && x.zone === 'battlefield' && legalTarget(g, x, ctx)) m.set(x, x.moves || 0); ctx.resLegal = m.size ? m : null; }
   return r;
+}
+/**
+ * tw a2204 (Willbreaker took the creature Bounty Board's ability targeted; the ability fizzled): a permanent that changes
+ * controller is the same object (400.7, 608.2b). Game#takeControl models it as a stand-in on the new controller's battlefield
+ * (the card in 'limbo', n.stolen.card) and gives the card back as the stand-in goes (n.ctlBack): a target chosen as one stays
+ * the target as the other, unless the target's "you control" / "an opponent controls" no longer holds (then it is illegal).
+ */
+function ctlLive(x) {
+  for (let i = 0; i < 6 && x && !x.kind; i++) {
+    if (x.zone === 'gone' && x.ctlBack && !x.stolen) { x = x.ctlBack; continue; }
+    if (x.zone !== 'limbo') return x;
+    const T = x.home && x.home.table, gs = T ? T.games : x.home ? [x.home] : [];
+    let n = null; for (const h of gs) { n = h.bf.find(o => o.stolen && o.stolen.card === x) || null; if (n) break; }
+    if (!n) return x; x = n;
+  }
+  return x;
+}
+function followControl(g, ctx) {
+  const ctlFits = (e, o) => { const c = e && e.target && e.target.object && e.target.object.controller, h = o.home || g;
+    return c === 'you' ? h === g : c === 'opp' ? h !== g : true; };
+  const live = (e, x) => {
+    if (!x || x.kind || (x.zone !== 'limbo' && !(x.zone === 'gone' && x.ctlBack))) return x;
+    if (ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return x;   // it changed zones first
+    const n = ctlLive(x);
+    if (n === x || n.zone !== 'battlefield' || !ctlFits(e, n)) return x;
+    if (ctx.pickMoves && ctx.pickMoves.has(x)) ctx.pickMoves.set(n, n.moves || 0);
+    return n;
+  };
+  const seen = new Map();
+  if (ctx.picked) for (const [e, xs] of ctx.picked) if (Array.isArray(xs) && xs.some(x => x && x !== live(e, x))) ctx.picked.set(e, xs.map(x => { const n = live(e, x); if (n !== x) seen.set(x, n); return n; }));
+  if (ctx.anyPick) for (const [e, p] of ctx.anyPick) if (p && p.obj) { const n = live(e, p.obj); if (n !== p.obj) { seen.set(p.obj, n); ctx.anyPick.set(e, Object.assign({}, p, { obj: n })); } }
+  if (seen.size && Array.isArray(ctx.aimed)) ctx.aimed = ctx.aimed.map(x => seen.get(x) || x);
 }
 function fizzles0(g, ctx) {
   const objs = ctx.picked ? [...ctx.picked.values()] : [], players = (ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : []).concat(ctx.anyPick ? [...ctx.anyPick.values()].filter(p => p && (p.opp || p.self)) : []);
