@@ -4098,5 +4098,17 @@ row('Fell the Mighty', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A return of "a card at random" from our graveyard is a random pick of any card, no filter (a424 game 75: Fossil Find, a gap at each look)');
+row('Fossil Find', () => {
+  for (const full of [false, true]) {
+    const { H, log } = turn(['Fossil Find', 'Hill Giant', 'Divination', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 1); H.put('me:Fossil Find', 'hand'); if (full) { H.put('me:Hill Giant', 'graveyard'); H.put('me:Divination', 'graveyard'); }
+    });
+    const cast = log.some(s => /cast Fossil Find/.test(s));
+    check(`graveyard ${full ? 'with two cards: cast' : 'empty: not cast'}`, cast === full, log.filter(s => /cast|return/.test(s)));
+    check(`graveyard ${full}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

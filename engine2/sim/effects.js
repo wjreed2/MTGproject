@@ -28254,6 +28254,9 @@ function graveyardReady(g, list, ctx, min) {
     const f = Object.assign({}, o, { zone: null, controller: null });
     // c5c34c (Behold the Sinister Six! "with different names", Seasons Past "with different mana values"): a rule of the pick (the effect
     // picks them so), not a quality of one card: whether one card is there to pick
+    // (a424 game 75: Fossil Find, "Return a card at random from your graveyard to your hand", a filter gap at each look): a random
+    // pick is the effect's way of picking, no quality of a card: any card there
+    if (f.text && /^an? card at random$/i.test(String(f.text).trim())) f.text = null;
     if (f.text && /\bdifferent (?:names|mana values)\b/i.test(f.text)) f.text = String(f.text).replace(/,?\s*(?:with )?different (?:names|mana values)\b/ig, '').trim() || null;
     // house C4 (Dance of the Manse: "each with mana value X or less"): X is the spell's own, known only as it is cast: the X the
     // asker would pay (ctx.x) when it says one, else any card
