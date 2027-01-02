@@ -3899,5 +3899,19 @@ row('Sygg, River Guide', () => {
   }
 });
 
+console.log('"Protection from the color of your choice" is no answer to a colourless source (a421 game 1: Sygg, River Guide chose green six times against Maze of Ith)');
+row('Maze of Ith', () => {
+  for (const how of ['Sygg, River Guide', 'Gods Willing']) {
+    const H = table([how, 'Tishana, Voice of Thunder', 'Plains x20', 'Island x20'], ['Maze of Ith', 'Swords to Plowshares', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Plains', 4); puts(H, 'me', 'Island', 4); for (let i = 0; i < 5; i++) H.put('me:Island', 'hand');
+    H.put('me:' + how, how === 'Gods Willing' ? 'hand' : 'battlefield'); const x = H.put('me:Tishana, Voice of Thunder');
+    const maze = H.put('op:Maze of Ith'), stp = H.put('op:Swords to Plowshares', 'hand');
+    const P = makePilot(), nm = r => r && r.obj && r.obj.def.name;
+    check(`${how}: no answer to Maze of Ith`, nm(P.chooseProtection(g, x, 'untap', null, maze)) !== how, nm(P.chooseProtection(g, x, 'untap', null, maze)));
+    check(`${how}: an answer to Swords to Plowshares`, nm(P.chooseProtection(g, x, 'exile', null, stp)) === how, nm(P.chooseProtection(g, x, 'exile', null, stp)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

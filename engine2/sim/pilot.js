@@ -895,7 +895,7 @@ function makePilot(options) {
       const prot = e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && ours(e);
       const flatModes = xs => xs.flatMap(e => e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).map(asKw).some(prot)) ? e.modes.options.flatMap(o => [].concat(o)) : [e]);
       const es = flatModes(spellEffects(d)).map(asKw).filter(prot);
-      if (es.length) out = { mass: es.every(e => e.target.object.all), kws: new Set(es.map(e => String(e.keyword).toLowerCase())), types: (es[0].target.object.types || []).map(t => String(t).toLowerCase()) };
+      if (es.length) out = { colourOnly: es.every(e => /^protection$/i.test(String(e.keyword || '')) && ((e.rd && e.rd.protChoose === 'colour') || /^chosen colou?r$/i.test(String(e.keyword_param || '')))), mass: es.every(e => e.target.object.all), kws: new Set(es.map(e => String(e.keyword).toLowerCase())), types: (es[0].target.object.types || []).map(t => String(t).toLowerCase()) };
       // "Target creature gains 'When this creature dies, return it to the battlefield …'" (Undying Malice, Not Dead After All):
       // it still dies, and comes back — an answer to destroy and damage, kept as 'returns'.
       else if (ex('undying')) {
@@ -941,7 +941,10 @@ function makePilot(options) {
     // (twin-a1 a421 game 1: Sygg, River Guide's "Target Merfolk you control gains protection from the color of your choice" answered a
     // Flickerwisp trigger at Abdel Adrian, a Human, and went on Sygg five times): a grant to one target of ours carries its target's
     // filter (f) too, as one to any controller's does
-    return { mass: !self && pr.every(e => e.target.object.all), kws: new Set(pr.map(e => String(e.keyword).toLowerCase())), types: self ? [] : (pr[0].target.object.types || []).map(t => String(t).toLowerCase()), other: pr.some(e => e.target.object.other), self, f: !self && (anyOne(pr[0]) || (pr[0].target.n_targets && !pr[0].target.object.all)) ? pr[0].target.object : null };
+    // (twin-a1 a421 game 1: Sygg, River Guide's "protection from the color of your choice" chosen green six times against Maze of
+    // Ith, a colourless land's ability): a grant of only that protection (colourOnly) stops nothing colourless
+    const colourOnly = pr.every(e => /^protection$/i.test(String(e.keyword || '')) && ((e.rd && e.rd.protChoose === 'colour') || /^chosen colou?r$/i.test(String(e.keyword_param || ''))));
+    return { colourOnly, mass: !self && pr.every(e => e.target.object.all), kws: new Set(pr.map(e => String(e.keyword).toLowerCase())), types: self ? [] : (pr[0].target.object.types || []).map(t => String(t).toLowerCase()), other: pr.some(e => e.target.object.other), self, f: !self && (anyOne(pr[0]) || (pr[0].target.n_targets && !pr[0].target.object.all)) ? pr[0].target.object : null };
   }
   // Gift counterspells (Long River's Pull): "If the gift was promised, instead counter target spell."
   function giftCounter(d) { return (d.additional || []).some(ac => /^gift\b/i.test(ac.text || '')) ? spellEffects(d).flatMap(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') ? e.sub || [] : []).find(e => e.op === 'counter_spell') || null : null; }
@@ -11456,7 +11459,8 @@ function makePilot(options) {
       return best;
     },
     /** Answer removal aimed at `target` (or a sweeper, target null) with a protection spell? */
-    chooseProtection(g, target, op, amount) {
+    chooseProtection(g, target, op, amount, src) {
+      const colourless = !!(src && src.def) && (() => { try { return !require('./table').colourNow(src).length; } catch (_) { return false; } })();
       if (target ? threat(g, target) < 5 : boardPower(g) < 6) return null;
       // (w) a target already shielded from it (a grant of ours resolved before it) needs no second one
       if (target && target.zone === 'battlefield' && ((op === 'destroy' || op === 'damage') ? ['indestructible', 'shroud', 'hexproof'] : ['shroud', 'hexproof']).some(k => (target.home || g).hasKw(target, k))) return null;
@@ -11479,7 +11483,7 @@ function makePilot(options) {
       }
       for (const o of g.you.hand) {
         const pr = protection(o.def);
-        if (!pr || (target ? pr.mass && false : !pr.mass)) continue;
+        if (!pr || (target ? pr.mass && false : !pr.mass) || (pr.colourOnly && colourless)) continue;
         // tw r6 game 25 (Flawless Maneuver, "Creatures you control gain indestructible", cast to answer a Vandalblast on Helm of the Host):
         // a mass grant covers only its kind too
         if (target && pr.types.length && !pr.types.some(t => t === 'permanent' || (t === 'creature' ? (target.home || g).isCreature(target) : target.def.types.has(t)))) continue;
@@ -11496,7 +11500,7 @@ function makePilot(options) {
       for (const o of g.bf) {
         if ((o.home || g) !== g || o.zone !== 'battlefield' || o.phasedOut) continue;
         for (const rec of o.def.activated || []) {
-          const pr = actProtection(rec, o.def); if (!pr || (!target && !pr.mass)) continue;
+          const pr = actProtection(rec, o.def); if (!pr || (!target && !pr.mass) || (pr.colourOnly && colourless)) continue;
           if (target && pr.types.length && !pr.types.some(t => t === 'permanent' || (t === 'creature' ? (target.home || g).isCreature(target) : target.def.types.has(t)))) continue;
           if (target && pr.f && !quietly([g], () => F.matches(g, Object.assign({}, pr.f, { controller: null }), target, o) !== false && effects.legalTarget(g, target, { src: o }) !== false, false)) continue;   // (q2: "target legendary creature")
           const c = rec.a.cost || {}, sacs = !!(c.sacrifice && c.sacrifice.or_self);
@@ -11753,7 +11757,7 @@ function makePilot(options) {
         if (top.ctx && top.ctx.picked) for (const [e, xs] of top.ctx.picked) for (const x of xs) {
           if (x.kind || x.home !== g || x.zone !== 'battlefield') continue;
           const amount = e.op === 'damage' ? F.quantity(top.g, e.n, top.ctx, 1) : null;
-          const pr = P.chooseProtection(g, x, e.op, amount);
+          const pr = P.chooseProtection(g, x, e.op, amount, top.kind === 'spell' ? top.obj : top.src);
           // (w, Sylvan Safekeeper's "Sacrifice a land: Target creature you control gains shroud" for a Murder at Gigantosaurus: the
           // shroud went on the Safekeeper, then a second land for the Gigantosaurus) an ability's grant goes to the creature it was for
           if (pr && pr.rec) g._saveWant = { o: x, src: pr.obj, key: g.table.turnId() };
