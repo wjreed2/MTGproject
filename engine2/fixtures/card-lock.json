@@ -146,10 +146,6 @@
   "edhrec-isshin-attacks": {
    "hash": "82694169465f0b5a19646102aefde6a3f93bac5b",
    "problems": {
-    "Mardu Siegebreaker": [
-     "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
-     "the deck check never saw this work: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent."
-    ],
     "Mishra, Claimed by Gix": [
      "the deck check never saw this work: If Mishra, Claimed by Gix and a creature named Phyrexian Dragon Engine are attacking, and you both own and control them, exile them, then meld them into Mishra, Lost to Phyrexia.",
      "the deck check never saw this work: It enters tapped and attacking."
