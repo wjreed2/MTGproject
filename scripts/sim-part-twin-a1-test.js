@@ -4310,5 +4310,16 @@ row('Summons of Saruman flashback X', () => {
   check('flashed back, X leaving ten cards in the library', x != null && x >= 1 && g.you.library.length >= 10, [c, g.you.library.length]);
 });
 
+console.log('An overloaded sweep is priced as a wipe under a death punisher (a2309 game 32: Damn overloaded at 7 life into an opponent\'s Blood Artist, eighteen creatures dying: dead)');
+row('Damn overloaded into Blood Artist', () => {
+  for (const life of [7, 30]) {
+    const { g, log } = turn(['Damn', 'Hill Giant', 'Plains x20', 'Swamp x10'], ['Blood Artist', 'Craw Wurm x6', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 2); puts(H, 'me', 'Swamp', 2); H.put('me:Hill Giant');
+      H.put('op:Blood Artist'); puts(H, 'op', 'Craw Wurm', 6); H.put('me:Damn', 'hand'); g.you.life = life; g.you.landsPlayed = 1; });
+    const ov = log.some(s => /cast Damn with overload/.test(s));
+    check(life === 7 ? 'at 7 life: the overload held' : 'at 30 life: overloaded', life === 7 ? !ov && g.you.life === 7 : ov, [life, g.you.life, log.filter(s => /cast|Damn/.test(s)).slice(0, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

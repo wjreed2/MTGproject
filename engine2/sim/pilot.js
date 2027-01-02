@@ -5164,8 +5164,11 @@ function makePilot(options) {
   // what a card does as it resolves or enters, for the kill and wipe tolls: a spell's effects, a Saga's chapter I (as it enters), and
   // the chapter I of each Saga a spell's "return all … cards from all graveyards to the battlefield" brings back
   const chapterOne = d => ((d && d.triggers) || []).filter(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'saga_chapter' && (/^lore_counter=1$/.test(String((t.condition || {}).metric || '')) || /^I(?:,|$)/.test(String((t.condition || {}).text || '').trim())); }).flatMap(r => r.a.effects || []);
+  // (twin-a1 a2309 g32: Damn overloaded at 7 life into an opponent's Blood Artist, eighteen creatures dying: dead): while the
+  // overload's gates run (ovHeld), its spell effects are read as overloaded ("target" as "each", Game#overloadEffs)
+  let ovToll = null;
   const castEffs = (g, obj) => { const d = obj.def; if (d.isPermanent) return chapterOne(d);
-    const es = spellEffects(d).slice();
+    const es = ovToll === obj && g.overloadEffs ? g.overloadEffs(spellEffects(d)) : spellEffects(d).slice();
     for (const e of spellEffects(d)) { if (!e || e.op !== 'reanimate' || e.condition || e.zone_to !== 'battlefield' || !e.target || !e.target.object || !e.target.object.all) continue;
       const f = Object.assign({}, e.target.object, { all: null, controller: null });
       const seats = g.table && /^(?:each_player|any)$/.test(String(e.target.who || '')) && e.target.object.controller === 'any' ? g.table.games.filter(h => !h.eliminated) : [g];
@@ -5974,7 +5977,7 @@ function makePilot(options) {
     // the single-target mode only while that is still far off.
     // (a533 g29, Cyclonic Rift overloaded at 2 life into an opponent's Spellshock, "2 damage to that player": dead): the overload is a
     // cast like any other, held by the same life and toll gates as a cast from hand
-    const ovHeld = o => lethalSelfLoss(g, o) || lethalSelfLoss(g, o, true) || lethalAfterPay(g, o, 'overload') || decksUs(g, o) || poisonCast(g, o) || endCast(g, o) || tollBlocks(g, o);
+    const ovHeld = o => lethalSelfLoss(g, o) || lethalSelfLoss(g, o, true) || lethalAfterPay(g, o, 'overload') || decksUs(g, o) || poisonCast(g, o) || endCast(g, o) || (() => { ovToll = o; try { return tollBlocks(g, o); } finally { ovToll = null; } })();
     for (const o of g.you.hand) {
       if (!overloads(o)) continue;
       if (ovHeld(o)) continue;
