@@ -185,7 +185,12 @@ function boxSwap(g, a, b, src, perm) {
   const textOf = (e, d) => String(d.faceText || d.text || (e.row || {}).oracle_text || '');
   const make = (e, f, d, f2, d2, e2) => {
     const nf = Object.assign({}, f, { abilities: clone(f2.abilities, d2.name, d.name) || [], keywords: clone(f2.keywords) || [], restrictions: clone(f2.restrictions, d2.name, d.name) || [] });
-    const ne = Object.assign({}, e, { row: Object.assign({}, e.row, { oracle_text: rename(textOf(e2, d2), d2.name, d.name), faces_json: null }), ir: Object.assign({}, e.ir, { faces: e.ir.faces.map(x => (x === f ? nf : x)) }) });
+    // (twin-a3 a2338 game 18: Deadpool, Trading Card's text box given to Ojer Kaslem, Deepest Growth, "power/toughness missing from the card
+    // data", a 0/0 put into the graveyard): a double-faced card's size is on its face, not the row; the face's own is kept
+    let fj = (e.row || {}).faces_json; if (typeof fj === 'string') { try { fj = JSON.parse(fj); } catch (_) { fj = null; } }
+    const face = Array.isArray(fj) ? (fj.find(x => x && (x.name === d.name || x.name === d.frontName)) || fj.find(x => x && x.name === String(d.name || '').split(' // ')[0])) : null, row0 = e.row || {};
+    const size = face ? Object.assign({}, row0.power == null && face.power != null ? { power: face.power, toughness: face.toughness } : {}, row0.loyalty == null && face.loyalty != null ? { loyalty: face.loyalty } : {}) : {};
+    const ne = Object.assign({}, e, { row: Object.assign({}, e.row, { oracle_text: rename(textOf(e2, d2), d2.name, d.name), faces_json: null }, size), ir: Object.assign({}, e.ir, { faces: e.ir.faces.map(x => (x === f ? nf : x)) }) });
     const full = C.buildDef(ne), nd = [full, full.backDef].filter(Boolean).find(x => x.name === d.name) || full;
     nd.formBase = d.formBase || d; nd.textBox = d2.name;
     return nd;

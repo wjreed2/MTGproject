@@ -2965,5 +2965,13 @@ row('Ygra, Eater of All', () => {
   check('Hill Giant sacrificed for the ward, Elvish Mystic kept, Ranger\'s Guile resolves', H.bf('me').join() === 'Elvish Mystic' && y.zone === 'graveyard' && !H.log(/fizzles/, 8).length, [H.bf('me'), H.log(/sacrifice|fizz|destroy/, 8)]);
 });
 
+console.log('A double-faced creature given another text box keeps the size on its face (a2338 game 18: Deadpool, Trading Card and Ojer Kaslem, "power/toughness missing from the card data", a 0/0)');
+row('Deadpool, Trading Card', () => {
+  const H = table(['Deadpool, Trading Card', 'Swamp x20'], ['Ojer Kaslem, Deepest Growth // Temple of Cultivation', 'Forest x8']);
+  const oj = H.put('op:Ojer Kaslem, Deepest Growth // Temple of Cultivation');
+  H.cast('me:Deadpool, Trading Card');
+  check('text boxes exchanged: Ojer Kaslem still 6/5 on the battlefield, no gap', H.log(/exchange their text boxes/, 4).length === 1 && oj.zone === 'battlefield' && H.pt('op:Ojer Kaslem, Deepest Growth // Temple of Cultivation') === '6/5' && !H.skips().length, [H.pt('op:Ojer Kaslem, Deepest Growth // Temple of Cultivation'), oj.zone, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
