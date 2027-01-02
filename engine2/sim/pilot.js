@@ -2416,7 +2416,9 @@ function makePilot(options) {
     if (prevDead && e.op === 'put_counter' && e.rd && e.rd.onto === 'last') return true;
     // (a960 game 14: Scout for Survivors, "Return up to three target creature cards with total mana value 3 or less from your graveyard to the
     // battlefield. Put a +1/+1 counter on each of them.", cast with an empty graveyard): counters on "each of them" the dead step returned
-    if (prevDead && e.op === 'put_counter' && e.target && e.target.object && /^each of them$/i.test(String(e.target.object.text || '').trim())) return true;
+    // (a424 game 13: Call of the Death-Dweller, "… Put a deathtouch counter on either of them. Then put a menace counter on either of
+    // them.", cast with no creature card in the graveyard beside creatures of ours on the battlefield): "either of them" the same
+    if (prevDead && e.op === 'put_counter' && e.target && e.target.object && /^(?:each|either) of them$/i.test(String(e.target.object.text || '').trim())) return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
     // (a2101 game 37: Dragonrage, "Add {R} for each attacking creature you control. Until end of turn, attacking creatures you control gain

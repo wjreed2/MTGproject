@@ -4076,5 +4076,18 @@ row('Borg Scout Sphere', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A spell that returns cards from our graveyard, the rest of it about "either of them", does nothing with no such card there (a424 game 13: Call of the Death-Dweller cast with no creature card in the graveyard)');
+row('Call of the Death-Dweller', () => {
+  for (const bears of [false, true]) {
+    const { H, g, log } = turn(['Call of the Death-Dweller', 'Llanowar Elves', 'Divination', 'Hill Giant', 'Swamp x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 7); H.put('me:Call of the Death-Dweller', 'hand'); H.put('me:Divination', 'graveyard'); H.put('me:Hill Giant'); if (bears) H.put('me:Llanowar Elves', 'graveyard');
+    });
+    const cast = log.some(s => /cast Call of the Death-Dweller/.test(s));
+    if (!bears) check('no creature card in the graveyard: not cast', !cast && H.z('me', 'hand').includes('Call of the Death-Dweller'), log.filter(s => /cast/.test(s)));
+    else check('Grizzly Bears there: cast, it returns', cast && H.bf('me').includes('Llanowar Elves'), [log.filter(s => /cast/.test(s)), H.bf('me')]);
+    check(`bears ${bears}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
