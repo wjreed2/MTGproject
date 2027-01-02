@@ -3044,5 +3044,19 @@ row('Pandemonium', () => {
   check('one Soldier kills Llanowar Elves, the other goes elsewhere; nothing fizzles', !H.bf('op2').includes('Llanowar Elves') && !log.some(s => /fizzles/.test(s)) && log.filter(s => /me chooses the target/.test(s)).length === 2, log);
 });
 
+
+console.log('A blink is not spent on a creature whose enters trigger a Torpor Orb stops (a426 game 116: Displacer Kitten blinked Thassa\'s Oracle nine times beside our own Torpor Orb)');
+row('Displacer Kitten', () => {
+  for (const orb of [true, false]) {
+    const H = table(['Displacer Kitten', 'Mulldrifter', 'Torpor Orb', 'Sol Ring', 'Island x20']);
+    H.put('me:Displacer Kitten'); H.put('me:Mulldrifter'); if (orb) H.put('me:Torpor Orb'); const n0 = H.log(/./, 99999).length;
+    H.cast('me:Sol Ring');
+    const log = H.log(/./, 99999).slice(n0);
+    if (orb) check('Torpor Orb out: Mulldrifter not blinked', !log.some(s => /exile Mulldrifter|targeting Mulldrifter/.test(s)), log);
+    else check('no Torpor Orb: Mulldrifter blinked, draws 2', log.some(s => /exile Mulldrifter/.test(s)) && log.some(s => /draws 2/.test(s)), log);
+  }
+});
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

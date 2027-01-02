@@ -832,6 +832,9 @@ function makePilot(options) {
   // What re-using this permanent's own "when this enters" triggers is worth.
   function etbValue(g, o) {
     if (o.isToken) return 0;
+    // (a426 game 116: Displacer Kitten blinked Thassa's Oracle on every noncreature spell beside our own Torpor Orb, "Creatures
+    // entering the battlefield don't cause abilities to trigger", nine times): an enters that sets off nothing here is worth nothing
+    { let lk = false; try { lk = !!(g.etbLocked && g.etbLocked(o)); } catch (_) { lk = false; } if (lk) return 0; }
     // (mix135, Be'lakor blinked at 1 life): an enters trigger whose own life loss is all of our life is no value: it kills us
     { const L = etbLoss(g, o); if (L > 0 && L >= g.you.life && !lossMoot(g)) return -100; }
     // r2 game 9 (Eerie Interlude took Tishana, Voice of Thunder, "When Tishana enters, draw a card for each creature you control",
