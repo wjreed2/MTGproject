@@ -2851,5 +2851,18 @@ row('Haldir, Lórien Lieutenant', () => {
   check('both Elves 3/3 with vigilance, Haldir unchanged, nothing targeted', H.pt('me:Llanowar Elves') === '3/3' && H.pt('me:Elvish Mystic') === '3/3' && H.kws('me:Elvish Mystic').includes('vigilance') && H.pt('me:Haldir, Lórien Lieutenant') === '2/2' && !H.log(/targeting/, 9).length, [H.pt('me:Llanowar Elves'), H.pt('me:Elvish Mystic'), H.log(/Haldir|Elves|Mystic/, 5)]);
 });
 
+console.log('"1 damage to any target" with every opponent out of reach is not aimed at our own creatures it kills (a2244 game 34: Niv-Mizzet, Parun, both opponents behind Leyline of Sanctity, killed our own Niv-Mizzets and Sheoldred at 12+ life)');
+row('Niv-Mizzet, Parun', () => {
+  for (const hurt of [false, true]) {
+    const H = table(['Niv-Mizzet, Parun', 'Hill Giant', 'Divination', 'Island x20'], ['Leyline of Sanctity', 'Plains x8'], ['Leyline of Sanctity', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const nv = H.put('me:Niv-Mizzet, Parun'), hg = H.put('me:Hill Giant'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity');
+    if (hurt) { nv.damage = 4; hg.damage = 2; }
+    H.cast('me:Divination');
+    const alive = H.bf('me').includes('Niv-Mizzet, Parun') && H.bf('me').includes('Hill Giant'), dmg = H.log(/Niv-Mizzet, Parun triggers \(draw\)/, 9).length;
+    check(hurt ? 'both one damage from dying: the three at us, both live' : 'three triggers: spread over our creatures, both live', dmg === 3 && alive && (hurt ? g.you.life === 37 : g.you.life === 40), [g.you.life, H.log(/targeting|damage to/, 8)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
