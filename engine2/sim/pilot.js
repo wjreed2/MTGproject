@@ -2643,13 +2643,18 @@ function makePilot(options) {
     // (a982 game 17: Shields of Velis Vel, "Creatures target player controls get +0/+1 and gain all creature types until end of turn", cast
     // on turn 2 with no creature of ours, an opponent's Guide of Souls out): a help for all the creatures of the player it targets is ours
     // to take, and does nothing with none of ours
-    if (((e.op === 'pump' && e.pump && !(+e.pump.p < 0 || +e.pump.t < 0)) || (prevDead && e.op === 'change_type' && e.becomes && e.becomes.in_addition)) && e.target && e.target.who === 'target_player' && f && f.all && (f.types || []).includes('creature') && !f.text && g.bf) {
+    // (a2307 game 88: Practiced Offense's "Put a +1/+1 counter on each creature target player controls" cast with no creature of ours:
+    // +1/+1 counters the same help)
+    if (((e.op === 'pump' && e.pump && !(+e.pump.p < 0 || +e.pump.t < 0)) || (e.op === 'put_counter' && e.counter_kind === '+1/+1') || (prevDead && e.op === 'change_type' && e.becomes && e.becomes.in_addition)) && e.target && e.target.who === 'target_player' && f && f.all && (f.types || []).includes('creature') && !f.text && g.bf) {
       if (!g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o))) return true; }
     // mix12 (Unleash Fury, "Double the power of target creature", cast with only an opponent's creature out: the pilot would not aim
     // it there, so it did nothing): a step that targets a creature with none it could target (601.2c), and a pump that helps (no
     // negative number) with none of ours
     if (f && e.target.n_targets && !e.target.up_to && !f.all && !f.zone && !f.text && (f.types || []).length === 1 && f.types[0] === 'creature') {
-      const helps = e.op === 'pump' && !(e.pump && (+e.pump.p < 0 || +e.pump.t < 0));
+      // (a2307 game 88: Practiced Offense's "Target creature gains your choice of double strike or lifelink" with no creature of ours:
+      // Wick, the Whorled Mind, an opponent's, was given double strike): a keyword that only helps its creature the same
+      const helps = (e.op === 'pump' && !(e.pump && (+e.pump.p < 0 || +e.pump.t < 0)))
+        || (e.op === 'grant_keyword' && !e.condition && /^(?:double strike|first strike|lifelink|flying|trample|vigilance|haste|indestructible|hexproof|menace|deathtouch|reach)$/i.test(String(e.keyword || '').trim()));
       let any = true; try { any = all.some(h => (!helps || h === g) && h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: f.controller === 'you' ? null : f.controller === 'opp' ? null : f.controller }), o, ctx && ctx.src) && (f.controller !== 'you' || h === g) && (f.controller !== 'opp' || h !== g))); } catch (_) { any = true; }
       if (!any) return true; }
     // house35 (Waxing Moon on turn 1: "Transform up to one target Werewolf you control. Creatures you control gain trample …" with no

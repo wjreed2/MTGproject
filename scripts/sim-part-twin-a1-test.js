@@ -4146,5 +4146,17 @@ row('Phelddagrif', () => {
   check('the pilot does not pump life into the opponents: at most one {W} activation', n <= 1 && H.G('me').you.life === 40, [n, H.life()]);
 });
 
+console.log('A help for one target creature, with no creature of ours, is not given to an opponent\'s (a2307 game 88: Practiced Offense gave Wick, the Whorled Mind double strike)');
+row('Practiced Offense', () => {
+  for (const mine of [false, true]) {
+    const { H, log } = turn(['Practiced Offense', 'Grizzly Bears', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 3); H.put('me:Practiced Offense', 'hand'); H.put('op:Hill Giant'); if (mine) H.put('me:Grizzly Bears');
+    });
+    const cast = log.some(s => /cast Practiced Offense/.test(s)), theirs = log.some(s => /Hill Giant gains/.test(s)) || H.kws('op:Hill Giant').some(k => /double|lifelink/i.test(k)) || H.ctr('op:Hill Giant') > 0;
+    if (!mine) check('no creature of ours: not cast, Hill Giant gets nothing', !cast && !theirs, log.filter(s => /cast|gains|counter/.test(s)));
+    else check('Grizzly Bears: anything given goes to ours, not Hill Giant', !theirs, log.filter(s => /cast|gains|counter/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
