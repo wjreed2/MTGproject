@@ -4197,5 +4197,14 @@ row("Narset's Reversal", () => {
   }
 });
 
+console.log('An untap-all spell taps the mana permanents it untaps for their mana first (a2307 game 60: Dramatic Reversal paid from an Island and Thought Vessel untapped only the Vessel, Sol Ring and Everflowing Chalice never tapped)');
+row('Dramatic Reversal floats its rocks first', () => {
+  const { g, log } = turn(['Dramatic Reversal', 'Sol Ring', 'Mind Stone', 'Wurmcoil Engine', 'Island x20'], null, (H, g) => {
+    puts(H, 'me', 'Island', 2); H.put('me:Sol Ring'); H.put('me:Mind Stone'); H.put('me:Dramatic Reversal', 'hand'); H.put('me:Wurmcoil Engine', 'hand'); g.you.landPlays = 0; g.you.landsPlayed = 1; });
+  const i = log.findIndex(s => /cast Dramatic Reversal/.test(s));
+  check('Dramatic Reversal cast, Sol Ring and Mind Stone untapped by it', i >= 0 && log.slice(i).some(s => /untap .*Sol Ring/.test(s) && /Mind Stone/.test(s)), log.filter(s => /cast|untap|taps/.test(s)));
+  check('five mana out makes six: Wurmcoil Engine cast after it', log.slice(Math.max(0, i)).some(s => /cast Wurmcoil Engine/.test(s)) && g.bf.some(o => o.def.name === 'Wurmcoil Engine'), log.filter(s => /cast|untap|taps/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

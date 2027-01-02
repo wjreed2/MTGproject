@@ -10518,6 +10518,8 @@ class Game {
     }
     // T342: a mana ability whose mana sets off a trigger as it is spent (Sunken Palace), activated first if the pilot wants it
     if (info.mode !== 'free' && info.plan && info.cost && !obj.castCopy) info = this.spentRiderFirst(obj, info, 'cast', obj);
+    // tw a2307 game 60 (Dramatic Reversal): the mana sources it untaps tapped for their mana first, if the pilot wants it
+    if (info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent) info = this.untapFloatFirst(obj, info);
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean);
@@ -13581,6 +13583,29 @@ class Game {
     if (!this.activateSpentRider(pick)) return info;
     const np = this.livePlan ? this.livePlan(info.cost, null, spendOn) : this.planPay(info.cost, spendOn);
     if (!np) { this.skip(pick.obj.def.name, 'spent-mana ability activated, then no payment found (' + kind + ')'); return Object.assign({}, info, { plan: before }); }
+    return Object.assign({}, info, { plan: np });
+  }
+  /**
+   * tw a2307 game 60 (Dramatic Reversal, "Untap all nonland permanents you control", cast beside untapped Sol Ring, Everflowing Chalice
+   * and Thought Vessel, paid from an Island and the Vessel: it untapped the Vessel alone): before paying for a spell that untaps a
+   * kind of our permanents, the mana sources it will untap that stand untapped are tapped for their mana first (605.3a), the mana
+   * floating, so the payment spends it and the untap gives them back. The pilot's floatBeforeUntap picks them (the person taps by hand).
+   * Only a source with one plain ability: no mana or life of its own to pay, no damage, no sacrifice, no rider.
+   */
+  untapFloatFirst(obj, info) {
+    if (!this.pilot.floatBeforeUntap) return info;
+    let objs = []; try { objs = this.pilot.floatBeforeUntap(this, obj) || []; } catch (_) { objs = []; }
+    if (!objs.length) return info;
+    const srcs = this.sources(), tap = [], units = [], names = [];
+    const plain = s => s && s.obj && !s.obj.tapped && s.obj.zone === 'battlefield' && (s.units || []).length && !s.input && !(s.inputPips || []).length && !s.life && !s.pain && !s.hurts && !s.hurts2 && !s.painOpts && !s.oneShot && !s.handCard && !s.noTap && !s.limited && !s.riders && !s.extra && !s.after && !(s.alts || []).length;
+    for (const o of objs) { const s = srcs.find(x => x.obj === o); if (!plain(s) || srcs.filter(x => x.obj === o).length > 1) continue;
+      tap.push(s.id); names.push(o.def.name); for (const u of s.units) units.push(M.tagUnit(u, M.srcRec(s))); }
+    if (!tap.length) return info;
+    const before = info.plan;
+    this.pay({ tap, poolAfter: this.you.pool.concat(units), spentUnits: [] });
+    const np = this.planPay(info.cost, obj);
+    if (!np) { this.skip(obj.def.name, 'mana sources tapped before an untap spell, then no payment found'); return Object.assign({}, info, { plan: before }); }
+    this.note(`    taps ${names.join(', ')} for mana first (${units.length} floating)`);
     return Object.assign({}, info, { plan: np });
   }
   activateLoyalty(obj, rec, opts) {

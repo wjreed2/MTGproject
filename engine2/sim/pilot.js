@@ -10530,6 +10530,22 @@ function makePilot(options) {
       else if (!cost || cost.generic + cost.pips.length < 3) return null;
       return opts[0] || null;
     },
+    /**
+     * Game#untapFloatFirst (tw a2307 game 60, Dramatic Reversal paid from an Island and Thought Vessel beside an untapped Sol Ring
+     * and Everflowing Chalice, untapping the Vessel alone): a spell whose effect untaps all our permanents of a kind: the untapped
+     * mana permanents of that kind it will untap, to tap for their mana first. Only a plain "untap all … you control" whose filter
+     * reads (no words but "nonland"), the spell's only step.
+     */
+    floatBeforeUntap(g, sp) {
+      const d = sp && sp.def; if (!d || d.isPermanent) return [];
+      const effs = (d.statics || []).flatMap(r => (r && r.a && r.a.effects) || []);
+      if (effs.length !== 1) return [];
+      const e = effs[0], f = e && e.op === 'untap' && e.target && e.target.object;
+      if (!f || !f.all || (f.controller !== 'you' && e.target.who !== 'you')) return [];
+      const words = String(f.text || '').trim().toLowerCase(); if (words && words !== 'nonland') return [];
+      const ff = Object.assign({}, f, { all: null, text: null });
+      return g.bf.filter(o => { try { return o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.def.manaAbilities || []).length && !(words === 'nonland' && g.isLandObj(o)) && g.canTapForCost(o) && F.matches(g, ff, o, sp); } catch (_) { return false; } });
+    },
     chooseCopySpell(g, items, src) {
       const copier = it => (it.effs || []).some(z => z.op === 'copy_spell');
       // (a2104 game 30: a Primal Wellspring copy of Expansion // Explosion, "copy target instant or sorcery spell", aimed at the Expansion
