@@ -2794,5 +2794,20 @@ row('Willbreaker', () => {
     check('"target creature an opponent controls" that Willbreaker takes as it is targeted: Ray of Command fizzles', H.log(/Ray of Command fizzles/, 9).length === 1, H.log(/Ray|Hill Giant|fizz/, 6)); }
 });
 
+console.log('"Creature tokens you control gain indestructible until end of turn" is every token of ours, and is no answer to removal aimed at a nontoken (a422 game 59: Ainok Strike Leader sacrificed for Pongify on Adeline, one Goblin token got it)');
+row('Ainok Strike Leader', () => {
+  const C = require('../engine2/sim/cards'), toks = g => { for (let i = 0; i < 2; i++) g.createToken(C.tokenDef({ name: 'Goblin', types: 'Creature — Goblin', pt: '1/1' })); };
+  { const H = table(['Ainok Strike Leader', 'Adeline, Resplendent Cathar', 'Plains x20']); const g = H.G('me');
+    H.put('me:Ainok Strike Leader'); H.put('me:Adeline, Resplendent Cathar'); toks(g); H.settle();
+    H.activate('me:Ainok Strike Leader', 0);
+    const gs = g.bf.filter(o => o.def.name === 'Goblin'), ad = g.bf.find(o => /^Adeline/.test(o.def.name));
+    check('both Goblin tokens indestructible, Adeline not; nothing targeted', gs.length === 2 && gs.every(o => g.hasKw(o, 'indestructible')) && !g.hasKw(ad, 'indestructible') && !H.log(/targeting Goblin/, 9).length, [gs.map(o => g.hasKw(o, 'indestructible')), H.log(/Ainok|Goblin/, 5)]); }
+  { const H = table(['Ainok Strike Leader', 'Adeline, Resplendent Cathar', 'Plains x20'], ['Pongify', 'Island x8']); const g = H.G('me');
+    H.put('me:Ainok Strike Leader'); const ad = H.put('me:Adeline, Resplendent Cathar'); toks(g); H.settle();
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.cast('op:Pongify', { aim: ad });
+    check('Pongify at Adeline: Ainok Strike Leader is not sacrificed', H.bf('me').includes('Ainok Strike Leader') && !H.log(/sacrifice Ainok/, 9).length, H.log(/./, 8)); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
