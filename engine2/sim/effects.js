@@ -2383,7 +2383,12 @@ function anotherKind(g, e, ctx, rd, by) {
     if (ctx.announcing) {
       const ps = perms(), pl = rd.players && g.table ? g.table.games.filter(h => !h.eliminated && pKinds(h).length) : [];
       if (!ps.length && !pl.length) return false;
-      const pick = g.pilot.chooseCounterTarget ? g.pilot.chooseCounterTarget(g, ps, pl, ctx.src, rd.orRemove) : ps[0] || pl[0];
+      // (a2305 game 23: Ichormoon Gauntlet's "choose a counter on target permanent" put a third -1/-1 counter on our own Nicol Bolas,
+      // the Ravager, the only other one an opponent's +1/+1): "target <kind>" asks no counter of it, so a permanent with none is a
+      // legal target too (nothing is put), offered to the pilot
+      const blank = !f.orSusp && /\bchoose a counter on target (?:permanent|creature|artifact|enchantment|land|planeswalker)\b(?! or player)(?! with)/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))
+        ? g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (!f.types || F.matches(o.home || g, any, o, ctx.src)) && (f.controller !== 'you' || !g.isForeign(o)) && legalTarget(g, o, ctx) && !kindsOn(o).length) : null;
+      const pick = g.pilot.chooseCounterTarget ? g.pilot.chooseCounterTarget(g, ps, pl, ctx.src, rd.orRemove, blank) : ps[0] || pl[0];
       if (pick && pick.you) (ctx.ckPlayer = ctx.ckPlayer || new Map()).set(e, pick);
       else if (pick) chosen(g, e, ctx, () => [pick]);
       return false;
@@ -16982,7 +16987,9 @@ const OPS = {
       const perFlip = !g.isHuman && /\bflip that many coins\. for each flip you win, draw a card\b/i.test(String(ctx.abilityText || (src && src.def.text) || ''));
       // e3e415 (Mindblaze): "exactly the chosen number of cards with the chosen name" in a Commander library (singleton): 1
       if (!g.isHuman && /\bif that library contains exactly the chosen number of cards with the chosen name\b/i.test(String(ctx.abilityText || (src && src.def.text) || ''))) { keep('chosenNumber', Math.max(rd.lo, 1)); g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenNumber}`); return true; }
-      if (perFlip) keep('chosenNumber', Math.max(rd.lo, Math.min(hi, g.you.life >= 20 ? 5 : g.you.life >= 12 ? 3 : 1))); else
+      // (twin-a1 n425 g13: Yusri choosing 5 beside a library of one card after Enter the Infinite, two flips won: decked) no more flips
+      // than cards left to draw
+      if (perFlip) keep('chosenNumber', Math.max(rd.lo, Math.min(hi, g.you.life >= 20 ? 5 : g.you.life >= 12 ? 3 : 1, g.you.library.length))); else
       keep('chosenNumber', forFlips ? Math.max(rd.lo, Math.min(hi, 2)) : g.pilot.chooseNumber ? g.pilot.chooseNumber(g, src, rd.lo, hi, ctx) : rd.lo);
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenNumber}`);
       return true;

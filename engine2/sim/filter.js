@@ -2546,7 +2546,11 @@ function carried(ctx, g0) {
   // spell's targets, as it was announced (each object or player once)
   if (g0 && ev && ev.obj && tr && tr.event === 'cast_spell' && /\bwith one or more targets\b/i.test(String(rec.a.text || ''))) {
     const it = (g0.casting && g0.casting.obj === ev.obj && g0.casting) || (g0.table ? g0.table.stack : []).find(x => x && x.obj === ev.obj);
-    return it ? new Set(stackTargets(it).filter(Boolean)).size : null;
+    if (it) return new Set(stackTargets(it).filter(Boolean)).size;
+    // (a425 game 98: Mathemagics, cast by Velomachus Lorehold's attack trigger, gone from the stack before the trigger resolved): the
+    // targets it was cast with (Game#cast's cast_spell castCtx / nTargets), as last known
+    if (ev.castCtx) { const n = new Set(stackTargets({ ctx: ev.castCtx, g: ev.obj.home || g0 }).filter(Boolean)).size; if (n) return n; }
+    return ev.nTargets != null ? ev.nTargets : null;
   }
   return null;
 }

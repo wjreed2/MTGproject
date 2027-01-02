@@ -4094,6 +4094,8 @@ class Game {
   // may cast it from your graveyard as an Adventure" found it in the command zone): the AI leaves a commander in the graveyard while a
   // dies-trigger of its own that casts it from there waits to resolve
   returnExiledCommander(o) {
+    // (a commander cast as its Adventure, exiled "on an adventure": the AI keeps it there, the creature castable from exile with no tax)
+    if (o && o.zone === 'exile' && o.onAdventure) return false;
     if (!o || o.zone !== 'graveyard') return true;
     const castsBack = rec => /\bcast it from your graveyard\b/i.test(String((rec && rec.a && rec.a.text) || ''));
     if ((this.queue || []).some(q => q && q.src === o && castsBack(q.rec))) return false;
@@ -8982,7 +8984,7 @@ class Game {
         // a required target card in a graveyard, the spell's first step: none there, no cast (601.2c)
         // (twin-a3, a2116 game 5: Arcane Heist, "You may cast target instant or sorcery card from an opponent's graveyard …", cast on turn two
         // with none there: the same)
-        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy' || (e.op === 'play_from_zone' && e.zone_from === 'graveyard' && /^you may cast target\b/i.test(String(e.text || '').trim()))) && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^(?:exile|choose) target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
+        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy' || (e.op === 'play_from_zone' && e.zone_from === 'graveyard' && /^you may cast target\b/i.test(String(e.text || '').trim()))) && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^(?:exile|choose) target (?:[a-z]+ )?card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there; twin-a1 n425 g83, Reenact the Crime: "Exile target nonland card in a graveyard that was put there from anywhere this turn", cast with none there)
           const allRe = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).flatMap(e => [e].concat((e && e.sub) || [])).filter(e => e && e.op === 'reanimate');
           // (Too Evil's teamwork: another reading of the target, "instead choose target creature card": the first one's mana value limit is not binding)
           const t0 = gyT[0] && (allRe.length === 1 ? gyT[0] : Object.assign({}, gyT[0], { target: Object.assign({}, gyT[0].target, { object: Object.assign({}, gyT[0].target.object, { mv_cmp: null }) }) }));
@@ -10523,6 +10525,8 @@ class Game {
     }
     // T342: a mana ability whose mana sets off a trigger as it is spent (Sunken Palace), activated first if the pilot wants it
     if (info.mode !== 'free' && info.plan && info.cost && !obj.castCopy) info = this.spentRiderFirst(obj, info, 'cast', obj);
+    // tw a2307 game 60 (Dramatic Reversal): the mana sources it untaps tapped for their mana first, if the pilot wants it
+    if (info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent) info = this.untapFloatFirst(obj, info);
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean);
@@ -11312,7 +11316,7 @@ class Game {
       // An adventure that resolved: the card waits in exile, and its creature half may be cast from there.
       // T146: an Omen spell (the back half's subtype) is shuffled into its owner's library instead of going on an adventure.
       if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled && d !== obj.def && [].concat(d.subtypes || []).includes('Omen')) { this.move(obj, 'library'); this.shuffle(this.you.library); this.note(`    ${d.name} is shuffled into ${this.name}'s library (Omen)`); }
-      if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }
+      if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile', obj.isCommander ? { commanderExile: true } : undefined); obj.onAdventure = true; }   // (a commander: exiled, its owner may move it to the command zone (903.9a); Game#returnExiledCommander)
       // Paradigm: exile it; from the next turn on, a free copy at the start of each first main phase.
       const paradigm = d.keywords.has('paradigm') && !fizzled;
       if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, def: d, from: this.turnSeq }); }
@@ -13603,6 +13607,29 @@ class Game {
     if (!this.activateSpentRider(pick)) return info;
     const np = this.livePlan ? this.livePlan(info.cost, null, spendOn) : this.planPay(info.cost, spendOn);
     if (!np) { this.skip(pick.obj.def.name, 'spent-mana ability activated, then no payment found (' + kind + ')'); return Object.assign({}, info, { plan: before }); }
+    return Object.assign({}, info, { plan: np });
+  }
+  /**
+   * tw a2307 game 60 (Dramatic Reversal, "Untap all nonland permanents you control", cast beside untapped Sol Ring, Everflowing Chalice
+   * and Thought Vessel, paid from an Island and the Vessel: it untapped the Vessel alone): before paying for a spell that untaps a
+   * kind of our permanents, the mana sources it will untap that stand untapped are tapped for their mana first (605.3a), the mana
+   * floating, so the payment spends it and the untap gives them back. The pilot's floatBeforeUntap picks them (the person taps by hand).
+   * Only a source with one plain ability: no mana or life of its own to pay, no damage, no sacrifice, no rider.
+   */
+  untapFloatFirst(obj, info) {
+    if (!this.pilot.floatBeforeUntap) return info;
+    let objs = []; try { objs = this.pilot.floatBeforeUntap(this, obj) || []; } catch (_) { objs = []; }
+    if (!objs.length) return info;
+    const srcs = this.sources(), tap = [], units = [], names = [];
+    const plain = s => s && s.obj && !s.obj.tapped && s.obj.zone === 'battlefield' && (s.units || []).length && !s.input && !(s.inputPips || []).length && !s.life && !s.pain && !s.hurts && !s.hurts2 && !s.painOpts && !s.oneShot && !s.handCard && !s.noTap && !s.limited && !s.riders && !s.extra && !s.after && !(s.alts || []).length;
+    for (const o of objs) { const s = srcs.find(x => x.obj === o); if (!plain(s) || srcs.filter(x => x.obj === o).length > 1) continue;
+      tap.push(s.id); names.push(o.def.name); for (const u of s.units) units.push(M.tagUnit(u, M.srcRec(s))); }
+    if (!tap.length) return info;
+    const before = info.plan;
+    this.pay({ tap, poolAfter: this.you.pool.concat(units), spentUnits: [] });
+    const np = this.planPay(info.cost, obj);
+    if (!np) { this.skip(obj.def.name, 'mana sources tapped before an untap spell, then no payment found'); return Object.assign({}, info, { plan: before }); }
+    this.note(`    taps ${names.join(', ')} for mana first (${units.length} floating)`);
     return Object.assign({}, info, { plan: np });
   }
   activateLoyalty(obj, rec, opts) {
