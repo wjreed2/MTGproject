@@ -17476,7 +17476,8 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   const theirs = f.controller === 'opp' || sj.theirs;
   // T80: "Creatures target opponent controls attack this turn if able. During that player's next untap step, creatures they
   // control don't untap" (Imaginary Threats, Incite War, Quick Draw): that one player's permanents, not every opponent's
-  if (f.all && playerWho(e) && g.table && !ctx.announcing) {
+  // (f.thatCtl 'all': bound to the player an earlier effect targeted, runList thatAllBound: Concussive Bolt's planeswalker's controller)
+  if (f.all && playerWho(e) && g.table && !ctx.announcing && f.thatCtl !== 'all') {
     const pick = ctx.tpPick && ctx.tpPick.has(e) ? ctx.tpPick.get(e) : ctx.tpFollow && ctx.tpFollow.has(e) ? ctx.tpFollow.get(e) : undefined;
     if (pick === undefined) { skip(g, ctx, 'restriction: the target player was not chosen: ' + (e.text || ctx.abilityText || '')); return []; }
     const h = pick && (pick.self ? g : pick.opp && !pick.opp.dead ? pick.opp.game : null);
@@ -25323,6 +25324,14 @@ function thatAllBound(g, list, e, ctx) {
     if (!p) continue;
     if (p.opp) return p.opp; if (p.self) return { game: g, self: true };
     if (p.obj) { const h = p.obj.home || (g.table ? g.table.games.find(x => x.bf.includes(p.obj)) : null); return h ? (h === g ? { game: g, self: true } : g.opps.find(q => q.game === h) || { game: h }) : null; }
+  }
+  // (twin-a3 a2266 game 9, Concussive Bolt: "… target player or planeswalker. Metalcraft — If you control three or more artifacts, creatures
+  // controlled by that player or by that planeswalker's controller can't block this turn"): inside the branch, the list's own target
+  // is the one the spell's damage took (ctx.anyPick), a planeswalker's controller
+  if (list.indexOf(e) <= 0 && /^creatures controlled by that player or by that planeswalker's controller$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.anyPick && ctx.anyPick.size === 1) {
+    const p = [...ctx.anyPick.values()][0];
+    if (p && p.opp) return p.opp; if (p && p.self) return { game: g, self: true };
+    if (p && p.obj) { const h = p.obj.home || (g.table ? g.table.games.find(x => x.bf.includes(p.obj)) : null); if (h) return h === g ? { game: g, self: true } : g.opps.find(q => q.game === h) || { game: h }; }
   }
   // t326 (Siren's Call: "Creatures the active player controls attack this turn if able. At the beginning of the next end step, destroy all
   // non-Wall creatures that player controls …"): "that player" is the active player the sentence before named (no target, no choice)

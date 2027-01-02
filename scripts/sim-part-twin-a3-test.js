@@ -2908,5 +2908,17 @@ row('Sabotage Strategist', () => {
   check('Hill Giant at us deals 2, Shivan Dragon at the other player still 5, no gap', H.G('me').you.life === 38 && H.G('op2').you.life === 35 && !H.skips().length, [H.G('me').you.life, H.G('op2').you.life, H.skips(), H.log(/Sabotage|get -1/, 4)]);
 });
 
+console.log('"Creatures controlled by that player or by that planeswalker\'s controller can\'t block" binds to the damage\'s target (a2266 game 9: Concussive Bolt, a "filter:" gap, no creature restricted)');
+row('Concussive Bolt', () => {
+  for (const [arts, pw] of [[3, false], [3, true], [2, false]]) {
+    const H = table(['Concussive Bolt', 'Ornithopter x3', 'Mountain x8'], ['Hill Giant', 'Island x8'], ['Hill Giant', 'Ajani Goldmane', 'Plains x8']);
+    for (let i = 0; i < arts; i++) H.put('me:Ornithopter'); H.put('op:Hill Giant'); H.put('op2:Hill Giant'); const aj = H.put('op2:Ajani Goldmane');
+    H.cast('me:Concussive Bolt', { pool: ['R', 'R', 'R', 'R', 'R'], aim: pw ? aj : 'player:op' });
+    const a = H.log(/Hill Giant: cant block/, 4), who = pw ? 'op2' : 'op';
+    check(arts < 3 ? 'two artifacts: nothing restricted' : (pw ? 'at Ajani Goldmane: its controller\'s Hill Giant' : 'at the player: that player\'s Hill Giant') + ' can\'t block, the other player\'s can',
+      (arts < 3 ? !a.length : a.length === 1 && a[0].includes(who + "'s Hill Giant")) && !H.skips().length, [a, H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

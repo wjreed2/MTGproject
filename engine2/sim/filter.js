@@ -732,7 +732,8 @@ function interpretText(text) {
   // RF3 (who, 115 / 601.2c): "that player controls" / "they control" is ONE player's: the player the ability is about when
   // there is one (g.thatBound: the trigger's player, the chosen / targeted player; effects.js announce and runList set it),
   // else any other player's (no player bound: a static, an AI estimate)
-  eat(/\b(that player(?: or that planeswalker's controller)? controls|they control)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
+  // (twin-a3 a2266 game 9, Concussive Bolt: the passive "creatures controlled by that player or by that planeswalker's controller")
+  eat(/\b(that player(?: or that planeswalker's controller)? controls|they control|controlled by that player(?: or by that planeswalker's controller)?)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
     return g.isForeign ? g.isForeign(o) : !!o.oppOwned; });
   // T199: "each permanent you control but don't own" (Staff of Eden, The Horus Heresy): on your battlefield, taken from its owner
   eat(/\byou control but don'?t own\b/g, (g, o) => o.zone === 'battlefield' && (g.bf || []).includes(o) && !!o.stolen);   // (Game#takeControl: the taken permanent's stand-in, o.stolen)
