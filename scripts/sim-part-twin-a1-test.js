@@ -3927,5 +3927,17 @@ row('La Forge, Thoughtful as Ever', () => {
   }
 });
 
+console.log('"Choose a creature card at random from target opponent\'s graveyard. Put that card onto the battlefield" names an opponent with one (a421 game 116: Tariel, Reckoner of Souls aimed at the opponent on 10 life with no creature card there)');
+row('Tariel, Reckoner of Souls', () => {
+  for (const low of ['op', 'op2']) {
+    const H = table(['Tariel, Reckoner of Souls', 'Swamp x8'], ['Lightning Bolt', 'Plains x8'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Tariel, Reckoner of Souls'); H.put('op:Lightning Bolt', 'graveyard'); H.put('op2:Hill Giant', 'graveyard'); H.G(low).you.life = 5;
+    H.activate('me:Tariel, Reckoner of Souls', 0);
+    check(`${low === 'op' ? 'the opponent with no creature card' : 'the one with Hill Giant'} on 5 life: Hill Giant returned`, H.bf('me').includes('Hill Giant'), [H.bf('me'), H.log(/return|activate/, 3)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

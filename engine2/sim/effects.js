@@ -1756,6 +1756,17 @@ function chosenPlayer(g, e, ctx, ai) {
       const os = g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => [o, cnt(o)]).sort((a, b) => b[1] - a[1]);
       const o0 = g.targetOpp(); pick = os.length && os[0][1] > (o0 ? cnt(o0) : -1) ? { opp: os[0][0] } : o0 ? { opp: o0 } : null;
     }
+    // (twin-a1 a421 game 116: Tariel, Reckoner of Souls' "Choose a creature card at random from target opponent's graveyard. Put that
+    // card onto the battlefield under your control", aimed at the opponent with the least life and no creature card there, nothing
+    // returned): a return from the target opponent's graveyard (read/reanimate.js from 'tp') goes to the default opponent while that
+    // graveyard holds such a card, else to the opponent whose graveyard holds the most
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && e.op === 'reanimate' && e.target && e.target.object && rdGy(e, ctx).from === 'tp') {
+      const f = Object.assign({}, e.target.object, { zone: null, controller: null });
+      const n = o => { const h = o && o.game; if (!h) return 0; const q0 = h.quietSkips; h.quietSkips = true; try { return h.you.graveyard.filter(x => F.matches(h, f, x, ctx && ctx.src) !== false).length; } catch (_) { return 0; } finally { h.quietSkips = q0; } };
+      const o0 = g.targetOpp();
+      const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));
+      pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
+    }
     // a205 game 10 (Contagion Engine, "put a -1/-1 counter on each creature target player controls", aimed at the one opponent with
     // no creature): a step that hurts each permanent of a kind the target player controls goes to the opponent with the most of
     // them (the default opponent while it has any)
