@@ -276,6 +276,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Discover the Impossible): "You may cast the exiled card …. If you don't, put that card into your hand.": the card this
   // ability exiled, if it is still in exile (one cast has left it: effects.js 'exiled' takes only cards still exiled)
   if (e.zone_from === 'exile' && rd.branchLead && /^put that card into your hand$/.test(w) && /\byou may cast the exiled card\b[^.]*\. if you don'?t, put that card into your hand\b/.test(at)) return set('exiled');
+  // (a2305 game 7: Narset's Reversal, "Copy target instant or sorcery spell, then return it to its owner's hand", cast on our own Austere
+  // Command: read as a permanent, the spell stayed and resolved after its copy): "it" is the spell the copy before it targeted
+  if (/^(?:then )?return it to its owner'?s hand$/.test(w) && /\bcopy target (?:instant or sorcery |instant |sorcery )?spell(?: [a-z ]+)?, then return it to its owner'?s hand\b/.test(at)) return set('copied_spell', { anaphor: null, self: false, targets: false });
   // a spell on the stack
   { const types = f.types || [];
     if (types.includes('spell') && /\bthat spell\b/.test(w + ' ' + lc(f.text))) return set('that_spell');

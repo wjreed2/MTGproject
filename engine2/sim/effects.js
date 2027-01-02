@@ -4715,6 +4715,14 @@ const OPS = {
       if (o.zone !== 'exile') return false;
       g.move(o, 'hand'); g.note(`    ${o.def.name} returns to hand`); return true;
     }
+    // (read/bounce.js copied_spell, Narset's Reversal): the spell the copy step before this one targeted, if it is still on the stack
+    if (rd.form === 'copied_spell') {
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T) return false;
+      let item = null; if (ctx.picked) for (const [k, xs] of ctx.picked) if (k && k.op === 'copy_spell') { item = [].concat(xs || []).find(x => x && x.kind === 'spell') || item; }
+      if (!item || T.stack.indexOf(item) < 0) return false;
+      return bounceSpell(g, T, item);
+    }
     // "Return that spell to its owner's hand" (Krark, the Thumbless): the spell that triggered it, off the stack.
     if (rd.form === 'that_spell') {
       if (ctx.announcing) return false;
@@ -6751,7 +6759,12 @@ const OPS = {
         return best ? [best] : [];
       }
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
-      let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
+      // (a2305 game 90: Thorn Mammoth's "fights up to one target creature you don't control", 2 damage on it, took a 4/2 Sakashima and
+      // died): a fight we may pass on is not taken into a trade of a card of ours worth more (mana value) than the one it kills
+      const trades = o => { if (!rd.upTo || !ref || ref.isToken || (ref.home || g) !== g) return false; const rc = (ref.home || g).chars(ref), oh = o.home || g;
+        const dies = oh.chars(o).keywords.has('deathtouch') ? pw(o) > 0 : rc.toughness - (ref.damage || 0) <= pw(o);
+        return dies && !rc.keywords.has('indestructible') && (o.def.mv || 0) < (ref.def.mv || 0); };
+      let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(o => lethal(o) && !trades(o))), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
       // T326 (Kraul Harpooner: the target chosen before a pump, the fight a may): the AI takes the foe most easily killed (it may
       // still decline the fight as it resolves)
@@ -23474,7 +23487,9 @@ function lifeSeats(g, e, ctx, rd, aimDefault) {
     case 'you': return [g];
     case 'opps': return g.livingOpps();
     case 'all': return [g].concat(g.livingOpps());
-    case 'aim': return aimDefault === 'you' ? [g] : oppsFor(g, 'opp1');
+    // (a2307 game 4: Phelddagrif's "{W}: … Target opponent gains 2 life.": its controller gained the 2, eighty times): a target
+    // opponent is an opponent, whatever the op would default to for a target player
+    case 'aim': return aimDefault === 'you' && dw !== 'target_opponent' ? [g] : oppsFor(g, 'opp1');
     // T71: "any number of target players each lose 2 life" (Priest of Forgotten Gods): the players chosen as it went on the stack
     case 'target_players': if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, rd); return (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp));
     case 'that': { const t = thatSeat(g, e, ctx, rd); return t ? [t] : []; }
@@ -28142,6 +28157,10 @@ function estimate(g, list, ctx) {
         // (u mix309 g24: Kenrith, the Returned King's "{2}{W}: Target player gains 5 life" activated under an opponent's Quakebringer,
         // "Your opponents can't gain life"): life for us is worth nothing while we can't gain life (Game#noGain)
         if ((s == null || s === 'you' || (e.target && e.target.who === 'target_player')) && g.noGain && (() => { try { return g.noGain(); } catch (_) { return false; } })()) break;
+        // (a2307 game 4: Phelddagrif's "{W}: Phelddagrif gains flying until end of turn. Target opponent gains 2 life." activated with
+        // all our mana, flying already had): life an opponent gains is a cost to us, not a gain
+        // (a target player is the AI's own pick: itself)
+        if (e.target && (e.target.who === 'target_opponent' || e.target.who === 'each_opponent')) { v -= 0.25; break; }
         if (exNone && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r && r.count === 'step' && r.step === 'exiled'; } catch (_) { return false; } })()) break;   // (mix23 Crypt Incursion: nothing exiled this way)
         // a208 game 10 (Reverse the Sands cast for eight at 73 life, the highest at the table): a redistribution gives us nothing while
         // no opponent has more life than we do (pilot chooseRedistribute trades only for a higher total)
@@ -28254,6 +28273,9 @@ function graveyardReady(g, list, ctx, min) {
     const f = Object.assign({}, o, { zone: null, controller: null });
     // c5c34c (Behold the Sinister Six! "with different names", Seasons Past "with different mana values"): a rule of the pick (the effect
     // picks them so), not a quality of one card: whether one card is there to pick
+    // (a424 game 75: Fossil Find, "Return a card at random from your graveyard to your hand", a filter gap at each look): a random
+    // pick is the effect's way of picking, no quality of a card: any card there
+    if (f.text && /^an? card at random$/i.test(String(f.text).trim())) f.text = null;
     if (f.text && /\bdifferent (?:names|mana values)\b/i.test(f.text)) f.text = String(f.text).replace(/,?\s*(?:with )?different (?:names|mana values)\b/ig, '').trim() || null;
     // house C4 (Dance of the Manse: "each with mana value X or less"): X is the spell's own, known only as it is cast: the X the
     // asker would pay (ctx.x) when it says one, else any card

@@ -4076,5 +4076,126 @@ row('Borg Scout Sphere', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A spell that returns cards from our graveyard, the rest of it about "either of them", does nothing with no such card there (a424 game 13: Call of the Death-Dweller cast with no creature card in the graveyard)');
+row('Call of the Death-Dweller', () => {
+  for (const bears of [false, true]) {
+    const { H, g, log } = turn(['Call of the Death-Dweller', 'Llanowar Elves', 'Divination', 'Hill Giant', 'Swamp x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 7); H.put('me:Call of the Death-Dweller', 'hand'); H.put('me:Divination', 'graveyard'); H.put('me:Hill Giant'); if (bears) H.put('me:Llanowar Elves', 'graveyard');
+    });
+    const cast = log.some(s => /cast Call of the Death-Dweller/.test(s));
+    if (!bears) check('no creature card in the graveyard: not cast', !cast && H.z('me', 'hand').includes('Call of the Death-Dweller'), log.filter(s => /cast/.test(s)));
+    else check('Grizzly Bears there: cast, it returns', cast && H.bf('me').includes('Llanowar Elves'), [log.filter(s => /cast/.test(s)), H.bf('me')]);
+    check(`bears ${bears}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
+console.log('A look at what a "destroy all" spell of ours takes of another seat\'s artifacts reads that seat\'s board quietly (a424 game 37: Fell the Mighty, a filter gap on the seat of Ramos)');
+row('Fell the Mighty', () => {
+  const { H, log } = turn(['Fell the Mighty', 'Memnite', 'Plains x20'], ['Hill Giant x2', 'Ornithopter', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 5); H.put('me:Fell the Mighty', 'hand'); H.put('me:Memnite'); H.put('op:Hill Giant'); H.put('op:Hill Giant'); H.put('op:Ornithopter');
+  });
+  check('Fell the Mighty cast, Hill Giant destroyed', log.some(s => /cast Fell the Mighty/.test(s)) && !H.bf('op').includes('Hill Giant'), [log.filter(s => /cast/.test(s)), H.bf('op')]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A return of "a card at random" from our graveyard is a random pick of any card, no filter (a424 game 75: Fossil Find, a gap at each look)');
+row('Fossil Find', () => {
+  for (const full of [false, true]) {
+    const { H, log } = turn(['Fossil Find', 'Hill Giant', 'Divination', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 1); H.put('me:Fossil Find', 'hand'); if (full) { H.put('me:Hill Giant', 'graveyard'); H.put('me:Divination', 'graveyard'); }
+    });
+    const cast = log.some(s => /cast Fossil Find/.test(s));
+    check(`graveyard ${full ? 'with two cards: cast' : 'empty: not cast'}`, cast === full, log.filter(s => /cast|return/.test(s)));
+    check(`graveyard ${full}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
+console.log('An instant whose copy is of the next spell we cast is no copy of a spell on the stack (a2305 game 42: Galvanic Iteration cast in answer to an opponent\'s Skyshroud Claim, nothing of ours to copy)');
+row('Galvanic Iteration', () => {
+  for (const copier of ['Galvanic Iteration', 'Twincast']) {
+    const H = table([copier, 'Island x10', 'Mountain x10'], ['Divination', 'Island x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 2); H.put('me:Mountain'); H.put('me:' + copier, 'hand');
+    g.pilot.respond = makePilot().respond;
+    const n0 = H.log(/./, 99999).length; H.cast('op:Divination'); const log = H.log(/./, 99999).slice(n0);
+    const cast = log.some(s => s.includes('cast ' + copier));
+    if (copier === 'Twincast') check('Twincast: cast on the opponent\'s Divination, we draw two', cast && g.you.hand.length === 2, [log.filter(s => /cast|draw/.test(s)), g.you.hand.length]);
+    else check('Galvanic Iteration: kept in hand', !cast && H.z('me', 'hand').includes(copier), log.filter(s => /cast|copied/.test(s)));
+  }
+});
+
+console.log('An optional fight of ours is not taken into a trade of a bigger card of ours for a smaller one (a2305 game 90: Thorn Mammoth, 2 damage on it, fought a 4/2 Sakashima and died)');
+row('Thorn Mammoth', () => {
+  for (const foe of ['Craw Wurm', 'Grizzly Bears']) {
+    const H = table(['Thorn Mammoth', 'Llanowar Elves', 'Forest x20'], [foe, 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('op:' + foe); H.put('me:Thorn Mammoth'); H.put('me:Llanowar Elves');
+    const alive = H.bf('me').includes('Thorn Mammoth'), theirs = H.bf('op').includes(foe);
+    if (foe === 'Craw Wurm') check('a 6/4 Craw Wurm: no fight, Thorn Mammoth lives', alive && theirs, [H.bf('me'), H.bf('op'), H.log(/fight/, 4)]);
+    else check('Grizzly Bears: fought and killed', alive && !theirs, [H.bf('me'), H.bf('op')]);
+    check(`${foe}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
+console.log('"Target opponent gains 2 life" is an opponent\'s gain, not ours (a2307 game 4: Phelddagrif\'s {W} ability gained its controller 2 life, eighty times a turn)');
+row('Phelddagrif', () => {
+  { const H = table(['Phelddagrif', 'Plains x20']); H.put('me:Phelddagrif'); H.activate('me:Phelddagrif', 1, { pool: ['W'] });
+    check('the opponent gains 2, we gain none; Phelddagrif flies', H.G('me').you.life === 40 && H.G('op').you.life + H.G('op2').you.life === 82 && H.kws('me:Phelddagrif').includes('flying'), [H.life(), H.kws('me:Phelddagrif')]); }
+  const { H, log } = turn(['Phelddagrif', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 6); H.put('me:Phelddagrif'); });
+  const n = log.filter(s => /activate Phelddagrif: \{W\}/.test(s)).length;
+  check('the pilot does not pump life into the opponents: at most one {W} activation', n <= 1 && H.G('me').you.life === 40, [n, H.life()]);
+});
+
+console.log('A help for one target creature, with no creature of ours, is not given to an opponent\'s (a2307 game 88: Practiced Offense gave Wick, the Whorled Mind double strike)');
+row('Practiced Offense', () => {
+  for (const mine of [false, true]) {
+    const { H, log } = turn(['Practiced Offense', 'Grizzly Bears', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 3); H.put('me:Practiced Offense', 'hand'); H.put('op:Hill Giant'); if (mine) H.put('me:Grizzly Bears');
+    });
+    const cast = log.some(s => /cast Practiced Offense/.test(s)), theirs = log.some(s => /Hill Giant gains/.test(s)) || H.kws('op:Hill Giant').some(k => /double|lifelink/i.test(k)) || H.ctr('op:Hill Giant') > 0;
+    if (!mine) check('no creature of ours: not cast, Hill Giant gets nothing', !cast && !theirs, log.filter(s => /cast|gains|counter/.test(s)));
+    else check('Grizzly Bears: anything given goes to ours, not Hill Giant', !theirs, log.filter(s => /cast|gains|counter/.test(s)));
+  }
+});
+
+console.log('Our commander\'s own "When ~ dies, you may cast it from your graveyard" keeps it in the graveyard for the trigger (a2307 game 17: Hildibrand Manderville sacrificed, sent to the command zone, "nothing to cast")');
+row('Hildibrand Manderville', () => {
+  const H = table(["Hildibrand Manderville // Gentleman's Rise", 'Swamp x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const o = H.put('me:Hildibrand Manderville'); o.isCommander = true; puts(H, 'me', 'Swamp', 4);
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  g.sacrifice(o); H.settle();
+  check('still in the graveyard as its trigger resolves: the Adventure is allowed', o.zone === 'graveyard' && !H.log(/nothing to cast as an Adventure/).length, [o.zone, H.log(/Hildibrand/, 3)]);
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('Gentleman\'s Rise cast from the graveyard: a Zombie', H.bf('me').includes('Zombie'), [H.bf('me'), H.log(/cast|Zombie/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('Demonic Consultation for a Thassa\'s Oracle win only with the mana for both, colors counted together (a424 game 40: {U}{U} and {B} from two colored lands and a Mana Vault: the library exiled, decked)');
+row('Demonic Consultation', () => {
+  for (const third of ['Mana Vault', 'Watery Grave']) {
+    const { H, g, log } = turn(['Demonic Consultation', "Thassa's Oracle", 'Watery Grave x3', 'Gloomlake Verge', 'Mana Vault', 'Island x30'], null, (H, g) => {
+      g.bf.filter(o => o.def.isLand).forEach(o => g.move(o, 'library')); g.you.landsPlayed = 1;
+      g.you.library.filter(o => o.def.name === 'Island').forEach(o => g.move(o, 'exile'));
+      H.put('me:Watery Grave'); H.put('me:Gloomlake Verge'); H.put('me:' + third); H.put('me:Demonic Consultation', 'hand'); H.put("me:Thassa's Oracle", 'hand');
+    });
+    const cons = log.some(s => /cast Demonic Consultation/.test(s));
+    if (third === 'Mana Vault') check('two colored lands and Mana Vault: Consultation held, the library kept', !cons && g.you.library.length > 0, [log.filter(s => /cast|exile|chooses/.test(s)), g.you.library.length]);
+    else check('three colored lands: Consultation names the Oracle, the Oracle wins', log.some(s => /chooses the name Thassa's Oracle/.test(s)) && log.some(s => /wins on turn/.test(s)), log.filter(s => /cast|wins|chooses/.test(s)));
+  }
+});
+
+console.log('Narset\'s Reversal\'s "then return it to its owner\'s hand" returns the spell it copied (a2305 game 7: our own Austere Command copied and then resolved as well)');
+row("Narset's Reversal", () => {
+  for (const caster of ['me', 'op']) {
+    const H = mk({ me: ["Narset's Reversal", 'Divination', 'Island x20'], op: ['Divination', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); H.G('op').you.hand.slice().forEach(o => H.G('op').move(o, 'library'));
+    H.t.running = true; const d = H.cast(caster + ':Divination', { hold: true, keepTurn: true });
+    H.cast("me:Narset's Reversal", { aim: d, keepTurn: true, hold: true }); H.t.running = false; H.settle();
+    check(`${caster}'s Divination: copied (we draw two), the spell back in its owner's hand`, d.zone === 'hand' && H.z(caster, 'hand').includes('Divination') && g.you.hand.filter(o => o.def.name !== 'Divination').length === 2, [d.zone, H.z('me', 'hand'), H.z('op', 'hand')]);
+    check(`${caster}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

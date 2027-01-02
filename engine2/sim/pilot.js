@@ -65,6 +65,11 @@ function libWinNow(g, effs) { const L = effs || [], i = L.findIndex(x => x && x.
   if (i < 0 || !g.you || !g.you.library) return false;
   const before = L.slice(0, i).reduce((k, x) => k + (x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
   return g.you.library.length - before <= 0; }
+// (a424 game 40: Demonic Consultation cast beside Thassa's Oracle in hand with Watery Grave, Gloomlake Verge and Mana Vault: four mana,
+// but the Oracle's {U}{U} and the Consultation's {B} from two colored lands; named the best card left, the library exiled, decked):
+// the mana we have pays both costs together, colors too
+function bothCastable(g, a, b) { try { const ia = g.castable(a, 'hand'), ib = g.castable(b, 'hand'); if (!ia || !ib) return false; const ca = ia.cost, cb = ib.cost; if (!ca || !cb || !g.planPay) return true;
+  return !!g.planPay(Object.assign({}, cb, { generic: (ca.generic || 0) + (cb.generic || 0), pips: (ca.pips || []).concat(cb.pips || []) })); } catch (_) { return true; } }
 function oracleCastable(g, o) { try { return !!g.castable(o, 'hand'); } catch (_) { return true; } }
 function removalHits(g, o, src) {
   if (!g.foreignBf || !Array.isArray(o) || !o.length) return false;
@@ -1090,6 +1095,9 @@ function makePilot(options) {
   // tw r14 game 72 (Flicker of Fate at the end of a turn on an opponent's just-cast Pharika, God of Affliction: "Exile target creature or
   // enchantment, then return it to the battlefield under its owner's control"): an exile its own next step returns is a blink, removal
   // only for a token (or an attacker, which comes back out of combat)
+  // (a2305 game 42: Galvanic Iteration, "When you next cast an instant or sorcery spell this turn, copy that spell", cast in answer to
+  // an opponent's Skyshroud Claim with nothing of ours to follow): a copy of the next spell we cast is no copy of one on the stack
+  const copiesOnStack = d => spellEffects(d).some(e => e && e.op === 'copy_spell' && !(e.condition && /^when(?:ever)? you (?:next )?cast\b/i.test(String(e.condition.text || '').trim())));
   const blinkSpell = d => { const es = spellEffects(d); return es.some((e, i) => e.op === 'exile' && es[i + 1] && es[i + 1].op === 'reanimate' && es[i + 1].zone_from === 'exile' && /^then return (?:it|that card|the exiled card)\b/i.test(String(es[i + 1].text || '').trim())); };
   // a209 game 21 (Path to Exile and Swords to Plowshares cast at Norin the Wary, "When a player casts a spell or a creature attacks, exile
   // Norin. Return it … at the beginning of the next end step"; both fizzled): a permanent that exiles itself as any player casts a spell is
@@ -2422,7 +2430,9 @@ function makePilot(options) {
     if (prevDead && e.op === 'put_counter' && e.rd && e.rd.onto === 'last') return true;
     // (a960 game 14: Scout for Survivors, "Return up to three target creature cards with total mana value 3 or less from your graveyard to the
     // battlefield. Put a +1/+1 counter on each of them.", cast with an empty graveyard): counters on "each of them" the dead step returned
-    if (prevDead && e.op === 'put_counter' && e.target && e.target.object && /^each of them$/i.test(String(e.target.object.text || '').trim())) return true;
+    // (a424 game 13: Call of the Death-Dweller, "… Put a deathtouch counter on either of them. Then put a menace counter on either of
+    // them.", cast with no creature card in the graveyard beside creatures of ours on the battlefield): "either of them" the same
+    if (prevDead && e.op === 'put_counter' && e.target && e.target.object && /^(?:each|either) of them$/i.test(String(e.target.object.text || '').trim())) return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
     // (a2101 game 37: Dragonrage, "Add {R} for each attacking creature you control. Until end of turn, attacking creatures you control gain
@@ -2644,13 +2654,18 @@ function makePilot(options) {
     // (a982 game 17: Shields of Velis Vel, "Creatures target player controls get +0/+1 and gain all creature types until end of turn", cast
     // on turn 2 with no creature of ours, an opponent's Guide of Souls out): a help for all the creatures of the player it targets is ours
     // to take, and does nothing with none of ours
-    if (((e.op === 'pump' && e.pump && !(+e.pump.p < 0 || +e.pump.t < 0)) || (prevDead && e.op === 'change_type' && e.becomes && e.becomes.in_addition)) && e.target && e.target.who === 'target_player' && f && f.all && (f.types || []).includes('creature') && !f.text && g.bf) {
+    // (a2307 game 88: Practiced Offense's "Put a +1/+1 counter on each creature target player controls" cast with no creature of ours:
+    // +1/+1 counters the same help)
+    if (((e.op === 'pump' && e.pump && !(+e.pump.p < 0 || +e.pump.t < 0)) || (e.op === 'put_counter' && e.counter_kind === '+1/+1') || (prevDead && e.op === 'change_type' && e.becomes && e.becomes.in_addition)) && e.target && e.target.who === 'target_player' && f && f.all && (f.types || []).includes('creature') && !f.text && g.bf) {
       if (!g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o))) return true; }
     // mix12 (Unleash Fury, "Double the power of target creature", cast with only an opponent's creature out: the pilot would not aim
     // it there, so it did nothing): a step that targets a creature with none it could target (601.2c), and a pump that helps (no
     // negative number) with none of ours
     if (f && e.target.n_targets && !e.target.up_to && !f.all && !f.zone && !f.text && (f.types || []).length === 1 && f.types[0] === 'creature') {
-      const helps = e.op === 'pump' && !(e.pump && (+e.pump.p < 0 || +e.pump.t < 0));
+      // (a2307 game 88: Practiced Offense's "Target creature gains your choice of double strike or lifelink" with no creature of ours:
+      // Wick, the Whorled Mind, an opponent's, was given double strike): a keyword that only helps its creature the same
+      const helps = (e.op === 'pump' && !(e.pump && (+e.pump.p < 0 || +e.pump.t < 0)))
+        || (e.op === 'grant_keyword' && !e.condition && /^(?:double strike|first strike|lifelink|flying|trample|vigilance|haste|indestructible|hexproof|menace|deathtouch|reach)$/i.test(String(e.keyword || '').trim()));
       let any = true; try { any = all.some(h => (!helps || h === g) && h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: f.controller === 'you' ? null : f.controller === 'opp' ? null : f.controller }), o, ctx && ctx.src) && (f.controller !== 'you' || h === g) && (f.controller !== 'opp' || h !== g))); } catch (_) { any = true; }
       if (!any) return true; }
     // house35 (Waxing Moon on turn 1: "Transform up to one target Werewolf you control. Creatures you control gain trample …" with no
@@ -5047,8 +5062,9 @@ function makePilot(options) {
     if (!es.length) return 0;
     let n = 0;
     for (const h of g.table.games) { if (h === g || h.eliminated) continue;
-      const gone = h.bf.filter(c => !c.phasedOut && c.zone === 'battlefield' && c.def.types && c.def.types.has('artifact') && !quietly([g], () => (h.chars(c).keywords || new Set()).has('indestructible'), false)
-        && es.some(e => quietly([g], () => F.matches(h, Object.assign({}, e.target.object, { controller: null, zone: null }), c, obj) !== false, false)));
+      // (a424 game 37: Fell the Mighty's "with power greater than target creature's power" read on h's board: a gap on h, not on us)
+      const gone = h.bf.filter(c => !c.phasedOut && c.zone === 'battlefield' && c.def.types && c.def.types.has('artifact') && !quietly([g, h], () => (h.chars(c).keywords || new Set()).has('indestructible'), false)
+        && es.some(e => quietly([g, h], () => F.matches(h, Object.assign({}, e.target.object, { controller: null, zone: null }), c, obj) !== false, false)));
       if (!gone.length) continue;
       for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.once_each_turn) continue;
@@ -5706,7 +5722,7 @@ function makePilot(options) {
     // counts only when its win is not an enters trigger that already went; one in hand only with the mana for both
     if (/\bexile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name\b/i.test(String(d.text || ''))
       && !g.bf.concat(g.you.hand).some(o => o !== obj && o.def && /\byou win the game\b/i.test(String(o.def.text || '')) && /\blibrary\b/i.test(String(o.def.text || ''))
-        && (g.you.hand.includes(o) ? g.available() >= (+d.mv || 0) + (+o.def.mv || 0) && oracleCastable(g, o) : !ORACLE_WIN.test(String(o.def.text || ''))))) return true;
+        && (g.you.hand.includes(o) ? g.available() >= (+d.mv || 0) + (+o.def.mv || 0) && oracleCastable(g, o) && bothCastable(g, obj, o) : !ORACLE_WIN.test(String(o.def.text || ''))))) return true;
     // (a306 seed-55306 g58, Jodah: Immortal Coil, "When there are no cards in your graveyard, you lose the game", cast with an empty
     // graveyard and lost at once): a permanent whose own state trigger loses the game on an empty graveyard, while ours is empty
     // (the spell itself goes to the battlefield, not the graveyard)
@@ -12172,7 +12188,7 @@ function makePilot(options) {
           const IDEM = new Set(['goad', 'restriction', 'grant_keyword', 'tap']), effT = spellEffects(top.obj.def);
           if (effT.length && effT.every(e => e && IDEM.has(e.op) && !e.condition && e.target && e.target.object && e.target.object.all && !e.target.n_targets)) return null;
           if (st >= 4 && !sweepOnly) for (const o of g.you.hand) {
-            if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
+            if (o.def.isPermanent || !isInstant(o.def) || !copiesOnStack(o.def)) continue;
             const info = handCast(g, o);
             if (info) return { obj: o, info };
           }
@@ -12223,7 +12239,7 @@ function makePilot(options) {
           const worth = effs.length && !effs.some(e => e.op === 'counter_spell' || (e.target && e.target.object && e.target.object.all))
             && effs.some(e => GOOD.has(e.op) || AIMED.has(e.op)) && effs.every(e => GOOD.has(e.op) || AIMED.has(e.op) || e.op === 'lose_life' || e.op === 'scry' || e.op === 'surveil' || e.op === 'branch');
           if (worth) for (const o of g.you.hand) {
-            if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
+            if (o.def.isPermanent || !isInstant(o.def) || !copiesOnStack(o.def)) continue;
             const info = handCast(g, o);
             if (info) return { obj: o, info, aim: top };
           }
