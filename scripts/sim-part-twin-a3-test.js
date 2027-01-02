@@ -3091,5 +3091,19 @@ row('Twinflame', () => {
   }
 });
 
+
+console.log('A Torpor Orb is not cast while more of our creatures than the opponents\' have enters triggers (a426 game 116: cast by the Shorikai deck beside its own Thassa\'s Oracle)');
+row('Torpor Orb', () => {
+  for (const mine of [true, false]) {
+    const { log } = turn(['Torpor Orb', 'Mulldrifter x2', 'Hill Giant', 'Island x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 1); H.put('me:Torpor Orb', 'hand');
+      const mds = g.you.library.filter(o => o.def.name === 'Mulldrifter');
+      if (mine) { g.move(mds[0], 'battlefield'); g.move(mds[1], 'hand'); } else H.put('me:Hill Giant');
+    });
+    const cast = log.some(s => /cast Torpor Orb/.test(s));
+    check(mine ? 'two Mulldrifters of ours: Torpor Orb not cast' : 'no enters triggers of ours: Torpor Orb cast', cast === !mine, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

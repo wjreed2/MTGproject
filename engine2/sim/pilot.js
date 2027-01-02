@@ -3497,6 +3497,16 @@ function makePilot(options) {
       // a required target (603.3d) of its own enters-trigger's destroy / exile that no opponent's permanent can be and one of ours
       // can: it takes our own; not cast now
       if (ownEtbTakesOurs(g, obj)) return -1;
+      // (a426 game 116: Torpor Orb, "Creatures entering the battlefield don't cause abilities to trigger", cast by the Shorikai deck beside
+      // its own Thassa's Oracle and Displacer Kitten, the Oracle's win then never triggering): a lock on every player's entering creatures is
+      // not cast while more of our creatures (on the battlefield and in hand) have enters triggers of their own than all the opponents' have
+      if (g.table && !obj.isCopy) { const sen = String(d.text || '').split(/\n|(?<=\.)\s+/).find(x => /\bentering(?: the battlefield)?(?: or dying)? don'?t cause abilities\b/i.test(x));
+        const lk = sen ? require('./read/trigger_etb').lockOf(sen) : null;
+        if (lk && !lk.oppsOnly && (lk.f.alts || []).some(x => /creature/.test(JSON.stringify(x)))) {
+          const etbOwn = o => !o.isToken && o.def && o.def.isCreature && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self);
+          const ours = g.bf.filter(o => (o.home || g) === g && etbOwn(o)).length + g.you.hand.filter(o => o !== obj && etbOwn(o)).length;
+          const theirs = g.livingOpps().reduce((n, p) => n + ((p.game && p.game.bf) || []).filter(etbOwn).length, 0);
+          if (ours >= 2 && ours > theirs) return -1; } }
       // A flash creature whose enters-effect needs a spell on the stack (Dualcaster Mage, Frilled Mystic) is not a main-phase body until late.
       if (d.keywords.has('flash') && selfEtb.some(e => e.op === 'counter_spell' || e.op === 'copy_spell')) return landsInPlay(g) >= 7 && g.you.hand.length <= 2 ? 3 : -1;
       // (u mix316 g15: Spell Queller, Aven Interrupter, Smirking Spelljacker cast in our own main phase, "has no legal target"): one whose
