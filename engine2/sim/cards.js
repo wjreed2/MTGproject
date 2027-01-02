@@ -3854,6 +3854,10 @@ function kwRest(text, def) {
   // (an Aura's / Equipment's "gets +1/+1 and has trample" and a copy's "with vigilance and menace" keep their keywords: whole)
   if (/\b(?:enchanted|equipped) creature\b|^copy of\b/i.test(String(text || '').trim())) return String(text).trim();
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').trim(), prev;
+  // (tw a2216 g8: Balefang the Unslayable's Baneslayer Angel token, "protection from Demons and from Dragons", a gap): protection from
+  // creature types, plural (table.js protectedFrom reads "from Dragons" on the token's text), is a keyword item too
+  const subPl = w => { w = w.toLowerCase(); return /^(?:white|blue|black|red|green|everything|artifacts|creatures)$/.test(w) || [w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ves$/, 'f')].some(x => x !== w && SUBTYPES_LC.has(x)); };
+  t = t.replace(/(^|[.;,\n]\s*|\band\s+)(?:it has |has |with )?protection from ([a-z]+)((?:,? (?:and )?from [a-z]+)*)(?=\s*(?:[.;,\n]|\band\b|$))/gi, (all, pre, w1, rest) => ([w1].concat((rest.match(/from [a-z]+/gi) || []).map(x => x.slice(5))).every(subPl) ? pre : all));
   do { prev = t; t = t.replace(re, '$1'); } while (t !== prev);
   t = t.replace(/^(?:[\s.,;]|and\b)+/i, '').replace(/(?:[\s,;]|\band)+$/i, '').replace(/([.;,])(?:\s*[.;,])+/g, '$1').trim();
   return /^[\s.,;"“”]*$/.test(t) ? '' : t;

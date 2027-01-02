@@ -2822,5 +2822,15 @@ row('Yenna, Redtooth Regent', () => {
   }
 });
 
+console.log('A token\'s "protection from Demons and from Dragons" is a keyword of the token, no gap (a2216 game 8: Balefang the Unslayable\'s Baneslayer Angel token)');
+row('Balefang the Unslayable', () => {
+  const TB = require('../engine2/sim/table');
+  const H = table(['Balefang the Unslayable', 'Shivan Dragon', 'Swamp x20'], ['Hill Giant', 'Plains x8']);
+  const sd = H.put('me:Shivan Dragon'), hg = H.put('op:Hill Giant');
+  H.cast('me:Balefang the Unslayable', { aim: 'player:op' });
+  const tok = [H.G('op'), H.G('op2')].flatMap(h => h.bf).find(o => o.def.name === 'Baneslayer Angel');
+  check('the token made, protected from the Dragon, not from the Giant; no gap', !!tok && TB.protectedFrom(tok.home, tok, sd) && !TB.protectedFrom(tok.home, tok, hg) && !H.skips().length, [!!tok, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
