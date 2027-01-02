@@ -4206,5 +4206,16 @@ row('Dramatic Reversal floats its rocks first', () => {
   check('five mana out makes six: Wurmcoil Engine cast after it', log.slice(Math.max(0, i)).some(s => /cast Wurmcoil Engine/.test(s)) && g.bf.some(o => o.def.name === 'Wurmcoil Engine'), log.filter(s => /cast|untap|taps/.test(s)));
 });
 
+console.log('Voracious Bibliophile\'s "draw that many" counts the targets the spell was cast with after it left the stack (a425 game 98: Mathemagics gone first, a gap)');
+row('Voracious Bibliophile, spell gone', () => {
+  const H = table(['Voracious Bibliophile', 'Lightning Bolt', 'Island x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Voracious Bibliophile');
+  H.t.running = true; const b = H.cast('me:Lightning Bolt', { aim: 'player:op', hold: true, keepTurn: true });
+  const k = H.t.stack.findIndex(x => x.obj === b); if (k >= 0) H.t.stack.splice(k, 1); g.move(b, 'graveyard');
+  H.t.running = false; H.settle();
+  check('one target: one card, no gap', g.you.hand.length === 1 && !H.skips().length, [g.you.hand.length, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
