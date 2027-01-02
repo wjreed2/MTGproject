@@ -2765,5 +2765,34 @@ row('K\'rrik, Son of Yawgmoth', () => {
   }
 });
 
+console.log('A change of control is no new object: a spell or ability whose target changes hands before it resolves still resolves on it (a2204: Willbreaker took the creature Bounty Board\'s ability targeted, the ability fizzled; CR 400.7, 608.2b)');
+row('Willbreaker', () => {
+  const steal = (H, seat, aim) => H.respondWith(seat, 'Ray of Command', { aim });
+  { const H = table(['Willbreaker', 'Bounty Board', 'Wastes x20'], ['Hill Giant', 'Plains x8']);
+    H.put('me:Willbreaker'); H.put('me:Bounty Board'); const hg = H.put('op:Hill Giant');
+    H.activate('me:Bounty Board', 0, { aim: hg, pool: ['C', 'C'] });
+    const n = H.G('me').bf.find(o => o.def.name === 'Hill Giant');
+    check('Bounty Board: Willbreaker takes the Giant, the bounty counter goes on it', !!n && (n.counters || {}).bounty === 1 && !H.log(/fizzles/, 99).length, [H.bf('me'), H.log(/Bounty|Hill Giant|fizz/, 6)]); }
+  { const H = table(['Murder', 'Swamp x20'], ['Hill Giant', 'Plains x8'], ['Ray of Command', 'Island x8']);
+    const hg = H.put('op:Hill Giant'); steal(H, 'op2', hg); H.cast('me:Murder', { aim: hg });
+    check('Murder: the Giant taken in response is destroyed all the same', !H.bf('op2').includes('Hill Giant') && H.z('op', 'graveyard').includes('Hill Giant'), [H.bf('op2'), H.log(/Murder|Hill Giant|fizz/, 6)]); }
+  { const H = table(['Shock', 'Mountain x20'], ['Hill Giant', 'Plains x8'], ['Ray of Command', 'Island x8']);
+    const hg = H.put('op:Hill Giant'); steal(H, 'op2', hg); H.cast('me:Shock', { aim: hg });
+    const n = H.G('op2').bf.find(o => o.def.name === 'Hill Giant');
+    check('Shock: 2 damage to the Giant under its new controller', !!n && n.damage === 2, [n && n.damage, H.log(/Shock|Hill Giant|fizz/, 6)]); }
+  { const H = table(['Shock', 'Mountain x20'], ['Murder', 'Hill Giant', 'Swamp x8'], ['Willbreaker', 'Bounty Board', 'Wastes x8']);
+    const hg = H.put('op:Hill Giant'); H.put('op2:Willbreaker'); H.put('op2:Bounty Board'); H.activate('op2:Bounty Board', 0, { aim: hg, pool: ['C', 'C'] });
+    const n = H.G('op2').bf.find(o => o.def.name === 'Hill Giant');
+    H.respondWith('op', 'Murder', { aim: H.G('op2').bf.find(o => o.def.name === 'Willbreaker') }); H.cast('me:Shock', { aim: n });
+    const back = H.G('op').bf.find(o => o.def.name === 'Hill Giant');
+    check('Shock at the taken Giant, Willbreaker killed in response: the Giant back with its owner takes the 2', !!n && !!back && back.damage === 2 && !H.bf('op2').includes('Willbreaker'), [back && back.damage, H.log(/Shock|Murder|Hill Giant|fizz|back/, 8)]); }
+  { const H = table(['Ranger\'s Guile', 'Hill Giant', 'Forest x20'], ['Ray of Command', 'Island x8']);
+    const hg = H.put('me:Hill Giant'); steal(H, 'op', hg); H.cast('me:Ranger\'s Guile', { aim: hg });
+    check('"target creature you control" taken in response: Ranger\'s Guile fizzles', H.log(/Ranger's Guile fizzles/, 9).length === 1 && H.pt('op:Hill Giant') === '3/3', [H.pt('op:Hill Giant'), H.log(/Guile|Hill Giant|fizz/, 6)]); }
+  { const H = table(['Willbreaker', 'Ray of Command', 'Island x20'], ['Hill Giant', 'Plains x8']);
+    H.put('me:Willbreaker'); const hg = H.put('op:Hill Giant'); H.cast('me:Ray of Command', { aim: hg });
+    check('"target creature an opponent controls" that Willbreaker takes as it is targeted: Ray of Command fizzles', H.log(/Ray of Command fizzles/, 9).length === 1, H.log(/Ray|Hill Giant|fizz/, 6)); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
