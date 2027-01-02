@@ -25159,6 +25159,27 @@ function run(g, list, ctx) {
     ((g.table && g.table.active) || g).endStep.push(() => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: now, carry }); });
     return true;
   }
+  // (twin-a1 a2303 game 13: The Unluckiest Planeswalker's "+1: Add one mana of any color. When you spend this mana to cast an Aura spell
+  // this turn, create a 1/1 red Gremlin creature token", a gap each time) a loyalty or other non-mana ability's "when you spend this mana
+  // to cast …" after its add_mana is a delayed trigger of this turn (603.7c), as a mana ability's rider is (cards.js splitSpentRider): the
+  // mana floats marked with that trigger's emblem (floatSrc), and the spell it pays for (paidWith) sets it off once
+  if (!ctx.carried && !ctx.announcing && !ctx.spendSplit && !(ctx.rec && ctx.rec.a && ctx.rec.a.kind === 'mana')) {
+    const SP = /^when you spend this mana to cast (an? [a-z ]+? spell)(?: this turn)?[.,]?$/i;
+    const i = list.findIndex(e => e && e.op === 'branch' && e.condition && SP.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length);
+    if (i > 0 && list.slice(0, i).some(e => e && e.op === 'add_mana')) {
+      const e = list[i], what = SP.exec(String(e.condition.text).trim())[1], later = e.sub.map(x => Object.assign({}, x, { condition: x.condition || null }));
+      const n0 = g.you.pool.length, d0 = run(g, list.slice(0, i), Object.assign(ctx, { spendSplit: true }));
+      const units = g.you.pool.slice(n0);
+      const at = String(ctx.abilityText || '').search(/when you spend this mana to cast/i), text = at >= 0 ? String(ctx.abilityText).slice(at).trim().replace(/^(when you spend this mana to cast an? [a-z ]+? spell) this turn,/i, '$1,') : 'When you spend this mana to cast ' + what;
+      const em = units.length ? g.addEmblem({ text, from: cardName(ctx), effects: later, until: 'eot', bound: null,
+        trigger: { a: { kind: 'triggered', trigger: { event: 'cast_spell', controller_scope: 'you', subject: { controller: 'you' }, condition: { text: 'When you spend this mana to cast ' + what } }, effects: later, text } } }, null) : null;
+      const rec = em && em.obj && em.obj.def.triggers[0];
+      if (rec) { rec.carry = carryOf(ctx); rec.once = true; if (ctx.src && !ctx.src.emblem) rec.maker = ctx.src;
+        g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj: em.obj, text: 'spend' }))); }
+      if (list.length > i + 1) run(g, list.slice(i + 1), ctx);
+      return d0 || true;
+    }
+  }
   // c5c34c (Codie, Vociferous Codex: "Add {W}{U}{B}{R}{G}. When you next cast a spell this turn, exile cards … Until end of turn,
   // you may cast that card … Put each other card exiled this way on the bottom …"): the effects from the one that opens with the
   // delayed head on are that delayed trigger's (603.7), made now and fired once by this player's next spell this turn
@@ -28811,3 +28832,4 @@ function gambitSwap(g, ctx, to, n) {
 /** a306 g36 (Miss Highwater; Table#eliminate): the copiable values of each artifact and creature `g` controls as it loses the game. */
 function contractDefs(g) { return g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (g.isCreature(o) || ((g.chars(o) || {}).types || o.def.types).has('artifact'))).map(o => copiableOf(o)); }
 module.exports = { stackDmgOn, splitDmgOn, contractDefs, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp, removeFromCombat };
+module.exports.retargetAims = retargetAims;   // (twin-a1: the pilot's redirect only while the spell has a new target)

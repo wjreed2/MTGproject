@@ -3996,5 +3996,85 @@ row('Emet-Selch of the Third Seat', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('At 20 life or more a Phyrexian pip is paid with life only for the mana it keeps for a card in hand (house session: Zopandrel, Hunger Dominus\'s {G/P}{G/P} paid with 4 life beside three untapped Forests)');
+row('Zopandrel, Hunger Dominus', () => {
+  for (const bears of [false, true]) {
+    const H = table(['Zopandrel, Hunger Dominus', 'Grizzly Bears', 'Hill Giant x2', 'Forest x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Zopandrel, Hunger Dominus'); H.put('me:Hill Giant'); H.put('me:Hill Giant'); puts(H, 'me', 'Forest', 3); if (bears) H.put('me:Grizzly Bears', 'hand');
+    const r = H.activate('me:Zopandrel, Hunger Dominus', 0), tapped = g.bf.filter(o => o.def.name === 'Forest' && o.tapped).length;
+    if (!bears) check('nothing in hand: both pips paid with Forests, no life', r && g.you.life === 40 && tapped === 2, [r, g.you.life, tapped]);
+    else check('Grizzly Bears in hand: one pip with a Forest, one with 2 life (two Forests left for the Bears)', r && g.you.life === 38 && tapped === 1, [r, g.you.life, tapped]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
+console.log('A "change the target of target spell" answer is cast only while the spell has a new target that is not ours (a423 game 37: Misdirection, exiling Stifle, at Into the Flood Maw with no other creature an opponent of its caster controlled)');
+row('Misdirection', () => {
+  for (const other of [false, true]) {
+    const H = table(['Misdirection', 'Stifle', 'Hill Giant', 'Island x8'], ['Into the Flood Maw', 'Island x8'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const hg = H.put('me:Hill Giant'); H.put('me:Misdirection', 'hand'); H.put('me:Stifle', 'hand'); if (other) H.put('op2:Grizzly Bears');
+    H.t.running = true; H.cast('op:Into the Flood Maw', { aim: hg, pool: ['U'], hold: true, keepTurn: true }); H.t.running = false; H.settle();
+    if (!other) check('no other creature of an opponent of the caster: Misdirection and Stifle stay in hand', H.z('me', 'hand').includes('Misdirection') && H.z('me', 'hand').includes('Stifle'), [H.z('me', 'hand'), H.log(/cast|targets/, 6)]);
+    else check('Grizzly Bears out: Misdirection moves Into the Flood Maw to it, Hill Giant stays', hg.zone === 'battlefield' && !H.bf('op2').includes('Grizzly Bears'), [hg.zone, H.bf('op2'), H.log(/cast|targets/, 6)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
+console.log('A creature of ours sacrificed as it becomes a target is no target for our copy ability (a423 game 6: Orthion, Hero of Lavabrink aimed at our Phantasmal Image copying Overlord of the Hauntwoods: the Image sacrificed, the ability fizzled)');
+row('Orthion, Hero of Lavabrink', () => {
+  const { H, log } = turn(['Orthion, Hero of Lavabrink', 'Phantasmal Dragon', 'Grizzly Bears', 'Mountain x30'], null, (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('me:Orthion, Hero of Lavabrink'); H.put('me:Grizzly Bears'); H.put('me:Phantasmal Dragon'); g.bf.forEach(o => { o.sick = false; });
+  });
+  check('Phantasmal Dragon is not targeted and stays', H.bf('me').some(n => /^Phantasmal Dragon/.test(n)) && !log.some(s => /targeting Phantasmal Dragon/.test(s)), [H.bf('me'), log.filter(s => /Orthion|targeting|copy|sacrifice|fizzle/.test(s)).slice(0, 8)]);
+  check('Orthion copies Grizzly Bears', log.some(s => /create a token copy of Grizzly Bears/.test(s)), log.filter(s => /Orthion|targeting|copy/.test(s)).slice(0, 6));
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('An optional "you may pay" loop is ended by its player: paid at most 50 times a turn (a2301 game 33: Springheart Nantuko on Lumra, Bellow of the Woods beside Spelunking, paid with the Havenwood Battleground each copy returned, 6,600 times into the trigger cap)');
+row('Springheart Nantuko', () => {
+  const H = mk({ me: ['Lumra, Bellow of the Woods', 'Springheart Nantuko', 'Havenwood Battleground', 'Spelunking', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Forest');
+  H.put('me:Spelunking'); const lu = H.put('me:Lumra, Bellow of the Woods'); for (const l of g.bf.filter(o => o.def.name === 'Forest')) l.tapped = false;
+  const sn = H.cast('me:Springheart Nantuko', { mode: 'bestow', aim: 'me:Lumra, Bellow of the Woods' });
+  g.you.library.slice().forEach(o => g.move(o, 'exile')); g.you.hand.slice().forEach(o => g.move(o, 'exile')); for (const l of g.bf.filter(o => o.def.name === 'Forest')) l.tapped = true;
+  const n0 = H.log(/./, 999999).length; H.put('me:Havenwood Battleground'); H.settle();
+  const n = H.log(/./, 999999).slice(n0).filter(s => /create a token copy of Lumra/.test(s)).length;
+  check('bestowed on Lumra', !!(sn && sn.attachedTo === lu), sn && sn.attachedTo && sn.attachedTo.def.name);
+  check('the loop runs, then stops at 50 copies; no trigger cap', n >= 10 && n <= 51 && !H.skips().length, [n, H.skips()]);
+});
+
+console.log('A loyalty ability\'s "Add one mana … When you spend this mana to cast an Aura spell this turn, …" is a delayed trigger its mana sets off (a2303 game 13: The Unluckiest Planeswalker\'s +1, a gap each time)');
+row('The Unluckiest Planeswalker', () => {
+  for (const mode of ['aura', 'creature', 'lands']) {
+    const H = table(['The Unluckiest Planeswalker', 'Rancor', 'Grizzly Bears', 'Llanowar Elves', 'Forest x10']); const g = H.G('me');
+    H.put('me:The Unluckiest Planeswalker'); const el = H.put('me:Llanowar Elves'); if (mode === 'lands') H.put('me:Forest');
+    H.activate('me:The Unluckiest Planeswalker', 0, { loyalty: true, keepTurn: true });
+    if (mode === 'lands') g.you.pool.length = 0;
+    if (mode === 'creature') { g.you.pool.push('G'); H.cast('me:Grizzly Bears', { noMana: true, keepPool: true }); } else H.cast('me:Rancor', { aim: el, noMana: true, keepPool: true });
+    const grem = H.bf('me').filter(n => n === 'Gremlin').length;
+    if (mode === 'aura') check('its mana casts Rancor: a Gremlin', grem === 1 && H.bf('me').includes('Rancor'), [H.bf('me'), H.log(/emblem|Gremlin|cast/, 6)]);
+    else if (mode === 'creature') check('its mana casts Grizzly Bears: no Gremlin', grem === 0 && H.bf('me').includes('Grizzly Bears'), H.bf('me'));
+    else check('Rancor paid with a Forest, its mana gone: no Gremlin', grem === 0 && H.bf('me').includes('Rancor'), H.bf('me'));
+    check(`${mode}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
+console.log('Station\'s reminder words the data kept as an ability of their own are the keyword, not a second ability (a2303 game 14: Borg Scout Sphere, 40 creatures tapped into it past its 6+)');
+row('Borg Scout Sphere', () => {
+  const H = table(['Borg Scout Sphere', 'Hill Giant x4', 'Forest x20'], ['Craw Wurm x4', 'Plains x8'], ['Craw Wurm x4', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  const b = H.put('me:Borg Scout Sphere'); for (let i = 0; i < 4; i++) { H.put('me:Hill Giant'); H.put('op:Craw Wurm'); H.put('op2:Craw Wurm'); }
+  g.bf.forEach(o => { o.sick = false; });
+  check('one activated ability, the Station keyword', b.def.activated.length === 1 && /^Station \(/.test(b.def.activated[0].a.text), b.def.activated.map(r => r.a.text));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  for (let t = 0; t < 3; t++) H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('stationed once a turn, not past 6', ((b.counters || {}).charge || 0) === 6, b.counters);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

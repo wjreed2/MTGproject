@@ -460,6 +460,8 @@ function doomedOnStack(g, o) {
 }
 // a creature card whose entering exiles every other permanent of ours (Worldgorger Dragon): an Aura that raises it is exiled with the rest
 const WORLDGORGE = /\benters\b[^.]*\bexile all other permanents you control\b/i;
+// (twin-a1 a423 game 6) Phantasmal Image, Phantasmal Dragon: "When this creature becomes the target of a spell or ability, sacrifice it"
+function sacOnTarget(o) { return !!(o && o.def && !o.neutered && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && /^when(?:ever)? (?:this creature|~|it) becomes the target of a spell or ability, sacrifice (?:it|this creature|~)\.?$/i.test(String(r.a.text || '').split(o.def.name).join('~').trim()))); }
 function targetDoomed(g, o) {
   if (!g || !o || !(o.home || g).isCreature(o)) return false;
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
@@ -1046,6 +1048,18 @@ function makePilot(options) {
   function wardLoss(g, item, x) {
     const own = item.kind === 'spell' ? spellThreat(g, item.obj) : 2 + (item.src && item.src.zone !== 'battlefield' ? 1 : 0);
     return Math.max(own, x && (x.home || g) !== g ? threat(g, x) : 0);
+  }
+  // (twin-a1, house session: Zopandrel, Hunger Dominus's "{G/P}{G/P}, Sacrifice two other creatures" paid with 4 life beside three
+  // untapped Forests and nothing else to cast): at 20 life or more, an activation's Phyrexian pip is paid with life only for the mana it keeps for a card in
+  // hand; of the ways that pay (ks: pips paid with mana), the most mana that still leaves the cheapest such card payable, else all mana
+  function phyLifeK(g, obj, cost, ks) {
+    if (ks.length < 2 || !obj || obj.zone !== 'battlefield') return ks[0];   // (an activation's cost: a spell's pips keep life-first, t111)
+    let have = 0; try { have = g.available(); } catch (_) { return ks[0]; }
+    const k0 = ks[0], spent = k => (cost.generic || 0) + (cost.pips || []).length + k, left0 = have - spent(k0);
+    const want = g.you.hand.filter(c => c !== obj && c.def && !c.def.isLand && (c.def.mv || 0) > 0 && (c.def.mv || 0) <= left0).map(c => c.def.mv || 0);
+    if (!want.length) return ks[ks.length - 1];
+    const need = Math.min(...want);
+    return ks.filter(k => have - spent(k) >= need).pop();
   }
   // tw (a10 hang): handCast's castable check announces the card, whose targets (a gain_control at a warded permanent) value the ward
   // cost again (chooseEnemyTargets → wardCostValue → manaAlt): one level only, the nested one counts no other spell lost
@@ -8969,6 +8983,10 @@ function makePilot(options) {
       { const ew = g._evadeWant; if (ew && ew.key === g.turnKey && ctx && ctx.src === ew.src && cands.includes(ew.o) && !g.isForeign(ew.o)) return [ew.o]; }   // (w: evadeWorth's attacker)
       { const sw = g._saveWant; if (sw && g.table && sw.key === g.table.turnId() && ctx && ctx.src === sw.src && cands.includes(sw.o)) return [sw.o]; }   // (w: bounceDoomed's creature)
       if (purpose === 'regenerate' && g.regenWant && g.table && g.regenWant.key === g.table.turnId() && cands.includes(g.regenWant.o)) return [g.regenWant.o];
+      // (twin-a1 a423 game 6: Orthion, Hero of Lavabrink's "create a token that's a copy of another target creature you control" aimed at our
+      // Phantasmal Image, "When this creature becomes the target of a spell or ability, sacrifice it": the Image gone, the copy fizzled)
+      // a creature of ours that is sacrificed as it becomes a target is no target for a copy, pump, counters, attach or protection
+      if (/^(?:attach|pump|counters|copy|protect)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && sacOnTarget(o))) { cands = cands.filter(o => g.isForeign(o) || !sacOnTarget(o)); if (!cands.length) return []; }
       if (/^(?:attach|pump|counters)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && targetDoomed(g, o))) { cands = cands.filter(o => g.isForeign(o) || !targetDoomed(g, o)); if (!cands.length) return []; }
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
       if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
@@ -10254,7 +10272,8 @@ function makePilot(options) {
       const per = lossDrawsPer(g), n = (cost.phy || []).length;
       if (per > 0 && n) { const ok = ks.filter(k => !wouldDeck(g, 2 * (n - k) * per) && g.you.library.length > 2 * (n - k) * per);
         if (g.you.life >= 20) return ok.length ? ok[0] : ks[ks.length - 1]; }
-      return g.you.life >= 20 ? ks[0] : ks[ks.length - 1]; },
+      // (twin-a1, Zopandrel: an activation's pips at 20+ life, phyLifeK)
+      return g.you.life >= 20 ? phyLifeK(g, obj, cost, ks) : ks[ks.length - 1]; },
     chooseSpendColour(g, obj, opts, needs, sofar) {
       const count = c => sofar.filter(x => x === c).length;
       let best = opts[0], score = -1;
@@ -11331,6 +11350,13 @@ function makePilot(options) {
     /** house C25 (Aurora Shifter paid {E}{E} to become a copy of Satya, its own commander, and died to the legend rule): a "you may
      *  pay … When you do / If you do, <copy target creature you control>" is paid only when there is a creature worth copying. */
     wantsPayFor(g, ctx, list) {
+      // (twin-a1 a2301 game 33: Springheart Nantuko on Lumra, Bellow of the Woods beside Spelunking, "you may pay {1}{G}. If you do, create
+      // a token that's a copy of that creature", paid with Havenwood Battleground that each copy's Lumra trigger returned, 6,600 times into
+      // the trigger cap and a drawn game): an optional loop is one its player ends when they like (732.2a): the same source's same
+      // "you may pay" paid more than 50 times in one turn is declined from then on (chooseMay's cap, for a payment)
+      { const src = ctx && ctx.src, T = g.table, t = String((ctx && ctx.abilityText) || '');
+        if (src && T && t) { const k = T.turnId(), m = src._payLoop && src._payLoop.k === k && src._payLoop.t === t ? src._payLoop : (src._payLoop = { k, t, n: 0 });
+          if (++m.n > 50) return false; } }
       const walk = es => (es || []).flatMap(e => (e && typeof e === 'object' ? [e].concat(walk([].concat(e.sub || [], e.then || [], e.else || []))) : []));
       // (mix1014 g007: Animation Module, "Whenever one or more +1/+1 counters are put on a permanent you control, you may pay {1}. If you
       // do, create a 1/1 colorless Servo", beside Mm'menon, Uthros Exile and Thopter Spy Network: paid six times each upkeep, no spell
@@ -12074,6 +12100,10 @@ function makePilot(options) {
             if (o.def.isPermanent || !isInstant(o.def) || !/\b(?:change the target of|choose new targets for) target (?:spell|instant or sorcery spell)\b/i.test(o.def.text || '')) continue;
             // Bolt Bend / Redirect Lightning: "… spell or ability with a single target" can't target an item with two or more
             if (/\bwith a single target\b/i.test(o.def.text || '') && effects.targetCount(top) !== 1) continue;
+            // (twin-a1 a423 game 37: Misdirection cast by exiling Stifle at Into the Flood Maw aimed at our Norman Osborn, the only creature
+            // an opponent of its caster controlled: nothing changed, two cards gone) only while the spell has a new target not ours
+            { const ours = effects.retargetAims ? effects.retargetAims(g, top).filter(a => a.was && !a.was.player && (a.was.home || top.g) === g) : [];
+              if (ours.length && !ours.some(a => a.cands.some(x => (x.player ? x.player : (x.home || top.g)) !== g))) continue; }
             // free when its condition holds (Deflecting Swat with a commander out), else paid
             const info = handCast(g, o);
             if (info) return { obj: o, info, aim: top };
