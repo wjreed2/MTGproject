@@ -470,8 +470,12 @@ function doomedOnStack(g, o) {
 }
 // a creature card whose entering exiles every other permanent of ours (Worldgorger Dragon): an Aura that raises it is exiled with the rest
 const WORLDGORGE = /\benters\b[^.]*\bexile all other permanents you control\b/i;
+// (twin-a3 a2288 game 23: Combat Research, "Enchant creature you control", cast at the Illusion Jace, Cunning Castaway made, "When this
+// creature becomes the target of a spell, sacrifice it": sacrificed, the Aura fizzled) its own such trigger
+const SELF_SAC_TGT = /^when(?:ever)? (?:this (?:creature|token|permanent)|~) becomes the target of a spell(?: or ability)?, sacrifice (?:it|this (?:creature|token|permanent)|~)\b/i;
 function targetDoomed(g, o) {
   if (!g || !o || !(o.home || g).isCreature(o)) return false;
+  if ((o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && SELF_SAC_TGT.test(String(r.a.text || '').trim()))) return true;
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
   return gs.some(h => h.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered && (x.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && DOOM_TGT.test(String(r.a.text || '').trim()))));
 }
@@ -3560,7 +3564,7 @@ function makePilot(options) {
     // (a211 g20: Strong Back, "Enchanted creature gets +2/+2 for each Aura and Equipment attached to it", went on an opponent's Child
     // of Alara: our only creature was shrouded by Lightning Greaves) an Aura that only pumps its host, with no host of ours to enchant
     if (d.isAura && wantsHost(d) && !shutsDown(d) && !hurtsHost(d) && !d.rdSteal && !d.goadsHost && g.enchantHosts && RKWp.enchantOf(d)
-      && /\benchanted (?:creature|permanent) (?:gets \+|has |gains )/i.test(String(d.text || '')) && !g.enchantHosts(obj).some(o => (o.home || g) === g)) return -1;
+      && /\benchanted (?:creature|permanent) (?:gets \+|has |gains )/i.test(String(d.text || '')) && !g.enchantHosts(obj).some(o => (o.home || g) === g && !targetDoomed(g, o))) return -1;   // (twin-a3 a2288 g23: not one sacrificed as it is targeted, targetDoomed)
     if (d.isAura && (RKWp.enchantOf(d) || {}).card && !g.enchantHosts(obj).some(o => !(o.def && WORLDGORGE.test(String(o.def.text || ''))))) return -1;      // Animate Dead with nothing to raise (any graveyard; a893 g91: Worldgorger Dragon is nothing)
     // (u mix308 g19: Necromancy with no creature card in any graveyard): a noncreature permanent that is only its enters-effect (no
     // activated or mana ability, no trigger but that and its leaving, no static beyond its own casting) with that effect dead now
@@ -11207,6 +11211,10 @@ function makePilot(options) {
       // we can't pay is passed over for another on the same side while there is one
       if (r && !aura.def.bestowed && wardBarred(g, r, aura.def.mv || 0) && g.enchantHosts) { const side = (r.home || g) === g, val = o => (o.home || g).isCreature(o) ? threat(g, o) : 0;
         const alt = g.enchantHosts(aura).filter(o => o.zone === 'battlefield' && ((o.home || g) === g) === side && !wardBarred(g, o, aura.def.mv || 0) && !blows(o)).sort((a, b) => val(b) - val(a))[0]; if (alt) r = alt; }
+      // (twin-a3 a2288 game 23: Combat Research, "Enchant creature you control", at Jace, Cunning Castaway's Illusion, sacrificed as it was
+      // targeted, the Aura fizzled) a creature of ours that dies the moment it is targeted is passed over for another of ours, or none
+      if (r && !aura.def.bestowed && (r.home || g) === g && targetDoomed(g, r)) { const val = o => (o.isCommander ? 50 : 0) + ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0);
+        r = (g.enchantHosts ? g.enchantHosts(aura) : []).filter(o => o.zone === 'battlefield' && (o.home || g) === g && !targetDoomed(g, o) && !blows(o)).sort((a, b) => val(b) - val(a))[0] || null; }
       // (mix16 Changing Loyalty replicated: copies of an Aura spell each go to a host the others are not aimed at, on the same side,
       // while there is one, Game#auraCopyTarget g.spreadTargets)
       if (r && g.spreadTargets && g.spreadTargets.has(r) && g.enchantHosts && !aura.def.bestowed) {

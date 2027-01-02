@@ -2932,5 +2932,18 @@ row('Pacifism', () => {
   check('the Giant back with op at end of turn: still enchanted', !!o && !!pa && pa.zone === 'battlefield' && pa.attachedTo === o, [H.bf('op'), pa && pa.zone]);
 });
 
+console.log('An Aura of ours is not aimed at our creature that is sacrificed as it is targeted (a2288 game 23: Combat Research at Jace, Cunning Castaway\'s Illusion, sacrificed, the Aura fizzled)');
+row('Combat Research', () => {
+  for (const giant of [false, true]) {
+    const { H, log } = turn(['Combat Research', 'Phantasmal Bear', 'Hill Giant', 'Divination x10', 'Island x20'], null, (H, g) => {
+      H.put('me:Island'); H.put('me:Phantasmal Bear').sick = true; if (giant) H.put('me:Hill Giant').sick = true; H.put('me:Combat Research', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cr = H.G('me').bf.find(o => o.def.name === 'Combat Research');
+    if (!giant) check('only Phantasmal Bear: not cast', !log.some(s => /cast Combat Research/.test(s)) && H.bf('me').some(n => /Phantasmal Bear/.test(n)), log.filter(s => /Combat Research|sacrifice|fizz/.test(s)));
+    else check('Phantasmal Bear and Hill Giant: on Hill Giant', !!cr && !!cr.attachedTo && cr.attachedTo.def.name === 'Hill Giant', [log.filter(s => /Combat Research|sacrifice|fizz/.test(s)), cr && cr.attachedTo && cr.attachedTo.def.name]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
