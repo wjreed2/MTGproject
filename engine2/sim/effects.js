@@ -4715,6 +4715,14 @@ const OPS = {
       if (o.zone !== 'exile') return false;
       g.move(o, 'hand'); g.note(`    ${o.def.name} returns to hand`); return true;
     }
+    // (read/bounce.js copied_spell, Narset's Reversal): the spell the copy step before this one targeted, if it is still on the stack
+    if (rd.form === 'copied_spell') {
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T) return false;
+      let item = null; if (ctx.picked) for (const [k, xs] of ctx.picked) if (k && k.op === 'copy_spell') { item = [].concat(xs || []).find(x => x && x.kind === 'spell') || item; }
+      if (!item || T.stack.indexOf(item) < 0) return false;
+      return bounceSpell(g, T, item);
+    }
     // "Return that spell to its owner's hand" (Krark, the Thumbless): the spell that triggered it, off the stack.
     if (rd.form === 'that_spell') {
       if (ctx.announcing) return false;

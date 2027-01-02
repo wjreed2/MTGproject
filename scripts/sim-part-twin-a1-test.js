@@ -4185,5 +4185,17 @@ row('Demonic Consultation', () => {
   }
 });
 
+console.log('Narset\'s Reversal\'s "then return it to its owner\'s hand" returns the spell it copied (a2305 game 7: our own Austere Command copied and then resolved as well)');
+row("Narset's Reversal", () => {
+  for (const caster of ['me', 'op']) {
+    const H = mk({ me: ["Narset's Reversal", 'Divination', 'Island x20'], op: ['Divination', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); H.G('op').you.hand.slice().forEach(o => H.G('op').move(o, 'library'));
+    H.t.running = true; const d = H.cast(caster + ':Divination', { hold: true, keepTurn: true });
+    H.cast("me:Narset's Reversal", { aim: d, keepTurn: true, hold: true }); H.t.running = false; H.settle();
+    check(`${caster}'s Divination: copied (we draw two), the spell back in its owner's hand`, d.zone === 'hand' && H.z(caster, 'hand').includes('Divination') && g.you.hand.filter(o => o.def.name !== 'Divination').length === 2, [d.zone, H.z('me', 'hand'), H.z('op', 'hand')]);
+    check(`${caster}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
