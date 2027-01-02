@@ -3070,5 +3070,14 @@ row('Excise', () => {
 });
 
 
+console.log('"Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens." (a2403 game 81: Mogg Infestation a filter gap, never cast)');
+row('Mogg Infestation', () => {
+  const { H, log } = turn(['Mogg Infestation', 'Mountain x20'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 5); H.put('me:Mogg Infestation', 'hand'); puts(H, 'op', 'Hill Giant', 3);
+  });
+  check('cast at the opponent with three Hill Giants: destroyed, six Goblins for them, no gap', log.some(s => /cast Mogg Infestation/.test(s)) && !H.bf('op').includes('Hill Giant') && H.bf('op').filter(x => x === 'Goblin').length === 6 && !H.skips().length, [log, H.bf('op'), H.skips()]);
+});
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
