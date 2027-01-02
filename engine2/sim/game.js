@@ -11191,6 +11191,15 @@ class Game {
     // Ascend on an instant or sorcery (702.131a): as it resolves, ten or more permanents give the city's blessing, whether or
     // not the spell then asks about it (a later permanent's "if you have the city's blessing" sees it too).
     if (!d.isPermanent && RKW.kw(d, 'ascend') && !this.you.blessing && this.bf.filter(o => !o.phasedOut).length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
+    // (twin-a3: Pacifism cast at a creature another player gained control of in response, "fizzles (no legal target)"): a change of
+    // control is no new object (613.1b; Game#takeControl's stand-in, effects.js ctlLive): the Aura's target is the creature as it is now
+    if (d.isAura && ctx && ctx.auraPick && ctx.auraPick.host && !ctx.auraPick.host.kind) {
+      const h0 = ctx.auraPick.host, n = effects.ctlLive(h0);
+      if (n && n !== h0 && n.zone === 'battlefield' && !(ctx.pickMoves && ctx.pickMoves.has(h0) && (h0.moves || 0) !== ctx.pickMoves.get(h0))) {
+        ctx.auraPick = Object.assign({}, ctx.auraPick, { host: n });
+        if (ctx.picked) for (const [k, xs] of ctx.picked) if (Array.isArray(xs) && xs.includes(h0)) ctx.picked.set(k, xs.map(x => (x === h0 ? n : x)));
+      }
+    }
     // An Aura spell whose target is gone does not resolve (rule 608.3b): it goes to its owner's graveyard.
     if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick, ctx)) {
       // Bestow (702.103e): not countered — it stops being bestowed and resolves as an enchantment creature spell.

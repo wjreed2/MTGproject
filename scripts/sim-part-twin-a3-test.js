@@ -2920,5 +2920,17 @@ row('Concussive Bolt', () => {
   }
 });
 
+console.log('An Aura spell whose target changes control in response still enchants it (a change of control is no new object: Pacifism "fizzles (no legal target)")');
+row('Pacifism', () => {
+  const H = table(['Pacifism', 'Plains x20'], ['Hill Giant', 'Plains x8'], ['Ray of Command', 'Island x8']);
+  const hg = H.put('op:Hill Giant');
+  H.respondWith('op2', 'Ray of Command', { aim: hg }); H.cast('me:Pacifism', { aim: hg });
+  const n = H.G('op2').bf.find(o => o.def.name === 'Hill Giant'), pa = H.G('me').bf.find(o => o.def.name === 'Pacifism');
+  check('op2 took Hill Giant in response: Pacifism enchants it there', !!n && !!pa && pa.attachedTo === n, [H.bf('me'), H.bf('op2'), H.log(/Pacifism|fizz/, 4)]);
+  H.turn('me', {}); H.turn('op', {});
+  const o = H.G('op').bf.find(x => x.def.name === 'Hill Giant');
+  check('the Giant back with op at end of turn: still enchanted', !!o && !!pa && pa.zone === 'battlefield' && pa.attachedTo === o, [H.bf('op'), pa && pa.zone]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
