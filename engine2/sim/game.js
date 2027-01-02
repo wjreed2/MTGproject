@@ -12425,8 +12425,9 @@ class Game {
     if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => this._planLinked(k, srcs, aOn)); if (!cost) return null; }
     if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
     // (a302 game 47, Inkmoth Nexus: "{1}: This land becomes a 1/1 … creature … until end of turn" paid by tapping itself, so it
-    // could not attack): a permanent that makes itself a creature is paid for by other sources first
-    let plan = !c.tap && !this.isHuman && !this.isCreature(obj) && (a.effects || []).some(e => e && (e.op === 'set_pt' || e.op === 'change_type') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self)
+    // could not attack): a permanent that makes itself a creature is paid for by other sources first (also an untargeted
+  // "This land becomes a 3/3 …", Treetop Village, whose set_pt names no object)
+    let plan = !c.tap && !this.isHuman && !this.isCreature(obj) && (a.effects || []).some(e => e && (e.op === 'set_pt' || e.op === 'change_type') && (!e.target || (!e.target.n_targets && e.target.object && e.target.object.or_self)))
       ? this._planLinked(cost, srcs.filter(s => s.obj !== obj), aOn) : null;
     if (!plan) plan = this._planLinked(cost, srcs, aOn);
     // (house46: Kinnan, Bonder Prodigy's ability activated at 1 life off City of Brass): an ability's payment is kept safe as a spell's is (_planSafe)
