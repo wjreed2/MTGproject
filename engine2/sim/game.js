@@ -3609,7 +3609,9 @@ class Game {
     if (this.isHuman || !this.table) return 0;
     let n = 0;
     for (const it of this.table.stack || []) { if (!it || it.g !== this || !Array.isArray(it.effs)) continue;
-      for (const e of it.effs) if (e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.target && e.target.who === 'each_opponent' && e.n && e.n.kind === 'fixed' && +e.n.value > 0) n += +e.n.value; }
+      // (twin-a3 a2338 game 8: Bastion of Remembrance's "each opponent loses 1 life and you gain 1 life", a drain, beside a batch of Blood Artist
+      // triggers: not counted, six of them fizzled at the opponent it took to 0)
+      for (const e of it.effs) if (e && (e.op === 'lose_life' || e.op === 'damage' || e.op === 'drain') && !e.condition && e.target && e.target.who === 'each_opponent' && e.n && e.n.kind === 'fixed' && +e.n.value > 0) n += +e.n.value; }
     return n;
   }
   targetOpp() {

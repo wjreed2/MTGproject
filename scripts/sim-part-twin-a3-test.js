@@ -2973,5 +2973,15 @@ row('Deadpool, Trading Card', () => {
   check('text boxes exchanged: Ojer Kaslem still 6/5 on the battlefield, no gap', H.log(/exchange their text boxes/, 4).length === 1 && oj.zone === 'battlefield' && H.pt('op:Ojer Kaslem, Deepest Growth // Temple of Cultivation') === '6/5' && !H.skips().length, [H.pt('op:Ojer Kaslem, Deepest Growth // Temple of Cultivation'), oj.zone, H.skips()]);
 });
 
+console.log('"Target player loses 1 life" passes over an opponent our "each opponent loses 1 life and you gain 1 life" triggers on the stack already take to 0 (a2338 game 8: Blood Artist beside Bastion of Remembrance, six fizzling)');
+row('Bastion of Remembrance', () => {
+  const H = table(['Bastion of Remembrance', 'Hill Giant x3', 'Plains x20'], ['Island x5'], ['Island x5']); const g = H.G('me');
+  H.put('me:Bastion of Remembrance'); g.bf.filter(o => o.isToken).forEach(o => g.move(o, 'exile'));
+  const hg = g.you.library.filter(o => o.def.name === 'Hill Giant'); for (const o of hg) g.move(o, 'battlefield');
+  for (const o of hg) g.move(o, 'graveyard'); H.t.collect();
+  H.G('op').you.life = 3; g.tpTargeting = true; const p = g.targetOpp(); g.tpTargeting = false;
+  check('three Bastion drains on the stack, op at 3: the target is op2', g.eachOppLossDue() === 3 && !!p && p.game === H.G('op2'), [g.eachOppLossDue(), p && p.game && p.game.name]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
