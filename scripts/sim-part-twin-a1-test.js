@@ -3913,5 +3913,19 @@ row('Maze of Ith', () => {
   }
 });
 
+console.log('"For each permanent you control that you\'ve put a counter on this turn, create …" is not activated for none (a421 game 50: La Forge, Thoughtful as Ever tapped for no Faerie, three times a game)');
+row('La Forge, Thoughtful as Ever', () => {
+  for (const ctr of [false, true]) {
+    const H = table(['La Forge, Thoughtful as Ever', 'Hill Giant', 'Island x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 2); H.put('me:La Forge, Thoughtful as Ever'); const hg = H.put('me:Hill Giant');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { if (ctr) g.putCounters(hg, { '+1/+1': 1 }, { by: g }); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const acts = H.log(/./, 99999).slice(n0).filter(x => /activate La Forge/.test(x)).length, fae = H.bf('me').filter(n => /Faerie/.test(n)).length;
+    check(ctr ? 'a counter put on Hill Giant: La Forge makes a Faerie' : 'no counter put this turn: La Forge is not tapped for nothing', ctr ? fae >= 1 : acts === 0, [acts, fae]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

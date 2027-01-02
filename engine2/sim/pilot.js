@@ -2409,6 +2409,9 @@ function makePilot(options) {
       if (/^entered (?:the battlefield )?(?:under your control )?this turn$/i.test(t) && (of.controller === 'you' || /under your control/i.test(t))) {
         let any = true; try { const ff = Object.assign({}, of, { text: null, zone: null, controller: null }); any = g.bf.some(o => o.zone === 'battlefield' && F.enteredNow(g, o) && F.matches(g, ff, o, ctx && ctx.src)); } catch (_) { any = true; }
         return !any; }
+      // (twin-a1 a421 game 50: La Forge, Thoughtful as Ever's "{T}: For each permanent you control that you've put a counter on this
+      // turn, create a 1/1 … Faerie" tapped for none, three times a game): those words (filter.js reads them, obj.ctrPut) counted now
+      if (/^(?:that|which) you'?ve put (?:a|one or more) counters? on this turn$/i.test(t)) { let v = null; try { v = F.quantity(g, n, { src: ctx && ctx.src }, 1); } catch (_) { v = null; } return v == null ? null : v === 0; }
       return null; };
     const zero = n => { { const zw = zeroWords(n); if (zw !== null) return zw; } if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
     // (house71, Vengeful Regrowth cast with no land card in our graveyard: "Create that many 4/2 … tokens"): "that many" counts the dead step
