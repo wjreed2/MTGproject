@@ -3079,5 +3079,17 @@ row('Mogg Infestation', () => {
 });
 
 
+console.log('Twinflame is not cast with no creature of ours it may target (a2403 game 30: cast for nothing, the one creature under Lightning Greaves)');
+row('Twinflame', () => {
+  for (const greaves of [true, false]) {
+    const { log } = turn(['Twinflame', 'Hill Giant', 'Lightning Greaves', 'Mountain x20'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Twinflame', 'hand'); const hg = H.put('me:Hill Giant');
+      if (greaves) { const lg = H.put('me:Lightning Greaves'); lg.attachedTo = hg; g.dirty(); }
+    });
+    const cast = log.some(s => /cast Twinflame/.test(s));
+    check(greaves ? 'Hill Giant under Lightning Greaves: not cast' : 'Hill Giant open: cast, copied', greaves ? !cast : cast && log.some(s => /create a token copy of Hill Giant/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

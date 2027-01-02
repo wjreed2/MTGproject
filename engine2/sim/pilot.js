@@ -2663,6 +2663,12 @@ function makePilot(options) {
     if (e.op === 'reanimate' && e.rd && e.rd.form === 'gy_piles' && g.you && g.you.graveyard) {
       let n = 2; try { n = g.you.graveyard.filter(o => o.def && (o.def.types || new Set()).has('creature')).length; } catch (_) { n = 2; }
       if (n < 2) return true; }
+    // (a2403 game 30: Twinflame, "Choose any number of target creatures you control. For each of them, create a token that's a copy of that
+    // creature", cast with our one creature under Lightning Greaves' shroud): a copy of targets of ours with none we may target does nothing
+    if (e.op === 'clone' && f && !f.all && f.controller === 'you' && e.target && e.target.who === 'you' && /\btarget creatures? you control\b/i.test(String(e.text || '')) && ctx && ctx.src) {
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o) && effects.legalTarget(g, o, { src: ctx.src })); } catch (_) { any = true; }
+      if (!any) return true; }
+    if (prevDead && e.op === 'exile' && /^exile (?:those|the) tokens at the beginning of the next end step\.?$/i.test(String(e.text || '').trim())) return true;   // (Twinflame: the tokens the dead step before would have made)
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
       // tw r8 game 292 (Corpse Dance, "Return the top creature card of your graveyard", cast with only lands there): those words are
