@@ -2842,5 +2842,14 @@ row('Ingenious Artillerist', () => {
   check('then Sol Ring alone: 1 more each', H.G('op').you.life === 35 && H.G('op2').you.life === 35, H.life());
 });
 
+console.log('"Until end of turn, other Elves you control gain vigilance and get +1/+1 for each +1/+1 counter on Haldir" is every other Elf of ours, no target (a2218 game 6: Haldir, Lórien Lieutenant aimed it at Lathril alone)');
+row('Haldir, Lórien Lieutenant', () => {
+  const H = table(['Haldir, Lórien Lieutenant', 'Llanowar Elves', 'Elvish Mystic', 'Forest x20']); const g = H.G('me');
+  const hd = H.find('me:Haldir, Lórien Lieutenant'); g.move(hd, 'battlefield'); hd.counters = { '+1/+1': 2 }; hd.sick = false; H.settle();
+  H.put('me:Llanowar Elves'); H.put('me:Elvish Mystic');
+  H.activate('me:Haldir, Lórien Lieutenant', 0, { pool: ['G', 'G', 'G', 'G', 'G', 'G'] });
+  check('both Elves 3/3 with vigilance, Haldir unchanged, nothing targeted', H.pt('me:Llanowar Elves') === '3/3' && H.pt('me:Elvish Mystic') === '3/3' && H.kws('me:Elvish Mystic').includes('vigilance') && H.pt('me:Haldir, Lórien Lieutenant') === '2/2' && !H.log(/targeting/, 9).length, [H.pt('me:Llanowar Elves'), H.pt('me:Elvish Mystic'), H.log(/Haldir|Elves|Mystic/, 5)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
