@@ -4089,5 +4089,14 @@ row('Call of the Death-Dweller', () => {
   }
 });
 
+console.log('A look at what a "destroy all" spell of ours takes of another seat\'s artifacts reads that seat\'s board quietly (a424 game 37: Fell the Mighty, a filter gap on the seat of Ramos)');
+row('Fell the Mighty', () => {
+  const { H, log } = turn(['Fell the Mighty', 'Memnite', 'Plains x20'], ['Hill Giant x2', 'Ornithopter', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 5); H.put('me:Fell the Mighty', 'hand'); H.put('me:Memnite'); H.put('op:Hill Giant'); H.put('op:Hill Giant'); H.put('op:Ornithopter');
+  });
+  check('Fell the Mighty cast, Hill Giant destroyed', log.some(s => /cast Fell the Mighty/.test(s)) && !H.bf('op').includes('Hill Giant'), [log.filter(s => /cast/.test(s)), H.bf('op')]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

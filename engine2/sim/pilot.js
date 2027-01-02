@@ -5006,8 +5006,9 @@ function makePilot(options) {
     if (!es.length) return 0;
     let n = 0;
     for (const h of g.table.games) { if (h === g || h.eliminated) continue;
-      const gone = h.bf.filter(c => !c.phasedOut && c.zone === 'battlefield' && c.def.types && c.def.types.has('artifact') && !quietly([g], () => (h.chars(c).keywords || new Set()).has('indestructible'), false)
-        && es.some(e => quietly([g], () => F.matches(h, Object.assign({}, e.target.object, { controller: null, zone: null }), c, obj) !== false, false)));
+      // (a424 game 37: Fell the Mighty's "with power greater than target creature's power" read on h's board: a gap on h, not on us)
+      const gone = h.bf.filter(c => !c.phasedOut && c.zone === 'battlefield' && c.def.types && c.def.types.has('artifact') && !quietly([g, h], () => (h.chars(c).keywords || new Set()).has('indestructible'), false)
+        && es.some(e => quietly([g, h], () => F.matches(h, Object.assign({}, e.target.object, { controller: null, zone: null }), c, obj) !== false, false)));
       if (!gone.length) continue;
       for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.once_each_turn) continue;
