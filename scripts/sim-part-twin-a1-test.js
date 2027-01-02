@@ -4321,5 +4321,20 @@ row('Damn overloaded into Blood Artist', () => {
   }
 });
 
+console.log('A spell whose first step exiles a target card of one kind from a graveyard is cast only with one there (n425 game 83: Reenact the Crime cast with no nonland card put into a graveyard that turn: nothing)');
+row('Reenact the Crime needs its target', () => {
+  for (const now of [false, true]) {
+    const H = table(['Reenact the Crime', 'Island x20'], ['Divination', 'Island x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 4); const dv = H.find('op:Divination'); if (!now) H.G('op').move(dv, 'graveyard');
+    H.put('me:Reenact the Crime', 'hand'); g.you.landsPlayed = 1;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { if (now) H.G('op').move(dv, 'graveyard'); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Reenact the Crime/.test(s));
+    check(now ? 'Divination put there this turn: cast, Divination copied' : 'Divination there since an earlier turn: not cast', now ? cast && dv.zone === 'exile' : !cast, [now, dv.zone, log.filter(s => /Reenact|Divination/.test(s)).slice(0, 4)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
