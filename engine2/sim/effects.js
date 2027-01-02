@@ -19255,7 +19255,7 @@ function removal(g, e, ctx, act) {
   const xr = e.op === 'exile' ? (e.rd || RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}) : e.op === 'destroy' ? rdDestroy(e, ctx) : e.op === 'bounce' || e.op === 'tuck' ? rdP20(e, ctx) : null;   // P20: a bounce's / a tuck's (read/bounce.js, read/tuck.js)   // P10 / P13: an exile's / a destroy's wording is read (read/exile.js, read/destroy.js)
   // T134: "… unless its controller pays {N}" (rd.unlessCtl): as it resolves, the controller of each object it would act on may
   // pay (that player decides: Table#payTax asks the seat's pilot, the person's too); paid, that object is left alone
-  if (xr && xr.unlessCtl && !ctx.announcing) { const act0 = act, c = parseCost(xr.unlessCtl.toUpperCase()), n = c.generic + c.pips.length;
+  if (xr && xr.unlessCtl && !ctx.announcing) { const act0 = act, c = parseCost(xr.unlessCtl.toUpperCase()), n = c.generic + c.pips.length + (c.x ? Math.max(0, +(ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0) || 0) : 0);   // (a2403 Excise: {X}, the spell's X)
     act = (o, h) => { const og = (o && o.home) || h || g;
       if (!g.table) return skip(g, ctx, 'unless its controller pays: no table');
       if (g.table.payTax(g, { game: og }, n, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g })) return false;

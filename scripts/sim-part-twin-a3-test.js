@@ -3058,5 +3058,17 @@ row('Displacer Kitten', () => {
 });
 
 
+console.log('"Exile target attacking creature unless its controller pays {X}" (a2403 game 6: Excise cast for X=1, a gap, nothing exiled)');
+row('Excise', () => {
+  for (const lands of [0, 3]) {
+    const H = table(['Excise', 'Plains x20'], ['Hill Giant', 'Plains x8']);
+    puts(H, 'me', 'Plains', 5); const hg = H.put('op:Hill Giant'); puts(H, 'op', 'Plains', lands); hg.attacking = true;
+    H.cast('me:Excise', { aim: hg, x: 2 });
+    if (lands) check('op with 3 lands pays {2}: Hill Giant stays', hg.zone === 'battlefield' && H.log(/op pays \{2\}/, 4).length === 1 && !H.skips().length, [hg.zone, H.log(/Excise|pays|exile/, 6), H.skips()]);
+    else check('op with no mana: Hill Giant exiled, no gap', hg.zone === 'exile' && !H.skips().length, [hg.zone, H.skips()]);
+  }
+});
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -249,6 +249,10 @@ function classify(e, rd, w, at, def, a) {
   const from = e.zone_from || f.zone || (/^exile (?:target (?:player|opponent)|that player|each opponent)'?s? graveyards?$/.test(w) ? 'graveyard' : null);
   const facts = cardFacts(def);
   const cond = lc(e.condition && e.condition.text);
+  // a2403 game 6 (Excise, "Exile target attacking creature unless its controller pays {X}": a gap, nothing exiled): as read/destroy.js,
+  // each object's controller may pay as it resolves (effects.js removal unlessCtl; {X}: the spell's X)
+  { const um = / unless its controller pays (\{(?:\d+|x)\})$/.exec(w), cm = /^unless its controller pays (\{(?:\d+|x)\})$/.exec(cond);
+    if ((um || cm) && /^exile target\b/.test(w)) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
   const isSpellCard = !!(def && def.types && def.types.has && (def.types.has('instant') || def.types.has('sorcery')));
   rd.may = /^(?:then )?you may (?:\w+ )?exile\b/.test(w);
   // "its controller may exile that many cards from the top of their library" (Expedited Inheritance): that player's choice, asked
