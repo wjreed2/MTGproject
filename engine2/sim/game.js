@@ -2810,6 +2810,9 @@ class Game {
         // effect goes on (the draw simply doesn't happen)
         if (!this.drewEmpty) this.note(`    ${this.name} tries to draw from an empty library`);
         this.drewEmpty = true;
+        // (twin a424 game 81: a draw of a vast number of cards from an empty library, every one scanning the graveyard for dredge and
+        // the rules again, ran for hours): with the library still empty, each draw left is this same attempted draw, so the rest are done
+        if (!this.you.library.length) break;
         continue;
       }
       this.move(c, 'hand');

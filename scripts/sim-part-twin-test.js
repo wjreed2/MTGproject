@@ -4129,5 +4129,12 @@ row('Syr Konrad\'s "{1}{B}: Each player mills a card" under an opponent\'s Dread
     check(`at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate Syr Konrad/) === act && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /Konrad|Dreadhound|mills|life/.test(x)).slice(0, 8)]);
   }
 });
+console.log('A draw of a vast number of cards from an empty library is one attempted draw, done at once (a424 game 81: Prismari, the Inspiration drew 34359738368 and the game ran for hours)');
+row('a draw of 1e9 cards: the library drawn out, then one attempted draw, in well under a second', () => {
+  const H = table(['Hill Giant x3', 'Island x5']); const g = H.G('me');
+  const n0 = g.you.library.length, t0 = Date.now();
+  g.draw(1e9); const ms = Date.now() - t0;
+  check('library emptied into hand, the empty draw marked, fast', g.you.library.length === 0 && g.you.hand.length >= n0 && g.drewEmpty === true && ms < 1000, [g.you.library.length, g.you.hand.length, n0, g.drewEmpty, ms]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
