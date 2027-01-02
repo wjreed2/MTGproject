@@ -3951,5 +3951,19 @@ row('Hermit Druid', () => {
   }
 });
 
+console.log('"Counter target spell unless its controller pays {1}" aimed at a spell of our own: we may pay (a421 game 3: Flusterstorm\'s storm copies at our own Flusterstorm, a gap each)');
+row('Flusterstorm', () => {
+  for (const lands of [3, 0]) {
+    const H = table(['Flusterstorm', 'Lightning Bolt', 'Volcanic Island x8'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+    const hg = H.put('op:Hill Giant'); puts(H, 'me', 'Volcanic Island', lands);
+    H.t.running = true;
+    const b = H.cast('me:Lightning Bolt', { aim: hg, pool: ['R'], hold: true, keepTurn: true });
+    H.cast('me:Flusterstorm', { aim: b, pool: ['U'], hold: true, keepTurn: true });
+    H.t.running = false; H.settle();
+    if (lands) check('three lands open: we pay, Lightning Bolt kills Hill Giant, no gap', hg.zone !== 'battlefield' && H.skips().length === 0 && H.log(/pays \{1\}/, 9).length >= 1, [hg.zone, H.skips(), H.log(/pays|countered|damage/, 6)]);
+    else check('no land open: Lightning Bolt is countered, no gap', hg.zone === 'battlefield' && H.skips().length === 0, [hg.zone, H.skips(), H.log(/pays|countered|damage/, 6)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

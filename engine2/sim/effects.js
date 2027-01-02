@@ -26098,7 +26098,10 @@ function runList0(g, list, ctx) {
       // each age counter on it"): the granted upkeep trigger of this seat's own permanent: its controller is this seat (702.24a)
       const selfCu = !opp && !selfHost && !selfEvt && !selfCast && !selfDraw && !selfCtr && e.op === 'sacrifice_forced' && ctx.src && ctx.src.zone === 'battlefield' && (ctx.src.home || g) === g && /^unless its controller pays (?:\{[^}]+\})+ for each age counter on it\.?$/i.test(String((e.condition && e.condition.text) || '').trim());
       if (selfCu && tax.n != null) tax.n *= ((ctx.src.counters || {}).age || 0);
-      if ((selfHost || selfEvt || selfCast || selfDraw || selfCtr || selfCu) && tax.n != null) {
+      // (twin-a1 a421 game 3: Flusterstorm's storm copies, "Counter target instant or sorcery spell unless its controller pays {1}",
+      // aimed at our own Flusterstorm, a gap each): a counter aimed at a spell of this seat's: its controller, this seat, may pay
+      const selfAim = !opp && !selfHost && !selfEvt && !selfCast && !selfDraw && !selfCtr && !selfCu && e.op === 'counter_spell' && aimed && aimed.g === g && /\bunless its controller pays\b/i.test(String((e.condition && e.condition.text) || e.text || ctx.abilityText || ''));
+      if ((selfHost || selfEvt || selfCast || selfDraw || selfCtr || selfCu || selfAim) && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
         // not paid: the effect happens (selfCu: the granted words name no target: "it", the permanent itself)
