@@ -832,6 +832,9 @@ function makePilot(options) {
   // What re-using this permanent's own "when this enters" triggers is worth.
   function etbValue(g, o) {
     if (o.isToken) return 0;
+    // (a426 game 116: Displacer Kitten blinked Thassa's Oracle on every noncreature spell beside our own Torpor Orb, "Creatures
+    // entering the battlefield don't cause abilities to trigger", nine times): an enters that sets off nothing here is worth nothing
+    { let lk = false; try { lk = !!(g.etbLocked && g.etbLocked(o)); } catch (_) { lk = false; } if (lk) return 0; }
     // (mix135, Be'lakor blinked at 1 life): an enters trigger whose own life loss is all of our life is no value: it kills us
     { const L = etbLoss(g, o); if (L > 0 && L >= g.you.life && !lossMoot(g)) return -100; }
     // r2 game 9 (Eerie Interlude took Tishana, Voice of Thunder, "When Tishana enters, draw a card for each creature you control",
@@ -2652,6 +2655,20 @@ function makePilot(options) {
     if (e.op === 'goad' && f && f.all && g.table && (f.controller === 'opp' || /\byou don'?t control\b/i.test(String(f.text || '')))) {
       let any = true; try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o)); } catch (_) { any = true; }
       if (!any) return true; }
+    // (a426 game 48: Death or Glory, "Separate all creature cards in your graveyard into two piles. Exile the pile of an opponent's
+    // choice and return the other to the battlefield.", cast with only Vampiric Tutor there): the exile is the return's other half
+    // (read/exile.js 'by'), dead as the return is; the return of the pile the opponent leaves brings back nothing with fewer than
+    // two creature cards (one card: they exile its pile)
+    if (e.op === 'exile' && e.rd && e.rd.form === 'by' && e.rd.by === 'reanimate' && ctx && ctx.src && ctx.src.def && spellEffects(ctx.src.def).some(x => x && x.op === 'reanimate' && x.rd && x.rd.form === 'gy_piles')) return !!prevDead;
+    if (e.op === 'reanimate' && e.rd && e.rd.form === 'gy_piles' && g.you && g.you.graveyard) {
+      let n = 2; try { n = g.you.graveyard.filter(o => o.def && (o.def.types || new Set()).has('creature')).length; } catch (_) { n = 2; }
+      if (n < 2) return true; }
+    // (a2403 game 30: Twinflame, "Choose any number of target creatures you control. For each of them, create a token that's a copy of that
+    // creature", cast with our one creature under Lightning Greaves' shroud): a copy of targets of ours with none we may target does nothing
+    if (e.op === 'clone' && f && !f.all && f.controller === 'you' && e.target && e.target.who === 'you' && /\btarget creatures? you control\b/i.test(String(e.text || '')) && ctx && ctx.src) {
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o) && effects.legalTarget(g, o, { src: ctx.src })); } catch (_) { any = true; }
+      if (!any) return true; }
+    if (prevDead && e.op === 'exile' && /^exile (?:those|the) tokens at the beginning of the next end step\.?$/i.test(String(e.text || '').trim())) return true;   // (Twinflame: the tokens the dead step before would have made)
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
       // tw r8 game 292 (Corpse Dance, "Return the top creature card of your graveyard", cast with only lands there): those words are
@@ -3480,6 +3497,16 @@ function makePilot(options) {
       // a required target (603.3d) of its own enters-trigger's destroy / exile that no opponent's permanent can be and one of ours
       // can: it takes our own; not cast now
       if (ownEtbTakesOurs(g, obj)) return -1;
+      // (a426 game 116: Torpor Orb, "Creatures entering the battlefield don't cause abilities to trigger", cast by the Shorikai deck beside
+      // its own Thassa's Oracle and Displacer Kitten, the Oracle's win then never triggering): a lock on every player's entering creatures is
+      // not cast while more of our creatures (on the battlefield and in hand) have enters triggers of their own than all the opponents' have
+      if (g.table && !obj.isCopy) { const sen = String(d.text || '').split(/\n|(?<=\.)\s+/).find(x => /\bentering(?: the battlefield)?(?: or dying)? don'?t cause abilities\b/i.test(x));
+        const lk = sen ? require('./read/trigger_etb').lockOf(sen) : null;
+        if (lk && !lk.oppsOnly && (lk.f.alts || []).some(x => /creature/.test(JSON.stringify(x)))) {
+          const etbOwn = o => !o.isToken && o.def && o.def.isCreature && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self);
+          const ours = g.bf.filter(o => (o.home || g) === g && etbOwn(o)).length + g.you.hand.filter(o => o !== obj && etbOwn(o)).length;
+          const theirs = g.livingOpps().reduce((n, p) => n + ((p.game && p.game.bf) || []).filter(etbOwn).length, 0);
+          if (ours >= 2 && ours > theirs) return -1; } }
       // A flash creature whose enters-effect needs a spell on the stack (Dualcaster Mage, Frilled Mystic) is not a main-phase body until late.
       if (d.keywords.has('flash') && selfEtb.some(e => e.op === 'counter_spell' || e.op === 'copy_spell')) return landsInPlay(g) >= 7 && g.you.hand.length <= 2 ? 3 : -1;
       // (u mix316 g15: Spell Queller, Aven Interrupter, Smirking Spelljacker cast in our own main phase, "has no legal target"): one whose
@@ -9121,6 +9148,16 @@ function makePilot(options) {
       // a creature of ours that is sacrificed as it becomes a target is no target for a copy, pump, counters, attach or protection
       if (/^(?:attach|pump|counters|copy|protect)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && sacOnTarget(o))) { cands = cands.filter(o => g.isForeign(o) || !sacOnTarget(o)); if (!cands.length) return []; }
       if (/^(?:attach|pump|counters)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && targetDoomed(g, o))) { cands = cands.filter(o => g.isForeign(o) || !targetDoomed(g, o)); if (!cands.length) return []; }
+      // (a426 game 82: Szarel, Genesis Shepherd's "put … +1/+1 counters … on up to one other target creature", eight of them, and Innkeeper's
+      // Talent's "put a +1/+1 counter on target creature you control" at our commander, an opponent's Horobi, Death's Wail out: "Whenever a
+      // creature becomes the target of a spell or ability, destroy that creature"): ownTargets' put_counter the same; with every one of
+      // ours doomed, an "up to" target is none, a required one our least valuable
+      if (purpose === 'put_counter' && !g.isHuman && Array.isArray(cands) && cands.some(o => o && o.def && !g.isForeign(o) && (targetDoomed(g, o) || sacOnTarget(o)))) {
+        const lim = arguments[6], doom = o => !g.isForeign(o) && (targetDoomed(g, o) || sacOnTarget(o)), rest = cands.filter(o => !doom(o)), need = lim && lim.min != null ? lim.min : Math.min(n, cands.length);
+        if (rest.length && rest.length >= need) cands = rest;
+        else if (need === 0) return [];
+        else { const val = o => (o.isCommander ? 50 : 0) + (o.def.mv || 0) + Math.max(0, ((o.home || g).chars(o) || {}).power || 0);
+          return rest.concat(cands.filter(doom).sort((a, b) => val(a) - val(b))).slice(0, need); } }
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
       if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
       if (/^stat_(?:power|toughness)$/.test(purpose || '')) { const st = o => (o.home || g).chars(o)[purpose.slice(5)] || 0; return cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0)).slice(0, n); }

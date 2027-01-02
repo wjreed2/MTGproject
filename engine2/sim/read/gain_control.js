@@ -264,11 +264,11 @@ function readWords0(s0, at, def) {
   // such player, nothing happens), "the player with the lowest life total … if two or more players are tied …, you choose one
   // of them" (Loxodon Peacekeeper), "the player who controls the most creatures / Wizards" (Wild Mammoth, Thoughtbound
   // Primoc), "the player to your right" (Bucknard's Everfull Purse: turn order passes left, 101.4 / 801.6, so the seat before
-  // yours); "that creature's / that source's controller" (Contested War Zone, Crag Saurian: the trigger event's)
+  // yours), "the player to your left" (Elusen, the Giving: the seat after yours); "that creature's / that source's controller" (Contested War Zone, Crag Saurian: the trigger event's)
   { const SELF = "(?:this (?:creature|artifact|permanent|land|enchantment)|~)";
-    if ((m = new RegExp('^the player (with the most life|with the lowest life total|who controls the most ([a-z]+)|to your right) gains control of ' + SELF + '(\\. if two or more players are tied for lowest life total, you choose one of them, and that player gains control of ' + SELF + ')?$').exec(s))) {
+    if ((m = new RegExp('^the player (with the most life|with the lowest life total|who controls the most ([a-z]+)|to your right|to your left) gains control of ' + SELF + '(\\. if two or more players are tied for lowest life total, you choose one of them, and that player gains control of ' + SELF + ')?$').exec(s))) {
       if (m[2] && m[2] !== 'creatures' && !require('./filter').isSub(m[2].replace(/s$/, ''))) return null;
-      const to = /most life/.test(m[1]) ? 'most_life' : /lowest life/.test(m[1]) ? 'least_life' : /right/.test(m[1]) ? 'right' : 'most_count';
+      const to = /most life/.test(m[1]) ? 'most_life' : /lowest life/.test(m[1]) ? 'least_life' : /right/.test(m[1]) ? 'right' : /left/.test(m[1]) ? 'left' : 'most_count';
       if (to === 'least_life' && !m[3]) return null;   // (a tie must say what happens)
       return Object.assign({ form: 'give', to, of: 'self', dur: 'perm', tie: m[3] ? 'choose' : 'none' }, m[2] ? { count: m[2] === 'creatures' ? { type: 'creature' } : { sub: m[2].replace(/s$/, '') } } : {});
     }

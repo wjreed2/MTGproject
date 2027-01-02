@@ -2984,5 +2984,126 @@ row('Bastion of Remembrance', () => {
   check('three Bastion drains on the stack, op at 3: the target is op2', g.eachOppLossDue() === 3 && !!p && p.game === H.G('op2'), [g.eachOppLossDue(), p && p.game && p.game.name]);
 });
 
+console.log('"At the beginning of your second main phase, the player to your left gains control of ~" (a2278 game 10: Elusen, the Giving never changed hands, "gain_control: the player to your left" not read)');
+row('Elusen, the Giving', () => {
+  const H = table(['Elusen, the Giving', 'Plains x20']); const g = H.G('me');
+  H.put('me:Elusen, the Giving');
+  H.turn('me', {});
+  check('in the second main phase Elusen goes to the next seat in turn order (op), not the one before (op2); no gain_control gap', H.bf('op').includes('Elusen, the Giving') && !H.bf('me').includes('Elusen, the Giving') && !H.skips().some(s => /gain_control/.test(s)), [H.bf('me'), H.bf('op'), H.bf('op2'), H.skips()]);
+});
+
+console.log('"Whenever a player donates a permanent to another player, the donating player draws a card, gains 1 life, and creates three Treasure tokens" (a2278 game 10: "trigger event never happens in play")');
+row('Elusen, the Giving (donates)', () => {
+  { const H = table(['Elusen, the Giving', 'Plains x20']); const g = H.G('me');
+    H.put('me:Elusen, the Giving'); const h0 = g.you.hand.length, l0 = g.you.life;
+    H.turn('me', {});
+    const trs = H.log(/Elusen, the Giving triggers \(state_trigger\)/, 9);
+    check('Elusen hands itself to op: op controls the trigger, the donor (me) draws, gains 1 and makes three Treasures, once', H.bf('me').filter(x => x === 'Treasure').length === 3 && !H.bf('op').includes('Treasure') && g.you.life === l0 + 1 && g.you.hand.length === h0 + 2 && trs.length === 1 && /^\[2\]/.test(trs[0] || ''), [H.bf('me'), H.bf('op'), H.life(), g.you.hand.length - h0, H.log(/Elusen/, 9)]); }
+  { const H = table(['Harmless Offering', 'Hill Giant', 'Mountain x20'], ['Elusen, the Giving', 'Plains x8']);
+    H.put('op:Elusen, the Giving'); H.put('me:Hill Giant'); H.cast('me:Harmless Offering');
+    check('Harmless Offering gives Hill Giant to op: op\'s Elusen triggers, the Treasures are mine', H.bf('op').includes('Hill Giant') && H.bf('me').filter(x => x === 'Treasure').length === 3 && !H.bf('op').includes('Treasure') && H.life().includes('me=41'), [H.bf('me'), H.bf('op'), H.life()]); }
+  { const H = table(['Control Magic', 'Island x20'], ['Elusen, the Giving', 'Hill Giant', 'Plains x8']);
+    H.put('op:Elusen, the Giving'); const hg = H.put('op:Hill Giant'); H.cast('me:Control Magic', { aim: hg });
+    check('a steal is no donation: no Treasures', H.bf('me').some(x => x === 'Hill Giant' || x === 'Elusen, the Giving') && !H.bf('me').includes('Treasure') && !H.bf('op').includes('Treasure'), [H.bf('me'), H.bf('op')]); }
+});
+
+
+console.log('Death or Glory is not cast with fewer than two creature cards in our graveyard (a426 game 48: cast on turn 3 with only Vampiric Tutor there)');
+row('Death or Glory', () => {
+  for (const [k, gyN] of [['no card', 0], ['a land', -1], ['one creature', 1], ['two creatures', 2]]) {
+    const { log } = turn(['Death or Glory', 'Hill Giant x2', 'Plains x20'], null, (H, g) => {
+      puts(H, 'me', 'Plains', 6); H.put('me:Death or Glory', 'hand');
+      if (gyN < 0) H.put('me:Plains', 'graveyard');
+      g.you.library.filter(o => o.def.name === 'Hill Giant').slice(0, Math.max(0, gyN)).forEach(o => g.move(o, 'graveyard'));
+    });
+    const cast = log.some(s => /cast Death or Glory/.test(s));
+    check(`${k} in the graveyard: ${gyN === 2 ? 'cast' : 'not cast'}`, cast === (gyN === 2), log);
+  }
+});
+
+
+console.log('Our +1/+1 counters do not aim at a creature of ours an opponent\'s Horobi destroys as it is targeted (a426 game 82: eight Szarel, Genesis Shepherd triggers at Tireless Provisioner, Innkeeper\'s Talent at the commander)');
+row('Szarel, Genesis Shepherd', () => {
+  { const H = table(['Szarel, Genesis Shepherd', 'Hill Giant', 'Evolving Wilds', 'Forest x20'], ["Horobi, Death's Wail", 'Plains x8']);
+    H.put('me:Szarel, Genesis Shepherd'); H.put('me:Hill Giant'); H.put('me:Evolving Wilds'); H.put("op:Horobi, Death's Wail");
+    H.turn('me', { main1: () => H.activate('me:Evolving Wilds') });
+    check('"up to one other target creature": none, Hill Giant kept', H.bf('me').includes('Hill Giant') && H.log(/Szarel, Genesis Shepherd triggers \(sacrifice\)/, 9).length === 1 && !H.log(/fizzles/, 9).length, [H.bf('me'), H.log(/Szarel|Horobi|destroy|fizzle|targeting/, 9)]); }
+  { const H = table(["Innkeeper's Talent", 'Hill Giant', 'Llanowar Elves', 'Forest x20'], ["Horobi, Death's Wail", 'Plains x8']);
+    H.put("me:Innkeeper's Talent"); H.put('me:Hill Giant'); H.put('me:Llanowar Elves'); H.put("op:Horobi, Death's Wail");
+    H.turn('me', {});
+    check('"target creature you control" (required): the least valuable one, Llanowar Elves; Hill Giant kept', H.bf('me').includes('Hill Giant') && !H.bf('me').includes('Llanowar Elves'), [H.bf('me'), H.log(/Innkeeper|Horobi|destroy|targeting/, 9)]); }
+});
+
+
+console.log('Under another player\'s Pandemonium the entering creatures\' controller counts the damage it already aimed (a2310 game 20: two Warriors both at one Iron Myr, the second trigger fizzling)');
+row('Pandemonium', () => {
+  const H = table(['Raise the Alarm', 'Plains x20'], ['Pandemonium', 'Plains x8'], ['Llanowar Elves', 'Plains x8']);
+  H.put('op:Pandemonium'); H.put('op2:Llanowar Elves'); const n0 = H.log(/./, 99999).length;
+  H.cast('me:Raise the Alarm');
+  const log = H.log(/./, 99999).slice(n0);
+  check('one Soldier kills Llanowar Elves, the other goes elsewhere; nothing fizzles', !H.bf('op2').includes('Llanowar Elves') && !log.some(s => /fizzles/.test(s)) && log.filter(s => /me chooses the target/.test(s)).length === 2, log);
+});
+
+
+console.log('A blink is not spent on a creature whose enters trigger a Torpor Orb stops (a426 game 116: Displacer Kitten blinked Thassa\'s Oracle nine times beside our own Torpor Orb)');
+row('Displacer Kitten', () => {
+  for (const orb of [true, false]) {
+    const H = table(['Displacer Kitten', 'Mulldrifter', 'Torpor Orb', 'Sol Ring', 'Island x20']);
+    H.put('me:Displacer Kitten'); H.put('me:Mulldrifter'); if (orb) H.put('me:Torpor Orb'); const n0 = H.log(/./, 99999).length;
+    H.cast('me:Sol Ring');
+    const log = H.log(/./, 99999).slice(n0);
+    if (orb) check('Torpor Orb out: Mulldrifter not blinked', !log.some(s => /exile Mulldrifter|targeting Mulldrifter/.test(s)), log);
+    else check('no Torpor Orb: Mulldrifter blinked, draws 2', log.some(s => /exile Mulldrifter/.test(s)) && log.some(s => /draws 2/.test(s)), log);
+  }
+});
+
+
+console.log('"Exile target attacking creature unless its controller pays {X}" (a2403 game 6: Excise cast for X=1, a gap, nothing exiled)');
+row('Excise', () => {
+  for (const lands of [0, 3]) {
+    const H = table(['Excise', 'Plains x20'], ['Hill Giant', 'Plains x8']);
+    puts(H, 'me', 'Plains', 5); const hg = H.put('op:Hill Giant'); puts(H, 'op', 'Plains', lands); hg.attacking = true;
+    H.cast('me:Excise', { aim: hg, x: 2 });
+    if (lands) check('op with 3 lands pays {2}: Hill Giant stays', hg.zone === 'battlefield' && H.log(/op pays \{2\}/, 4).length === 1 && !H.skips().length, [hg.zone, H.log(/Excise|pays|exile/, 6), H.skips()]);
+    else check('op with no mana: Hill Giant exiled, no gap', hg.zone === 'exile' && !H.skips().length, [hg.zone, H.skips()]);
+  }
+});
+
+
+console.log('"Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens." (a2403 game 81: Mogg Infestation a filter gap, never cast)');
+row('Mogg Infestation', () => {
+  const { H, log } = turn(['Mogg Infestation', 'Mountain x20'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 5); H.put('me:Mogg Infestation', 'hand'); puts(H, 'op', 'Hill Giant', 3);
+  });
+  check('cast at the opponent with three Hill Giants: destroyed, six Goblins for them, no gap', log.some(s => /cast Mogg Infestation/.test(s)) && !H.bf('op').includes('Hill Giant') && H.bf('op').filter(x => x === 'Goblin').length === 6 && !H.skips().length, [log, H.bf('op'), H.skips()]);
+});
+
+
+console.log('Twinflame is not cast with no creature of ours it may target (a2403 game 30: cast for nothing, the one creature under Lightning Greaves)');
+row('Twinflame', () => {
+  for (const greaves of [true, false]) {
+    const { log } = turn(['Twinflame', 'Hill Giant', 'Lightning Greaves', 'Mountain x20'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Twinflame', 'hand'); const hg = H.put('me:Hill Giant');
+      if (greaves) { const lg = H.put('me:Lightning Greaves'); lg.attachedTo = hg; g.dirty(); }
+    });
+    const cast = log.some(s => /cast Twinflame/.test(s));
+    check(greaves ? 'Hill Giant under Lightning Greaves: not cast' : 'Hill Giant open: cast, copied', greaves ? !cast : cast && log.some(s => /create a token copy of Hill Giant/.test(s)), log);
+  }
+});
+
+
+console.log('A Torpor Orb is not cast while more of our creatures than the opponents\' have enters triggers (a426 game 116: cast by the Shorikai deck beside its own Thassa\'s Oracle)');
+row('Torpor Orb', () => {
+  for (const mine of [true, false]) {
+    const { log } = turn(['Torpor Orb', 'Mulldrifter x2', 'Hill Giant', 'Island x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 1); H.put('me:Torpor Orb', 'hand');
+      const mds = g.you.library.filter(o => o.def.name === 'Mulldrifter');
+      if (mine) { g.move(mds[0], 'battlefield'); g.move(mds[1], 'hand'); } else H.put('me:Hill Giant');
+    });
+    const cast = log.some(s => /cast Torpor Orb/.test(s));
+    check(mine ? 'two Mulldrifters of ours: Torpor Orb not cast' : 'no enters triggers of ours: Torpor Orb cast', cast === !mine, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

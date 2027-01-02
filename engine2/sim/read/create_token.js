@@ -540,6 +540,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // "enchanted opponent creates a Clue token, a Food token, and a Junk token" (Overencumbered): the player this Aura enchants
   // T326: "Whenever … deal combat damage to a player, that player creates …" (Nettling Nuisance): the player dealt the damage (the
   // event's opp), not you (the data files it as target_player)
+  // tw a2278 (Elusen, the Giving): "Whenever a player donates a permanent to another player, the donating player … creates three Treasure
+  // tokens" (cards.js: "that player"): the player who donated (the event's), on their battlefield
+  else if (/^that player creates\b/.test(t) && (e.target && e.target.who) === 'any' && /^whenever a player donates a permanent to another player, /.test(aw)) rd.who = 'donor';
   else if ((t ? /^that player creates\b/.test(t) : /^when(?:ever)? [^,]+, that player creates\b/.test(aw)) && (e.target && e.target.who) === 'target_player' && a && a.trigger && /^(?:deal_combat_damage|deals_damage)$/.test(a.trigger.event || '') && !/\btarget\b/.test(aw)) rd.who = 'damaged';
   // T326: "… then an opponent creates two Treasure tokens and they scry 2" (Ingenious Mastery): an opponent the controller
   // chooses as it resolves (not a target, 115.1; the data files it as target_opponent); effects.js chooseOppNow

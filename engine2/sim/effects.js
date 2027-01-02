@@ -2798,16 +2798,16 @@ function givePlayerOfEvt(g, ctx, rd) {
   const s = controllerSeat(g, ctx);
   return s === g ? g : s && !s.dead ? s.game : null;
 }
-const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right', 'most_hand']);   // (c5c34c most_hand: Sokenzan Renegade)
+const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right', 'left', 'most_hand']);   // (c5c34c most_hand: Sokenzan Renegade; tw left: Elusen, the Giving)
 /** P25c: the player a rule picks (read/gain_control.js give, rd.to): the most / lowest life, who controls the most of a kind
  *  (rd.count), the player to your right (the living seat before yours in turn order: play passes to the left, 101.4).
  *  A tie: rd.tie 'choose' (the controller chooses among the tied: pilot.chooseTiedPlayer, human twin), else nobody. */
 function givePlayerByRule(g, rd, o) {
   const T = g.table; if (!T) return null;
   const live = T.games.filter(h => !h.eliminated);
-  if (rd.to === 'right') {
-    const i = T.games.indexOf(g), n = T.games.length;
-    for (let k = 1; k < n; k++) { const h = T.games[(i - k + n) % n]; if (!h.eliminated) return h; }
+  if (rd.to === 'right' || rd.to === 'left') {   // (left: the living seat after yours)
+    const i = T.games.indexOf(g), n = T.games.length, d = rd.to === 'left' ? 1 : -1;
+    for (let k = 1; k < n; k++) { const h = T.games[(i + d * k + n) % n]; if (!h.eliminated) return h; }
     return null;
   }
   const val = h => rd.to === 'most_hand' ? h.you.hand.length : rd.to === 'most_count'
@@ -8128,6 +8128,11 @@ const OPS = {
       const ns = hs.map(cnt), lo = Math.min(...ns); let made = 0;
       hs.forEach((h, i) => { if (ns[i] === lo && OPS.create_token(h, e, Object.assign(Object.create(ctx), { fewestMaker: h }))) made++; });
       return made > 0;
+    }
+    if (rd.who === 'donor') {   // tw (read/create_token.js, Elusen, the Giving): the player who donated, on their battlefield
+      const p = ctx.evt && ctx.evt.controller === 'opp' ? ctx.evt.opp : null, h = !ctx.evt ? null : ctx.evt.controller === 'opp' ? p && !p.dead && (p.game || null) : g;
+      if (!h || h.eliminated) return false;
+      return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|donor' }) }), ctx);
     }
     if (rd.who === 'damaged') {   // T326 (read/create_token.js): "that player creates …" after combat damage to a player: on that player's battlefield
       const p = ctx.evt && ctx.evt.opp, h = p && !p.dead && (p.game || null);
@@ -19250,7 +19255,7 @@ function removal(g, e, ctx, act) {
   const xr = e.op === 'exile' ? (e.rd || RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}) : e.op === 'destroy' ? rdDestroy(e, ctx) : e.op === 'bounce' || e.op === 'tuck' ? rdP20(e, ctx) : null;   // P20: a bounce's / a tuck's (read/bounce.js, read/tuck.js)   // P10 / P13: an exile's / a destroy's wording is read (read/exile.js, read/destroy.js)
   // T134: "… unless its controller pays {N}" (rd.unlessCtl): as it resolves, the controller of each object it would act on may
   // pay (that player decides: Table#payTax asks the seat's pilot, the person's too); paid, that object is left alone
-  if (xr && xr.unlessCtl && !ctx.announcing) { const act0 = act, c = parseCost(xr.unlessCtl.toUpperCase()), n = c.generic + c.pips.length;
+  if (xr && xr.unlessCtl && !ctx.announcing) { const act0 = act, c = parseCost(xr.unlessCtl.toUpperCase()), n = c.generic + c.pips.length + (c.x ? Math.max(0, +(ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0) || 0) : 0);   // (a2403 Excise: {X}, the spell's X)
     act = (o, h) => { const og = (o && o.home) || h || g;
       if (!g.table) return skip(g, ctx, 'unless its controller pays: no table');
       if (g.table.payTax(g, { game: og }, n, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g })) return false;
@@ -24452,12 +24457,12 @@ function aimFits(g, a, o, src) {
 // the fixed damage our own spells and abilities on the stack aim at creature o (their targets picked)
 function stackDmgOn(g, o, skipCtx) {
   let n = 0;
-  for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked || (skipCtx && it.ctx === skipCtx)) continue;
+  for (const it of (g.table && g.table.stack) || []) { if (!it || !it.ctx || (it.g !== g && it.ctx.dmgChooser !== g) || !it.ctx.picked || (skipCtx && it.ctx === skipCtx)) continue;   // (dmgChooser: another player's ability whose target this player chose, Pandemonium)
     if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
     // (a419 game 4: Ureni, the Song Unending's "X damage divided as you choose …, where X is the number of lands you control", two enters
     // triggers under Panharmonicon at the same two creatures, the second fizzling): a divided amount counted as it was split, fixed or not
     for (const e of it.effs || []) { if (!e || e.op !== 'damage' || e.condition || !e.n || (e.target && e.target.object && e.target.object.all)) continue;
-      const sd = splitDmgOn(it.ctx, e, o); if (sd != null) n += sd; else if (e.n.kind === 'fixed') n += +e.n.value || 0; } }
+      const sd = splitDmgOn(it.ctx, e, o); if (sd != null) n += sd; else if (it.ctx.dmgAmtOf && it.ctx.dmgAmtOf.has(e)) n += +it.ctx.dmgAmtOf.get(e) || 0; else if (e.n.kind === 'fixed') n += +e.n.value || 0; } }
   return n;
 }
 /** (a1486 game 23: Inferno Titan's "3 damage divided as you choose among one, two, or three targets") the part of divided damage e
@@ -24515,8 +24520,12 @@ function dmgAims(g, e, rd, ctx, srcs) {
     const toH = p => (p.obj ? { obj: p.obj } : p.self ? { opp: chG.opps.find(q => q.game === g) } : p.opp.game === chG ? { self: true } : { opp: chG.opps.find(q => q.game === p.opp.game) });
     const back = p => (p.obj ? { obj: p.obj } : p.self ? { opp: g.opps.find(q => q.game === chG) } : p.opp && p.opp.game === g ? { self: true } : p.opp ? { opp: g.opps.find(q => q.game === p.opp.game) } : null);
     const cs = (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []).map(toH).filter(p => p.obj || p.self || p.opp);
-    const ch = chG.pilot.chooseDamageTargets ? chG.pilot.chooseDamageTargets(chG, ctx, { aim: a, n: N, min, amount: amount != null ? amount : dmgAmount(g, e, rd, ctx, src), cands: cs, src }) || [] : [];
+    const amtC = amount != null ? amount : dmgAmount(g, e, rd, ctx, src);
+    const ch = chG.pilot.chooseDamageTargets ? chG.pilot.chooseDamageTargets(chG, ctx, { aim: a, n: N, min, amount: amtC, cands: cs, src }) || [] : [];
     picks = ch.filter(p => p && (p.obj ? cs.some(c => c.obj === p.obj) : p.self ? cs.some(c => c.self) : p.opp && cs.some(c => c.opp === p.opp))).slice(0, N).map(back).filter(p => p && (p.obj || p.self || p.opp));
+    // (a2310 game 20: two Warriors entering under an opponent's Pandemonium, both triggers aimed by their controller at one Iron Myr, the
+    // second fizzling): the player who chose and the amount as chosen, for the next choice of theirs (stackDmgOn)
+    if (picks.length && ctx.announcing) { ctx.dmgChooser = chG; if (typeof amtC === 'number') (ctx.dmgAmtOf = ctx.dmgAmtOf || new Map()).set(e, amtC); }
     if (picks.length) g.note(`    ${chG.name} chooses the target: ${picks.map(p => (p.obj ? p.obj.def.name : (p.self ? g : p.opp.game).name)).join(', ')}`);
   } else if (N === 1 && g.pilot.chooseAnyTarget && T && (players && perms || !players)) {
     // the person (or a test's pilot): one target of any kind the words allow
