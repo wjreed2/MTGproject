@@ -2887,5 +2887,18 @@ row('Boil', () => {
   }
 });
 
+console.log('A removal spell under a target tax it does not pay is cast only with an opponent\'s permanent left in reach (a2218 game 17: Bone Shards under Callaphe, Beloved of the Sea, tax unpaid, cast at nothing)');
+row('Bone Shards', () => {
+  for (const sw of [1, 2]) {
+    const { log } = turn(['Bone Shards', 'Territorial Hammerskull', 'Divination x10', 'Swamp x20'], ['Callaphe, Beloved of the Sea', 'Shivan Dragon', 'Island x8'], (H, g) => {
+      for (let i = 0; i < sw; i++) H.put('me:Swamp'); H.put('me:Territorial Hammerskull'); H.put('me:Bone Shards', 'hand'); H.put('me:Divination', 'hand');
+      H.put('op:Callaphe, Beloved of the Sea'); H.put('op:Shivan Dragon');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Bone Shards/.test(s)), hit = log.some(s => /destroy op's Shivan Dragon/.test(s));
+    check(sw === 1 ? 'one Swamp, no mana for the tax: not cast' : 'two Swamps: the tax paid, Shivan Dragon destroyed', sw === 1 ? !cast : cast && hit, log.filter(s => /Bone Shards|destroy|targeting/.test(s)).slice(0, 5));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

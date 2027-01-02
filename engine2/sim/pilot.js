@@ -328,6 +328,16 @@ function handCast(g, o) {
   if (o && o.def && !o.def.isPermanent && pactUnpayable(g, o.def)) return null;
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
   let paid; { const was = g._xCapAsk; g._xCapAsk = true; try { paid = g.castable(o, 'hand'); } finally { g._xCapAsk = was; } }   // (house C63: the AI's own cast pays no more X than a search can use, Game#castable)
+  // (twin-a3 a2218 game 17: Bone Shards under Callaphe's "Creatures and enchantments you control have 'Spells your opponents cast that
+  // target this permanent cost {1} more'", the tax not paid: only its caster's own creatures were left in reach, and it resolved at
+  // nothing, the AI aiming a destroy or exile only at an opponent's, effects.js removal): such a spell is cast with an opponent's in reach
+  if (paid && !paid.fullCost && o.targetIf && o.targetIf.tax && o.targetIf.perm && g.table && !o.def.isPermanent && g.wordTargetsOk) {
+    const es = (o.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).filter(e => e && e.target && e.target.object);
+    if (es.length && es.every(e => (e.op === 'destroy' || e.op === 'exile') && e.target.who === 'any' && !e.target.object.controller && !(e.target.object.types || []).includes('permanent'))) {
+      let ok = true; try { ok = g.wordTargetsOk(o.def.text || '', o, { targetIf: true, foeOnly: true }); } catch (_) { ok = true; }
+      if (!ok) paid = null;
+    }
+  }
   // T37: an alternative cost a permanent of ours gives (Fist of Suns, Demon of Fate's Design: Game#grantedAlts): taken when
   // the mana cost can't be paid, or when it is the cheaper (mana) / the life leaves a margin
   const gr = o && o.zone === 'hand' && g.grantedAlts && g.grantedAlts(o).length ? g.castable(o, 'granted') : null;
