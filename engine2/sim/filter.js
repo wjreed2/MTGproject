@@ -866,6 +866,9 @@ function interpretText(text) {
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   // T2: "creatures attacking this combat" (Rabble Rousing): attacking (an attacker is attacking only in this combat, 506.4)
   eat(/\battacking this combat\b/g, (g, o) => !!o.attacking);
+  // (q2, mix895-1114: Tetsuo Umezawa's "{U}{B}{B}{R}, {T}: Destroy target tapped or blocking creature" 16 games, never used, matching
+  // nothing): either one, eaten whole before the words alone
+  eat(/\btapped or blocking\b/g, (g, o) => !!o.tapped || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
   // "target attacking or blocking creature" (Enduring Victory): either one (eaten whole, before the two words alone).
   eat(/\battacking or blocking\b/g, (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
   // T158: "target unblocked attacking creature" (Curtain of Light, Trap Runner): an attacker with no block-map entry (509.1h)
