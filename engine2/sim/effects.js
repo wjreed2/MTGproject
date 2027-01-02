@@ -2539,7 +2539,7 @@ function ownTargets(g, e, ctx, opts) {
   { const tr = ctx.rec || ctx.triggerRec;
   // (trip3 Gideon, the Oathsworn: "each of those creatures (non-Gideon attackers)")
   if (f && (f.all || /^each of /i.test(String(f.text || '').trim())) && /^(?:each of )?those creatures(?: \([^)]*\))?$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'attack' && ctx.src) {
-    const TA = require('./read/trigger_attack'), rdA = TA.read(tr, ctx.src.def), L = TA.attackersAtOpps(g, rdA, ctx.evt) || TA.attackersYours(g, rdA, ctx.src, F);
+    const TA = require('./read/trigger_attack'), rdA = TA.read(tr, ctx.src.def), L = TA.attackersAtOpps(g, rdA, ctx.evt) || TA.attackersAt(g, rdA, ctx.evt, ctx.src, F) || TA.attackersYours(g, rdA, ctx.src, F);
     if (L) return untargeted(L.filter(o => (o.home || g).isCreature(o))); } }
   // c5c34c (Ajani, Sleeper Agent −3 "Distribute three +1/+1 counters among up to three target creatures. They gain vigilance"): "those
   // targeted creatures" are the ones the step before targeted (ctx.picked), none of its own
@@ -8366,7 +8366,10 @@ const OPS = {
         if (ctx.announcing) return false;
         // "Creatures defending player controls" / "target opponent controls": that one player's.
         const one = rd.onePlayer ? ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp()) : null;
-        const victims = (f.controller === 'opp' ? [] : g.bf.filter(hit)).concat(f.controller === 'you' ? [] : g.foreignBf().filter(o => hit(o) && (!one || o.home === one.game)));
+        // (twin-a3 a2248 game 10, Sabotage Strategist: "Whenever one or more creatures attack you, those creatures get -1/-0"): the
+        // creatures the trigger names (ownTargets), not a filter of the words
+        const trE = ((ctx.rec || ctx.triggerRec || {}).a || {}).trigger, those = ctx.trigger && trE && (trE.event === 'attack' || trE.event === 'deal_combat_damage') && /^(?:each of )?those creatures$/i.test(String(f.text || '').trim()) ? ownTargets(g, e, ctx, { anyController: true }) : null;
+        const victims = those ? those.filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)) : (f.controller === 'opp' ? [] : g.bf.filter(hit)).concat(f.controller === 'you' ? [] : g.foreignBf().filter(o => hit(o) && (!one || o.home === one.game)));
         victims.forEach(put);
         if (victims.length) g.note(`    ${victims.length} creature${victims.length > 1 ? 's' : ''} get ${p}/${t}`);
         g.sba(); g.table.settle();
@@ -17497,7 +17500,8 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   const theirs = f.controller === 'opp' || sj.theirs;
   // T80: "Creatures target opponent controls attack this turn if able. During that player's next untap step, creatures they
   // control don't untap" (Imaginary Threats, Incite War, Quick Draw): that one player's permanents, not every opponent's
-  if (f.all && playerWho(e) && g.table && !ctx.announcing) {
+  // (f.thatCtl 'all': bound to the player an earlier effect targeted, runList thatAllBound: Concussive Bolt's planeswalker's controller)
+  if (f.all && playerWho(e) && g.table && !ctx.announcing && f.thatCtl !== 'all') {
     const pick = ctx.tpPick && ctx.tpPick.has(e) ? ctx.tpPick.get(e) : ctx.tpFollow && ctx.tpFollow.has(e) ? ctx.tpFollow.get(e) : undefined;
     if (pick === undefined) { skip(g, ctx, 'restriction: the target player was not chosen: ' + (e.text || ctx.abilityText || '')); return []; }
     const h = pick && (pick.self ? g : pick.opp && !pick.opp.dead ? pick.opp.game : null);
@@ -25372,6 +25376,14 @@ function thatAllBound(g, list, e, ctx) {
     if (p.opp) return p.opp; if (p.self) return { game: g, self: true };
     if (p.obj) { const h = p.obj.home || (g.table ? g.table.games.find(x => x.bf.includes(p.obj)) : null); return h ? (h === g ? { game: g, self: true } : g.opps.find(q => q.game === h) || { game: h }) : null; }
   }
+  // (twin-a3 a2266 game 9, Concussive Bolt: "… target player or planeswalker. Metalcraft — If you control three or more artifacts, creatures
+  // controlled by that player or by that planeswalker's controller can't block this turn"): inside the branch, the list's own target
+  // is the one the spell's damage took (ctx.anyPick), a planeswalker's controller
+  if (list.indexOf(e) <= 0 && /^creatures controlled by that player or by that planeswalker's controller$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.anyPick && ctx.anyPick.size === 1) {
+    const p = [...ctx.anyPick.values()][0];
+    if (p && p.opp) return p.opp; if (p && p.self) return { game: g, self: true };
+    if (p && p.obj) { const h = p.obj.home || (g.table ? g.table.games.find(x => x.bf.includes(p.obj)) : null); if (h) return h === g ? { game: g, self: true } : g.opps.find(q => q.game === h) || { game: h }; }
+  }
   // t326 (Siren's Call: "Creatures the active player controls attack this turn if able. At the beginning of the next end step, destroy all
   // non-Wall creatures that player controls …"): "that player" is the active player the sentence before named (no target, no choice)
   { const at = (String(ctx.abilityText || '') + ' ' + String((ctx.src && ctx.src.def && ctx.src.def.text) || '')).toLowerCase();   // (a delayed trigger's ctx.abilityText is 'delayed trigger': the card's words)
@@ -28855,5 +28867,5 @@ function gambitSwap(g, ctx, to, n) {
 }
 /** a306 g36 (Miss Highwater; Table#eliminate): the copiable values of each artifact and creature `g` controls as it loses the game. */
 function contractDefs(g) { return g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (g.isCreature(o) || ((g.chars(o) || {}).types || o.def.types).has('artifact'))).map(o => copiableOf(o)); }
-module.exports = { stackDmgOn, splitDmgOn, contractDefs, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp, removeFromCombat };
+module.exports = { ctlLive, stackDmgOn, splitDmgOn, contractDefs, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp, removeFromCombat };
 module.exports.retargetAims = retargetAims;   // (twin-a1: the pilot's redirect only while the spell has a new target)

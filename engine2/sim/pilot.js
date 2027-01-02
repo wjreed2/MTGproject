@@ -333,6 +333,16 @@ function handCast(g, o) {
   if (o && o.def && !o.def.isPermanent && pactUnpayable(g, o.def)) return null;
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
   let paid; { const was = g._xCapAsk; g._xCapAsk = true; try { paid = g.castable(o, 'hand'); } finally { g._xCapAsk = was; } }   // (house C63: the AI's own cast pays no more X than a search can use, Game#castable)
+  // (twin-a3 a2218 game 17: Bone Shards under Callaphe's "Creatures and enchantments you control have 'Spells your opponents cast that
+  // target this permanent cost {1} more'", the tax not paid: only its caster's own creatures were left in reach, and it resolved at
+  // nothing, the AI aiming a destroy or exile only at an opponent's, effects.js removal): such a spell is cast with an opponent's in reach
+  if (paid && !paid.fullCost && o.targetIf && o.targetIf.tax && o.targetIf.perm && g.table && !o.def.isPermanent && g.wordTargetsOk) {
+    const es = (o.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).filter(e => e && e.target && e.target.object);
+    if (es.length && es.every(e => (e.op === 'destroy' || e.op === 'exile') && e.target.who === 'any' && !e.target.object.controller && !(e.target.object.types || []).includes('permanent'))) {
+      let ok = true; try { ok = g.wordTargetsOk(o.def.text || '', o, { targetIf: true, foeOnly: true }); } catch (_) { ok = true; }
+      if (!ok) paid = null;
+    }
+  }
   // T37: an alternative cost a permanent of ours gives (Fist of Suns, Demon of Fate's Design: Game#grantedAlts): taken when
   // the mana cost can't be paid, or when it is the cheaper (mana) / the life leaves a margin
   const gr = o && o.zone === 'hand' && g.grantedAlts && g.grantedAlts(o).length ? g.castable(o, 'granted') : null;
@@ -467,8 +477,12 @@ function doomedOnStack(g, o) {
 const WORLDGORGE = /\benters\b[^.]*\bexile all other permanents you control\b/i;
 // (twin-a1 a423 game 6) Phantasmal Image, Phantasmal Dragon: "When this creature becomes the target of a spell or ability, sacrifice it"
 function sacOnTarget(o) { return !!(o && o.def && !o.neutered && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && /^when(?:ever)? (?:this creature|~|it) becomes the target of a spell or ability, sacrifice (?:it|this creature|~)\.?$/i.test(String(r.a.text || '').split(o.def.name).join('~').trim()))); }
+// (twin-a3 a2288 game 23: Combat Research, "Enchant creature you control", cast at the Illusion Jace, Cunning Castaway made, "When this
+// creature becomes the target of a spell, sacrifice it": sacrificed, the Aura fizzled) its own such trigger
+const SELF_SAC_TGT = /^when(?:ever)? (?:this (?:creature|token|permanent)|~) becomes the target of a spell(?: or ability)?, sacrifice (?:it|this (?:creature|token|permanent)|~)\b/i;
 function targetDoomed(g, o) {
   if (!g || !o || !(o.home || g).isCreature(o)) return false;
+  if ((o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && SELF_SAC_TGT.test(String(r.a.text || '').trim()))) return true;
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
   return gs.some(h => h.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && !x.neutered && (x.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && DOOM_TGT.test(String(r.a.text || '').trim()))));
 }
@@ -3666,7 +3680,7 @@ function makePilot(options) {
     // (a211 g20: Strong Back, "Enchanted creature gets +2/+2 for each Aura and Equipment attached to it", went on an opponent's Child
     // of Alara: our only creature was shrouded by Lightning Greaves) an Aura that only pumps its host, with no host of ours to enchant
     if (d.isAura && wantsHost(d) && !shutsDown(d) && !hurtsHost(d) && !d.rdSteal && !d.goadsHost && g.enchantHosts && RKWp.enchantOf(d)
-      && /\benchanted (?:creature|permanent) (?:gets \+|has |gains )/i.test(String(d.text || '')) && !g.enchantHosts(obj).some(o => (o.home || g) === g)) return -1;
+      && /\benchanted (?:creature|permanent) (?:gets \+|has |gains )/i.test(String(d.text || '')) && !g.enchantHosts(obj).some(o => (o.home || g) === g && !targetDoomed(g, o))) return -1;   // (twin-a3 a2288 g23: not one sacrificed as it is targeted, targetDoomed)
     if (d.isAura && (RKWp.enchantOf(d) || {}).card && !g.enchantHosts(obj).some(o => !(o.def && WORLDGORGE.test(String(o.def.text || ''))))) return -1;      // Animate Dead with nothing to raise (any graveyard; a893 g91: Worldgorger Dragon is nothing)
     // (u mix308 g19: Necromancy with no creature card in any graveyard): a noncreature permanent that is only its enters-effect (no
     // activated or mana ability, no trigger but that and its leaving, no static beyond its own casting) with that effect dead now
@@ -10264,6 +10278,12 @@ function makePilot(options) {
       const sweeps = q => effsOf(q).some(e => e && (e.op === 'damage' || e.op === 'destroy' || (e.op === 'pump' && e.rd && e.rd.shrink)) && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature'));
       const boosts = q => effsOf(q).some(e => e && (e.op === 'grant_keyword' || e.op === 'pump' || e.op === 'add_counters') && e.target && e.target.n_targets && !(e.target.object || {}).all);
       if (queue.length > 1 && queue.some(sweeps) && queue.some(q => !sweeps(q) && boosts(q))) { const sw = queue.filter(sweeps), rest = queue.filter(q => !sweeps(q)); queue.length = 0; queue.push(...sw, ...rest); }
+      // (twin-a3 a2296 game 14: Belt of Giant Strength, Hammer of Nazahn and Lightning Greaves entering together, three Hammer triggers,
+      // "attach that Equipment to target creature you control", all at Reyav, Master Smith: the Greaves went on first and its shroud made
+      // the other two fizzle) an attach of an Equipment that gives shroud goes on the stack first (resolves last) beside our other aimed triggers
+      const shroudAttach = q => effsOf(q).some(e => e && e.op === 'attach' && e.target && e.target.n_targets) && !!(q.evt && q.evt.obj && q.evt.obj.def) && /\bequipped creature (?:has|gains) [^.]*\bshroud\b/i.test(String(q.evt.obj.def.text || ''));
+      const aimsOne = q => effsOf(q).some(e => e && e.target && e.target.n_targets && !(e.target.object || {}).all);
+      if (queue.length > 1 && queue.some(shroudAttach) && queue.some(q => !shroudAttach(q) && aimsOne(q))) { const sh = queue.filter(shroudAttach), rest = queue.filter(q => !shroudAttach(q)); queue.length = 0; queue.push(...sh, ...rest); }
     },
     chooseColor(g, obj, ctx) {
       // T326 (Selective Obliteration): the colour that keeps the most of its own (nonland, by mana value) of what is only that colour
@@ -11604,6 +11624,10 @@ function makePilot(options) {
       // we can't pay is passed over for another on the same side while there is one
       if (r && !aura.def.bestowed && wardBarred(g, r, aura.def.mv || 0) && g.enchantHosts) { const side = (r.home || g) === g, val = o => (o.home || g).isCreature(o) ? threat(g, o) : 0;
         const alt = g.enchantHosts(aura).filter(o => o.zone === 'battlefield' && ((o.home || g) === g) === side && !wardBarred(g, o, aura.def.mv || 0) && !blows(o)).sort((a, b) => val(b) - val(a))[0]; if (alt) r = alt; }
+      // (twin-a3 a2288 game 23: Combat Research, "Enchant creature you control", at Jace, Cunning Castaway's Illusion, sacrificed as it was
+      // targeted, the Aura fizzled) a creature of ours that dies the moment it is targeted is passed over for another of ours, or none
+      if (r && !aura.def.bestowed && (r.home || g) === g && targetDoomed(g, r)) { const val = o => (o.isCommander ? 50 : 0) + ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0);
+        r = (g.enchantHosts ? g.enchantHosts(aura) : []).filter(o => o.zone === 'battlefield' && (o.home || g) === g && !targetDoomed(g, o) && !blows(o)).sort((a, b) => val(b) - val(a))[0] || null; }
       // (mix16 Changing Loyalty replicated: copies of an Aura spell each go to a host the others are not aimed at, on the same side,
       // while there is one, Game#auraCopyTarget g.spreadTargets)
       if (r && g.spreadTargets && g.spreadTargets.has(r) && g.enchantHosts && !aura.def.bestowed) {

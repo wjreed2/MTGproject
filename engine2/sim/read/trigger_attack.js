@@ -452,6 +452,14 @@ function attackersAtOpps(g, rd, evt) {
   if (!ag) return null;
   return declared(ag).filter(x => (rd.pwToo || !pwOf(ag, x)) && defOf(ag, x) && defOf(ag, x) !== g);   // (rd.pwToo: "or a planeswalker they control", Frontier Warmonger)
 }
+// (twin-a3 a2248 game 10, Sabotage Strategist: "Whenever one or more creatures attack you, those creatures get -1/-0 until end of
+// turn"): "those creatures" of a "one or more … attack <whom>" trigger: the attacking player's declared attackers that fit it
+function attackersAt(g, rd, evt, src, F) {
+  if (!rd || rd.n !== 'some' || !rd.at || rd.at === 'yourOpp' || rd.self || rd.attached || !rd.alts || !evt) return null;
+  const mine = evt.controller !== 'opp', ag = mine ? g : ((evt.opp && evt.opp.game) || null);
+  if (!ag || (rd.whose === 'you' && !mine) || (rd.whose === 'opp' && mine)) return null;
+  return declared(ag).filter(x => objOk(ag, rd, x, src, F) && atFits(g, rd, ag, x, defOf(ag, x), src));
+}
 /** trip3 (Gideon, the Oathsworn): "whenever you attack with two or more non-Gideon creatures, … each of those creatures": your
  *  declared attackers the trigger's words name (null when it is not that shape) */
 function attackersYours(g, rd, src, F) {
@@ -459,4 +467,4 @@ function attackersYours(g, rd, src, F) {
   if (!rd.alts) return declared(g);   // (house A16, Love on the Battlefield: "you attack with exactly two creatures, those creatures …")
   return declared(g).filter(x => objOk(g, rd, x, src, F));
 }
-module.exports = { read, parse, fits, EVENTS, attackersAtOpps, attackersYours };
+module.exports = { read, parse, fits, EVENTS, attackersAtOpps, attackersAt, attackersYours };

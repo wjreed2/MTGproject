@@ -77,11 +77,17 @@ function thatBound(effs, a) {
 // files it as every creature ('any' / no text): the filter gets thatCtl 'all' (filter.js matches: none when no player is
 // bound; effects.js runList binds the earlier pick).
 const ALL_THAT = /\b(?:each|all)\b[a-z ,'-]*?\bthat player(?: or that planeswalker's controller)? controls\b/;
+// (twin-a3 a2266 game 9, Concussive Bolt: "Metalcraft — If you control three or more artifacts, creatures controlled by that player or by
+// that planeswalker's controller can't block this turn", a "filter:" gap): the passive wording, and inside a branch after the target
+const BY_THAT = /^creatures controlled by that player(?: or by that planeswalker's controller)?$/;
 function thatAll(effs, a) {
   if (/\bfor each (?:opponent|player)\b|\beach player\b/.test(lc(a && a.text))) return;   // (a player per round: not one earlier pick)
-  for (let i = 1; i < (effs || []).length; i++) { const e = effs[i], f = e && e.target && e.target.object;
+  const list = [];
+  for (let i = 1; i < (effs || []).length; i++) { const e = effs[i]; list.push(e);
+    if (e && e.op === 'branch' && Array.isArray(e.sub)) for (const x of e.sub) if (x && x.target && x.target.object && BY_THAT.test(lc(x.target.object.text))) list.push(x); }
+  for (const e of list) { const f = e && e.target && e.target.object;
     if (!f || !f.all || f.thatCtl || e.target.n_targets) continue;
-    if (!ALL_THAT.test(lc(e.text)) && !ALL_THAT.test('each ' + lc(f.text))) continue;
+    if (!ALL_THAT.test(lc(e.text)) && !ALL_THAT.test('each ' + lc(f.text)) && !BY_THAT.test(lc(f.text))) continue;
     try { f.thatCtl = 'all'; if (f.controller === 'any' || f.controller === 'opp') delete f.controller; } catch (_) {} }
 }
 // T344: "Exile target creature that's attacking you if it's controlled by the chosen player" (Stalking Leonin): the data folds the

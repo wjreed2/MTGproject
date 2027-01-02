@@ -2888,5 +2888,101 @@ row('Boil', () => {
   }
 });
 
+console.log('A removal spell under a target tax it does not pay is cast only with an opponent\'s permanent left in reach (a2218 game 17: Bone Shards under Callaphe, Beloved of the Sea, tax unpaid, cast at nothing)');
+row('Bone Shards', () => {
+  for (const sw of [1, 2]) {
+    const { log } = turn(['Bone Shards', 'Territorial Hammerskull', 'Divination x10', 'Swamp x20'], ['Callaphe, Beloved of the Sea', 'Shivan Dragon', 'Island x8'], (H, g) => {
+      for (let i = 0; i < sw; i++) H.put('me:Swamp'); H.put('me:Territorial Hammerskull'); H.put('me:Bone Shards', 'hand'); H.put('me:Divination', 'hand');
+      H.put('op:Callaphe, Beloved of the Sea'); H.put('op:Shivan Dragon');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Bone Shards/.test(s)), hit = log.some(s => /destroy op's Shivan Dragon/.test(s));
+    check(sw === 1 ? 'one Swamp, no mana for the tax: not cast' : 'two Swamps: the tax paid, Shivan Dragon destroyed', sw === 1 ? !cast : cast && hit, log.filter(s => /Bone Shards|destroy|targeting/.test(s)).slice(0, 5));
+  }
+});
+
+console.log('"Whenever one or more creatures attack you, those creatures get -1/-0" shrinks the creatures attacking you (a2248 game 10: Sabotage Strategist, "filter: those creatures" gap, no attacker shrunk)');
+row('Sabotage Strategist', () => {
+  const H = table(['Sabotage Strategist', 'Island x8'], ['Hill Giant', 'Shivan Dragon', 'Mountain x8'], ['Hill Giant', 'Plains x8']);
+  H.put('me:Sabotage Strategist'); H.put('op:Hill Giant'); H.put('op:Shivan Dragon'); H.put('op2:Hill Giant');
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Shivan Dragon', 'op2']] });
+  check('Hill Giant at us deals 2, Shivan Dragon at the other player still 5, no gap', H.G('me').you.life === 38 && H.G('op2').you.life === 35 && !H.skips().length, [H.G('me').you.life, H.G('op2').you.life, H.skips(), H.log(/Sabotage|get -1/, 4)]);
+});
+
+console.log('"Creatures controlled by that player or by that planeswalker\'s controller can\'t block" binds to the damage\'s target (a2266 game 9: Concussive Bolt, a "filter:" gap, no creature restricted)');
+row('Concussive Bolt', () => {
+  for (const [arts, pw] of [[3, false], [3, true], [2, false]]) {
+    const H = table(['Concussive Bolt', 'Ornithopter x3', 'Mountain x8'], ['Hill Giant', 'Island x8'], ['Hill Giant', 'Ajani Goldmane', 'Plains x8']);
+    for (let i = 0; i < arts; i++) H.put('me:Ornithopter'); H.put('op:Hill Giant'); H.put('op2:Hill Giant'); const aj = H.put('op2:Ajani Goldmane');
+    H.cast('me:Concussive Bolt', { pool: ['R', 'R', 'R', 'R', 'R'], aim: pw ? aj : 'player:op' });
+    const a = H.log(/Hill Giant: cant block/, 4), who = pw ? 'op2' : 'op';
+    check(arts < 3 ? 'two artifacts: nothing restricted' : (pw ? 'at Ajani Goldmane: its controller\'s Hill Giant' : 'at the player: that player\'s Hill Giant') + ' can\'t block, the other player\'s can',
+      (arts < 3 ? !a.length : a.length === 1 && a[0].includes(who + "'s Hill Giant")) && !H.skips().length, [a, H.skips()]);
+  }
+});
+
+console.log('An Aura spell whose target changes control in response still enchants it (a change of control is no new object: Pacifism "fizzles (no legal target)")');
+row('Pacifism', () => {
+  const H = table(['Pacifism', 'Plains x20'], ['Hill Giant', 'Plains x8'], ['Ray of Command', 'Island x8']);
+  const hg = H.put('op:Hill Giant');
+  H.respondWith('op2', 'Ray of Command', { aim: hg }); H.cast('me:Pacifism', { aim: hg });
+  const n = H.G('op2').bf.find(o => o.def.name === 'Hill Giant'), pa = H.G('me').bf.find(o => o.def.name === 'Pacifism');
+  check('op2 took Hill Giant in response: Pacifism enchants it there', !!n && !!pa && pa.attachedTo === n, [H.bf('me'), H.bf('op2'), H.log(/Pacifism|fizz/, 4)]);
+  H.turn('me', {}); H.turn('op', {});
+  const o = H.G('op').bf.find(x => x.def.name === 'Hill Giant');
+  check('the Giant back with op at end of turn: still enchanted', !!o && !!pa && pa.zone === 'battlefield' && pa.attachedTo === o, [H.bf('op'), pa && pa.zone]);
+});
+
+console.log('An Aura of ours is not aimed at our creature that is sacrificed as it is targeted (a2288 game 23: Combat Research at Jace, Cunning Castaway\'s Illusion, sacrificed, the Aura fizzled)');
+row('Combat Research', () => {
+  for (const giant of [false, true]) {
+    const { H, log } = turn(['Combat Research', 'Phantasmal Bear', 'Hill Giant', 'Divination x10', 'Island x20'], null, (H, g) => {
+      H.put('me:Island'); H.put('me:Phantasmal Bear').sick = true; if (giant) H.put('me:Hill Giant').sick = true; H.put('me:Combat Research', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cr = H.G('me').bf.find(o => o.def.name === 'Combat Research');
+    if (!giant) check('only Phantasmal Bear: not cast', !log.some(s => /cast Combat Research/.test(s)) && H.bf('me').some(n => /Phantasmal Bear/.test(n)), log.filter(s => /Combat Research|sacrifice|fizz/.test(s)));
+    else check('Phantasmal Bear and Hill Giant: on Hill Giant', !!cr && !!cr.attachedTo && cr.attachedTo.def.name === 'Hill Giant', [log.filter(s => /Combat Research|sacrifice|fizz/.test(s)), cr && cr.attachedTo && cr.attachedTo.def.name]);
+  }
+});
+
+console.log('Our triggers that attach Equipment to one target put the attach of a shroud-giving Equipment on the stack first (a2296 game 14: Hammer of Nazahn\'s triggers, Lightning Greaves attached first, the others fizzled)');
+row('Hammer of Nazahn', () => {
+  const H = table(['Hill Giant', 'Hammer of Nazahn', 'Lightning Greaves', 'Belt of Giant Strength', 'Plains x20']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const hg = H.put('me:Hill Giant');
+  for (const n of ['Belt of Giant Strength', 'Hammer of Nazahn']) g.move(H.find('me:' + n), 'battlefield');
+  H.put('me:Lightning Greaves');
+  const on = g.bf.filter(o => o.attachedTo === hg).map(o => o.def.name).sort();
+  check('Hammer of Nazahn and Lightning Greaves both on Hill Giant, nothing fizzled', on.join() === 'Hammer of Nazahn,Lightning Greaves' && !H.log(/fizzles/, 6).length, [on, H.log(/attach|fizz/, 6)]);
+});
+
+console.log('A ward paid by sacrifice keeps the creature our own spell on the stack aims at (a2306 game 10: Ygra\'s "Ward—Sacrifice a Food" paid with Trophy Mage, Waterbender\'s Restoration\'s target, which fizzled)');
+row('Ygra, Eater of All', () => {
+  const H = table(["Ranger's Guile", 'Murder', 'Elvish Mystic', 'Hill Giant', 'Swamp x20'], ['Ygra, Eater of All', 'Forest x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const em = H.put('me:Elvish Mystic'); H.put('me:Hill Giant'); const y = H.put('op:Ygra, Eater of All');
+  H.t.running = true; H.cast("me:Ranger's Guile", { aim: em, hold: true, keepTurn: true }); H.cast('me:Murder', { aim: y, hold: true, keepTurn: true }); H.t.running = false; H.settle();
+  check('Hill Giant sacrificed for the ward, Elvish Mystic kept, Ranger\'s Guile resolves', H.bf('me').join() === 'Elvish Mystic' && y.zone === 'graveyard' && !H.log(/fizzles/, 8).length, [H.bf('me'), H.log(/sacrifice|fizz|destroy/, 8)]);
+});
+
+console.log('A double-faced creature given another text box keeps the size on its face (a2338 game 18: Deadpool, Trading Card and Ojer Kaslem, "power/toughness missing from the card data", a 0/0)');
+row('Deadpool, Trading Card', () => {
+  const H = table(['Deadpool, Trading Card', 'Swamp x20'], ['Ojer Kaslem, Deepest Growth // Temple of Cultivation', 'Forest x8']);
+  const oj = H.put('op:Ojer Kaslem, Deepest Growth // Temple of Cultivation');
+  H.cast('me:Deadpool, Trading Card');
+  check('text boxes exchanged: Ojer Kaslem still 6/5 on the battlefield, no gap', H.log(/exchange their text boxes/, 4).length === 1 && oj.zone === 'battlefield' && H.pt('op:Ojer Kaslem, Deepest Growth // Temple of Cultivation') === '6/5' && !H.skips().length, [H.pt('op:Ojer Kaslem, Deepest Growth // Temple of Cultivation'), oj.zone, H.skips()]);
+});
+
+console.log('"Target player loses 1 life" passes over an opponent our "each opponent loses 1 life and you gain 1 life" triggers on the stack already take to 0 (a2338 game 8: Blood Artist beside Bastion of Remembrance, six fizzling)');
+row('Bastion of Remembrance', () => {
+  const H = table(['Bastion of Remembrance', 'Hill Giant x3', 'Plains x20'], ['Island x5'], ['Island x5']); const g = H.G('me');
+  H.put('me:Bastion of Remembrance'); g.bf.filter(o => o.isToken).forEach(o => g.move(o, 'exile'));
+  const hg = g.you.library.filter(o => o.def.name === 'Hill Giant'); for (const o of hg) g.move(o, 'battlefield');
+  for (const o of hg) g.move(o, 'graveyard'); H.t.collect();
+  H.G('op').you.life = 3; g.tpTargeting = true; const p = g.targetOpp(); g.tpTargeting = false;
+  check('three Bastion drains on the stack, op at 3: the target is op2', g.eachOppLossDue() === 3 && !!p && p.game === H.G('op2'), [g.eachOppLossDue(), p && p.game && p.game.name]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

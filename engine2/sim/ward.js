@@ -111,7 +111,11 @@ function pay(g, parts, src) {
       if (p.random) { const hand = g.you.hand; const c = hand[Math.floor(g.rng() * hand.length)]; if (c) { g.note(`    discards ${c.def.name} at random (ward)`); g.discard(c); } }
       else for (const c of g.pilot.chooseDiscard(g, p.n, null, only ? { only } : undefined)) g.discard(c);
     } else if (p.kind === 'sacrifice') {
-      const cands = g.bf.filter(x => p.fits(g, x));
+      let cands = g.bf.filter(x => p.fits(g, x));
+      // (twin-a3 a2306 game 10: Ygra, Eater of All's "Ward—Sacrifice a Food" paid with Trophy Mage, the one creature the payer's own
+      // Waterbender's Restoration on the stack aimed at, which then fizzled) the AI keeps what its own spells and abilities aim at, while it can
+      if (!g.isHuman && g.table && g.aimedBy) { const aimed = new Set(); for (const it of g.table.stack) if (it && it.g === g && it.ctx) try { for (const o of g.aimedBy(it.ctx)) aimed.add(o); } catch (_) { /* none */ }
+        const free = cands.filter(x => !aimed.has(x)); if (free.length >= p.n && free.length < cands.length) cands = free; }
       for (const x of g.pilot.chooseSacrifice(g, cands, p.n, src)) g.sacrifice(x);
     } else if (p.kind === 'poison') { g.you.poison = (g.you.poison || 0) + p.n; g.note(`    gets ${p.n} poison counters (ward)`); g.dirty(); }
     else if (p.kind === 'evidence') {
