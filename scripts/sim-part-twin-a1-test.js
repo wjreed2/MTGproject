@@ -3939,5 +3939,17 @@ row('Tariel, Reckoner of Souls', () => {
   }
 });
 
+console.log('A reveal-until of our own library that no card in it fits, the rest into the graveyard, waits for a card that wins (a421 game 105: Hermit Druid milled 86 cards with no basic land left and no Thassa\'s Oracle, decked)');
+row('Hermit Druid', () => {
+  for (const oracle of [false, true]) {
+    const { H, g, log } = turn(['Hermit Druid', "Thassa's Oracle", 'Hill Giant x30'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 2); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      H.put('me:Hermit Druid'); if (oracle) H.put("me:Thassa's Oracle", 'hand'); else g.move(g.you.library.find(o => o.def.name === "Thassa's Oracle"), 'exile');
+    });
+    const act = log.some(x => /activate Hermit Druid/.test(x));
+    check(oracle ? "Thassa's Oracle in hand: Hermit Druid activated" : 'no win card: Hermit Druid left alone, the library kept', oracle ? act : !act && g.you.library.length > 20, [act, g.you.library.length]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

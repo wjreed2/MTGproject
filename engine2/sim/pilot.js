@@ -6904,6 +6904,13 @@ function makePilot(options) {
         // a326 game 83 (Hermit Druid activated the turn our own Yawgmoth's Will exiled what would go to our graveyard: no basic land left,
         // 87 cards exiled, decked out the next draw): an ability that mills our own library is left while those cards would be exiled instead
         if (effs.some(e => e && e.op === 'mill' && e.target && e.target.who === 'you' && (e.zone_to || 'graveyard') === 'graveyard') && g.you.library.length && g.gyExiled && g.gyExiled(g.you.library[0])) continue;
+        // (twin-a1 a421 game 105: Hermit Druid's "Reveal cards from the top of your library until you reveal a basic land card. Put that
+        // card into your hand and all other cards revealed this way into your graveyard" activated with no basic land in the library and
+        // no Thassa's Oracle in hand: 86 cards milled, decked at the next draw): a reveal-until of our own library that no card in it
+        // fits, the rest to the graveyard, waits for a card in hand that wins the game
+        if (effs[0] && effs[0].op === 'reveal' && effs[0].rd && effs[0].rd.form === 'until' && effs[0].rd.whose === 'you' && effs[0].rd.find && g.you.library.length && /\ball other cards revealed this way into your graveyard\b/i.test(String(a.text || ''))) {
+          const RSL = require('./read/search_library'); let fits = true; try { fits = g.you.library.some(o => RSL.fits(effs[0].rd.find, o.def, {})); } catch (_) { fits = true; }
+          if (!fits && !g.you.hand.some(c => c.def && /\byou win the game\b/i.test(String(c.def.text || '')))) continue; }
         // a306 game 83 (Stuffy Doll, "{T}: This creature deals 1 damage to itself", tapped after Jace, its chosen player, had lost): damage to
         // itself is worth only what its "whenever this is dealt damage, it deals that much damage to the chosen player" does, so none
         // once that player has left the game
