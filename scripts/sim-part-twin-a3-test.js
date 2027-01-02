@@ -999,6 +999,7 @@ row("Hermit Druid, Yawgmoth's Will", () => {
     g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
     const hd = H.put('me:Hermit Druid'); for (let i = 0; i < 3; i++) H.put('me:Swamp'); for (let i = 0; i < 2; i++) H.put('me:Forest');
     g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    H.put("me:Thassa's Oracle", 'hand');   // (twin-a1 a421 game 105: with no basic land left, Hermit Druid waits for a card in hand that wins)
     const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
     const n0 = H.log(/./, 99999).length;
     H.turn('me', { main1: () => { hd.sick = false; if (will) { g.gyTurnKey = H.t.turnId(); g.gyTurnBy = hd; } real.mainPhase(g); } });
