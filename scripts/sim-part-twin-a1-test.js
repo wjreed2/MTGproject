@@ -4124,5 +4124,18 @@ row('Galvanic Iteration', () => {
   }
 });
 
+console.log('An optional fight of ours is not taken into a trade of a bigger card of ours for a smaller one (a2305 game 90: Thorn Mammoth, 2 damage on it, fought a 4/2 Sakashima and died)');
+row('Thorn Mammoth', () => {
+  for (const foe of ['Craw Wurm', 'Grizzly Bears']) {
+    const H = table(['Thorn Mammoth', 'Llanowar Elves', 'Forest x20'], [foe, 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('op:' + foe); H.put('me:Thorn Mammoth'); H.put('me:Llanowar Elves');
+    const alive = H.bf('me').includes('Thorn Mammoth'), theirs = H.bf('op').includes(foe);
+    if (foe === 'Craw Wurm') check('a 6/4 Craw Wurm: no fight, Thorn Mammoth lives', alive && theirs, [H.bf('me'), H.bf('op'), H.log(/fight/, 4)]);
+    else check('Grizzly Bears: fought and killed', alive && !theirs, [H.bf('me'), H.bf('op')]);
+    check(`${foe}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

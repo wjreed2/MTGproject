@@ -6751,7 +6751,12 @@ const OPS = {
         return best ? [best] : [];
       }
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
-      let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
+      // (a2305 game 90: Thorn Mammoth's "fights up to one target creature you don't control", 2 damage on it, took a 4/2 Sakashima and
+      // died): a fight we may pass on is not taken into a trade of a card of ours worth more (mana value) than the one it kills
+      const trades = o => { if (!rd.upTo || !ref || ref.isToken || (ref.home || g) !== g) return false; const rc = (ref.home || g).chars(ref), oh = o.home || g;
+        const dies = oh.chars(o).keywords.has('deathtouch') ? pw(o) > 0 : rc.toughness - (ref.damage || 0) <= pw(o);
+        return dies && !rc.keywords.has('indestructible') && (o.def.mv || 0) < (ref.def.mv || 0); };
+      let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(o => lethal(o) && !trades(o))), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
       // T326 (Kraul Harpooner: the target chosen before a pump, the fight a may): the AI takes the foe most easily killed (it may
       // still decline the fight as it resolves)
