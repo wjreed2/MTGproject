@@ -24457,12 +24457,12 @@ function aimFits(g, a, o, src) {
 // the fixed damage our own spells and abilities on the stack aim at creature o (their targets picked)
 function stackDmgOn(g, o, skipCtx) {
   let n = 0;
-  for (const it of (g.table && g.table.stack) || []) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked || (skipCtx && it.ctx === skipCtx)) continue;
+  for (const it of (g.table && g.table.stack) || []) { if (!it || !it.ctx || (it.g !== g && it.ctx.dmgChooser !== g) || !it.ctx.picked || (skipCtx && it.ctx === skipCtx)) continue;   // (dmgChooser: another player's ability whose target this player chose, Pandemonium)
     if (![...it.ctx.picked.values()].some(v => [].concat(v || []).includes(o))) continue;
     // (a419 game 4: Ureni, the Song Unending's "X damage divided as you choose …, where X is the number of lands you control", two enters
     // triggers under Panharmonicon at the same two creatures, the second fizzling): a divided amount counted as it was split, fixed or not
     for (const e of it.effs || []) { if (!e || e.op !== 'damage' || e.condition || !e.n || (e.target && e.target.object && e.target.object.all)) continue;
-      const sd = splitDmgOn(it.ctx, e, o); if (sd != null) n += sd; else if (e.n.kind === 'fixed') n += +e.n.value || 0; } }
+      const sd = splitDmgOn(it.ctx, e, o); if (sd != null) n += sd; else if (it.ctx.dmgAmtOf && it.ctx.dmgAmtOf.has(e)) n += +it.ctx.dmgAmtOf.get(e) || 0; else if (e.n.kind === 'fixed') n += +e.n.value || 0; } }
   return n;
 }
 /** (a1486 game 23: Inferno Titan's "3 damage divided as you choose among one, two, or three targets") the part of divided damage e
@@ -24520,8 +24520,12 @@ function dmgAims(g, e, rd, ctx, srcs) {
     const toH = p => (p.obj ? { obj: p.obj } : p.self ? { opp: chG.opps.find(q => q.game === g) } : p.opp.game === chG ? { self: true } : { opp: chG.opps.find(q => q.game === p.opp.game) });
     const back = p => (p.obj ? { obj: p.obj } : p.self ? { opp: g.opps.find(q => q.game === chG) } : p.opp && p.opp.game === g ? { self: true } : p.opp ? { opp: g.opps.find(q => q.game === p.opp.game) } : null);
     const cs = (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []).map(toH).filter(p => p.obj || p.self || p.opp);
-    const ch = chG.pilot.chooseDamageTargets ? chG.pilot.chooseDamageTargets(chG, ctx, { aim: a, n: N, min, amount: amount != null ? amount : dmgAmount(g, e, rd, ctx, src), cands: cs, src }) || [] : [];
+    const amtC = amount != null ? amount : dmgAmount(g, e, rd, ctx, src);
+    const ch = chG.pilot.chooseDamageTargets ? chG.pilot.chooseDamageTargets(chG, ctx, { aim: a, n: N, min, amount: amtC, cands: cs, src }) || [] : [];
     picks = ch.filter(p => p && (p.obj ? cs.some(c => c.obj === p.obj) : p.self ? cs.some(c => c.self) : p.opp && cs.some(c => c.opp === p.opp))).slice(0, N).map(back).filter(p => p && (p.obj || p.self || p.opp));
+    // (a2310 game 20: two Warriors entering under an opponent's Pandemonium, both triggers aimed by their controller at one Iron Myr, the
+    // second fizzling): the player who chose and the amount as chosen, for the next choice of theirs (stackDmgOn)
+    if (picks.length && ctx.announcing) { ctx.dmgChooser = chG; if (typeof amtC === 'number') (ctx.dmgAmtOf = ctx.dmgAmtOf || new Map()).set(e, amtC); }
     if (picks.length) g.note(`    ${chG.name} chooses the target: ${picks.map(p => (p.obj ? p.obj.def.name : (p.self ? g : p.opp.game).name)).join(', ')}`);
   } else if (N === 1 && g.pilot.chooseAnyTarget && T && (players && perms || !players)) {
     // the person (or a test's pilot): one target of any kind the words allow

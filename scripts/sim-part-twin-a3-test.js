@@ -3035,5 +3035,14 @@ row('Szarel, Genesis Shepherd', () => {
 });
 
 
+console.log('Under another player\'s Pandemonium the entering creatures\' controller counts the damage it already aimed (a2310 game 20: two Warriors both at one Iron Myr, the second trigger fizzling)');
+row('Pandemonium', () => {
+  const H = table(['Raise the Alarm', 'Plains x20'], ['Pandemonium', 'Plains x8'], ['Llanowar Elves', 'Plains x8']);
+  H.put('op:Pandemonium'); H.put('op2:Llanowar Elves'); const n0 = H.log(/./, 99999).length;
+  H.cast('me:Raise the Alarm');
+  const log = H.log(/./, 99999).slice(n0);
+  check('one Soldier kills Llanowar Elves, the other goes elsewhere; nothing fizzles', !H.bf('op2').includes('Llanowar Elves') && !log.some(s => /fizzles/.test(s)) && log.filter(s => /me chooses the target/.test(s)).length === 2, log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
