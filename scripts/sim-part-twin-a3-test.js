@@ -2956,5 +2956,14 @@ row('Hammer of Nazahn', () => {
   check('Hammer of Nazahn and Lightning Greaves both on Hill Giant, nothing fizzled', on.join() === 'Hammer of Nazahn,Lightning Greaves' && !H.log(/fizzles/, 6).length, [on, H.log(/attach|fizz/, 6)]);
 });
 
+console.log('A ward paid by sacrifice keeps the creature our own spell on the stack aims at (a2306 game 10: Ygra\'s "Ward—Sacrifice a Food" paid with Trophy Mage, Waterbender\'s Restoration\'s target, which fizzled)');
+row('Ygra, Eater of All', () => {
+  const H = table(["Ranger's Guile", 'Murder', 'Elvish Mystic', 'Hill Giant', 'Swamp x20'], ['Ygra, Eater of All', 'Forest x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const em = H.put('me:Elvish Mystic'); H.put('me:Hill Giant'); const y = H.put('op:Ygra, Eater of All');
+  H.t.running = true; H.cast("me:Ranger's Guile", { aim: em, hold: true, keepTurn: true }); H.cast('me:Murder', { aim: y, hold: true, keepTurn: true }); H.t.running = false; H.settle();
+  check('Hill Giant sacrificed for the ward, Elvish Mystic kept, Ranger\'s Guile resolves', H.bf('me').join() === 'Elvish Mystic' && y.zone === 'graveyard' && !H.log(/fizzles/, 8).length, [H.bf('me'), H.log(/sacrifice|fizz|destroy/, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
