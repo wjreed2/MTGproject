@@ -2798,16 +2798,16 @@ function givePlayerOfEvt(g, ctx, rd) {
   const s = controllerSeat(g, ctx);
   return s === g ? g : s && !s.dead ? s.game : null;
 }
-const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right', 'most_hand']);   // (c5c34c most_hand: Sokenzan Renegade)
+const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right', 'left', 'most_hand']);   // (c5c34c most_hand: Sokenzan Renegade; tw left: Elusen, the Giving)
 /** P25c: the player a rule picks (read/gain_control.js give, rd.to): the most / lowest life, who controls the most of a kind
  *  (rd.count), the player to your right (the living seat before yours in turn order: play passes to the left, 101.4).
  *  A tie: rd.tie 'choose' (the controller chooses among the tied: pilot.chooseTiedPlayer, human twin), else nobody. */
 function givePlayerByRule(g, rd, o) {
   const T = g.table; if (!T) return null;
   const live = T.games.filter(h => !h.eliminated);
-  if (rd.to === 'right') {
-    const i = T.games.indexOf(g), n = T.games.length;
-    for (let k = 1; k < n; k++) { const h = T.games[(i - k + n) % n]; if (!h.eliminated) return h; }
+  if (rd.to === 'right' || rd.to === 'left') {   // (left: the living seat after yours)
+    const i = T.games.indexOf(g), n = T.games.length, d = rd.to === 'left' ? 1 : -1;
+    for (let k = 1; k < n; k++) { const h = T.games[(i + d * k + n) % n]; if (!h.eliminated) return h; }
     return null;
   }
   const val = h => rd.to === 'most_hand' ? h.you.hand.length : rd.to === 'most_count'
@@ -8128,6 +8128,11 @@ const OPS = {
       const ns = hs.map(cnt), lo = Math.min(...ns); let made = 0;
       hs.forEach((h, i) => { if (ns[i] === lo && OPS.create_token(h, e, Object.assign(Object.create(ctx), { fewestMaker: h }))) made++; });
       return made > 0;
+    }
+    if (rd.who === 'donor') {   // tw (read/create_token.js, Elusen, the Giving): the player who donated, on their battlefield
+      const p = ctx.evt && ctx.evt.controller === 'opp' ? ctx.evt.opp : null, h = !ctx.evt ? null : ctx.evt.controller === 'opp' ? p && !p.dead && (p.game || null) : g;
+      if (!h || h.eliminated) return false;
+      return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|donor' }) }), ctx);
     }
     if (rd.who === 'damaged') {   // T326 (read/create_token.js): "that player creates …" after combat damage to a player: on that player's battlefield
       const p = ctx.evt && ctx.evt.opp, h = p && !p.dead && (p.game || null);

@@ -2167,6 +2167,13 @@ function finishDef(def) {
     // e2 (Zidane, Tantalus Thief): "Whenever an opponent gains control of a permanent from you, …" filed as a leaves trigger: a change of
     // control is no leaving (read/trigger_state_trigger.js 'opp_took' hears Game#takeControl's lost_control)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever an opponent gains control of a permanent from you, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // tw a2278 (Elusen, the Giving): "Whenever a player donates a permanent to another player, the donating player draws a card, …":
+    // a change of control (read/trigger_state_trigger.js 'donated' hears Game#takeControl's donated); "the donating player" is the
+    // player the event is about ("that player": the forwarded event's evt.opp, or you)
+    if (a.kind === 'triggered' && /^whenever a player donates a permanent to another player, /i.test(String(a.text || '').trim()) && Array.isArray(a.effects)) {
+      if (!a.trigger || a.trigger.event !== 'state_trigger') a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+      a.effects = a.effects.map(e => e && typeof e.text === 'string' && /^the donating player /i.test(e.text) ? Object.assign({}, e, { text: e.text.replace(/^the donating player /i, 'that player ') }) : e);
+    }
     // c5c34c (Risky Move): "When you gain control of this enchantment from another player, …" filed as an upkeep trigger (the line
     // before it): a change of control (read/trigger_state_trigger.js 'gained_control' hears Game#takeControl's gained_control)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^when you gain control of this (?:enchantment|creature|artifact|permanent) from another player, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });

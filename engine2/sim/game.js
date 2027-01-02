@@ -13257,8 +13257,8 @@ class Game {
     if (h && h !== this && o.zone === 'battlefield' && o.stolen && o.stolen.back && o.stolen.from && !o.stolen.from.eliminated) {
       const owner = o.stolen.from, card = o.stolen.card; o.stolen.back();
       if (!card || card.zone !== 'battlefield') return null;
-      if (owner === this) { this.emit('gained_control', { controller: 'you', obj: card, from: h }); return card; }   // c5c34c (Risky Move: back to its owner from another player)
-      return this.takeControl(card, opts);
+      if (owner === this) { this.emit('gained_control', { controller: 'you', obj: card, from: h }); this._donated(h, card); return card; }   // c5c34c (Risky Move: back to its owner from another player)
+      return this.takeControl(card, Object.assign({}, opts, { prevCtl: h }));
     }
     // tw r12 game 129 (Dragonlord Silumgar's "gain control of target creature" on a Palladium Myr Gonti had cast from Jhoira's library):
     // a card cast or put from another player's library by its holder (o.stolen with no back: no control effect to end) can be taken too
@@ -13322,7 +13322,15 @@ class Game {
     // combat phase ended at once), else at cleanup (no combat phase left this turn)
     if (opts.eoc) { const back = () => { if (n.stolen) n.stolen.back(); }; const A = (this.table && this.table.active) || this; (A.eocBack = A.eocBack || []).push(back); back.cleanup = true; A.endStep.push(back); }
     this.emit('gained_control', { controller: 'you', obj: n, from: h });   // c5c34c (Risky Move: "when you gain control of this … from another player", read/trigger_state_trigger.js)
+    this._donated(opts.prevCtl || h, n);
     return n;
+  }
+  /** tw a2278 (Elusen, the Giving: "whenever a player donates a permanent to another player"): `from` gave `n`, a permanent it
+   *  controlled, to this player by its own spell or ability (the one resolving: Table#resolving); read/trigger_state_trigger.js 'donated'. */
+  _donated(from, n) {
+    const R = this.table && this.table.resolving;
+    if (!from || from === this || from.eliminated || !R || R.g !== from) return;
+    from.emit('donated', { controller: 'you', obj: n, to: this });
   }
   /** A control effect with a duration ends (its condition no longer holds): the permanent goes back to its owner's control. */
   _giveBack(n) { if (n && n.stolen && n.stolen.back) n.stolen.back(); }
@@ -15841,7 +15849,7 @@ const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'coll
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'energy', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'votes_finished', 'player_lost', 'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter', 'commits_crime', 'targets_chosen']);   // T204: Game#becameTargets emits commits_crime (P31e); it was missing here, so every crime trigger read 'never happens in play'
+  'votes_finished', 'player_lost', 'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter', 'commits_crime', 'targets_chosen', 'donated']);   // T204: Game#becameTargets emits commits_crime (P31e); it was missing here, so every crime trigger read 'never happens in play'
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

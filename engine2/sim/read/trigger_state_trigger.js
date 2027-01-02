@@ -117,6 +117,9 @@ function readEvent(t, cond, def) {
   // e2 (Zidane, Tantalus Thief): "Whenever an opponent gains control of a permanent from you, …": Game#takeControl's 'lost_control'
   // about a permanent of yours that an opponent took (evt.taker), once each
   if (/^whenever an opponent gains control of a permanent from you, /.test(t)) return { form: 'opp_took', hear: 'lost_control', condRead: true };
+  // tw a2278 (Elusen, the Giving): "Whenever a player donates a permanent to another player, …": Game#takeControl's 'donated', emitted
+  // by the player whose own spell or ability gave a permanent they controlled to another player (any player's)
+  if (/^whenever a player donates a permanent to another player, /.test(t)) return { form: 'donated', hear: 'donated', condRead: true };
   // c5c34c (Risky Move): "When you gain control of this enchantment from another player, …": Game#takeControl's 'gained_control' about
   // this permanent, as it joins its new controller (also back to its owner from another player)
   if (/^when you gain control of this (?:enchantment|creature|artifact|permanent) from another player, /.test(t)) return { form: 'gained_control', hear: 'gained_control', condRead: true };
@@ -233,6 +236,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'dilemma') return evt.controller !== 'opp';   // c5c34c (Melkotian Adjudicator)
   if (rd.form === 'targets') return !!evt.itemCtx;   // c5c34c (Psychic Battle): any player's
   if (rd.form === 'gained_control') return evt.obj === src && evt.controller !== 'opp';   // c5c34c (Risky Move)
+  if (rd.form === 'donated') return !!evt.obj && (src.home || g) === g;   // (tw Elusen, the Giving: any player's; the donated Elusen itself is heard by its new controller, not as the event's object)
   if (rd.form === 'opp_took') return evt.controller !== 'opp' && !!evt.taker && evt.taker !== g;   // e2 (Zidane)
   if (rd.form === 'coin') return (rd.lost ? evt.won === false : !!evt.won) && (rd.who === 'any' || evt.controller !== 'opp');
   if (rd.form === 'dungeon') return evt.controller !== 'opp';

@@ -2984,5 +2984,29 @@ row('Bastion of Remembrance', () => {
   check('three Bastion drains on the stack, op at 3: the target is op2', g.eachOppLossDue() === 3 && !!p && p.game === H.G('op2'), [g.eachOppLossDue(), p && p.game && p.game.name]);
 });
 
+console.log('"At the beginning of your second main phase, the player to your left gains control of ~" (a2278 game 10: Elusen, the Giving never changed hands, "gain_control: the player to your left" not read)');
+row('Elusen, the Giving', () => {
+  const H = table(['Elusen, the Giving', 'Plains x20']); const g = H.G('me');
+  H.put('me:Elusen, the Giving');
+  H.turn('me', {});
+  check('in the second main phase Elusen goes to the next seat in turn order (op), not the one before (op2); no gain_control gap', H.bf('op').includes('Elusen, the Giving') && !H.bf('me').includes('Elusen, the Giving') && !H.skips().some(s => /gain_control/.test(s)), [H.bf('me'), H.bf('op'), H.bf('op2'), H.skips()]);
+});
+
+console.log('"Whenever a player donates a permanent to another player, the donating player draws a card, gains 1 life, and creates three Treasure tokens" (a2278 game 10: "trigger event never happens in play")');
+row('Elusen, the Giving (donates)', () => {
+  { const H = table(['Elusen, the Giving', 'Plains x20']); const g = H.G('me');
+    H.put('me:Elusen, the Giving'); const h0 = g.you.hand.length, l0 = g.you.life;
+    H.turn('me', {});
+    const trs = H.log(/Elusen, the Giving triggers \(state_trigger\)/, 9);
+    check('Elusen hands itself to op: op controls the trigger, the donor (me) draws, gains 1 and makes three Treasures, once', H.bf('me').filter(x => x === 'Treasure').length === 3 && !H.bf('op').includes('Treasure') && g.you.life === l0 + 1 && g.you.hand.length === h0 + 2 && trs.length === 1 && /^\[2\]/.test(trs[0] || ''), [H.bf('me'), H.bf('op'), H.life(), g.you.hand.length - h0, H.log(/Elusen/, 9)]); }
+  { const H = table(['Harmless Offering', 'Hill Giant', 'Mountain x20'], ['Elusen, the Giving', 'Plains x8']);
+    H.put('op:Elusen, the Giving'); H.put('me:Hill Giant'); H.cast('me:Harmless Offering');
+    check('Harmless Offering gives Hill Giant to op: op\'s Elusen triggers, the Treasures are mine', H.bf('op').includes('Hill Giant') && H.bf('me').filter(x => x === 'Treasure').length === 3 && !H.bf('op').includes('Treasure') && H.life().includes('me=41'), [H.bf('me'), H.bf('op'), H.life()]); }
+  { const H = table(['Control Magic', 'Island x20'], ['Elusen, the Giving', 'Hill Giant', 'Plains x8']);
+    H.put('op:Elusen, the Giving'); const hg = H.put('op:Hill Giant'); H.cast('me:Control Magic', { aim: hg });
+    check('a steal is no donation: no Treasures', H.bf('me').some(x => x === 'Hill Giant' || x === 'Elusen, the Giving') && !H.bf('me').includes('Treasure') && !H.bf('op').includes('Treasure'), [H.bf('me'), H.bf('op')]); }
+});
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
