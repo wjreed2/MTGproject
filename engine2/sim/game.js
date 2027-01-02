@@ -4089,6 +4089,8 @@ class Game {
   // may cast it from your graveyard as an Adventure" found it in the command zone): the AI leaves a commander in the graveyard while a
   // dies-trigger of its own that casts it from there waits to resolve
   returnExiledCommander(o) {
+    // (a commander cast as its Adventure, exiled "on an adventure": the AI keeps it there, the creature castable from exile with no tax)
+    if (o && o.zone === 'exile' && o.onAdventure) return false;
     if (!o || o.zone !== 'graveyard') return true;
     const castsBack = rec => /\bcast it from your graveyard\b/i.test(String((rec && rec.a && rec.a.text) || ''));
     if ((this.queue || []).some(q => q && q.src === o && castsBack(q.rec))) return false;
@@ -11300,7 +11302,7 @@ class Game {
       // An adventure that resolved: the card waits in exile, and its creature half may be cast from there.
       // T146: an Omen spell (the back half's subtype) is shuffled into its owner's library instead of going on an adventure.
       if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled && d !== obj.def && [].concat(d.subtypes || []).includes('Omen')) { this.move(obj, 'library'); this.shuffle(this.you.library); this.note(`    ${d.name} is shuffled into ${this.name}'s library (Omen)`); }
-      if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }
+      if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile', obj.isCommander ? { commanderExile: true } : undefined); obj.onAdventure = true; }   // (a commander: exiled, its owner may move it to the command zone (903.9a); Game#returnExiledCommander)
       // Paradigm: exile it; from the next turn on, a free copy at the start of each first main phase.
       const paradigm = d.keywords.has('paradigm') && !fizzled;
       if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, def: d, from: this.turnSeq }); }

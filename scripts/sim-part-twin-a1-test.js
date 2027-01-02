@@ -4224,5 +4224,19 @@ row('Mardu Siegebreaker', () => {
   check('Serra Angel exiled, a copy made for each opponent', log.some(s => /exile Serra Angel/.test(s)) && log.some(s => /create 2 token copies of Serra Angel/.test(s)) && !log.some(s => /nothing to copy/.test(s)), log.filter(s => /cast|exile|copy|copies/.test(s)));
 });
 
+console.log('A commander cast as its Adventure stays in exile "on an adventure", the creature then cast from there (903.9a: its owner may choose; it went to the command zone)');
+row('Kellan, Daring Traveler', () => {
+  const H = table(['Kellan, Daring Traveler // Journey On', 'Forest x20', 'Plains x3']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  H.put('me:Forest'); const k = H.put('me:Kellan, Daring Traveler', 'hand'); k.isCommander = true; H.put('op:Grizzly Bears');
+  const real = makePilot(); for (const x of Object.keys(real)) if (typeof real[x] === 'function' && x !== 'mainPhase') g.pilot[x] = real[x];
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('Journey On cast, Kellan in exile on an adventure', H.log(/cast Journey On/).length > 0 && k.zone === 'exile' && k.onAdventure, [k.zone, H.log(/Journey On|Kellan/, 4)]);
+  for (let i = 0; i < 3; i++) H.put('me:Plains');
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('Kellan cast from exile, no commander tax counted', k.zone === 'battlefield' && !(g.you.commanderCasts > 0), [k.zone, g.you.commanderCasts]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
