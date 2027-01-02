@@ -4171,5 +4171,19 @@ row('Hildibrand Manderville', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('Demonic Consultation for a Thassa\'s Oracle win only with the mana for both, colors counted together (a424 game 40: {U}{U} and {B} from two colored lands and a Mana Vault: the library exiled, decked)');
+row('Demonic Consultation', () => {
+  for (const third of ['Mana Vault', 'Watery Grave']) {
+    const { H, g, log } = turn(['Demonic Consultation', "Thassa's Oracle", 'Watery Grave x3', 'Gloomlake Verge', 'Mana Vault', 'Island x30'], null, (H, g) => {
+      g.bf.filter(o => o.def.isLand).forEach(o => g.move(o, 'library')); g.you.landsPlayed = 1;
+      g.you.library.filter(o => o.def.name === 'Island').forEach(o => g.move(o, 'exile'));
+      H.put('me:Watery Grave'); H.put('me:Gloomlake Verge'); H.put('me:' + third); H.put('me:Demonic Consultation', 'hand'); H.put("me:Thassa's Oracle", 'hand');
+    });
+    const cons = log.some(s => /cast Demonic Consultation/.test(s));
+    if (third === 'Mana Vault') check('two colored lands and Mana Vault: Consultation held, the library kept', !cons && g.you.library.length > 0, [log.filter(s => /cast|exile|chooses/.test(s)), g.you.library.length]);
+    else check('three colored lands: Consultation names the Oracle, the Oracle wins', log.some(s => /chooses the name Thassa's Oracle/.test(s)) && log.some(s => /wins on turn/.test(s)), log.filter(s => /cast|wins|chooses/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

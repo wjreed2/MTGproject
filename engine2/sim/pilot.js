@@ -65,6 +65,11 @@ function libWinNow(g, effs) { const L = effs || [], i = L.findIndex(x => x && x.
   if (i < 0 || !g.you || !g.you.library) return false;
   const before = L.slice(0, i).reduce((k, x) => k + (x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0);
   return g.you.library.length - before <= 0; }
+// (a424 game 40: Demonic Consultation cast beside Thassa's Oracle in hand with Watery Grave, Gloomlake Verge and Mana Vault: four mana,
+// but the Oracle's {U}{U} and the Consultation's {B} from two colored lands; named the best card left, the library exiled, decked):
+// the mana we have pays both costs together, colors too
+function bothCastable(g, a, b) { try { const ia = g.castable(a, 'hand'), ib = g.castable(b, 'hand'); if (!ia || !ib) return false; const ca = ia.cost, cb = ib.cost; if (!ca || !cb || !g.planPay) return true;
+  return !!g.planPay(Object.assign({}, cb, { generic: (ca.generic || 0) + (cb.generic || 0), pips: (ca.pips || []).concat(cb.pips || []) })); } catch (_) { return true; } }
 function oracleCastable(g, o) { try { return !!g.castable(o, 'hand'); } catch (_) { return true; } }
 function removalHits(g, o, src) {
   if (!g.foreignBf || !Array.isArray(o) || !o.length) return false;
@@ -5645,7 +5650,7 @@ function makePilot(options) {
     // counts only when its win is not an enters trigger that already went; one in hand only with the mana for both
     if (/\bexile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name\b/i.test(String(d.text || ''))
       && !g.bf.concat(g.you.hand).some(o => o !== obj && o.def && /\byou win the game\b/i.test(String(o.def.text || '')) && /\blibrary\b/i.test(String(o.def.text || ''))
-        && (g.you.hand.includes(o) ? g.available() >= (+d.mv || 0) + (+o.def.mv || 0) && oracleCastable(g, o) : !ORACLE_WIN.test(String(o.def.text || ''))))) return true;
+        && (g.you.hand.includes(o) ? g.available() >= (+d.mv || 0) + (+o.def.mv || 0) && oracleCastable(g, o) && bothCastable(g, obj, o) : !ORACLE_WIN.test(String(o.def.text || ''))))) return true;
     // (a306 seed-55306 g58, Jodah: Immortal Coil, "When there are no cards in your graveyard, you lose the game", cast with an empty
     // graveyard and lost at once): a permanent whose own state trigger loses the game on an empty graveyard, while ours is empty
     // (the spell itself goes to the battlefield, not the graveyard)
