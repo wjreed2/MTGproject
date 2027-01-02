@@ -11107,6 +11107,13 @@ function makePilot(options) {
     /** house C25 (Aurora Shifter paid {E}{E} to become a copy of Satya, its own commander, and died to the legend rule): a "you may
      *  pay … When you do / If you do, <copy target creature you control>" is paid only when there is a creature worth copying. */
     wantsPayFor(g, ctx, list) {
+      // (twin-a1 a2301 game 33: Springheart Nantuko on Lumra, Bellow of the Woods beside Spelunking, "you may pay {1}{G}. If you do, create
+      // a token that's a copy of that creature", paid with Havenwood Battleground that each copy's Lumra trigger returned, 6,600 times into
+      // the trigger cap and a drawn game): an optional loop is one its player ends when they like (732.2a): the same source's same
+      // "you may pay" paid more than 50 times in one turn is declined from then on (chooseMay's cap, for a payment)
+      { const src = ctx && ctx.src, T = g.table, t = String((ctx && ctx.abilityText) || '');
+        if (src && T && t) { const k = T.turnId(), m = src._payLoop && src._payLoop.k === k && src._payLoop.t === t ? src._payLoop : (src._payLoop = { k, t, n: 0 });
+          if (++m.n > 50) return false; } }
       const walk = es => (es || []).flatMap(e => (e && typeof e === 'object' ? [e].concat(walk([].concat(e.sub || [], e.then || [], e.else || []))) : []));
       // (mix1014 g007: Animation Module, "Whenever one or more +1/+1 counters are put on a permanent you control, you may pay {1}. If you
       // do, create a 1/1 colorless Servo", beside Mm'menon, Uthros Exile and Thopter Spy Network: paid six times each upkeep, no spell

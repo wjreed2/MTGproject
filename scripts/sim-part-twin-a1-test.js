@@ -4033,5 +4033,19 @@ row('Orthion, Hero of Lavabrink', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('An optional "you may pay" loop is ended by its player: paid at most 50 times a turn (a2301 game 33: Springheart Nantuko on Lumra, Bellow of the Woods beside Spelunking, paid with the Havenwood Battleground each copy returned, 6,600 times into the trigger cap)');
+row('Springheart Nantuko', () => {
+  const H = mk({ me: ['Lumra, Bellow of the Woods', 'Springheart Nantuko', 'Havenwood Battleground', 'Spelunking', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Forest');
+  H.put('me:Spelunking'); const lu = H.put('me:Lumra, Bellow of the Woods'); for (const l of g.bf.filter(o => o.def.name === 'Forest')) l.tapped = false;
+  const sn = H.cast('me:Springheart Nantuko', { mode: 'bestow', aim: 'me:Lumra, Bellow of the Woods' });
+  g.you.library.slice().forEach(o => g.move(o, 'exile')); g.you.hand.slice().forEach(o => g.move(o, 'exile')); for (const l of g.bf.filter(o => o.def.name === 'Forest')) l.tapped = true;
+  const n0 = H.log(/./, 999999).length; H.put('me:Havenwood Battleground'); H.settle();
+  const n = H.log(/./, 999999).slice(n0).filter(s => /create a token copy of Lumra/.test(s)).length;
+  check('bestowed on Lumra', !!(sn && sn.attachedTo === lu), sn && sn.attachedTo && sn.attachedTo.def.name);
+  check('the loop runs, then stops at 50 copies; no trigger cap', n >= 10 && n <= 51 && !H.skips().length, [n, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
