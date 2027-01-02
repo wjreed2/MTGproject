@@ -4047,5 +4047,21 @@ row('Springheart Nantuko', () => {
   check('the loop runs, then stops at 50 copies; no trigger cap', n >= 10 && n <= 51 && !H.skips().length, [n, H.skips()]);
 });
 
+console.log('A loyalty ability\'s "Add one mana … When you spend this mana to cast an Aura spell this turn, …" is a delayed trigger its mana sets off (a2303 game 13: The Unluckiest Planeswalker\'s +1, a gap each time)');
+row('The Unluckiest Planeswalker', () => {
+  for (const mode of ['aura', 'creature', 'lands']) {
+    const H = table(['The Unluckiest Planeswalker', 'Rancor', 'Grizzly Bears', 'Llanowar Elves', 'Forest x10']); const g = H.G('me');
+    H.put('me:The Unluckiest Planeswalker'); const el = H.put('me:Llanowar Elves'); if (mode === 'lands') H.put('me:Forest');
+    H.activate('me:The Unluckiest Planeswalker', 0, { loyalty: true, keepTurn: true });
+    if (mode === 'lands') g.you.pool.length = 0;
+    if (mode === 'creature') { g.you.pool.push('G'); H.cast('me:Grizzly Bears', { noMana: true, keepPool: true }); } else H.cast('me:Rancor', { aim: el, noMana: true, keepPool: true });
+    const grem = H.bf('me').filter(n => n === 'Gremlin').length;
+    if (mode === 'aura') check('its mana casts Rancor: a Gremlin', grem === 1 && H.bf('me').includes('Rancor'), [H.bf('me'), H.log(/emblem|Gremlin|cast/, 6)]);
+    else if (mode === 'creature') check('its mana casts Grizzly Bears: no Gremlin', grem === 0 && H.bf('me').includes('Grizzly Bears'), H.bf('me'));
+    else check('Rancor paid with a Forest, its mana gone: no Gremlin', grem === 0 && H.bf('me').includes('Rancor'), H.bf('me'));
+    check(`${mode}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
