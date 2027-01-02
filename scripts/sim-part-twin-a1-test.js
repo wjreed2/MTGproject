@@ -4023,5 +4023,15 @@ row('Misdirection', () => {
   }
 });
 
+console.log('A creature of ours sacrificed as it becomes a target is no target for our copy ability (a423 game 6: Orthion, Hero of Lavabrink aimed at our Phantasmal Image copying Overlord of the Hauntwoods: the Image sacrificed, the ability fizzled)');
+row('Orthion, Hero of Lavabrink', () => {
+  const { H, log } = turn(['Orthion, Hero of Lavabrink', 'Phantasmal Dragon', 'Grizzly Bears', 'Mountain x30'], null, (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('me:Orthion, Hero of Lavabrink'); H.put('me:Grizzly Bears'); H.put('me:Phantasmal Dragon'); g.bf.forEach(o => { o.sick = false; });
+  });
+  check('Phantasmal Dragon is not targeted and stays', H.bf('me').some(n => /^Phantasmal Dragon/.test(n)) && !log.some(s => /targeting Phantasmal Dragon/.test(s)), [H.bf('me'), log.filter(s => /Orthion|targeting|copy|sacrifice|fizzle/.test(s)).slice(0, 8)]);
+  check('Orthion copies Grizzly Bears', log.some(s => /create a token copy of Grizzly Bears/.test(s)), log.filter(s => /Orthion|targeting|copy/.test(s)).slice(0, 6));
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

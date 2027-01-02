@@ -460,6 +460,8 @@ function doomedOnStack(g, o) {
 }
 // a creature card whose entering exiles every other permanent of ours (Worldgorger Dragon): an Aura that raises it is exiled with the rest
 const WORLDGORGE = /\benters\b[^.]*\bexile all other permanents you control\b/i;
+// (twin-a1 a423 game 6) Phantasmal Image, Phantasmal Dragon: "When this creature becomes the target of a spell or ability, sacrifice it"
+function sacOnTarget(o) { return !!(o && o.def && !o.neutered && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_target' && /^when(?:ever)? (?:this creature|~|it) becomes the target of a spell or ability, sacrifice (?:it|this creature|~)\.?$/i.test(String(r.a.text || '').split(o.def.name).join('~').trim()))); }
 function targetDoomed(g, o) {
   if (!g || !o || !(o.home || g).isCreature(o)) return false;
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
@@ -8747,6 +8749,10 @@ function makePilot(options) {
       { const ew = g._evadeWant; if (ew && ew.key === g.turnKey && ctx && ctx.src === ew.src && cands.includes(ew.o) && !g.isForeign(ew.o)) return [ew.o]; }   // (w: evadeWorth's attacker)
       { const sw = g._saveWant; if (sw && g.table && sw.key === g.table.turnId() && ctx && ctx.src === sw.src && cands.includes(sw.o)) return [sw.o]; }   // (w: bounceDoomed's creature)
       if (purpose === 'regenerate' && g.regenWant && g.table && g.regenWant.key === g.table.turnId() && cands.includes(g.regenWant.o)) return [g.regenWant.o];
+      // (twin-a1 a423 game 6: Orthion, Hero of Lavabrink's "create a token that's a copy of another target creature you control" aimed at our
+      // Phantasmal Image, "When this creature becomes the target of a spell or ability, sacrifice it": the Image gone, the copy fizzled)
+      // a creature of ours that is sacrificed as it becomes a target is no target for a copy, pump, counters, attach or protection
+      if (/^(?:attach|pump|counters|copy|protect)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && sacOnTarget(o))) { cands = cands.filter(o => g.isForeign(o) || !sacOnTarget(o)); if (!cands.length) return []; }
       if (/^(?:attach|pump|counters)$/.test(purpose || '') && cands.some(o => !g.isForeign(o) && targetDoomed(g, o))) { cands = cands.filter(o => g.isForeign(o) || !targetDoomed(g, o)); if (!cands.length) return []; }
       // T326 (effects.js lifeOp aimStat): "life equal to target creature's power": the greatest, an opponent's first on a tie
       if (purpose === 'stat_toxic') return cands.slice().sort((a, b) => g.toxicTotal(b) - g.toxicTotal(a)).slice(0, n);   // T326 (Goliath Hatchery: the most toxic)
