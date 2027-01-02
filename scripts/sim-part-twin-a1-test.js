@@ -4352,5 +4352,15 @@ row('Yusri beside a short library', () => {
   check('one flip chosen, still in the game', H.log(/chooses 1\b/).length === 1 && !g.eliminated && !g.you.lost, [H.log(/chooses|flips|empty library/, 4), g.you.library.length]);
 });
 
+console.log('A land whose landfall makes us a creature token is priced with the tolls on creatures entering (n2309 game 5: The Necrobloom at 1 life played a Forest, its Plant entering into an opponent\'s Gideon the Oathless: out)');
+row('The Necrobloom under Gideon the Oathless', () => {
+  for (const life of [1, 5]) {
+    const { g, log } = turn(['The Necrobloom', 'Forest x20'], ['Gideon the Oathless', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 3); H.put('me:The Necrobloom'); H.put('op:Gideon the Oathless'); H.put('me:Forest', 'hand'); g.you.life = life; });
+    const played = log.some(s => /play Forest/.test(s));
+    check(life === 1 ? 'at 1 life: no land played, still in' : 'at 5 life: the Forest played', life === 1 ? !played && g.you.life === 1 : played, [life, g.you.life, log.filter(s => /play|Plant/.test(s))]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

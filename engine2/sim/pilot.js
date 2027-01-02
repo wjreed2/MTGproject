@@ -4970,6 +4970,14 @@ function makePilot(options) {
         if (h === g && g.you.hand.filter(c => c && c.def && !c.def.isLand).length + Math.max(0, g.you.hand.filter(c => c && c.def && c.def.isLand).length - 1) > 0) for (const e of r.a.effects || []) {
           const subs = e && e.op === 'branch' && /^otherwise$/i.test(String((e.condition && e.condition.text) || '').trim()) ? (e.sub || []) : e && !e.condition ? [e] : [];
           for (const x of subs) if (x && x.op === 'discard' && !x.condition && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you') && !optional(r, x)) n += (+x.n.value || 0) * discardToll(g); } } }
+    // (twin-a1 n2309 g5: The Necrobloom at 1 life played a Forest, its landfall "create a 0/1 green Plant creature token" entering
+    // into an opponent's Gideon the Oathless, "Whenever a creature an opponent controls enters, Gideon deals 1 damage to that player": out)
+    // the creature tokens our own landfall makes pay the entering tolls
+    for (const o of g.bf) { if (o.phasedOut || o.neutered) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'landfall' || t.condition || t.once_each_turn) continue;
+        const ctl = (t.subject || {}).controller || (t.controller_scope === 'you' ? 'you' : t.controller_scope === 'opponent' ? 'opp' : 'any'); if (ctl === 'opp') continue;
+        const tk = quietly([g], () => madeToks(g, (r.a.effects || []).filter(e => e && e.op === 'create_token' && !e.condition && !optional(r, e)), o), 0);
+        if (tk > 0) n += tk * quietly([g], () => enterToll(g, null) + ownEnterToll(g), 0); } }
     return n;
   };
   // the fixed damage or life loss a permanent's own dies trigger aims at an opponent (us, at worst) or at each player
