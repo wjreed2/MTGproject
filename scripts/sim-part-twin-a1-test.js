@@ -4290,5 +4290,16 @@ row('Victimize under Massacre Wurm', () => {
   }
 });
 
+console.log('No attack on the player a Sower of Discord links us to while the damage would take all our life (a425 game 84: Sidar Jabari of Zhalfir at 5 life attacked that player for 16: out)');
+row('Sower of Discord', () => {
+  for (const life of [5, 30]) {
+    const { H, g } = turn(['Craw Wurm', 'Forest x20'], ['Sower of Discord', 'Plains x8'], (H, g) => {
+      const w = H.put('me:Craw Wurm'); w.sick = false; const s = H.put('op:Sower of Discord'); s.chosenPlayers = [g, H.G('op2')]; s.tapped = true;
+      H.G('op2').you.life = 6; g.you.life = life; });
+    check(life === 5 ? 'at 5 life: the Wurm goes at the other opponent, we live' : 'at 30 life: the Wurm finishes the linked player at 6',
+      life === 5 ? !g.eliminated && g.you.life === 5 && H.G('op2').you.life === 6 : H.G('op2').you.life <= 0 && g.you.life === 24, [g.you.life, H.G('op').you.life, H.G('op2').you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

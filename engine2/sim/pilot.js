@@ -8052,7 +8052,12 @@ function makePilot(options) {
     // tw r6 game 49 (Avacyn's player at -57 life under Platinum Angel, attacked into Avacyn and the Angel): nor is one at 0 or less
     // life who can't lose the game, since the damage changes nothing
     const deadIn = p => p.game.you.life <= 0 && !!T.cantLose(p.game, 'life total reached 0') && !!T.cantLose(p.game, 'commander damage');
-    const opps = g.livingOpps().filter(p => !p.game.you.protected && !deadIn(p) && !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
+    // (a425 game 84: Sidar Jabari of Zhalfir at 5 life attacked for 16 the player an opponent's Sower of Discord had chosen with it,
+    // "Whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life": out) a player whose
+    // damage we lose too is not attacked while the attack could take all our life
+    const allDmg = all.reduce((k, a) => k + dmg(a), 0);
+    const linked = p => allDmg >= g.you.life && !lossMoot(g) && !lifeSafe(g) && T.games.some(h => !h.eliminated && h.bf.some(o => !o.phasedOut && (o.chosenPlayers || []).includes(g) && (o.chosenPlayers || []).includes(p.game) && /\bwhenever damage is dealt to one of the chosen players, the other chosen player also loses that much life\b/i.test(String(o.def.text || ''))));
+    const opps = g.livingOpps().filter(p => !p.game.you.protected && !deadIn(p) && !linked(p) && !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
     if (!all.length || !opps.length) return [];
     const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && p.game.blockReady(o))]));
     const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
