@@ -3996,5 +3996,18 @@ row('Emet-Selch of the Third Seat', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('At 20 life or more a Phyrexian pip is paid with life only for the mana it keeps for a card in hand (house session: Zopandrel, Hunger Dominus\'s {G/P}{G/P} paid with 4 life beside three untapped Forests)');
+row('Zopandrel, Hunger Dominus', () => {
+  for (const bears of [false, true]) {
+    const H = table(['Zopandrel, Hunger Dominus', 'Grizzly Bears', 'Hill Giant x2', 'Forest x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Zopandrel, Hunger Dominus'); H.put('me:Hill Giant'); H.put('me:Hill Giant'); puts(H, 'me', 'Forest', 3); if (bears) H.put('me:Grizzly Bears', 'hand');
+    const r = H.activate('me:Zopandrel, Hunger Dominus', 0), tapped = g.bf.filter(o => o.def.name === 'Forest' && o.tapped).length;
+    if (!bears) check('nothing in hand: both pips paid with Forests, no life', r && g.you.life === 40 && tapped === 2, [r, g.you.life, tapped]);
+    else check('Grizzly Bears in hand: one pip with a Forest, one with 2 life (two Forests left for the Bears)', r && g.you.life === 38 && tapped === 1, [r, g.you.life, tapped]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1035,6 +1035,18 @@ function makePilot(options) {
     const own = item.kind === 'spell' ? spellThreat(g, item.obj) : 2 + (item.src && item.src.zone !== 'battlefield' ? 1 : 0);
     return Math.max(own, x && (x.home || g) !== g ? threat(g, x) : 0);
   }
+  // (twin-a1, house session: Zopandrel, Hunger Dominus's "{G/P}{G/P}, Sacrifice two other creatures" paid with 4 life beside three
+  // untapped Forests and nothing else to cast): at 20 life or more, an activation's Phyrexian pip is paid with life only for the mana it keeps for a card in
+  // hand; of the ways that pay (ks: pips paid with mana), the most mana that still leaves the cheapest such card payable, else all mana
+  function phyLifeK(g, obj, cost, ks) {
+    if (ks.length < 2 || !obj || obj.zone !== 'battlefield') return ks[0];   // (an activation's cost: a spell's pips keep life-first, t111)
+    let have = 0; try { have = g.available(); } catch (_) { return ks[0]; }
+    const k0 = ks[0], spent = k => (cost.generic || 0) + (cost.pips || []).length + k, left0 = have - spent(k0);
+    const want = g.you.hand.filter(c => c !== obj && c.def && !c.def.isLand && (c.def.mv || 0) > 0 && (c.def.mv || 0) <= left0).map(c => c.def.mv || 0);
+    if (!want.length) return ks[ks.length - 1];
+    const need = Math.min(...want);
+    return ks.filter(k => have - spent(k) >= need).pop();
+  }
   // tw (a10 hang): handCast's castable check announces the card, whose targets (a gain_control at a warded permanent) value the ward
   // cost again (chooseEnemyTargets → wardCostValue → manaAlt): one level only, the nested one counts no other spell lost
   let manaAltIn = false;
@@ -10013,7 +10025,7 @@ function makePilot(options) {
      * can be paid. Rule: at 20 life or more life is the cheaper resource (fewest mana: the mana stays for other spells);
      * below 20 it pays with as much mana as it can.
      */
-    choosePhyrexian(g, obj, cost, ks) { return g.you.life >= 20 ? ks[0] : ks[ks.length - 1]; },
+    choosePhyrexian(g, obj, cost, ks) { return g.you.life >= 20 ? phyLifeK(g, obj, cost, ks) : ks[ks.length - 1]; },
     chooseSpendColour(g, obj, opts, needs, sofar) {
       const count = c => sofar.filter(x => x === c).length;
       let best = opts[0], score = -1;
