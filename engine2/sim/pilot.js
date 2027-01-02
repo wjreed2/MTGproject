@@ -9231,6 +9231,7 @@ function makePilot(options) {
     },
     /** "Exile target … card from a graveyard": an opponent's card worth the most to them first, then the cheapest of your own. */
     chooseGraveyardTargets(g, cands, n, src, opts) {
+      { const w = g._gyWant; if (w && g.table && w.key === g.table.turnId() && src === w.src && cands.includes(w.o)) { g._gyWant = null; return n > 1 ? [w.o].concat(this.chooseGraveyardTargets(g, cands.filter(c => c !== w.o), n - 1, src, opts)) : [w.o]; } }   // (gyAnswer: the card the stack item takes)
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       const mine = o => g.you.graveyard.includes(o), taken = stackGyTaken(g), tk = o => (taken.has(o) ? 1 : 0);
       // (a1106 game 19: thirteen Lord Skitter, Sewer King triggers, "exile up to one target card from an opponent's graveyard", at a
@@ -12857,6 +12858,10 @@ function makePilot(options) {
           }
           if (!fits) continue;
           let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+          // (a2309 game 1: Withered Wretch's "{1}: Exile target card from a graveyard", answering Sepulchral Primordial's trigger aimed at
+          // our Overseer of the Damned, took the best of the opponent's graveyard, then ours, twelve times, and never the Overseer): the
+          // one card target goes to the card the stack item takes (chooseGraveyardTargets, g._gyWant)
+          if (rd.form === 'gy_target') g._gyWant = { o: card, src: o, key: g.table.turnId() };
           return { obj: o, rec, info };
         } }
       return null;

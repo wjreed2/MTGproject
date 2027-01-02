@@ -4254,5 +4254,18 @@ row('Ichormoon Gauntlet', () => {
   }
 });
 
+console.log('A graveyard exile answering a reanimation aimed at our card takes that card, once (a2309 game 1: Withered Wretch, against Sepulchral Primordial\'s trigger on our Overseer of the Damned, exiled twelve other cards and never the Overseer)');
+row('Withered Wretch answers Reanimate', () => {
+  const H = mk({ me: ['Withered Wretch', 'Craw Wurm', 'Hill Giant', 'Swamp x20'], op: ['Reanimate', 'Serra Angel', 'Lightning Bolt', 'Swamp x20'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Swamp', 4); H.put('me:Withered Wretch');
+  H.put('me:Craw Wurm', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('op:Serra Angel', 'graveyard'); H.put('op:Lightning Bolt', 'graveyard'); H.put('op:Swamp');
+  const n0 = H.log(/./, 99999).length;
+  H.cast('op:Reanimate');
+  const log = H.log(/./, 99999).slice(n0), aim = (log.find(s => /targeting me's /.test(s)) || '').replace(/.*targeting me's /, '').trim();
+  check('the targeted card exiled, by one activation; the opponent\'s graveyard untouched', !!aim && H.z('me', 'exile').includes(aim) && log.filter(s => /activate Withered Wretch/.test(s)).length === 1 && H.z('op', 'graveyard').includes('Serra Angel') && H.z('op', 'graveyard').includes('Lightning Bolt'), [aim, log.filter(s => /Wretch|exile|Reanimate/.test(s)), H.z('op', 'graveyard')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
