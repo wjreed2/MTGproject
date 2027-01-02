@@ -4158,5 +4158,18 @@ row('Practiced Offense', () => {
   }
 });
 
+console.log('Our commander\'s own "When ~ dies, you may cast it from your graveyard" keeps it in the graveyard for the trigger (a2307 game 17: Hildibrand Manderville sacrificed, sent to the command zone, "nothing to cast")');
+row('Hildibrand Manderville', () => {
+  const H = table(["Hildibrand Manderville // Gentleman's Rise", 'Swamp x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const o = H.put('me:Hildibrand Manderville'); o.isCommander = true; puts(H, 'me', 'Swamp', 4);
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  g.sacrifice(o); H.settle();
+  check('still in the graveyard as its trigger resolves: the Adventure is allowed', o.zone === 'graveyard' && !H.log(/nothing to cast as an Adventure/).length, [o.zone, H.log(/Hildibrand/, 3)]);
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('Gentleman\'s Rise cast from the graveyard: a Zombie', H.bf('me').includes('Zombie'), [H.bf('me'), H.log(/cast|Zombie/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

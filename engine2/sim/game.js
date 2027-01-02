@@ -4080,7 +4080,16 @@ class Game {
    * sees the others leave (603.10a: Game#_emit looks back at the batch, `lookBack`). Returns whether anything changed.
    */
   // 903.9a: a commander that actually entered exile can be moved at the next state-based check.
-  returnExiledCommander() { return true; }
+  // (a2307 game 17: Hildibrand Manderville, our commander, sacrificed for Hellish Sideswipe: its "When Hildibrand Manderville dies, you
+  // may cast it from your graveyard as an Adventure" found it in the command zone): the AI leaves a commander in the graveyard while a
+  // dies-trigger of its own that casts it from there waits to resolve
+  returnExiledCommander(o) {
+    if (!o || o.zone !== 'graveyard') return true;
+    const castsBack = rec => /\bcast it from your graveyard\b/i.test(String((rec && rec.a && rec.a.text) || ''));
+    if ((this.queue || []).some(q => q && q.src === o && castsBack(q.rec))) return false;
+    if (this.table && (this.table.stack || []).some(it => it && it.trigger && it.src === o && it.g === this && castsBack(it.q && it.q.rec))) return false;
+    return true;
+  }
   /** 903.9b: the commander would go to its owner's hand or library: the command zone instead? (the AI: yes; the person is asked, live/human.js) */
   commanderInstead(obj, to) { return true; }
   /**
