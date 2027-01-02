@@ -3499,13 +3499,15 @@ row('Reconnaissance', () => {
 
 console.log('A target whose mana value we lose is chosen with the damage the payment deals us counted (a1081 game 25: Feed the Swarm at 3 life on a mana value 2 creature, paid with Talisman of Indulgence\'s 1 damage: out)');
 row('Feed the Swarm', () => {
-  for (const life of [3, 4]) {
+  // (the other source an Island, so the Talisman's {B} and its 1 damage are the only way; beside a Treasure the payment is painless)
+  for (const [life, other] of [[3, 'Island'], [4, 'Island'], [3, 'Treasure']]) {
     const { H, g } = turn(['Feed the Swarm', 'Talisman of Indulgence', 'Swamp x20', 'Hill Giant x10'], ['Plains x8', 'Grizzly Bears', 'Savannah Lions'], (H, g) => {
       H.put('me:Talisman of Indulgence'); g.you.life = life; H.put('op:Grizzly Bears'); H.put('op:Savannah Lions'); H.put('me:Feed the Swarm', 'hand');
-      g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' }));
+      if (other === 'Treasure') g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' })); else H.put('me:Island');
       g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
     });
-    check(`life ${life}: ${life === 3 ? 'Savannah Lions destroyed (1 damage + 1 life)' : 'Grizzly Bears destroyed'}, alive`, !g.eliminated && g.you.life > 0 && !H.bf('op').includes(life === 3 ? 'Savannah Lions' : 'Grizzly Bears'), [H.bf('op'), g.you.life]);
+    const lions = life === 3 && other === 'Island';
+    check(`life ${life} beside ${other}: ${lions ? 'Savannah Lions destroyed (1 damage + 1 life)' : 'Grizzly Bears destroyed'}, alive`, !g.eliminated && g.you.life > 0 && !H.bf('op').includes(lions ? 'Savannah Lions' : 'Grizzly Bears'), [H.bf('op'), g.you.life]);
   }
 });
 
@@ -3598,6 +3600,281 @@ row("Yuna's Decision", () => {
       puts(H, 'me', 'Forest', 4); H.put("me:Yuna's Decision", 'hand'); });
     const cast = log.some(s => /cast Yuna's Decision/.test(s));
     check(gy ? 'a Forest in the graveyard: cast for mode 2' : 'empty graveyard, no creature: held', gy ? cast && log.some(s => /choosing mode 2/.test(s)) : !cast, log.slice(0, 4));
+  }
+});
+
+console.log('A combat trick is not cast after combat for a "spell they don\'t own" trigger our own card cannot set off (a2111 game 15: Groundswell cast in main 2 beside Gonti, Night Minister)');
+row('Groundswell', () => {
+  for (const late of [true, false]) {
+    const H = table(['Groundswell', 'Grizzly Bears', 'Gonti, Night Minister', 'Forest x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 2); H.put('me:Grizzly Bears'); H.put('me:Gonti, Night Minister');
+    if (!late) H.put('me:Groundswell', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length, lands = () => g.you.battlefield.filter(o => o.def.isLand);
+    H.turn('me', { main1: () => { if (late) lands().forEach(o => { o.tapped = true; }); else real.mainPhase(g); },
+      main2: () => { if (late) { lands().forEach(o => { o.tapped = false; }); g.move(g.you.library.find(o => o.def.name === 'Groundswell'), 'hand'); } real.mainPhase(g); } });
+    const log = H.log(/./, 99999).slice(n0), i = log.findIndex(s => /cast Groundswell/.test(s)), b = log.findIndex(s => /after blockers/.test(s));
+    check(late ? 'drawn after combat: held in main 2' : 'in hand for combat: cast after blockers', late ? i < 0 : i > b && b >= 0, log.filter(s => /cast|attack|blockers/.test(s)));
+  }
+});
+
+console.log('An instant that only guards or arms our creatures till end of turn is not cast in main 2 after the last combat (a2111 game 2: Akroma\'s Will cast after combat for both modes)');
+row("Akroma's Will", () => {
+  for (const late of [true, false]) {
+    const H = table(["Akroma's Will", 'Grizzly Bears', 'Plains x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Plains', 4); H.put('me:Grizzly Bears');
+    if (!late) H.put("me:Akroma's Will", 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length, lands = () => g.you.battlefield.filter(o => o.def.isLand);
+    H.turn('me', { main1: () => { if (late) lands().forEach(o => { o.tapped = true; }); else real.mainPhase(g); },
+      main2: () => { if (late) { lands().forEach(o => { o.tapped = false; }); g.move(g.you.library.find(o => o.def.name === "Akroma's Will"), 'hand'); } real.mainPhase(g); } });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Akroma's Will/.test(s));
+    check(late ? 'drawn after combat: held in main 2' : 'in hand before combat: cast, the Bears hit for double strike', late ? !cast : cast && H.G('op').you.life <= 36, log.filter(s => /cast|attack/.test(s)));
+  }
+});
+
+console.log('A player target passes over the opponent our own "each opponent loses N life" on the stack already kills (a2113 game 18: 60 Orcish Bowmasters triggers at the opponent at 1 life, Psychosis Crawler triggers below them; all fizzled, their amass too)');
+row('Orcish Bowmasters', () => {
+  const H = table(['Psychosis Crawler', 'Orcish Bowmasters', 'Island x10'], ['Plains x10'], ['Plains x10']); const g = H.G('me');
+  const cr = H.put('me:Psychosis Crawler'), bm = H.put('me:Orcish Bowmasters');
+  H.G('op').you.life = 1; H.G('op2').you.life = 20;
+  const opps = g.livingOpps();
+  const dmg = () => { const r = g.pilot.chooseDamageTargets(g, { src: bm, trigger: true }, { aim: { player: 'all', creature: true, planeswalker: true }, n: 1, min: 1, amount: null, one: 1, cands: opps.map(o => ({ opp: o })) }); return r && r[0] && r[0].opp ? r[0].opp.game.name : null; };
+  const tp = () => { g.tpTargeting = true; try { const r = g.targetOpp(); return r ? r.game.name : null; } finally { g.tpTargeting = false; } };
+  check('nothing on the stack: the opponent at 1', dmg() === 'op' && tp() === 'op', [dmg(), tp()]);
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: cr, label: 'Psychosis Crawler', effs: cr.def.triggers[0].a.effects, ctx: { src: cr, trigger: true }, resolve() {} });
+  check('a Psychosis Crawler trigger below: the other opponent (damage and target player)', dmg() === 'op2' && tp() === 'op2', [dmg(), tp()]);
+  g.table.stack.pop();
+});
+
+console.log('An untap-all spell is not cast for a tapped {T} ability with nothing to target (a2115 game 35: Dramatic Reversal untapped Emry, Lurker of the Loch with no artifact card left in the graveyard)');
+row('Dramatic Reversal', () => {
+  for (const art of [false, true]) {
+    const H = table(['Dramatic Reversal', 'Emry, Lurker of the Loch', 'Ornithopter', 'Island x10', 'Craw Wurm x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 5); const em = H.put('me:Emry, Lurker of the Loch');
+    g.move(g.you.library.find(o => o.def.name === 'Ornithopter'), art ? 'graveyard' : 'exile');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    H.put('me:Dramatic Reversal', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { em.tapped = true; real.mainPhase(g); }, main2: () => {} });
+    const log = H.log(/./, 99999).slice(n0), cast = log.some(s => /cast Dramatic Reversal/.test(s));
+    check(art ? 'Ornithopter in the graveyard: cast, Emry used again' : 'no artifact card in the graveyard: held', art ? cast && log.some(s => /cast Ornithopter/.test(s)) : !cast, log.filter(s => /cast|activate/.test(s)));
+  }
+});
+
+console.log('A painless payment on the same sources is used over a painful one (brief lead: Feed the Swarm paid with Talisman of Dominance\'s {B}, 1 damage, and a Treasure for the {1})');
+row('Talisman of Dominance', () => {
+  for (const other of ['Treasure', 'Swamp', 'Island']) {
+    const H = table(['Feed the Swarm', 'Talisman of Dominance', 'Swamp x10']); const g = H.G('me');
+    H.put('me:Talisman of Dominance');
+    if (other === 'Treasure') g.createToken(require(path.join(__dirname, '../engine2/sim/cards')).tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' })); else H.put('me:' + other);
+    H.settle();
+    const fs = g.you.library.find(o => o.def.name === 'Feed the Swarm'), q = g.planPay(fs.def.cost, fs);
+    const life0 = g.you.life; g.pay(q); H.settle();
+    const want = other === 'Island' ? life0 - 1 : life0;
+    check(`Talisman + ${other}: paid, ${other === 'Island' ? 'the Talisman\'s {B} (1 damage, no other way)' : 'no damage'}`, !!q && g.you.life === want && (other !== 'Treasure' || !H.bf('me').includes('Treasure')), [g.you.life, want, H.bf('me')]);
+  }
+});
+
+console.log('A "whenever a creature or enchantment you control enters this turn" spell waits for one it can cast after it (a419 game 27: Rite of Harmony cast, then flashed back, with none in hand)');
+row('Rite of Harmony', () => {
+  for (const [lions, zone] of [[false, 'hand'], [true, 'hand'], [false, 'graveyard']]) {
+    const { log } = turn(['Rite of Harmony', 'Savannah Lions', 'Forest x10', 'Plains x10', 'Hill Giant x10'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 3); puts(H, 'me', 'Plains', 3); H.put('me:Rite of Harmony', zone); if (lions) H.put('me:Savannah Lions', 'hand'); H.put('me:Hill Giant', 'hand');
+      g.you.library.filter(o => o.def.isLand || o.def.name === 'Savannah Lions').forEach(o => g.move(o, 'exile'));
+    });
+    const rite = log.findIndex(s => /cast Rite of Harmony/.test(s)), gb = log.findIndex(s => /cast Savannah Lions/.test(s));
+    check(lions ? 'Savannah Lions in hand: Rite first, then the Lions' : `in the ${zone}, only Hill Giant ({R}, no red source) to follow: held`, lions ? rite >= 0 && gb > rite : rite < 0, log.filter(s => /cast/.test(s)));
+  }
+});
+
+console.log('An edict with a "gift was promised" return is held with no opposing creature, or cast with the gift for a creature card of ours (a419 game 48: Consumed by Greed after our Mutilate, no gift, nothing)');
+row('Consumed by Greed', () => {
+  // (an instant: the AI casts it on an opponent's turn, so the gift choice is asked of the pilot directly)
+  for (const gy of [false, true]) {
+    const H = table(['Consumed by Greed', 'Hill Giant', 'Swamp x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    H.put('op:Grizzly Bears'); if (gy) H.put('me:Hill Giant', 'graveyard');
+    const o = H.put('me:Consumed by Greed', 'hand'), gift = makePilot().chooseGift(g, o, {});
+    check(gy ? 'Hill Giant (mana value 4) in our graveyard: the gift promised' : 'no creature card in our graveyard: no gift', gift === gy, gift);
+  }
+  // no creature opposite and none in our graveyard: nothing to do
+  { const { log } = turn(['Consumed by Greed', 'Hill Giant', 'Swamp x20', 'Craw Wurm x10'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Consumed by Greed', 'hand');
+      g.you.library.filter(o => o.def.isLand || o.def.name === 'Hill Giant').forEach(o => g.move(o, 'exile'));
+    });
+    check('no creature anywhere: held', !log.some(s => /cast Consumed by Greed/.test(s)), log.filter(s => /cast|gift/.test(s))); }
+});
+
+console.log('Divided damage of a counted amount on the stack counts for the next trigger\'s targets (a419 game 4: Ureni, the Song Unending\'s two enters triggers under Panharmonicon at the same two creatures, the second fizzling)');
+row('Ureni, the Song Unending', () => {
+  const H = table(['Ureni, the Song Unending', 'Panharmonicon', 'Mountain x20'], ['Grizzly Bears', 'Hill Giant', 'Plains x8'], ['Savannah Lions', 'Craw Wurm', 'Plains x8']);
+  puts(H, 'me', 'Mountain', 6); H.put('me:Panharmonicon'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant'); H.put('op2:Savannah Lions'); H.put('op2:Craw Wurm');
+  H.put('me:Ureni, the Song Unending'); H.settle();
+  check('two triggers of 6: all four creatures dead, none fizzles', !H.bf('op').concat(H.bf('op2')).length && !H.log(/fizzles/, 99).length, [H.bf('op'), H.bf('op2'), H.log(/targeting|fizzles/, 9)]);
+});
+
+console.log('A spell passes over a creature that sacrifices itself for tokens as it is targeted (a2117 game 8: Chaos Warp at Myriad Construct, fizzled, six Constructs made)');
+row('Myriad Construct', () => {
+  for (const giant of [true, false]) {
+    const H = table(['Chaos Warp', 'Mountain x20'], ['Myriad Construct', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Mountain', 3); H.put('op:Myriad Construct'); if (giant) H.put('op:Hill Giant');
+    H.cast('me:Chaos Warp'); H.settle();
+    check(giant ? 'Hill Giant there too: Chaos Warp takes it' : 'Myriad Construct alone: not aimed at', giant ? !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Myriad Construct') : !H.bf('op').some(n => n === 'Construct'), [H.bf('op'), H.log(/targeting|fizzles/, 4)]);
+  }
+});
+
+console.log('A one-target burn spell with every player out of reach takes a creature it kills (a2117 game 13: Lightning Bolt, the opponents behind Leyline of Sanctity, at a 4/4 Valeria Richards, Precocious beside an Axebane Guardian 0/3)');
+row('Lightning Bolt', () => {
+  for (const axe of [true, false]) {
+    const { H, log } = turn(['Lightning Bolt', 'Mountain x20', 'Hill Giant x10'], ['Valeria Richards, Precocious', 'Axebane Guardian', 'Leyline of Sanctity', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Lightning Bolt', 'hand');
+      const v = H.put('op:Valeria Richards, Precocious'); v.counters = Object.assign({}, v.counters, { '+1/+1': 1 }); if (axe) H.put('op:Axebane Guardian'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity'); H.G('op').you.life = 3;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Leyline of Sanctity', 'Plains x8']);
+    const cast = log.some(s => /cast Lightning Bolt/.test(s));
+    check(axe ? 'Axebane Guardian there: the Bolt kills it, not 3 to the 4/4' : 'only the 4/4: the Bolt is held', axe ? cast && !H.bf('op').includes('Axebane Guardian') : !cast, log.filter(s => /Bolt|targeting|damage/.test(s)));
+  }
+});
+
+console.log('A noncreature spell whose cast sets off our damage to each opponent and "draw that many" is held when those draws empty the library (a419 games 18 and 52: Vivi Ornitier beside Niv-Mizzet, Visionary, Mox Opal cast with no library)');
+row('Vivi Ornitier', () => {
+  for (const lib of [3, 10]) {
+    const { g, log } = turn(['Vivi Ornitier', 'Niv-Mizzet, Visionary', 'Sol Ring', 'Island x20', 'Craw Wurm x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 2); H.put('me:Vivi Ornitier'); H.put('me:Niv-Mizzet, Visionary'); H.put('me:Sol Ring', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const cast = log.some(s => /cast Sol Ring/.test(s));
+    check(lib === 3 ? 'two cards left after the draw, two draws a cast: Sol Ring held, not decked' : 'nine left: Sol Ring cast', lib === 3 ? !cast && !g.eliminated : cast, [log.filter(s => /cast|empty/.test(s)), g.you.library.length]);
+  }
+});
+
+console.log('The one target a cast was for is not taken again while our own item on the stack already takes it (a2119 game 12: Aether Channeler and its token copy, both bounces at the one Sol Ring, the second fizzling)');
+row('Aether Channeler', () => {
+  const H = table(['Aether Channeler', 'Island x20'], ['Sol Ring', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  const ch = H.put('me:Aether Channeler'), ring = H.put('op:Sol Ring'), giant = H.put('op:Hill Giant');
+  const real = makePilot(), bounce = ch.def.triggers[0].a.effects.find(e => e.op === 'modal').modes.options.flat().find(e => e && e.op === 'bounce') || { op: 'bounce' };
+  g.wantTarget = ring;
+  const pick = () => (real.chooseEnemyTargets(g, [ring, giant], 1, 'bounce', null, false, false, ch) || [])[0];
+  check('nothing on the stack: the Sol Ring in mind', pick() === ring, pick() && pick().def.name);
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: ch, label: 'Aether Channeler', effs: [bounce], ctx: { src: ch, trigger: true, picked: new Map([[bounce, [ring]]]) }, resolve() {} });
+  check('our bounce already at the Sol Ring: the Hill Giant', pick() === giant, pick() && pick().def.name);
+  g.table.stack.pop(); g.wantTarget = null;
+});
+
+console.log('A graveyard card our own item on the stack already targets is passed over (a2119 game 12: Puppeteer Clique and its token copy both at one Llanowar Elves card, the second fizzling)');
+row('Puppeteer Clique', () => {
+  const H = table(['Puppeteer Clique', 'Swamp x20'], ['Llanowar Elves', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  const pc = H.put('me:Puppeteer Clique'), elf = H.put('op:Llanowar Elves', 'graveyard'), giant = H.put('op:Hill Giant', 'graveyard');
+  const real = makePilot(), e = pc.def.triggers[0].a.effects[0];
+  const pick = () => (real.chooseCards(g, [elf, giant], 1, 'battlefield') || [])[0];
+  const first = pick(), other = first === elf ? giant : elf;
+  g.table.stack.push({ kind: 'ability', trigger: true, g, src: pc, label: 'Puppeteer Clique', effs: [e], ctx: { src: pc, trigger: true, picked: new Map([[e, [first]]]) }, resolve() {} });
+  check('our trigger already at ' + (first && first.def.name) + ': the other card', pick() === other, pick() && pick().def.name);
+  g.table.stack.pop();
+});
+
+console.log('A noncreature response is held when our own cast trigger\'s draw, made two by a draw replacement, empties the library (a419 game 16: Krang cast Counterspell with one card left beside Anthropological Mission under Mr. Spock, Science Officer)');
+row('Anthropological Mission', () => {
+  for (const lib of [1, 5]) {
+    const H = table(['Anthropological Mission', 'Mr. Spock, Science Officer', 'Counterspell', 'Island x20'], ['Wrath of God', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Island', 2); H.put('me:Anthropological Mission'); H.put('me:Mr. Spock, Science Officer'); const cs = H.put('me:Counterspell', 'hand');
+    while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    const P = makePilot({ interaction: 'fire' }); H.resp.me = (gg, v) => P.respond(gg, v);
+    H.put('op:Wrath of God', 'hand');
+    H.turn('op', { main1: () => { H.cast('op:Wrath of God', { pool: ['W', 'W', 'C', 'C'], keepTurn: true }); H.settle(); } });
+    const cast = cs.zone !== 'hand';
+    check(lib === 1 ? 'one card left, two draws a cast: Counterspell held, not decked' : 'five left: Wrath of God countered', lib === 1 ? !cast && !g.eliminated : cast && H.bf('me').some(n => /Spock/.test(n)), [cs.zone, g.eliminated, g.you.library.length, H.bf('op')]);
+  }
+});
+
+console.log('"Combined, enchanted, and equipped creatures you control have menace": a creature with an Aura or an Equipment on it (a420 games 41 and 79: Grusilda, Monster Masher, a filter gap each look)');
+row('Grusilda, Monster Masher', () => {
+  const H = table(['Grusilda, Monster Masher', 'Bonesplitter', 'Ethereal Armor', 'Hill Giant x3', 'Swamp x20']); const g = H.G('me');
+  H.put('me:Grusilda, Monster Masher'); const [a, b, c] = [0, 1, 2].map(() => H.put('me:Hill Giant'));
+  H.put('me:Bonesplitter').attachedTo = a; H.put('me:Ethereal Armor').attachedTo = b; g.dirty();
+  const m = o => g.hasKw(o, 'menace');
+  check('equipped and enchanted Hill Giants have menace, the bare one not', m(a) && m(b) && !m(c), [m(a), m(b), m(c)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A look and a permission to cast a graveyard instant or sorcery this turn is held when no such card fits the mana left (a2121 game 14: Mission Briefing cast with Spectacular Showdown there and no mana for it)');
+row('Mission Briefing', () => {
+  for (const lands of [3, 4]) {
+    const H = table(['Mission Briefing', 'Spectacular Showdown', 'Hill Giant', 'Volcanic Island x20'], ['Craw Wurm', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Volcanic Island', lands); H.put('me:Hill Giant'); H.put('op:Craw Wurm');
+    const mb = H.put('me:Mission Briefing', 'hand'); H.put('me:Spectacular Showdown', 'graveyard'); g.phase = 'main1';
+    const pr = makePilot().priority(g, mb);
+    check(lands === 3 ? 'three lands, one left after it: Mission Briefing held' : 'four lands, two left for Spectacular Showdown: Mission Briefing worth casting', lands === 3 ? !(pr > 0) : pr > 0, pr);
+  }
+});
+
+console.log('"You may turn a permanent you control face up" passes over a face-down instant or sorcery card, which can\'t be turned face up (a420 game 91: Zimone, Mystery Unraveler picked a manifested instant six times)');
+row('Zimone, Mystery Unraveler', () => {
+  const H = table(['Counterspell', 'Island x20']); const g = H.G('me');
+  const fd = nm => { const c = g.you.library.find(x => x.def.name === nm); return g.manifest(c); };
+  const cs = fd('Counterspell'), isl = fd('Island'); H.settle();
+  const P = makePilot();
+  check('a face-down Counterspell and a face-down Island: the Island', P.chooseFlip(g, [cs, isl]) === isl, [cs && cs.faceDown && cs.faceDown.def.name, isl && isl.faceDown && isl.faceDown.def.name]);
+  check('only the face-down Counterspell: no pick', P.chooseFlip(g, [cs]) === null, P.chooseFlip(g, [cs]) && 'picked');
+});
+
+console.log('Doomsday (a pile of five, the rest of the library exiled) is cast only beside a card that wins on a small library (a2129 game 5: cast free off Improvisation Capstone with no such card, out soon after)');
+row('Doomsday', () => {
+  for (const oracle of [false, true]) {
+    const H = table(['Doomsday', "Thassa's Oracle", 'Island x20', 'Craw Wurm x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Island', 5); const d = H.put('me:Doomsday', 'hand'); if (oracle) H.put("me:Thassa's Oracle", 'hand'); g.phase = 'main1';
+    const pr = makePilot().priority(g, d);
+    check(oracle ? "Thassa's Oracle in hand, mana for both: worth casting" : 'no win card: not worth casting', oracle ? pr > 0 : !(pr > 0), pr);
+  }
+});
+
+console.log('A permanent of ours whose own trigger makes us lose the game is given away by a give-away ability (a420 games 48 and 86: Zedruu the Greathearted kept its Nine Lives and its Transcendence and lost to each)');
+row('Zedruu the Greathearted', () => {
+  for (const card of ['Nine Lives', 'Transcendence']) {
+    const { H, log } = turn(['Zedruu the Greathearted', card, 'Volcanic Island x20', 'Plains x20'], null, (H, g) => {
+      if (card === 'Transcendence') g.you.life = 15;
+      puts(H, 'me', 'Volcanic Island', 2); puts(H, 'me', 'Plains', 2); H.put('me:Zedruu the Greathearted'); H.put('me:' + card);
+    });
+    const gave = log.some(s => new RegExp('gain control of me\'s ' + card).test(s));
+    if (card === 'Nine Lives') check(card + ': given to an opponent', gave && !H.bf('me').includes(card) && (H.bf('op').includes(card) || H.bf('op2').includes(card)), [H.bf('me'), log.filter(s => /activate|gain control/.test(s))]);
+    else check(card + ': given to an opponent at 40 life, who loses the game to it', gave && (H.G('op').eliminated || H.G('op2').eliminated), [H.bf('me'), log.filter(s => /activate|gain control|loses/.test(s))]);
+  }
+  { // (a420 game 48: Mystic Barrier cast first with the mana the give-away needed)
+    const { H, log } = turn(['Zedruu the Greathearted', 'Nine Lives', 'Mystic Barrier', 'Volcanic Island x20', 'Plains x20'], null, (H, g) => {
+      puts(H, 'me', 'Volcanic Island', 2); puts(H, 'me', 'Plains', 4); H.put('me:Zedruu the Greathearted'); H.put('me:Nine Lives'); H.put('me:Mystic Barrier', 'hand');
+    });
+    check('Mystic Barrier in hand with six lands: Nine Lives given away first', !H.bf('me').includes('Nine Lives'), [H.bf('me'), log.filter(s => /activate|gain control|cast/.test(s))]);
+  }
+});
+
+console.log('d20 attack triggers read through every row of their result table (card lock: edhrec-mrhouse-dice never rolled each row): Hoarding Ogre\'s Treasures, Lightfoot Rogue\'s deathtouch / +1/+0 / +3/+0 and first strike');
+row('Hoarding Ogre', () => {
+  for (const [r, want] of [[0, 1], [0.5, 2], [0.99, 3]]) {
+    const H = table(['Hoarding Ogre', 'Hill Giant x20'], ['Hill Giant x20'], ['Hill Giant x20']); const g = H.G('me');
+    const o = H.put('me:Hoarding Ogre'); o.sick = false; g.rng = () => r;
+    H.turn('me', { attack: [['me:Hoarding Ogre', 'op']] });
+    const t = H.bf('me').filter(x => x === 'Treasure').length;
+    check(`a roll of ${1 + Math.floor(r * 20)}: ${want} Treasure(s)`, t === want, [t, H.log(/roll|Treasure/, 20)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+row('Lightfoot Rogue', () => {
+  for (const [r, plus, fs] of [[0, 0, false], [0.5, 1, false], [0.99, 3, true]]) {
+    const H = table(['Lightfoot Rogue', 'Hill Giant x20'], ['Hill Giant x20'], ['Hill Giant x20']); const g = H.G('me'), O = H.G('op');
+    const o = H.put('me:Lightfoot Rogue'); o.sick = false; g.rng = () => r; const base = g.chars(o).power, l0 = O.you.life;
+    const n0 = H.log(/./, 99999).length; H.turn('me', { attack: [['me:Lightfoot Rogue', 'op']] });
+    const log = H.log(/./, 99999).slice(n0);
+    check(`a roll of ${1 + Math.floor(r * 20)}: deathtouch, +${plus}/+0${fs ? ', first strike' : ''}`, log.some(l => /gains deathtouch/.test(l)) && l0 - O.you.life === base + plus && log.some(l => /gains first strike/.test(l)) === fs, [base, l0 - O.you.life, log.filter(l => /Rogue|roll|deathtouch|first strike|damage/.test(l)).slice(0, 10)]);
+    check('no gap', !H.skips().length, H.skips());
   }
 });
 

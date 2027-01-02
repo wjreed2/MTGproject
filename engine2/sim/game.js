@@ -3600,6 +3600,18 @@ class Game {
     if (o.playUntilOf && o.playableUntil === Infinity) return !o.playUntilOf.game.eliminated && (o.playUntilOf.game.turnSeq || 0) === o.playUntilOf.seq;   // T326 (Memory Vessel): until that player's next turn
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
+  /**
+   * (a2113 game 18: Orcish Bowmasters' "1 damage to any target" triggers all aimed at the opponent at 1 life whom the Psychosis Crawler
+   * triggers below them, "each opponent loses 1 life", already took out; 59 fizzled, their amass with them): the life each opponent
+   * loses to our own untargeted fixed "each opponent loses N life" / "N damage to each opponent" on the stack
+   */
+  eachOppLossDue() {
+    if (this.isHuman || !this.table) return 0;
+    let n = 0;
+    for (const it of this.table.stack || []) { if (!it || it.g !== this || !Array.isArray(it.effs)) continue;
+      for (const e of it.effs) if (e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.target && e.target.who === 'each_opponent' && e.n && e.n.kind === 'fixed' && +e.n.value > 0) n += +e.n.value; }
+    return n;
+  }
   targetOpp() {
     if (this.thatGone) return null;   // the step's words mean a player who has left the game (effects.js runList): no other opponent in their place
     // T42 (CR 722): the person controls this seat's turn: "target opponent" is theirs to say (live/driver.js chooseOpponent)
@@ -3617,7 +3629,7 @@ class Game {
         for (const [e, pk] of it.ctx.tpPick) { if (!e || !pk || !pk.opp || (e.op !== 'lose_life' && e.op !== 'damage' && e.op !== 'drain') || !e.n) continue;
           let n = 0; const q0 = this.quietSkips; this.quietSkips = true; try { n = +F.quantity(this, e.n, it.ctx, 0) || 0; } catch (_) { n = 0; } finally { this.quietSkips = q0; }
           if (n > 0) due.set(pk.opp, (due.get(pk.opp) || 0) + n); } }
-      const doomed = o => due.has(o) && o.life - due.get(o) <= 0 && !held({ life: 0, game: o.game });
+      const each = this.eachOppLossDue(), doomed = o => (due.has(o) || each > 0) && o.life - (due.get(o) || 0) - each <= 0 && !held({ life: 0, game: o.game });
       const rank = o => (held(o) ? 2 : 0) + (doomed(o) ? 1 : 0);
       let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof(this) && (!best || rank(o) < rank(best) || (rank(o) === rank(best) && o.life < best.life))) best = o; return best;
     }
@@ -8126,10 +8138,25 @@ class Game {
    */
   _planSafe(cost, spendOn) {
     const q0 = this._planPay(cost, spendOn), q = this._planStealSafe(this._planPoisonSafe(q0, cost, spendOn), cost, spendOn);
-    if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return q;
+    if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen())) return q;
+    if (this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return this._planPainless(q, cost, spendOn);
     const hurts = s => Game.hurtsSrc(s) || (!!s && !!s.oneShot && this.artDrain(s.obj) > 0) || (!!s && this.auraTapHurt(s.obj) > 0);   // (a801 g19: a Treasure under Disciple of the Vault; a1071 g35: a land under Corrupted Roots)
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
     try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
+  }
+  /** (Feed the Swarm {1}{B} paid with Talisman of Dominance's {B}, 1 damage, and a Treasure for the {1}): an AI payment a source with
+   *  a painless colour (a Talisman's or painland's {C}) hurts in is planned again on the same sources, each such one making only its
+   *  painless colours; kept when that pays with no more sources and less damage. */
+  _planPainless(q, cost, spendOn) {
+    if (!q || !q.tap || q.alt || q.used) return q;
+    const src = this.sourcesFor(spendOn || null), byId = new Map(src.map(s => [s.id, s]));
+    const sub = q.tap.map(id => byId.get(id));
+    if (sub.some(s => !s) || !sub.some(s => s.painOpts && s.freeColours)) return q;
+    const h0 = this.planHurt(q, src); if (!(h0 > 0)) return q;
+    const free = sub.map(s => (s.painOpts && s.freeColours ? Object.assign({}, s, { units: s.units.map(() => s.freeColours), painOpts: null }) : s));
+    let q2 = null; try { q2 = planPayment(cost, this.you.pool, free, this.poolOk(spendOn || null)); } catch (_) { q2 = null; }
+    if (!q2 || !q2.tap || q2.tap.length > q.tap.length || this.planHurt(q2, src) >= h0) return q;
+    return Game.planUsed(q2, src);
   }
   /** house85 game 56 (Birds of Paradise paid for with a Treasure at 8 poison beside an opponent's Bloodroot Apothecary, "Whenever an
    *  opponent sacrifices a noncreature token, that player gets two poison counters"): the poison one sacrificed noncreature token of
@@ -9919,7 +9946,10 @@ class Game {
       } else {
         const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' || (o3 && o3.foeOnly) ? this.foreignBf() : this.bf.concat(this.foreignBf());   // (o3.foeOnly: removal the AI aims only at opponents')
         k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
-          if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
+          // (q2: Tetsuo Umezawa's "target tapped or blocking creature": flags joined by "or" (read/cast_targets.js flagOr) are either one)
+          if (p.flagOr && p.flags.tapped && p.flags.blocking && !p.flags.attacking) { if (!o.tapped && !this.blockingNow(o)) return false; }
+          else if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped)) return false;
+          if ((p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
           if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.nonlegendary && (h.chars(o).supertypes || o.def.supertypes || new Set()).has('legendary')) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
           if (o3 && o3.targetIf && obj && obj.targetIf && obj.targetIf.perm && !obj.targetIf.fits(o)) return false;   // (a target its tax keeps out of reach, not paid: castable)
           try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;

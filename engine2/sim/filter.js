@@ -382,6 +382,10 @@ function interpretText(text) {
   // controller put them on this object this turn (Game#turnLog p11put)
   eat(/\bthat you'?ve put one or more \+1\/\+1 counters on this turn\b/g, (g, o, src) => { const me = (src && src.home) || g;
     return !!me.turnLog && me.turnLog('p11put').some(x => x.obj === o && x.moves === (o.moves || 0)); });
+  // (twin-a1 a420 games 41 and 79, Grusilda, Monster Masher: "Combined, enchanted, and equipped creatures you control have menace", a
+  // filter gap each look): a list of those words is any one of them, an Aura or Equipment anyone's attached to it (a combined creature,
+  // Grusilda's own, is one the engine marks o.combined)
+  eat(/\b(?:combined, )?enchanted,? (?:and|or) equipped\b/gi, (g, o) => !!o.combined || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))));
   eat(/\bthat are equipped\b/g, (g, o) => ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.isEquipment)));
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
@@ -862,6 +866,9 @@ function interpretText(text) {
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   // T2: "creatures attacking this combat" (Rabble Rousing): attacking (an attacker is attacking only in this combat, 506.4)
   eat(/\battacking this combat\b/g, (g, o) => !!o.attacking);
+  // (q2, mix895-1114: Tetsuo Umezawa's "{U}{B}{B}{R}, {T}: Destroy target tapped or blocking creature" 16 games, never used, matching
+  // nothing): either one, eaten whole before the words alone
+  eat(/\btapped or blocking\b/g, (g, o) => !!o.tapped || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
   // "target attacking or blocking creature" (Enduring Victory): either one (eaten whole, before the two words alone).
   eat(/\battacking or blocking\b/g, (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
   // T158: "target unblocked attacking creature" (Curtain of Light, Trap Runner): an attacker with no block-map entry (509.1h)
