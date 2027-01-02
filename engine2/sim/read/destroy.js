@@ -244,7 +244,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^destroy that creature$/.test(w) && /\bdestroy that creature\. a creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
   rd.theirs = f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text));
-  rd.targets = /\btarget\b/.test(at);
+  // (mix1128 g005: Horobi, Death's Wail, "Whenever a creature becomes the target of a spell or ability, destroy that creature", took
+  // another creature as a target of its own) a trigger's "becomes the target of" is its event, no aim of the ability
+  rd.targets = /\btarget\b/.test(String(at || '').replace(/\bbecomes? the target of\b/g, ''));
   // T326: "put target card with mana value X exiled with this creature into its owner's graveyard" (Bronzebeak Foragers): a
   // target among the cards this permanent exiled (607.2a, o.exiledWith) whose mana value is the X paid, to its owner's graveyard
   // T326: "Put target face-up exiled card into its owner's graveyard." (Pull from Eternity): any player's exile, not face down

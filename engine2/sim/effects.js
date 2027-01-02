@@ -23785,6 +23785,7 @@ function lifeOp(g, e, ctx) {
         // under your control", paid from 18 down to 1, the last 4 for Meren, already back in the command zone): an AI keeps at least
         // 5 life and as much as it pays, and pays nothing for a card that has left the graveyard it would come from
           if (yes && !g.pilot.chooseMay && !g.isHuman && lifeOf(g, s) - n < Math.max(5, n)) yes = false;
+          if (yes && !g.pilot.chooseMay && !g.isHuman && g.pilot.lifePayOk && !g.pilot.lifePayOk(g, n)) yes = false;   // (mix1159 g023: what our own triggers take before we act again)
         } else if (h && h.pilot.chooseMay) yes = !!h.pilot.chooseMay(h, ctx, 'pay ' + n + ' life');
         else yes = lifeOf(g, s) > n * 3;
       }
