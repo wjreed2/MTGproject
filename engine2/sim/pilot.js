@@ -11830,7 +11830,11 @@ function makePilot(options) {
     },
     chooseDiscardX(g, obj, max, dflt) { return dflt; },
     /** T135: X of a spell's X additional cost ("discard X cards", "sacrifice X lands"): verb discard | exile_gy | return | sacrifice. */
-    chooseSpellCostX(g, obj, verb, max, dflt) { return dflt; },
+    // (a2311 game 34: Summons of Saruman flashed back for X=45, "Exile X cards from your graveyard", its "Amass Orcs X. Mill X cards" beside
+    // a library of 36: milled out, decked next draw) an X its own words mill from our library keeps ten cards there (as Game#castable's cap)
+    chooseSpellCostX(g, obj, verb, max, dflt) {
+      if (!g.isHuman && obj && obj.def && /\bmill x cards\b/i.test(String(obj.def.text || '')) && !/\btarget (?:player|opponent) mills x cards\b/i.test(String(obj.def.text || '')) && g.you && g.you.library) return Math.max(0, Math.min(dflt, g.you.library.length - 10));
+      return dflt; },
     /** Game#castable's X cap on a spell's own X loss: no more X than leaves us alive after the life other players' graveyard triggers
      *  take as the spell goes to our graveyard, and (`draws`: it draws us X) the cleanup discard of the X cards drawn (cleanupLoss). */
     spellXCap(g, obj, x, draws) {

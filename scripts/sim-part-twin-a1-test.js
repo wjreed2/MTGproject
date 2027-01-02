@@ -4301,5 +4301,14 @@ row('Sower of Discord', () => {
   }
 });
 
+console.log('Summons of Saruman\'s flashback X, "Exile X cards from your graveyard", is no more than its "Mill X cards" leaves ten cards in our library (a2311 game 34: X=45 beside a library of 36: decked)');
+row('Summons of Saruman flashback X', () => {
+  const { g, log } = turn(['Summons of Saruman', 'Opt x40', 'Island x20', 'Mountain x10'], null, (H, g) => {
+    puts(H, 'me', 'Island', 3); puts(H, 'me', 'Mountain', 3); H.put('me:Summons of Saruman', 'graveyard');
+    const lib = g.you.library.slice(); lib.slice(0, lib.length - 20).forEach(o => g.move(o, 'graveyard')); });
+  const c = log.find(s => /cast Summons of Saruman \(X=\d+\) from flashback/.test(s)), x = c ? +/X=(\d+)/.exec(c)[1] : null;
+  check('flashed back, X leaving ten cards in the library', x != null && x >= 1 && g.you.library.length >= 10, [c, g.you.library.length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
